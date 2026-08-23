@@ -7,6 +7,7 @@
       "dependencies": {
         "@astrojs/solid-js": "^5.0.0",
         "@astrojs/starlight": "^0.37.0",
+        "@f0rbit/pulse-client": "^0.0.1",
         "@f0rbit/ui": "file:..",
         "astro": "^5.1.0",
         "solid-js": "^1.9.0",
@@ -155,6 +156,8 @@
     "@expressive-code/plugin-shiki": ["@expressive-code/plugin-shiki@0.41.5", "", { "dependencies": { "@expressive-code/core": "^0.41.5", "shiki": "^3.2.2" } }, "sha512-gw6OWvnmDmvcKJ5AZSzl2VkuixJMQ/zWSwPLFNzitqCa8aPfIFunb0K8IIOsE43LELgOWkie9lRFspOxwDVwrg=="],
 
     "@expressive-code/plugin-text-markers": ["@expressive-code/plugin-text-markers@0.41.5", "", { "dependencies": { "@expressive-code/core": "^0.41.5" } }, "sha512-0DSiTsjWFEz6/iuLOGNNy2GaeCW41OwnVJMKx1tS+XKeQxAL89UkZP3egWNzxjWNHNMzEv3ZWWWYqbonEQlv/Q=="],
+
+    "@f0rbit/pulse-client": ["@f0rbit/pulse-client@0.0.1", "", { "peerDependencies": { "hono": "^4.0.0" }, "optionalPeers": ["hono"] }, "sha512-3cjOgezFwYXSkw1ub0jUqM9hvDf1sKMj9Lk7cChqKn2W6kIqaBsPVtIaJ+K2L1E5LSvJZDs20U5GUnN9yAB13g=="],
 
     "@f0rbit/ui": ["@f0rbit/ui@file:..", { "devDependencies": { "solid-js": "^1.9.3", "tsup": "^8.3.5", "tsup-preset-solid": "^2.2.0", "typescript": "^5.7.2" }, "peerDependencies": { "solid-js": "^1.8.0" } }],
 
