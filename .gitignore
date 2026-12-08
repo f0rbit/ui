@@ -6,3 +6,6 @@ dist/
 # Astro generated content cache
 .astro/
 docs/.astro/
+
+# docs:shots default output
+docs/.shots/
