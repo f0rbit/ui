@@ -44,8 +44,9 @@
 	box-shadow: 0 0 0 2px var(--bg);
 }
 
+/* Overlap by the 2px --bg ring only, so the ring separates the circles and never covers an initial. */
 .avatar-group .avatar + .avatar {
-	margin-left: calc(var(--space-sm) * -1);
+	margin-left: calc(var(--space-2xs) * -1);
 }
 
 .avatar-overflow {

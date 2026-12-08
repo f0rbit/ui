@@ -5,7 +5,7 @@ export function ProgressRingDemo() {
 	return (
 		<DemoContainer title="ProgressRing">
 			<div class="demo-section">
-				<h4>Values and tones</h4>
+				<h4>values and tones</h4>
 				<div class="cluster">
 					<ProgressRing value={0.25} label="25% complete" />
 					<ProgressRing value={0.6} tone="accent" label="60% complete" />
@@ -15,7 +15,7 @@ export function ProgressRingDemo() {
 			</div>
 
 			<div class="demo-section">
-				<h4>Large, with centre content</h4>
+				<h4>large, with centre content</h4>
 				<ProgressRing value={7} max={10} size={48} tone="info" label="7 of 10 tasks">
 					7/10
 				</ProgressRing>

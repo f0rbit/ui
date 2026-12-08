@@ -5,17 +5,17 @@ export function SkeletonDemo() {
 	return (
 		<DemoContainer title="Skeleton">
 			<div class="demo-section">
-				<h4>Lines</h4>
+				<h4>lines</h4>
 				<Skeleton lines={3} />
 			</div>
 
 			<div class="demo-section">
-				<h4>Rows</h4>
+				<h4>rows</h4>
 				<Skeleton rows={2} />
 			</div>
 
 			<div class="demo-section">
-				<h4>Single bar</h4>
+				<h4>single bar</h4>
 				<Skeleton width="8rem" height="1.5rem" />
 			</div>
 		</DemoContainer>

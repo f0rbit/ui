@@ -8,6 +8,7 @@ import {
 	linePath,
 	linearScale,
 	nearestIndex,
+	fittedTicks,
 	niceTicks,
 } from "./mini-chart-scale";
 
@@ -92,14 +93,17 @@ const MAIN_BOTTOM_STACKED = 66;
 const SUB_TOP = 76;
 const INLINE_PAD = 8;
 
-const buildBand = (ys: number[], top: number, bottom: number, count: number, zero_based: boolean): Band => {
+// "zero": nice ticks from 0 (full, sub band). "fitted": two ticks hugging the data (compact).
+type Domain = "zero" | "fitted";
+
+const buildBand = (ys: number[], top: number, bottom: number, count: number, domain: Domain): Band => {
 	const lo = Math.min(...ys);
 	const hi = Math.max(...ys);
 	if (count === 0) {
 		const pad = (bottom - top) * (INLINE_PAD / 100);
 		return { top, bottom, ticks: [], scale: linearScale([lo, hi], [bottom - pad, top + pad]) };
 	}
-	const ticks = niceTicks(zero_based ? Math.min(0, lo) : lo, hi, count);
+	const ticks = domain === "fitted" ? fittedTicks(lo, hi) : niceTicks(Math.min(0, lo), hi, count);
 	const first = ticks[0] ?? lo;
 	const last = ticks.at(-1) ?? hi;
 	return { top, bottom, ticks, scale: linearScale([first, last], [bottom, top]) };
@@ -140,8 +144,14 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 		const mainBottom = hasSub() ? MAIN_BOTTOM_STACKED : 100;
 		const mainCount = inline ? 0 : size() === "full" ? 3 : 2;
 		return {
-			main: buildBand(mainYs.length > 0 ? mainYs : [0], 0, mainBottom, mainCount, size() === "full"),
-			sub: buildBand(subYs.length > 0 ? subYs : [0], SUB_TOP, 100, inline ? 0 : 2, true),
+			main: buildBand(
+				mainYs.length > 0 ? mainYs : [0],
+				0,
+				mainBottom,
+				mainCount,
+				size() === "full" ? "zero" : "fitted",
+			),
+			sub: buildBand(subYs.length > 0 ? subYs : [0], SUB_TOP, 100, inline ? 0 : 2, "zero"),
 		};
 	});
 
@@ -291,9 +301,10 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 								<Show when={singlePoint()}>
 									{(point) => (
 										<>
+											{/* the lone point sits at the right (latest) edge, clear of the top-left message */}
 											<span
 												class="mini-chart-pin"
-												style={{ "--mini-chart-c": point().series.color, left: "50%", top: "50%" }}
+												style={{ "--mini-chart-c": point().series.color, left: "calc(100% - 12px)", top: "50%" }}
 											/>
 											<div class="mini-chart-msg mini-chart-msg-single">
 												<b>
@@ -313,6 +324,7 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 							aria-roledescription="chart"
 							aria-label={local.ariaLabel}
 							tabindex="0"
+							data-active={hover() ? "" : undefined}
 							onPointerMove={onPointerMove}
 							onPointerDown={onPointerDown}
 							onPointerLeave={onPointerLeave}

@@ -5,18 +5,18 @@ export function PopoverDemo() {
 	return (
 		<DemoContainer title="Popover">
 			<div class="demo-section">
-				<h4>Basic</h4>
+				<h4>basic</h4>
 				<div class="cluster">
-					<Popover label="Run details" trigger={(trigger) => <Button variant="secondary" {...trigger}>Details</Button>}>
+					<Popover label="run details" trigger={(trigger) => <Button variant="secondary" {...trigger}>details</Button>}>
 						<div class="stack stack-sm">
 							<strong>run_7f3a</strong>
 							<span class="text-muted">Started 2 minutes ago by CI.</span>
 						</div>
 					</Popover>
 					<Popover
-						label="Filters"
+						label="filters"
 						placement="bottom-end"
-						trigger={(trigger) => <Button variant="ghost" {...trigger}>Filters</Button>}
+						trigger={(trigger) => <Button variant="ghost" {...trigger}>filters</Button>}
 					>
 						<span class="text-muted">Filter controls go here.</span>
 					</Popover>

@@ -23,26 +23,26 @@ export function EmptyDemo() {
 	return (
 		<DemoContainer title="Empty">
 			<div class="demo-section">
-				<h4>With Title and Description</h4>
-				<Empty title="No items found" description="Try adjusting your search or filters to find what you're looking for." />
+				<h4>with title and description</h4>
+				<Empty title="no items found" description="Try adjusting your search or filters to find what you're looking for." />
 			</div>
 
 			<div class="demo-section">
-				<h4>With Action Button</h4>
-				<Empty title="No projects yet" description="Get started by creating your first project.">
-					<Button variant="primary">Create Project</Button>
+				<h4>with action button</h4>
+				<Empty title="no projects yet" description="Get started by creating your first project.">
+					<Button variant="primary">create project</Button>
 				</Empty>
 			</div>
 
 			<div class="demo-section">
-				<h4>With Custom Icon</h4>
-				<Empty icon={<InboxIcon />} title="Inbox is empty" description="You're all caught up! No new messages." />
+				<h4>with custom icon</h4>
+				<Empty icon={<InboxIcon />} title="inbox is empty" description="You're all caught up! No new messages." />
 			</div>
 
 			<div class="demo-section">
-				<h4>Search Results Empty</h4>
-				<Empty icon={<SearchIcon />} title="No results found" description="We couldn't find anything matching your search.">
-					<Button variant="secondary">Clear Search</Button>
+				<h4>search results empty</h4>
+				<Empty icon={<SearchIcon />} title="no results found" description="We couldn't find anything matching your search.">
+					<Button variant="secondary">clear search</Button>
 				</Empty>
 			</div>
 		</DemoContainer>

@@ -869,10 +869,11 @@ export const components: ComponentMeta[] = [
 		props: [
 			{ name: "legend", type: "JSX.Element", description: "Sits on the top border" },
 			{ name: "description", type: "JSX.Element", description: "Quiet note beside the legend" },
+			{ name: "count", type: "number", description: "Count beside the legend, as a small Badge" },
 			{ name: "highlighted", type: "boolean", default: "false", description: "Accent border for the section that needs attention" },
 		],
 		examples: [
-			{ title: "Basic", code: "import { Fieldset, FormField, Input } from \"@f0rbit/ui\";\n\n<Fieldset legend=\"Deploy target\" description=\"2 active\">\n  <FormField label=\"Repository\"><Input /></FormField>\n</Fieldset>" },
+			{ title: "Basic", code: "import { Fieldset, FormField, Input } from \"@f0rbit/ui\";\n\n<Fieldset legend=\"deploy targets\" count={2}>\n  <FormField label=\"Repository\"><Input /></FormField>\n</Fieldset>" },
 		],
 	},
 	{

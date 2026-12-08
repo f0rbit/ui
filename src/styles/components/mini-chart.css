@@ -200,9 +200,9 @@
 	transform: translate(-100%, 40%);
 }
 
-.mini-chart-plot:hover .mini-chart-end,
-.mini-chart-plot:focus-visible .mini-chart-end {
-	opacity: 0.15;
+/* The readout replaces the end labels while the crosshair shows; a ghosted label reads as a glitch. */
+.mini-chart-plot[data-active] .mini-chart-end {
+	opacity: 0;
 }
 
 .mini-chart-crosshair {

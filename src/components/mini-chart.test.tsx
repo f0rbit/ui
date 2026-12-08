@@ -77,6 +77,27 @@ describe("MiniChart", () => {
 		expect(readout(screen.container)).toBeNull();
 	});
 
+	test("the plot is marked active while the readout shows, so end labels hide", () => {
+		const screen = render(() => <MiniChart ariaLabel="traffic" series={[requests]} />);
+		const plot = screen.getByRole("group", { name: "traffic" });
+		expect(plot.hasAttribute("data-active")).toBe(false);
+		fireEvent.keyDown(plot, { key: "ArrowRight" });
+		expect(plot.hasAttribute("data-active")).toBe(true);
+		fireEvent.keyDown(plot, { key: "Escape" });
+		expect(plot.hasAttribute("data-active")).toBe(false);
+	});
+
+	test("compact fits two ticks to the data; the sub band and full size keep 0", () => {
+		const compact = render(() => <MiniChart size="compact" ariaLabel="compact" series={[requests]} />);
+		const compactPlot = compact.getByRole("group", { name: "compact" });
+		const compactTicks = [...compactPlot.querySelectorAll(".mini-chart-y")].map((el) => el.textContent);
+		expect(compactTicks).toEqual(["800", "1.5k"]);
+		cleanup();
+		const full = render(() => <MiniChart ariaLabel="full" series={[requests, errors]} />);
+		const subTicks = [...full.container.querySelectorAll(".mini-chart-y-sub")].map((el) => el.textContent);
+		expect(subTicks.at(0)).toBe("0");
+	});
+
 	test("pointerleave clears a hover readout", () => {
 		const screen = render(() => <MiniChart ariaLabel="traffic" series={[requests]} />);
 		const plot = screen.getByRole("group", { name: "traffic" });

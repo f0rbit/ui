@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { Tabs, TabList, Tab, TabPanel } from "@f0rbit/ui";
+import { Button, Tabs, TabList, Tab, TabPanel } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 export function TabsDemo() {
@@ -8,12 +8,12 @@ export function TabsDemo() {
 	return (
 		<DemoContainer title="Tabs">
 			<div class="demo-section">
-				<h4>Basic (Uncontrolled)</h4>
+				<h4>basic (uncontrolled)</h4>
 				<Tabs defaultValue="overview">
 					<TabList>
-						<Tab value="overview">Overview</Tab>
-						<Tab value="features">Features</Tab>
-						<Tab value="pricing">Pricing</Tab>
+						<Tab value="overview">overview</Tab>
+						<Tab value="features">features</Tab>
+						<Tab value="pricing">pricing</Tab>
 					</TabList>
 					<TabPanel value="overview">
 						<p>Welcome to the overview tab. This is the default active tab.</p>
@@ -28,17 +28,23 @@ export function TabsDemo() {
 			</div>
 
 			<div class="demo-section">
-				<h4>Controlled</h4>
+				<h4>controlled</h4>
 				<div class="cluster">
-					<button onClick={() => setActiveTab("tab1")}>Go to Tab 1</button>
-					<button onClick={() => setActiveTab("tab2")}>Go to Tab 2</button>
-					<button onClick={() => setActiveTab("tab3")}>Go to Tab 3</button>
+					<Button variant="secondary" size="sm" onClick={() => setActiveTab("tab1")}>
+						go to tab 1
+					</Button>
+					<Button variant="secondary" size="sm" onClick={() => setActiveTab("tab2")}>
+						go to tab 2
+					</Button>
+					<Button variant="secondary" size="sm" onClick={() => setActiveTab("tab3")}>
+						go to tab 3
+					</Button>
 				</div>
 				<Tabs value={activeTab()} onValueChange={setActiveTab}>
 					<TabList>
-						<Tab value="tab1">Tab 1</Tab>
-						<Tab value="tab2">Tab 2</Tab>
-						<Tab value="tab3">Tab 3</Tab>
+						<Tab value="tab1">tab 1</Tab>
+						<Tab value="tab2">tab 2</Tab>
+						<Tab value="tab3">tab 3</Tab>
 					</TabList>
 					<TabPanel value="tab1">
 						<p>Content for Tab 1. Use the buttons above to switch tabs externally.</p>

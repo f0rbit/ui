@@ -15,31 +15,31 @@ export function ChipInputDemo() {
 	return (
 		<DemoContainer title="ChipInput">
 			<div class="demo-section">
-				<h4>Basic Usage</h4>
+				<h4>basic usage</h4>
 				<p class="demo-hint">Press Enter to add tags</p>
 				<ChipInput
 					value={tags()}
 					onChange={setTags}
-					placeholder="Add a tag..."
+					placeholder="add a tag..."
 				/>
 			</div>
 
 			<div class="demo-section">
-				<h4>With Transform (Lowercase)</h4>
+				<h4>with transform (lowercase)</h4>
 				<p class="demo-hint">Input is automatically lowercased</p>
 				<ChipInput
 					value={keywords()}
 					onChange={setKeywords}
 					transform={(s) => s.trim().toLowerCase()}
-					placeholder="Add keyword..."
+					placeholder="add keyword..."
 				/>
 			</div>
 
 			<div class="demo-section">
-				<h4>With Validation (Email)</h4>
+				<h4>with validation (email)</h4>
 				<p class="demo-hint">Only valid emails are accepted. Try typing an invalid email and pressing Enter.</p>
 				<FormField 
-					label="Email addresses" 
+					label="email addresses" 
 					error={emailError() ? "Please enter a valid email address" : undefined}
 				>
 					<ChipInput
@@ -54,31 +54,31 @@ export function ChipInputDemo() {
 							return valid;
 						}}
 						error={emailError()}
-						placeholder="Add email..."
+						placeholder="add email..."
 					/>
 				</FormField>
 			</div>
 
 			<div class="demo-section">
-				<h4>Custom Add Keys (Comma)</h4>
+				<h4>custom add keys (comma)</h4>
 				<p class="demo-hint">Press Enter or Comma to add</p>
 				<ChipInput
 					value={commaItems()}
 					onChange={setCommaItems}
 					addKeys={["Enter", ","]}
-					placeholder="Type and press comma..."
+					placeholder="type and press comma..."
 				/>
 			</div>
 
 			<div class="demo-section">
-				<h4>Layout Options</h4>
+				<h4>layout options</h4>
 				<div class="stack">
 					<div>
 						<p class="demo-hint">Above (default)</p>
 						<ChipInput
 							value={["chip", "above"]}
 							onChange={() => {}}
-							placeholder="Chips above..."
+							placeholder="chips above..."
 							layout="above"
 						/>
 					</div>
@@ -87,7 +87,7 @@ export function ChipInputDemo() {
 						<ChipInput
 							value={["chip", "below"]}
 							onChange={() => {}}
-							placeholder="Chips below..."
+							placeholder="chips below..."
 							layout="below"
 						/>
 					</div>
@@ -96,7 +96,7 @@ export function ChipInputDemo() {
 						<ChipInput
 							value={["left"]}
 							onChange={() => {}}
-							placeholder="Chips on left..."
+							placeholder="chips on left..."
 							layout="left"
 						/>
 					</div>
@@ -104,11 +104,11 @@ export function ChipInputDemo() {
 			</div>
 
 			<div class="demo-section">
-				<h4>Disabled State</h4>
+				<h4>disabled state</h4>
 				<ChipInput
 					value={["disabled", "chips"]}
 					onChange={() => {}}
-					placeholder="Disabled..."
+					placeholder="disabled..."
 					disabled
 				/>
 			</div>

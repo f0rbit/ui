@@ -250,11 +250,12 @@ Or use CSS variables for theming instead:
 
 **Symptom**: Components don't respond to dark mode.
 
-**Solution**: @f0rbit/ui automatically respects `prefers-color-scheme`. To force a mode, add a class to your root element:
+**Solution**: With no attribute, @f0rbit/ui follows the system preference (`prefers-color-scheme`). To force a mode, set `data-theme` on the root element:
 
 ```html
-<html class="dark">  <!-- Force dark mode -->
-<html class="light"> <!-- Force light mode -->
+<html data-theme="dark">  <!-- Force dark mode -->
+<html data-theme="light"> <!-- Force light mode -->
+<html>                    <!-- Follow the system preference -->
 ```
 
 Or use CSS custom properties to override token values. See [Theming](/getting-started/theming/) for details.

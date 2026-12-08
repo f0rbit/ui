@@ -5,7 +5,7 @@ export function KeyValueDemo() {
 	return (
 		<DemoContainer title="KeyValue">
 			<div class="demo-section">
-				<h4>From items</h4>
+				<h4>from items</h4>
 				<KeyValue
 					items={[
 						{ label: "status", value: <Badge variant="success">deployed</Badge> },
@@ -16,7 +16,7 @@ export function KeyValueDemo() {
 			</div>
 
 			<div class="demo-section">
-				<h4>Bare, from rows</h4>
+				<h4>bare, from rows</h4>
 				<KeyValue bare>
 					<KeyValueRow label="owner" value="f0rbit" />
 					<KeyValueRow label="package" value="devpad-pipelines" mono />

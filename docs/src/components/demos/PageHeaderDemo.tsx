@@ -10,7 +10,7 @@ export function PageHeaderDemo() {
 					title="pipelines"
 					meta={<Badge variant="success">healthy</Badge>}
 					description="Every run for this project, newest first."
-					actions={<Button variant="primary">New run</Button>}
+					actions={<Button variant="primary">new run</Button>}
 				/>
 			</div>
 		</DemoContainer>

@@ -1,4 +1,5 @@
 import { type JSX, For, Show, splitProps } from "solid-js";
+import { Badge } from "./badge";
 
 export type SegmentedItem = {
 	value: string;
@@ -29,7 +30,9 @@ function SegmentContent(props: { item: SegmentedItem }) {
 		<>
 			<span class="segmented-label">{props.item.label ?? props.item.value}</span>
 			<Show when={props.item.count !== undefined}>
-				<span class="segmented-count">{props.item.count}</span>
+				<Badge size="sm" class="segmented-count">
+					{props.item.count}
+				</Badge>
 			</Show>
 		</>
 	);

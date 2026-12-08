@@ -27,14 +27,16 @@ export function PropsTable(props: PropsTableProps) {
 					<For each={props.props}>
 						{prop => (
 							<tr>
-								<td>
+								<td class="props-name">
 									<code>{prop.name}</code>
 								</td>
-								<td>
+								<td class="props-type">
 									<code>{prop.type}</code>
 								</td>
-								<td>{prop.default ? <code>{prop.default}</code> : "—"}</td>
-								<td>{prop.description}</td>
+								<td class={prop.default ? "props-default" : "props-default props-default-none"}>
+									{prop.default ? <code>{prop.default}</code> : "—"}
+								</td>
+								<td class="props-description">{prop.description}</td>
 							</tr>
 						)}
 					</For>

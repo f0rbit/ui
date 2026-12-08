@@ -5,14 +5,14 @@ export function BannerDemo() {
 	return (
 		<DemoContainer title="Banner">
 			<div class="demo-section">
-				<h4>Tones</h4>
+				<h4>tones</h4>
 				<div class="stack">
 					<Banner tone="info" title="staging is baking">10 min bake before the gate opens.</Banner>
 					<Banner tone="success" title="deployed to production">vs_v1 is live at 100%.</Banner>
 					<Banner
 						tone="warning"
-						title="CI never reported back"
-						actions={<Button variant="primary" size="sm">Open workflow</Button>}
+						title="ci never reported back"
+						actions={<Button variant="primary" size="sm">open workflow</Button>}
 					>
 						Check the workflow run, then wait or cancel.
 					</Banner>
@@ -24,7 +24,7 @@ export function BannerDemo() {
 			</div>
 
 			<div class="demo-section">
-				<h4>Compact</h4>
+				<h4>compact</h4>
 				<Banner tone="info" size="compact" title="2 runs waiting on you" />
 			</div>
 		</DemoContainer>

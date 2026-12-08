@@ -1,5 +1,7 @@
+/* fit-content: shrink-wraps even as a stretched flex/grid child */
 .segmented {
 	display: inline-flex;
+	width: fit-content;
 	flex-wrap: wrap;
 	gap: var(--space-2xs);
 	padding: var(--space-2xs);
@@ -58,15 +60,9 @@
 	color: var(--accent);
 }
 
+/* The count is a Badge sm, the one count look shared with Fieldset and standalone badges. */
 .segmented-count {
-	font-size: var(--text-2xs);
-	line-height: var(--text-2xs-lh);
 	font-variant-numeric: tabular-nums;
-	color: var(--fg-faint);
-}
-
-.segmented-active .segmented-count {
-	color: inherit;
 }
 
 .segmented-sm .segmented-item {

@@ -5,30 +5,30 @@ export function StatDemo() {
 	return (
 		<DemoContainer title="Stat">
 			<div class="demo-section">
-				<h4>Basic Stats</h4>
+				<h4>basic stats</h4>
 				<div class="cluster">
-					<Stat value={1234} label="Total Users" />
-					<Stat value="99.9%" label="Uptime" />
-					<Stat value="$12,345" label="Revenue" />
+					<Stat value={1234} label="total users" />
+					<Stat value="99.9%" label="uptime" />
+					<Stat value="$12,345" label="revenue" />
 				</div>
 			</div>
 
 			<div class="demo-section">
-				<h4>Stats Grid</h4>
+				<h4>stats grid</h4>
 				<div class="grid" style="--grid-min: 120px">
-					<Stat value={42} label="Active Projects" />
-					<Stat value={128} label="Team Members" />
-					<Stat value="2.5k" label="Commits" />
-					<Stat value="99%" label="Test Coverage" />
+					<Stat value={42} label="active projects" />
+					<Stat value={128} label="team members" />
+					<Stat value="2.5k" label="commits" />
+					<Stat value="99%" label="test coverage" />
 				</div>
 			</div>
 
 			<div class="demo-section">
-				<h4>Large Numbers</h4>
+				<h4>large numbers</h4>
 				<div class="cluster">
-					<Stat value="1.2M" label="Downloads" />
-					<Stat value="50k+" label="Stars" />
-					<Stat value="3.2k" label="Contributors" />
+					<Stat value="1.2M" label="downloads" />
+					<Stat value="50k+" label="stars" />
+					<Stat value="3.2k" label="contributors" />
 				</div>
 			</div>
 		</DemoContainer>

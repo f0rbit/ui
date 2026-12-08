@@ -14,10 +14,12 @@ import { getComponent } from '../../../data/components';
 ```tsx
 import { Fieldset, FormField, Input } from "@f0rbit/ui";
 
-<Fieldset legend="Deploy target" description="2 active">
-  <FormField label="Repository"><Input /></FormField>
+<Fieldset legend="deploy targets" count={2}>
+  <FormField label="repository"><Input /></FormField>
 </Fieldset>
 ```
+
+`count` renders as a small `Badge`, the same count look as `SegmentedControl` items. Use `description` for a quiet text note such as "optional".
 
 ## Props
 

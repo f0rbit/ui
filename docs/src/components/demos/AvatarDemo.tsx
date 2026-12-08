@@ -5,7 +5,7 @@ export function AvatarDemo() {
 	return (
 		<DemoContainer title="Avatar">
 			<div class="demo-section">
-				<h4>Sizes</h4>
+				<h4>sizes</h4>
 				<div class="cluster">
 					<Avatar name="Ada Lovelace" size="sm" />
 					<Avatar name="Grace Hopper" />
@@ -14,9 +14,9 @@ export function AvatarDemo() {
 			</div>
 
 			<div class="demo-section">
-				<h4>Group</h4>
+				<h4>group</h4>
 				<AvatarGroup
-					label="Reviewers"
+					label="reviewers"
 					max={3}
 					items={[{ name: "Ada Lovelace" }, { name: "Grace Hopper" }, { name: "Alan Turing" }, { name: "Edsger Dijkstra" }]}
 				/>

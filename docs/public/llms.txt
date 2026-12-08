@@ -347,11 +347,11 @@ const TrendStat = (props: {
   const isPositive = () => props.change >= 0;
 
   return (
-    <div class="stack-xs">
+    <div class="stack stack-sm">
       <Stat value={props.value} label={props.label} />
       <span
         style={{
-          color: isPositive() ? "var(--color-success)" : "var(--color-danger)",
+          color: isPositive() ? "var(--success-fg)" : "var(--error-fg)",
           "font-size": "0.875rem",
           display: "flex",
           "align-items": "center",
@@ -380,9 +380,9 @@ const ComparisonStat = (props: {
   previousValue: string | number;
   previousLabel: string;
 }) => (
-  <div class="stack-xs">
+  <div class="stack stack-sm">
     <Stat value={props.value} label={props.label} />
-    <span style={{ color: "var(--text-secondary)", "font-size": "0.75rem" }}>
+    <span style={{ color: "var(--fg-muted)", "font-size": "0.75rem" }}>
       vs {props.previousValue} {props.previousLabel}
     </span>
   </div>
@@ -480,7 +480,7 @@ const PageLoader = () => (
     }}
   >
     <Spinner size="lg" />
-    <p style={{ color: "var(--text-secondary)" }}>Loading your dashboard...</p>
+    <p style={{ color: "var(--fg-muted)" }}>Loading your dashboard...</p>
   </div>
 );
 
@@ -504,7 +504,7 @@ const FullScreenLoader = () => (
       display: "flex",
       "align-items": "center",
       "justify-content": "center",
-      "background-color": "var(--bg-primary)",
+      "background-color": "var(--bg)",
       "z-index": 50,
     }}
   >
@@ -1009,7 +1009,7 @@ const toggle = (value: string) => {
   );
 };
 
-<div class="stack-sm">
+<div class="stack stack-sm">
   <Checkbox
     label="Email notifications"
     checked={selected().includes("email")}
@@ -1047,14 +1047,14 @@ const toggleItem = (item: string) => {
   );
 };
 
-<div class="stack-sm">
+<div class="stack stack-sm">
   <Checkbox
     label="Select all files"
     checked={allSelected()}
     indeterminate={someSelected()}
     onChange={toggleAll}
   />
-  <div class="stack-sm" style={{ "margin-left": "1.5rem" }}>
+  <div class="stack stack-sm" style={{ "margin-left": "1.5rem" }}>
     <For each={items}>
       {item => (
         <Checkbox
@@ -1296,10 +1296,10 @@ const items: TimelineItem[] = [
 
 ```tsx
 const items: TimelineItem[] = [
-  { id: 1, title: "Build started", variant: "info", timestamp: "10:00 AM" },
-  { id: 2, title: "Tests passed", variant: "success", timestamp: "10:05 AM" },
-  { id: 3, title: "Linting warnings", variant: "warning", timestamp: "10:06 AM" },
-  { id: 4, title: "Deployment failed", variant: "error", timestamp: "10:10 AM" },
+  { id: 1, title: "Build started", tone: "info", timestamp: "10:00 AM" },
+  { id: 2, title: "Tests passed", tone: "success", timestamp: "10:05 AM" },
+  { id: 3, title: "Linting warnings", tone: "warning", timestamp: "10:06 AM" },
+  { id: 4, title: "Deployment failed", tone: "error", timestamp: "10:10 AM" },
 ];
 
 <Timeline items={items} />
@@ -1307,8 +1307,8 @@ const items: TimelineItem[] = [
 
 ```tsx
 const items: TimelineItem[] = [
-  { id: 1, title: "Completed", icon: <CheckIcon />, variant: "success" },
-  { id: 2, title: "Pending", icon: <AlertIcon />, variant: "warning" },
+  { id: 1, title: "Completed", icon: <CheckIcon />, tone: "success" },
+  { id: 2, title: "Pending", icon: <AlertIcon />, tone: "warning" },
 ];
 
 <Timeline items={items} />
@@ -1323,7 +1323,7 @@ type TimelineItem = {
   meta?: string | JSX.Element; // right-aligned beside the title
   icon?: JSX.Element;
   tone?: "default" | "success" | "error" | "warning" | "info";
-  variant?: TimelineTone; // alias of tone, kept from 0.1
+  variant?: TimelineTone; // deprecated alias of tone, kept from 0.1; use tone
   children?: JSX.Element; // expandable body; the title becomes a disclosure
   defaultExpanded?: boolean;
 };
@@ -1841,8 +1841,8 @@ A bordered group of related fields with a legend on its top edge
 ```tsx
 import { Fieldset, FormField, Input } from "@f0rbit/ui";
 
-<Fieldset legend="Deploy target" description="2 active">
-  <FormField label="Repository"><Input /></FormField>
+<Fieldset legend="deploy targets" count={2}>
+  <FormField label="repository"><Input /></FormField>
 </Fieldset>
 ```
 

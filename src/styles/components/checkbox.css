@@ -27,7 +27,8 @@
 	width: 1.125em;
 	height: 1.125em;
 	flex-shrink: 0;
-	border: 1px solid var(--border);
+	/* --fg-faint, not --border: a control's edge needs 3:1 against its surface */
+	border: 1px solid var(--fg-faint);
 	border-radius: var(--radius);
 	background: var(--bg-alt);
 	transition:
@@ -36,7 +37,7 @@
 }
 
 .checkbox:hover:not(.checkbox-disabled) .checkbox-box {
-	border-color: var(--fg-faint);
+	border-color: var(--fg-subtle);
 }
 
 .checkbox-input:focus-visible + .checkbox-box {

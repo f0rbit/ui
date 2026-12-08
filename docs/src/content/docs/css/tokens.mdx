@@ -3,7 +3,13 @@ title: Design Tokens
 description: CSS custom properties for theming
 ---
 
+import { ColourSwatches, ToneSwatches, ChartSwatches } from '../../../components/shared/TokenSwatches';
+
+Every swatch below is rendered from the exported `tokens` object (the same data as `@f0rbit/ui/tokens.json`), light and dark side by side.
+
 ## Colors
+
+<ColourSwatches />
 
 ### Backgrounds
 | Token | Description |
@@ -31,6 +37,8 @@ description: CSS custom properties for theming
 ### Tones
 Every tone is a triplet: `-bg` is a surface, `-fg` is readable text (on its `-bg` or on `--bg`), `-border` is its edge. Never use a `-bg` token as a text colour.
 
+<ToneSwatches />
+
 | Token | Description |
 |-------|-------------|
 | `--success-bg` / `--success-fg` / `--success-border` | Success state |
@@ -48,6 +56,10 @@ Every tone is a triplet: `-bg` is a surface, `-fg` is readable text (on its `-bg
 | `--opacity-disabled` | Opacity for disabled controls |
 | `--code-bg` / `--code-fg` / `--code-border` | Code surface |
 | `--chart-1` … `--chart-6` | Data-visualisation palette |
+
+### Chart palette
+
+<ChartSwatches />
 
 ## Typography
 

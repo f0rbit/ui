@@ -67,7 +67,7 @@ function PageLoader() {
   justify-content: center;
   gap: var(--space-md);
   min-height: 400px;
-  color: var(--color-text-secondary);
+  color: var(--fg-muted);
 }
 ```
 
@@ -106,77 +106,44 @@ function LoadingMessage() {
 
 ## Skeleton Loading
 
-While @f0rbit/ui doesn't include a dedicated skeleton component, you can create skeleton placeholders using CSS:
+Use the [`Skeleton`](/ui/components/skeleton/) component for placeholders that hold the shape of content while it loads. It announces itself to screen readers (`label`, default `"Loading"`):
 
 ```tsx
-function CardSkeleton() {
-  return (
-    <div class="skeleton-card">
-      <div class="skeleton skeleton-title" />
-      <div class="skeleton skeleton-text" />
-      <div class="skeleton skeleton-text short" />
-    </div>
-  );
-}
+import { Show } from "solid-js";
+import { Skeleton } from "@f0rbit/ui";
+
+<Show when={data()} fallback={<Skeleton lines={3} />}>
+  {(value) => <Article value={value()} />}
+</Show>
 ```
 
-```css
-.skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--color-bg-secondary) 25%,
-    var(--color-bg-tertiary) 50%,
-    var(--color-bg-secondary) 75%
-  );
-  background-size: 200% 100%;
-  animation: skeleton-pulse 1.5s ease-in-out infinite;
-  border-radius: var(--radius-sm);
-}
-
-.skeleton-title {
-  height: 1.5rem;
-  width: 60%;
-  margin-bottom: var(--space-sm);
-}
-
-.skeleton-text {
-  height: 1rem;
-  width: 100%;
-  margin-bottom: var(--space-xs);
-}
-
-.skeleton-text.short {
-  width: 40%;
-}
-
-@keyframes skeleton-pulse {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-```
+- `lines` renders text-line placeholders; the last one is shorter.
+- `rows` renders row-height blocks, e.g. for a list or table.
+- `width` and `height` size a single bar, e.g. a title: `<Skeleton width="60%" height="1.5rem" />`.
 
 ### Skeleton with Cards
 
 Combine with the Card component structure:
 
 ```tsx
-import { Card, CardHeader, CardContent } from "@f0rbit/ui";
+import { For } from "solid-js";
+import { Card, CardHeader, CardContent, Skeleton } from "@f0rbit/ui";
 
 function CardListSkeleton(props: { count: number }) {
   return (
     <div class="stack">
-      {Array.from({ length: props.count }).map(() => (
-        <Card>
-          <CardHeader>
-            <div class="skeleton skeleton-title" />
-          </CardHeader>
-          <CardContent>
-            <div class="skeleton skeleton-text" />
-            <div class="skeleton skeleton-text" />
-            <div class="skeleton skeleton-text short" />
-          </CardContent>
-        </Card>
-      ))}
+      <For each={Array.from({ length: props.count })}>
+        {() => (
+          <Card>
+            <CardHeader>
+              <Skeleton width="60%" height="1.5rem" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton lines={3} />
+            </CardContent>
+          </Card>
+        )}
+      </For>
     </div>
   );
 }
@@ -261,7 +228,7 @@ function LongOperationButton() {
         Process Data
       </Button>
       <Show when={longWait()}>
-        <span class="text-secondary text-sm">
+        <span class="text-muted text-sm">
           This is taking longer than expected...
         </span>
       </Show>

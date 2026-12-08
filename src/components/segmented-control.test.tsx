@@ -22,7 +22,7 @@ describe("SegmentedControl", () => {
 		const dashboard = screen.getByRole("link", { name: "dashboard" });
 		expect(runs.getAttribute("aria-current")).toBe("page");
 		expect(runs.getAttribute("href")).toBe("?tab=runs");
-		expect(runs.textContent).toContain("2");
+		expect(runs.querySelector(".badge.badge-sm")?.textContent).toBe("2");
 		expect(dashboard.hasAttribute("aria-current")).toBe(false);
 		expect(screen.queryByRole("radiogroup")).toBeNull();
 	});

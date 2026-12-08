@@ -5,21 +5,21 @@ export function ToasterDemo() {
 	return (
 		<DemoContainer title="Toaster">
 			<div class="demo-section">
-				<h4>Raise a toast</h4>
+				<h4>raise a toast</h4>
 				<div class="cluster">
-					<Button variant="secondary" onClick={() => toast({ tone: "success", title: "Saved", body: "Settings updated." })}>
-						Success
+					<Button variant="secondary" onClick={() => toast({ tone: "success", title: "saved", body: "Settings updated." })}>
+						success
 					</Button>
-					<Button variant="secondary" onClick={() => toast({ tone: "error", title: "Deploy failed", duration: 0 })}>
-						Error (sticky)
+					<Button variant="secondary" onClick={() => toast({ tone: "error", title: "deploy failed", duration: 0 })}>
+						error (sticky)
 					</Button>
 					<Button
 						variant="secondary"
 						onClick={() =>
-							toast({ tone: "info", title: "Run started", action: { label: "View", onClick: () => undefined } })
+							toast({ tone: "info", title: "run started", action: { label: "view", onClick: () => undefined } })
 						}
 					>
-						With action
+						with action
 					</Button>
 				</div>
 				<Toaster />

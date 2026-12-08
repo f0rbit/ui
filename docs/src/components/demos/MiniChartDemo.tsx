@@ -9,7 +9,7 @@ export function MiniChartDemo() {
 	return (
 		<DemoContainer title="MiniChart">
 			<div class="demo-section">
-				<h4>Full, stacked</h4>
+				<h4>full, stacked</h4>
 				<MiniChart
 					ariaLabel="requests and errors"
 					series={[
@@ -20,15 +20,43 @@ export function MiniChartDemo() {
 			</div>
 
 			<div class="demo-section">
-				<h4>Compact</h4>
-				<MiniChart size="compact" ariaLabel="requests" series={[{ id: "requests", label: "requests", points: requests }]} />
+				<h4>compact (y fitted to the data)</h4>
+				<MiniChart
+					size="compact"
+					ariaLabel="requests, compact"
+					series={[{ id: "requests", label: "requests", points: requests }]}
+				/>
 			</div>
 
 			<div class="demo-section">
-				<h4>Inline (no axes, no legend)</h4>
+				<h4>inline (no axes, no legend)</h4>
 				<div style={{ width: "120px" }}>
-					<MiniChart size="inline" ariaLabel="requests" series={[{ id: "requests", label: "requests", points: requests }]} />
+					<MiniChart size="inline" ariaLabel="requests, inline" series={[{ id: "requests", label: "requests", points: requests }]} />
 				</div>
+			</div>
+
+			<div class="demo-section">
+				<h4>not enough data for a trend</h4>
+				<MiniChart
+					size="compact"
+					ariaLabel="deploys"
+					series={[{ id: "deploys", label: "deploys", points: [{ x: start + 6 * DAY, y: 3 }] }]}
+				/>
+			</div>
+
+			<div class="demo-section">
+				<h4>empty</h4>
+				<MiniChart
+					size="compact"
+					ariaLabel="errors, empty"
+					series={[{ id: "errors", label: "errors", points: [], tone: "error" }]}
+					empty={
+						<>
+							<b>no errors in this window</b>
+							<span>events appear here as they arrive</span>
+						</>
+					}
+				/>
 			</div>
 		</DemoContainer>
 	);

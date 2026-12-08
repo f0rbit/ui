@@ -22,79 +22,98 @@ const InfoIcon = () => (
 );
 
 const basicItems: TimelineItem[] = [
-	{ id: 1, title: "Order placed", timestamp: "10:30 AM" },
-	{ id: 2, title: "Payment confirmed", timestamp: "10:32 AM" },
-	{ id: 3, title: "Processing", timestamp: "10:45 AM" },
-	{ id: 4, title: "Shipped", timestamp: "2:15 PM" },
+	{ id: 1, title: "order placed", timestamp: "10:30 am" },
+	{ id: 2, title: "payment confirmed", timestamp: "10:32 am" },
+	{ id: 3, title: "processing", timestamp: "10:45 am" },
+	{ id: 4, title: "shipped", timestamp: "2:15 pm" },
 ];
 
-const variantItems: TimelineItem[] = [
-	{ id: 1, title: "Build started", variant: "info", timestamp: "10:00 AM" },
-	{ id: 2, title: "Tests passed", variant: "success", timestamp: "10:05 AM" },
-	{ id: 3, title: "Linting warnings", variant: "warning", timestamp: "10:06 AM" },
-	{ id: 4, title: "Deployment failed", variant: "error", timestamp: "10:10 AM" },
-	{ id: 5, title: "Retrying deployment", variant: "default", timestamp: "10:15 AM" },
+const toneItems: TimelineItem[] = [
+	{ id: 1, title: "build started", tone: "info", timestamp: "10:00 am" },
+	{ id: 2, title: "tests passed", tone: "success", timestamp: "10:05 am" },
+	{ id: 3, title: "linting warnings", tone: "warning", timestamp: "10:06 am" },
+	{ id: 4, title: "deployment failed", tone: "error", timestamp: "10:10 am" },
+	{ id: 5, title: "retrying deployment", tone: "default", timestamp: "10:15 am" },
 ];
 
 const customIconItems: TimelineItem[] = [
-	{ id: 1, title: "Account created", icon: <CheckIcon />, variant: "success", timestamp: "Jan 1" },
-	{ id: 2, title: "Profile completed", icon: <CheckIcon />, variant: "success", timestamp: "Jan 2" },
-	{ id: 3, title: "Verification pending", icon: <AlertIcon />, variant: "warning", timestamp: "Jan 3" },
-	{ id: 4, title: "Review in progress", icon: <InfoIcon />, variant: "info", timestamp: "Jan 4" },
+	{ id: 1, title: "account created", icon: <CheckIcon />, tone: "success", timestamp: "jan 1" },
+	{ id: 2, title: "profile completed", icon: <CheckIcon />, tone: "success", timestamp: "jan 2" },
+	{ id: 3, title: "verification pending", icon: <AlertIcon />, tone: "warning", timestamp: "jan 3" },
+	{ id: 4, title: "review in progress", icon: <InfoIcon />, tone: "info", timestamp: "jan 4" },
 ];
 
 const detailedItems: TimelineItem[] = [
 	{
 		id: 1,
-		title: "Pull request opened",
+		title: "pull request opened",
 		description: "feat: add new authentication flow",
 		timestamp: "2 hours ago",
-		variant: "info",
+		tone: "info",
 	},
 	{
 		id: 2,
-		title: "Code review completed",
+		title: "code review completed",
 		description: "Approved by 2 reviewers with minor suggestions",
 		timestamp: "1 hour ago",
-		variant: "success",
+		tone: "success",
 	},
 	{
 		id: 3,
-		title: "CI checks passed",
+		title: "ci checks passed",
 		description: "All 47 tests passed, coverage at 94%",
 		timestamp: "45 minutes ago",
-		variant: "success",
+		tone: "success",
 	},
 	{
 		id: 4,
-		title: "Merged to main",
+		title: "merged to main",
 		description: "Squash and merge completed",
 		timestamp: "30 minutes ago",
-		variant: "success",
+		tone: "success",
 		icon: <CheckIcon />,
 	},
+];
+
+const eventItems: TimelineItem[] = [
+	{ id: 1, title: "deployed to production", tone: "success", timestamp: "4 dec", meta: "run_7f3a" },
+	{
+		id: 2,
+		title: "deploy failed",
+		tone: "error",
+		timestamp: "3 dec",
+		meta: "run_6e21",
+		children: <span class="text-muted">The smoke check timed out after 30s. Rolled back to run_5d10.</span>,
+		defaultExpanded: true,
+	},
+	{ id: 3, title: "approval requested", tone: "warning", timestamp: "3 dec", meta: "run_6e21" },
 ];
 
 export function TimelineDemo() {
 	return (
 		<DemoContainer title="Timeline">
 			<div class="demo-section">
-				<h4>Basic Timeline</h4>
+				<h4>basic timeline</h4>
 				<Timeline items={basicItems} />
 			</div>
 
 			<div class="demo-section">
-				<h4>With Variants</h4>
-				<Timeline items={variantItems} />
+				<h4>tones</h4>
+				<Timeline items={toneItems} />
 			</div>
 
 			<div class="demo-section">
-				<h4>With Custom Icons</h4>
+				<h4>with custom icons</h4>
 				<Timeline items={customIconItems} />
 			</div>
 
 			<div class="demo-section">
-				<h4>With Descriptions</h4>
+				<h4>meta and an expandable body</h4>
+				<Timeline items={eventItems} />
+			</div>
+
+			<div class="demo-section">
+				<h4>with descriptions</h4>
 				<Timeline items={detailedItems} />
 			</div>
 		</DemoContainer>

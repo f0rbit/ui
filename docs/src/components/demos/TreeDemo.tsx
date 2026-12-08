@@ -39,14 +39,14 @@ const fileSystem: TreeNode[] = [
 ];
 
 const flatItems = [
-	{ id: "1", label: "Animals", parentId: null },
-	{ id: "2", label: "Mammals", parentId: "1" },
-	{ id: "3", label: "Dog", parentId: "2" },
-	{ id: "4", label: "Cat", parentId: "2" },
-	{ id: "5", label: "Birds", parentId: "1" },
-	{ id: "6", label: "Eagle", parentId: "5" },
-	{ id: "7", label: "Plants", parentId: null },
-	{ id: "8", label: "Trees", parentId: "7" },
+	{ id: "1", label: "animals", parentId: null },
+	{ id: "2", label: "mammals", parentId: "1" },
+	{ id: "3", label: "dog", parentId: "2" },
+	{ id: "4", label: "cat", parentId: "2" },
+	{ id: "5", label: "birds", parentId: "1" },
+	{ id: "6", label: "eagle", parentId: "5" },
+	{ id: "7", label: "plants", parentId: null },
+	{ id: "8", label: "trees", parentId: "7" },
 ];
 
 export function TreeDemo() {
@@ -55,12 +55,12 @@ export function TreeDemo() {
 	return (
 		<DemoContainer title="Tree">
 			<div class="demo-section">
-				<h4>Basic Tree</h4>
+				<h4>basic tree</h4>
 				<Tree nodes={fileSystem} defaultExpanded={["src"]} />
 			</div>
 
 			<div class="demo-section">
-				<h4>Controlled Expansion</h4>
+				<h4>controlled expansion</h4>
 				<p class="demo-hint">Expanded: {expanded().join(", ") || "none"}</p>
 				<Tree
 					nodes={fileSystem}
@@ -70,7 +70,7 @@ export function TreeDemo() {
 			</div>
 
 			<div class="demo-section">
-				<h4>With Actions</h4>
+				<h4>with actions</h4>
 				<Tree
 					nodes={fileSystem}
 					defaultExpanded={["src"]}
@@ -80,21 +80,21 @@ export function TreeDemo() {
 							variant="ghost"
 							onClick={() => console.log("Selected:", node.label)}
 						>
-							Select
+							select
 						</Button>
 					)}
 				/>
 			</div>
 
 			<div class="demo-section">
-				<h4>Built from Flat Data</h4>
+				<h4>built from flat data</h4>
 				<p class="demo-hint">Using buildTree() utility</p>
 				<Tree nodes={buildTree(flatItems)} defaultExpanded />
 			</div>
 
 			<div class="demo-section">
-				<h4>Empty State</h4>
-				<Tree nodes={[]} emptyMessage="No files found" />
+				<h4>empty state</h4>
+				<Tree nodes={[]} emptyMessage="no files found" />
 			</div>
 		</DemoContainer>
 	);

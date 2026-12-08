@@ -5,7 +5,7 @@ export function StatusDemo() {
 	return (
 		<DemoContainer title="Status">
 			<div class="demo-section">
-				<h4>All States</h4>
+				<h4>all states</h4>
 				<div class="cluster">
 					<Status state="active" />
 					<Status state="inactive" />
@@ -15,29 +15,29 @@ export function StatusDemo() {
 			</div>
 
 			<div class="demo-section">
-				<h4>Custom Labels</h4>
+				<h4>custom labels</h4>
 				<div class="cluster">
-					<Status state="active" label="Online" />
-					<Status state="inactive" label="Offline" />
-					<Status state="error" label="Failed" />
-					<Status state="pending" label="Processing" />
+					<Status state="active" label="online" />
+					<Status state="inactive" label="offline" />
+					<Status state="error" label="failed" />
+					<Status state="pending" label="processing" />
 				</div>
 			</div>
 
 			<div class="demo-section">
-				<h4>In Context</h4>
+				<h4>in context</h4>
 				<div class="stack stack-sm" style="max-width: 320px">
 					<div class="row row-between">
-						<span>API Server</span>
-						<Status state="active" label="Healthy" />
+						<span>api server</span>
+						<Status state="active" label="healthy" />
 					</div>
 					<div class="row row-between">
-						<span>Database</span>
-						<Status state="pending" label="Connecting" />
+						<span>database</span>
+						<Status state="pending" label="connecting" />
 					</div>
 					<div class="row row-between">
-						<span>Cache</span>
-						<Status state="error" label="Down" />
+						<span>cache</span>
+						<Status state="error" label="down" />
 					</div>
 				</div>
 			</div>

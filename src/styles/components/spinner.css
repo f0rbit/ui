@@ -1,4 +1,7 @@
+/* flex-shrink + aspect-ratio: stays a circle inside a flex row of text */
 .spinner {
+	flex-shrink: 0;
+	aspect-ratio: 1;
 	width: 16px;
 	height: 16px;
 	border: 2px solid var(--border);

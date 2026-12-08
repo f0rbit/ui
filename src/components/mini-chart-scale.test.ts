@@ -6,6 +6,7 @@ import {
 	formatNumber,
 	linePath,
 	linearScale,
+	fittedTicks,
 	nearestIndex,
 	niceTicks,
 } from "./mini-chart-scale";
@@ -74,6 +75,26 @@ describe("niceTicks", () => {
 	test("a flat domain still yields a usable range", () => {
 		expect(niceTicks(0, 0, 3)).toEqual([0, 0.5, 1]);
 		expect(niceTicks(5, 5, 2)).toEqual([0, 5]);
+	});
+});
+
+describe("fittedTicks", () => {
+	test("rounds each end outward to the range's order of magnitude", () => {
+		expect(fittedTicks(1160, 1450)).toEqual([1100, 1500]);
+		expect(fittedTicks(820, 1450)).toEqual([800, 1500]);
+		expect(fittedTicks(0.12, 0.47)).toEqual([0.1, 0.5]);
+	});
+
+	test("covers the data and never starts at 0 for positive data far from it", () => {
+		const [lo, hi] = fittedTicks(1180, 1520);
+		expect(lo).toBeLessThanOrEqual(1180);
+		expect(hi).toBeGreaterThanOrEqual(1520);
+		expect(lo).toBeGreaterThan(0);
+	});
+
+	test("a flat domain widens like niceTicks", () => {
+		expect(fittedTicks(5, 5)).toEqual([0, 5]);
+		expect(fittedTicks(0, 0)).toEqual([0, 1]);
 	});
 });
 

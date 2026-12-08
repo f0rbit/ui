@@ -48,6 +48,20 @@ export function niceTicks(min: number, max: number, count: number): number[] {
 	return [lo, hi];
 }
 
+/**
+ * Two ticks hugging [min, max]: each end rounded outward to the order of magnitude of the
+ * range, so a compact chart spends its height on the variation, not on the gap to zero.
+ * fittedTicks(1160, 1450) → [1100, 1500].
+ */
+export function fittedTicks(min: number, max: number): [number, number] {
+	const [lo, hi] = widenFlatDomain(Math.min(min, max), Math.max(min, max));
+	const step = 10 ** Math.floor(Math.log10(hi - lo));
+	return [
+		roundFloat(Math.floor(roundFloat(lo / step)) * step) + 0,
+		roundFloat(Math.ceil(roundFloat(hi / step)) * step) + 0,
+	];
+}
+
 /** Maps [d0, d1] linearly onto [r0, r1]. A flat domain maps everything to the range midpoint. */
 export function linearScale(domain: readonly [number, number], range: readonly [number, number]): Scale {
 	const [d0, d1] = domain;

@@ -193,6 +193,8 @@ export const documentedPairs: Pair[] = [
 	{ name: "--code-fg on --code-bg", fg: v("--code-fg"), on: ["--code-bg"], min: TEXT },
 	{ name: "primary edge --accent vs --bg", fg: v("--accent"), on: ["--bg"], min: UI },
 	{ name: "primary edge --accent vs --bg-alt", fg: v("--accent"), on: ["--bg-alt"], min: UI },
+	{ name: "checkbox border (--fg-faint) vs --bg", fg: v("--fg-faint"), on: ["--bg"], min: UI },
+	{ name: "checkbox border (--fg-faint) vs its --bg-alt fill", fg: v("--fg-faint"), on: ["--bg-alt"], min: UI },
 	{ name: "--focus vs --bg", fg: v("--focus"), on: ["--bg"], min: UI },
 	{ name: "--focus vs --bg-alt", fg: v("--focus"), on: ["--bg-alt"], min: UI },
 ];

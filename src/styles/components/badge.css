@@ -80,8 +80,8 @@
 	padding-right: var(--space-2xs);
 }
 
-/* Raised specificity: Button's sizing lives in another file. */
-.badge .badge-remove {
+/* Raised specificity: Button's icon sizing (.btn-icon.btn-sm) lives in a later file. */
+.badge .btn.badge-remove {
 	margin-left: var(--space-2xs);
 	padding: 0;
 	width: auto;
@@ -92,7 +92,7 @@
 	opacity: 0.6;
 }
 
-.badge .badge-remove:hover:not(:disabled) {
+.badge .btn.badge-remove:hover:not(:disabled) {
 	background: transparent;
 	color: inherit;
 	opacity: 1;

@@ -9,7 +9,7 @@ export function CodeBlockDemo() {
 			</div>
 
 			<div class="demo-section">
-				<h4>Without copy</h4>
+				<h4>without copy</h4>
 				<CodeBlock copy={false} code={"$ devpad pipelines runs start --package e2e-pkg\nrun_7f3a started"} />
 			</div>
 		</DemoContainer>

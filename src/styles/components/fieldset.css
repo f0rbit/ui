@@ -23,6 +23,12 @@
 	color: var(--accent);
 }
 
+.fieldset-count {
+	margin-left: var(--space-sm);
+	font-variant-numeric: tabular-nums;
+	vertical-align: 1px;
+}
+
 .fieldset-note {
 	margin-left: var(--space-sm);
 	font-size: var(--text-xs);

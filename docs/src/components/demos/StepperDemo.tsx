@@ -5,32 +5,32 @@ export function StepperDemo() {
 	return (
 		<DemoContainer title="Stepper">
 			<div class="demo-section">
-				<h4>Horizontal (Default)</h4>
+				<h4>horizontal (default)</h4>
 				<Stepper>
-					<Step title="Account" description="Create your account" status="completed" />
-					<Step title="Profile" description="Set up your profile" status="current" />
-					<Step title="Review" description="Review and submit" status="upcoming" />
+					<Step title="account" description="Create your account" status="completed" />
+					<Step title="profile" description="Set up your profile" status="current" />
+					<Step title="review" description="Review and submit" status="upcoming" />
 				</Stepper>
 			</div>
 
 			<div class="demo-section">
-				<h4>Vertical</h4>
+				<h4>vertical</h4>
 				<Stepper orientation="vertical">
-					<Step title="Order placed" description="Your order has been placed" status="completed" />
-					<Step title="Processing" description="We are processing your order" status="completed" />
-					<Step title="Shipping" description="Your order is on the way" status="current" />
-					<Step title="Delivered" description="Package delivered" status="upcoming" />
+					<Step title="order placed" description="Your order has been placed" status="completed" />
+					<Step title="processing" description="We are processing your order" status="completed" />
+					<Step title="shipping" description="Your order is on the way" status="current" />
+					<Step title="delivered" description="Package delivered" status="upcoming" />
 				</Stepper>
 			</div>
 
 			<div class="demo-section">
-				<h4>Simple Steps</h4>
+				<h4>simple steps</h4>
 				<Stepper>
-					<Step title="Step 1" status="completed" />
-					<Step title="Step 2" status="completed" />
-					<Step title="Step 3" status="current" />
-					<Step title="Step 4" status="upcoming" />
-					<Step title="Step 5" status="upcoming" />
+					<Step title="step 1" status="completed" />
+					<Step title="step 2" status="completed" />
+					<Step title="step 3" status="current" />
+					<Step title="step 4" status="upcoming" />
+					<Step title="step 5" status="upcoming" />
 				</Stepper>
 			</div>
 		</DemoContainer>

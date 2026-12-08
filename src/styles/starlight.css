@@ -49,13 +49,20 @@ header.header {
 	gap: var(--space-md);
 }
 
-/* Override Starlight's aggressive content margin rules */
-.sl-markdown-content :not(h1, h2, h3, h4, h5, h6) + :is(h1, h2, h3, h4, h5, h6):not(:where(.not-content, .sl-steps *)) {
+/* Flex items default to min-width:auto; without this a long code line widens the column. */
+.sl-markdown-content > * {
+	min-width: 0;
+}
+
+/* Override Starlight's aggressive content margin rules (never inside .not-content, e.g. demos) */
+.sl-markdown-content
+	:not(h1, h2, h3, h4, h5, h6)
+	+ :is(h1, h2, h3, h4, h5, h6):not(:where(.not-content, .not-content *, .sl-steps *)) {
 	margin-top: 0 !important;
 }
 .sl-markdown-content
 	:not(a, strong, em, del, span, input, code, br)
-	+ :not(a, strong, em, del, span, input, code, br, :where(.not-content, .sl-steps *)) {
+	+ :not(a, strong, em, del, span, input, code, br, :where(.not-content, .not-content *, .sl-steps *)) {
 	margin-top: 0 !important;
 }
 
@@ -101,8 +108,10 @@ main {
 		width: 25rem;
 	}
 
+	/* min-width: 0 so a long code line scrolls inside its block instead of squeezing the TOC */
 	[data-has-sidebar][data-has-toc] .main-pane {
 		width: 100%;
+		min-width: 0;
 	}
 
 	.right-sidebar-container {
@@ -110,10 +119,10 @@ main {
 	}
 }
 
-/* Selected sidebar item - override Starlight defaults */
-[aria-current="page"],
-[aria-current="page"]:hover,
-[aria-current="page"]:focus {
+/* Selected sidebar item - override Starlight defaults (sidebar only: components use aria-current too) */
+.sidebar-content [aria-current="page"],
+.sidebar-content [aria-current="page"]:hover,
+.sidebar-content [aria-current="page"]:focus {
 	background-color: transparent;
 	color: var(--fg);
 	text-decoration: underline;
@@ -126,69 +135,69 @@ h1#_top,
 	font-size: 1.5rem;
 }
 
-.sl-markdown-content h1 {
+.sl-markdown-content h1:not(:where(.not-content *)) {
 	font-size: 1.5rem;
 }
 
-.sl-markdown-content h2 {
+.sl-markdown-content h2:not(:where(.not-content *)) {
 	font-size: 1.25rem;
 }
 
-.sl-markdown-content h3 {
+.sl-markdown-content h3:not(:where(.not-content *)) {
 	font-size: 1.125rem;
 }
 
-.sl-markdown-content h4,
-.sl-markdown-content h5,
-.sl-markdown-content h6 {
+.sl-markdown-content h4:not(:where(.not-content *)),
+.sl-markdown-content h5:not(:where(.not-content *)),
+.sl-markdown-content h6:not(:where(.not-content *)) {
 	font-size: 1rem;
 }
 
-/* Apply library .list styles to markdown content lists */
-.sl-markdown-content ul,
-.sl-markdown-content ol {
+/* Apply library .list styles to markdown content lists (not inside .not-content, e.g. demos) */
+.sl-markdown-content ul:not(:where(.not-content *)),
+.sl-markdown-content ol:not(:where(.not-content *)) {
 	padding-left: var(--space-lg);
 }
 
-.sl-markdown-content ul {
+.sl-markdown-content ul:not(:where(.not-content *)) {
 	list-style-type: disc;
 }
 
-.sl-markdown-content ol {
+.sl-markdown-content ol:not(:where(.not-content *)) {
 	list-style-type: decimal;
 }
 
-.sl-markdown-content li {
+.sl-markdown-content li:not(:where(.not-content *)) {
 	position: relative;
 	padding-left: var(--space-sm);
 	margin-bottom: var(--space-xs);
 }
 
-.sl-markdown-content li::marker {
+.sl-markdown-content li:not(:where(.not-content *))::marker {
 	color: var(--fg-faint);
 }
 
-.sl-markdown-content li:last-child {
+.sl-markdown-content li:last-child:not(:where(.not-content *)) {
 	margin-bottom: 0;
 }
 
-.sl-markdown-content :is(ul, ol) :is(ul, ol) {
+.sl-markdown-content :is(ul, ol) :is(ul, ol):not(:where(.not-content *)) {
 	margin-top: var(--space-xs);
 }
 
-.sl-markdown-content ul ul {
+.sl-markdown-content ul ul:not(:where(.not-content *)) {
 	list-style-type: circle;
 }
 
-.sl-markdown-content ul ul ul {
+.sl-markdown-content ul ul ul:not(:where(.not-content *)) {
 	list-style-type: square;
 }
 
-.sl-markdown-content ol ol {
+.sl-markdown-content ol ol:not(:where(.not-content *)) {
 	list-style-type: lower-alpha;
 }
 
-.sl-markdown-content ol ol ol {
+.sl-markdown-content ol ol ol:not(:where(.not-content *)) {
 	list-style-type: lower-roman;
 }
 

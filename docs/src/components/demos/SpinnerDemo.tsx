@@ -5,7 +5,7 @@ export function SpinnerDemo() {
 	return (
 		<DemoContainer title="Spinner">
 			<div class="demo-section">
-				<h4>Sizes</h4>
+				<h4>sizes</h4>
 				<div class="cluster">
 					<Spinner size="sm" />
 					<Spinner size="md" />
@@ -14,16 +14,16 @@ export function SpinnerDemo() {
 			</div>
 
 			<div class="demo-section">
-				<h4>Inline with Text</h4>
+				<h4>inline with text</h4>
 				<div class="cluster">
 					<span class="row">
 						<Spinner size="sm" />
-						Loading content...
+						loading content...
 					</span>
 				</div>
 				<div class="cluster">
 					<span class="row">
-						Fetching data
+						fetching data
 						<Spinner size="sm" />
 					</span>
 				</div>

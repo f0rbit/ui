@@ -5,39 +5,39 @@ export function InputDemo() {
 	return (
 		<DemoContainer title="Input">
 			<div class="demo-section">
-				<h4>Input</h4>
+				<h4>input</h4>
 				<div class="stack stack-sm" style="max-width: 320px">
-					<Input placeholder="Enter your name..." />
-					<Input placeholder="Error state" error />
-					<Input placeholder="Disabled" disabled />
-					<Input type="password" placeholder="Password" />
+					<Input placeholder="enter your name..." />
+					<Input placeholder="error state" error />
+					<Input placeholder="disabled" disabled />
+					<Input type="password" placeholder="password" />
 				</div>
 			</div>
 
 			<div class="demo-section">
-				<h4>Textarea</h4>
+				<h4>textarea</h4>
 				<div class="stack stack-sm" style="max-width: 320px">
-					<Textarea placeholder="Enter a longer message..." />
-					<Textarea placeholder="Error state" error />
-					<Textarea placeholder="Disabled" disabled />
+					<Textarea placeholder="enter a longer message..." />
+					<Textarea placeholder="error state" error />
+					<Textarea placeholder="disabled" disabled />
 				</div>
 			</div>
 
 			<div class="demo-section">
-				<h4>Select</h4>
+				<h4>select</h4>
 				<div class="stack stack-sm" style="max-width: 320px">
 					<Select>
-						<option value="">Select an option</option>
-						<option value="1">Option 1</option>
-						<option value="2">Option 2</option>
-						<option value="3">Option 3</option>
+						<option value="">select an option</option>
+						<option value="1">option 1</option>
+						<option value="2">option 2</option>
+						<option value="3">option 3</option>
 					</Select>
 					<Select error>
-						<option value="">Selection required</option>
-						<option value="1">Option 1</option>
+						<option value="">selection required</option>
+						<option value="1">option 1</option>
 					</Select>
 					<Select disabled>
-						<option value="">Disabled select</option>
+						<option value="">disabled select</option>
 					</Select>
 				</div>
 			</div>

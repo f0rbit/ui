@@ -1,0 +1,433 @@
+/**
+ * `bun run docs:shots [--out <dir>] [--only <slug,slug>]`: screenshots of the BUILT docs (docs/dist,
+ * so run `bun run docs:build` first), served under /ui/ like GitHub Pages.
+ *
+ * - every page, light + dark, 1280px, full page: `<slug>__<theme>.png`
+ * - MOBILE_PAGES at 390px: `<slug>__<theme>__mobile.png`
+ * - interaction states (INTERACTIONS): `<slug>__<state>__<theme>.png`
+ *
+ * - CHECKS: computed-style regression checks (docs cascade, the 390px Starlight header, component
+ *   sizes), in both themes; each also saves a viewport shot `check-<name>__<theme>.png`
+ *
+ * Every page load is checked for console errors and uncaught exceptions (hydration breakage shows
+ * up there). Console errors and failed checks are listed at the end and the script exits 1.
+ * Pages load with reduced motion, so count-ups and entrance animations show their final state.
+ */
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
+import { type Browser, type Page, chromium } from "playwright";
+
+type Theme = "light" | "dark";
+type Interaction = { slug: string; state: string; run: (page: Page) => Promise<void> };
+type Viewport = { width: number; height: number };
+/** `measure` runs in the page and returns what it saw; `failures` turns that into messages (empty = pass). */
+type Check = {
+	name: string;
+	route: string;
+	viewport: Viewport;
+	measure: (page: Page) => Promise<Record<string, unknown>>;
+	failures: (seen: Record<string, unknown>) => string[];
+};
+
+const ROOT = resolve(import.meta.dirname, "..");
+const DIST = join(ROOT, "docs", "dist");
+const BASE = "/ui";
+const THEMES: Theme[] = ["light", "dark"];
+const DESKTOP = { width: 1280, height: 900 };
+const MOBILE = { width: 390, height: 844 };
+// Every component page ends in a PropsTable, so these also cover the stacked props layout.
+const MOBILE_PAGES = new Set(["data-table", "banner", "mini-chart", "card"]);
+
+const args = process.argv.slice(2);
+const flag = (name: string): string | undefined => {
+	const index = args.indexOf(name);
+	return index === -1 ? undefined : args.at(index + 1);
+};
+const outDir = resolve(flag("--out") ?? join(ROOT, "docs", ".shots"));
+const only = flag("--only")?.split(",");
+
+const log = (line: string) => process.stdout.write(`${line}\n`);
+
+const htmlPages = (dir: string): string[] =>
+	readdirSync(dir).flatMap((entry) => {
+		const path = join(dir, entry);
+		if (statSync(path).isDirectory()) return htmlPages(path);
+		return entry === "index.html" ? [path] : [];
+	});
+
+// "/ui/components/data-table/" → "data-table"; the landing page is "landing".
+const routes = htmlPages(DIST)
+	.map((file) => {
+		const route = relative(DIST, file).replace(/index\.html$/, "");
+		const slug = route === "" ? "landing" : (route.split("/").filter(Boolean).at(-1) ?? route);
+		return { route: `${BASE}/${route}`, slug };
+	})
+	.toSorted((a, b) => a.slug.localeCompare(b.slug));
+
+const duplicate = routes.find((r, i) => routes.findIndex((other) => other.slug === r.slug) !== i);
+
+const serveFile = (pathname: string): Response => {
+	const relativePath = decodeURIComponent(pathname.slice(BASE.length));
+	const candidate = join(DIST, relativePath);
+	if (!candidate.startsWith(DIST)) return new Response("forbidden", { status: 403 });
+	const file = existsSync(candidate) && statSync(candidate).isDirectory() ? join(candidate, "index.html") : candidate;
+	return existsSync(file) ? new Response(Bun.file(file)) : new Response("not found", { status: 404 });
+};
+
+const server = Bun.serve({
+	port: 0,
+	fetch: (request) => {
+		const { pathname } = new URL(request.url);
+		return pathname.startsWith(BASE) ? serveFile(pathname) : new Response("not found", { status: 404 });
+	},
+});
+const origin = `http://localhost:${String(server.port)}`;
+
+const errors: string[] = [];
+
+const openPage = async (browser: Browser, theme: Theme, viewport: Viewport, route: string) => {
+	const context = await browser.newContext({
+		viewport,
+		deviceScaleFactor: 1,
+		colorScheme: theme,
+		reducedMotion: "reduce",
+	});
+	await context.addInitScript((t) => {
+		localStorage.setItem("starlight-theme", t);
+	}, theme);
+	const page = await context.newPage();
+	const where = `${route} [${theme} ${String(viewport.width)}]`;
+	page.on("console", (message) => {
+		if (message.type() === "error") errors.push(`${where} console: ${message.text()}`);
+	});
+	page.on("pageerror", (error) => {
+		errors.push(`${where} pageerror: ${error.message}`);
+	});
+	await page.goto(origin + route, { waitUntil: "networkidle" });
+	await page.evaluate(() => document.fonts.ready);
+	// Let the client:load islands hydrate (astro drops `ssr` once hydrated); client:visible ones hydrate on scroll.
+	await page.waitForFunction(
+		() => document.querySelectorAll('astro-island[ssr][client="load"]').length === 0,
+		undefined,
+		{
+			timeout: 10_000,
+		},
+	);
+	return page;
+};
+
+const hoverPlot = async (page: Page, label: string) => {
+	const plot = page.getByRole("group", { name: label, exact: true });
+	await plot.scrollIntoViewIfNeeded();
+	const box = await plot.boundingBox();
+	if (!box) {
+		errors.push(`no plot "${label}" to hover`);
+		return;
+	}
+	await page.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.5);
+	await page.locator(".mini-chart-readout").first().waitFor({ state: "visible" });
+};
+
+const INTERACTIONS: Interaction[] = [
+	{
+		slug: "tooltip",
+		state: "hover",
+		run: async (page) => {
+			const trigger = page.getByRole("button", { name: "top", exact: true });
+			await trigger.scrollIntoViewIfNeeded();
+			await trigger.hover();
+			await page.getByRole("tooltip", { name: "Copies the run id" }).waitFor({ state: "visible" });
+		},
+	},
+	{
+		slug: "popover",
+		state: "open",
+		run: async (page) => {
+			await page.getByRole("button", { name: "details", exact: true }).click();
+			await page.getByRole("dialog", { name: "run details" }).waitFor({ state: "visible" });
+		},
+	},
+	{
+		slug: "modal",
+		state: "open",
+		run: async (page) => {
+			await page.getByRole("button", { name: "open basic modal" }).click();
+			await page.getByRole("dialog").filter({ hasText: "basic modal" }).waitFor({ state: "visible" });
+		},
+	},
+	{
+		slug: "toast",
+		state: "open",
+		run: async (page) => {
+			await page.getByRole("button", { name: "with action" }).click();
+			await page.getByRole("button", { name: "success", exact: true }).click();
+			await page.locator(".toast").nth(1).waitFor({ state: "visible" });
+		},
+	},
+	{ slug: "mini-chart", state: "hover", run: (page) => hoverPlot(page, "requests and errors") },
+	{ slug: "mini-chart", state: "compact-hover", run: (page) => hoverPlot(page, "requests, compact") },
+];
+
+const expectEqual = (label: string, actual: unknown, expected: unknown): string[] =>
+	JSON.stringify(actual) === JSON.stringify(expected)
+		? []
+		: [`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`];
+
+const CHECKS: Check[] = [
+	{
+		// Starlight's chrome relies on its own reset winning over the library reset (critic pass 2 regression).
+		name: "header-390",
+		route: `${BASE}/components/button/`,
+		viewport: MOBILE,
+		measure: (page) =>
+			page.evaluate(() => {
+				const menuIcons = [...document.querySelectorAll("starlight-menu-button button svg")].filter(
+					(el) => getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0,
+				).length;
+				const search = document.querySelector("site-search button svg");
+				return { menuIcons, searchIcon: search ? getComputedStyle(search).width : null };
+			}),
+		failures: (seen) => [
+			...expectEqual("visible menu icons", seen.menuIcons, 1),
+			...expectEqual("search icon width", seen.searchIcon, "20px"),
+		],
+	},
+	{
+		name: "button",
+		route: `${BASE}/components/button/`,
+		viewport: DESKTOP,
+		measure: (page) =>
+			page.evaluate(() => {
+				const [primaryWeight, secondaryWeight] = [".demo-preview .btn-primary", ".demo-preview .btn-secondary"].map(
+					(selector) => {
+						const el = document.querySelector(selector);
+						return el ? getComputedStyle(el).fontWeight : null;
+					},
+				);
+				const [smText, mdText, lgText, smIcon, mdIcon, lgIcon] = [
+					".demo-preview .btn-primary.btn-sm:not(.btn-icon)",
+					".demo-preview .btn-primary:not(.btn-sm, .btn-lg, .btn-icon)",
+					".demo-preview .btn-primary.btn-lg:not(.btn-icon)",
+					'.demo-preview button[aria-label="small"]',
+					'.demo-preview button[aria-label="medium"]',
+					'.demo-preview button[aria-label="large"]',
+				].map((selector) => {
+					const el = document.querySelector(selector);
+					return el ? Math.round(el.getBoundingClientRect().height) : null;
+				});
+				return {
+					primaryWeight,
+					secondaryWeight,
+					text: [smText, mdText, lgText],
+					icon: [smIcon, mdIcon, lgIcon],
+				};
+			}),
+		failures: (seen) => [
+			...expectEqual("primary weight", seen.primaryWeight, "600"),
+			...expectEqual("secondary weight", seen.secondaryWeight, "500"),
+			...expectEqual("text button heights sm/md/lg", seen.text, [30, 32, 38]),
+			...expectEqual("icon button heights sm/md/lg", seen.icon, [30, 32, 38]),
+		],
+	},
+	{
+		name: "breadcrumb",
+		route: `${BASE}/components/breadcrumb/`,
+		viewport: DESKTOP,
+		measure: (page) =>
+			page.evaluate(() => {
+				const current = document.querySelector(".demo-preview [aria-current='page']");
+				const list = current?.closest("ol");
+				return {
+					underline: current ? getComputedStyle(current).textDecorationLine : null,
+					listStyle: list ? getComputedStyle(list).listStyleType : null,
+					indent: list ? getComputedStyle(list).paddingLeft : null,
+				};
+			}),
+		failures: (seen) => [
+			...expectEqual("current item underline", seen.underline, "none"),
+			...expectEqual("list style", seen.listStyle, "none"),
+			...expectEqual("list indent", seen.indent, "0px"),
+		],
+	},
+	{
+		name: "pagination",
+		route: `${BASE}/components/pagination/`,
+		viewport: DESKTOP,
+		measure: (page) =>
+			page.evaluate(() => {
+				const items = [...document.querySelectorAll(".demo-preview li")];
+				const current = document.querySelector(".demo-preview [aria-current='page']");
+				return {
+					bullets: [...new Set(items.map((li) => getComputedStyle(li).listStyleType))],
+					underline: current ? getComputedStyle(current).textDecorationLine : null,
+				};
+			}),
+		failures: (seen) => [
+			...expectEqual("item list style", seen.bullets, ["none"]),
+			...expectEqual("current page underline", seen.underline, "none"),
+		],
+	},
+	{
+		name: "segmented-control",
+		route: `${BASE}/components/segmented-control/`,
+		viewport: DESKTOP,
+		measure: (page) =>
+			page.evaluate(() => {
+				const control = document.querySelector(".demo-preview .segmented");
+				const link = document.querySelector(".demo-preview nav.segmented [aria-current='page']");
+				return {
+					width: control ? Math.round(control.getBoundingClientRect().width) : null,
+					parentWidth: control?.parentElement ? Math.round(control.parentElement.getBoundingClientRect().width) : null,
+					linkUnderline: link ? getComputedStyle(link).textDecorationLine : null,
+				};
+			}),
+		failures: (seen) => [
+			...expectEqual("radiogroup width (shrink-wrapped)", seen.width, 184),
+			...expectEqual("links-mode current underline", seen.linkUnderline, "none"),
+		],
+	},
+	{
+		name: "data-table",
+		route: `${BASE}/components/data-table/`,
+		viewport: DESKTOP,
+		measure: (page) =>
+			page.evaluate(() => {
+				const tables = [...document.querySelectorAll(".demo-preview .data-table-table")];
+				const stackedRows = [...(tables.at(1)?.querySelectorAll("tbody tr") ?? [])];
+				const first = stackedRows.at(0)?.getBoundingClientRect();
+				const second = stackedRows.at(1)?.getBoundingClientRect();
+				return {
+					mainDisplay: tables.at(0) ? getComputedStyle(tables[0]).display : null,
+					stackedDisplay: tables.at(1) ? getComputedStyle(tables[1]).display : null,
+					stackedGap: first && second ? Math.round(second.top - first.bottom) : null,
+				};
+			}),
+		failures: (seen) => [
+			...expectEqual("main demo renders a table", seen.mainDisplay, "table"),
+			...expectEqual("narrow demo stacks", seen.stackedDisplay, "block"),
+			...expectEqual("stacked row gap", seen.stackedGap, 8),
+		],
+	},
+	{
+		name: "card",
+		route: `${BASE}/components/card/`,
+		viewport: DESKTOP,
+		measure: (page) =>
+			page.evaluate(() => {
+				const header = document.querySelector(".demo-preview .card-header");
+				const title = header?.querySelector(".card-title")?.getBoundingClientRect();
+				const description = header?.querySelector(".card-description")?.getBoundingClientRect();
+				return {
+					direction: header ? getComputedStyle(header).flexDirection : null,
+					descriptionBelowTitle: title && description ? description.top >= title.bottom - 0.5 : null,
+				};
+			}),
+		failures: (seen) => [
+			...expectEqual("card header direction", seen.direction, "column"),
+			...expectEqual("description below title", seen.descriptionBelowTitle, true),
+		],
+	},
+	{
+		name: "checkbox",
+		route: `${BASE}/components/checkbox/`,
+		viewport: DESKTOP,
+		measure: (page) =>
+			page.evaluate(() => {
+				const box = document.querySelector(".demo-preview .checkbox-input:not(:checked) + .checkbox-box");
+				const probe = document.createElement("span");
+				probe.style.color = "var(--fg-faint)";
+				document.body.append(probe);
+				const faint = getComputedStyle(probe).color;
+				probe.remove();
+				return { border: box ? getComputedStyle(box).borderTopColor : null, faint };
+			}),
+		failures: (seen) => expectEqual("unchecked box border is --fg-faint", seen.border, seen.faint),
+	},
+	{
+		name: "spinner",
+		route: `${BASE}/components/spinner/`,
+		viewport: DESKTOP,
+		measure: (page) =>
+			page.evaluate(() => ({
+				// offset sizes are the layout box; getBoundingClientRect would include the spin rotation
+				shapes: [...document.querySelectorAll<HTMLElement>(".demo-preview .spinner")].map(
+					(el) => `${String(el.offsetWidth)}x${String(el.offsetHeight)}`,
+				),
+			})),
+		failures: (seen) =>
+			expectEqual("spinner boxes (sizes row, then two inline)", seen.shapes, [
+				"12x12",
+				"16x16",
+				"24x24",
+				"12x12",
+				"12x12",
+			]),
+	},
+];
+
+const wanted = (slug: string) => !only || only.includes(slug);
+
+const main = async () => {
+	if (duplicate) {
+		log(`two pages share the slug "${duplicate.slug}"`);
+		return 1;
+	}
+	mkdirSync(outDir, { recursive: true });
+	for (const file of readdirSync(outDir).filter((name) => name.endsWith(".png"))) rmSync(join(outDir, file));
+
+	const browser = await chromium.launch();
+	const shots: string[] = [];
+	const shoot = async (page: Page, name: string, full_page: boolean) => {
+		await page.screenshot({ path: join(outDir, name), fullPage: full_page, animations: "disabled" });
+		shots.push(name);
+	};
+
+	for (const { route, slug } of routes.filter((r) => wanted(r.slug))) {
+		for (const theme of THEMES) {
+			const page = await openPage(browser, theme, DESKTOP, route);
+			await shoot(page, `${slug}__${theme}.png`, true);
+			await page.context().close();
+
+			if (MOBILE_PAGES.has(slug)) {
+				const mobile = await openPage(browser, theme, MOBILE, route);
+				await shoot(mobile, `${slug}__${theme}__mobile.png`, true);
+				await mobile.context().close();
+			}
+
+			for (const interaction of INTERACTIONS.filter((i) => i.slug === slug)) {
+				const active = await openPage(browser, theme, DESKTOP, route);
+				await interaction.run(active);
+				await shoot(active, `${slug}__${interaction.state}__${theme}.png`, false);
+				await active.context().close();
+			}
+		}
+	}
+
+	const failedChecks: string[] = [];
+	for (const check of only ? [] : CHECKS) {
+		for (const theme of THEMES) {
+			const page = await openPage(browser, theme, check.viewport, check.route);
+			const seen = await check.measure(page);
+			log(`check ${check.name} [${theme}]: ${JSON.stringify(seen)}`);
+			failedChecks.push(...check.failures(seen).map((failure) => `${check.name} [${theme}]: ${failure}`));
+			await shoot(page, `check-${check.name}__${theme}.png`, false);
+			await page.context().close();
+		}
+	}
+
+	await browser.close();
+	await server.stop();
+
+	log(`${String(shots.length)} screenshots in ${outDir}`);
+	log(errors.length === 0 ? "no console errors" : `${String(errors.length)} console errors:`);
+	for (const error of errors) log(`  ${error}`);
+	log(
+		failedChecks.length === 0
+			? `all ${String(CHECKS.length)} style checks pass`
+			: `${String(failedChecks.length)} failed checks:`,
+	);
+	for (const failure of failedChecks) log(`  ${failure}`);
+	return errors.length === 0 && failedChecks.length === 0 ? 0 : 1;
+};
+
+process.exitCode = await main();

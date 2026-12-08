@@ -2966,6 +2966,7 @@ export function Popover(props: PopoverProps) {
 
 ```tsx
 import { type JSX, For, Show, splitProps } from "solid-js";
+import { Badge } from "./badge";
 
 export type SegmentedItem = {
 	value: string;
@@ -2996,7 +2997,9 @@ function SegmentContent(props: { item: SegmentedItem }) {
 		<>
 			<span class="segmented-label">{props.item.label ?? props.item.value}</span>
 			<Show when={props.item.count !== undefined}>
-				<span class="segmented-count">{props.item.count}</span>
+				<Badge size="sm" class="segmented-count">
+					{props.item.count}
+				</Badge>
 			</Show>
 		</>
 	);
@@ -3222,12 +3225,15 @@ export function Section(props: SectionProps) {
 
 ```tsx
 import { type JSX, Show, splitProps } from "solid-js";
+import { Badge } from "./badge";
 
 export type FieldsetProps = {
 	/** Sits on the top border. */
 	legend: JSX.Element;
-	/** Quiet note beside the legend, e.g. "2 active". */
+	/** Quiet note beside the legend, e.g. "optional". */
 	description?: JSX.Element;
+	/** A count beside the legend, as a small Badge: the same count look as SegmentedControl. */
+	count?: number;
 	/** Accent border, for the section that currently needs attention. */
 	highlighted?: boolean;
 	children?: JSX.Element;
@@ -3235,13 +3241,18 @@ export type FieldsetProps = {
 
 /** The floating-legend section: the label sits on the border, so a settings page needs no headings. */
 export function Fieldset(props: FieldsetProps) {
-	const [local, rest] = splitProps(props, ["legend", "description", "highlighted", "children", "class"]);
+	const [local, rest] = splitProps(props, ["legend", "description", "count", "highlighted", "children", "class"]);
 	const classes = () => `fieldset ${local.highlighted ? "fieldset-highlighted" : ""} ${local.class ?? ""}`.trim();
 
 	return (
 		<fieldset class={classes()} {...rest}>
 			<legend class="fieldset-legend">
 				{local.legend}
+				<Show when={local.count !== undefined}>
+					<Badge size="sm" class="fieldset-count">
+						{local.count}
+					</Badge>
+				</Show>
 				<Show when={local.description}>
 					<small class="fieldset-note">{local.description}</small>
 				</Show>
@@ -4236,6 +4247,7 @@ import {
 	linePath,
 	linearScale,
 	nearestIndex,
+	fittedTicks,
 	niceTicks,
 } from "./mini-chart-scale";
 
@@ -4320,14 +4332,17 @@ const MAIN_BOTTOM_STACKED = 66;
 const SUB_TOP = 76;
 const INLINE_PAD = 8;
 
-const buildBand = (ys: number[], top: number, bottom: number, count: number, zero_based: boolean): Band => {
+// "zero": nice ticks from 0 (full, sub band). "fitted": two ticks hugging the data (compact).
+type Domain = "zero" | "fitted";
+
+const buildBand = (ys: number[], top: number, bottom: number, count: number, domain: Domain): Band => {
 	const lo = Math.min(...ys);
 	const hi = Math.max(...ys);
 	if (count === 0) {
 		const pad = (bottom - top) * (INLINE_PAD / 100);
 		return { top, bottom, ticks: [], scale: linearScale([lo, hi], [bottom - pad, top + pad]) };
 	}
-	const ticks = niceTicks(zero_based ? Math.min(0, lo) : lo, hi, count);
+	const ticks = domain === "fitted" ? fittedTicks(lo, hi) : niceTicks(Math.min(0, lo), hi, count);
 	const first = ticks[0] ?? lo;
 	const last = ticks.at(-1) ?? hi;
 	return { top, bottom, ticks, scale: linearScale([first, last], [bottom, top]) };
@@ -4368,8 +4383,14 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 		const mainBottom = hasSub() ? MAIN_BOTTOM_STACKED : 100;
 		const mainCount = inline ? 0 : size() === "full" ? 3 : 2;
 		return {
-			main: buildBand(mainYs.length > 0 ? mainYs : [0], 0, mainBottom, mainCount, size() === "full"),
-			sub: buildBand(subYs.length > 0 ? subYs : [0], SUB_TOP, 100, inline ? 0 : 2, true),
+			main: buildBand(
+				mainYs.length > 0 ? mainYs : [0],
+				0,
+				mainBottom,
+				mainCount,
+				size() === "full" ? "zero" : "fitted",
+			),
+			sub: buildBand(subYs.length > 0 ? subYs : [0], SUB_TOP, 100, inline ? 0 : 2, "zero"),
 		};
 	});
 
@@ -4519,9 +4540,10 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 								<Show when={singlePoint()}>
 									{(point) => (
 										<>
+											{/* the lone point sits at the right (latest) edge, clear of the top-left message */}
 											<span
 												class="mini-chart-pin"
-												style={{ "--mini-chart-c": point().series.color, left: "50%", top: "50%" }}
+												style={{ "--mini-chart-c": point().series.color, left: "calc(100% - 12px)", top: "50%" }}
 											/>
 											<div class="mini-chart-msg mini-chart-msg-single">
 												<b>
@@ -4541,6 +4563,7 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 							aria-roledescription="chart"
 							aria-label={local.ariaLabel}
 							tabindex="0"
+							data-active={hover() ? "" : undefined}
 							onPointerMove={onPointerMove}
 							onPointerDown={onPointerDown}
 							onPointerLeave={onPointerLeave}
@@ -4753,6 +4776,20 @@ export function niceTicks(min: number, max: number, count: number): number[] {
 		}
 	}
 	return [lo, hi];
+}
+
+/**
+ * Two ticks hugging [min, max]: each end rounded outward to the order of magnitude of the
+ * range, so a compact chart spends its height on the variation, not on the gap to zero.
+ * fittedTicks(1160, 1450) → [1100, 1500].
+ */
+export function fittedTicks(min: number, max: number): [number, number] {
+	const [lo, hi] = widenFlatDomain(Math.min(min, max), Math.max(min, max));
+	const step = 10 ** Math.floor(Math.log10(hi - lo));
+	return [
+		roundFloat(Math.floor(roundFloat(lo / step)) * step) + 0,
+		roundFloat(Math.ceil(roundFloat(hi / step)) * step) + 0,
+	];
 }
 
 /** Maps [d0, d1] linearly onto [r0, r1]. A flat domain maps everything to the range midpoint. */
@@ -5514,8 +5551,9 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		box-shadow: 0 0 0 2px var(--bg);
 	}
 
+	/* Overlap by the 2px --bg ring only, so the ring separates the circles and never covers an initial. */
 	.avatar-group .avatar + .avatar {
-		margin-left: calc(var(--space-sm) * -1);
+		margin-left: calc(var(--space-2xs) * -1);
 	}
 
 	.avatar-overflow {
@@ -5605,8 +5643,8 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		padding-right: var(--space-2xs);
 	}
 
-	/* Raised specificity: Button's sizing lives in another file. */
-	.badge .badge-remove {
+	/* Raised specificity: Button's icon sizing (.btn-icon.btn-sm) lives in a later file. */
+	.badge .btn.badge-remove {
 		margin-left: var(--space-2xs);
 		padding: 0;
 		width: auto;
@@ -5617,7 +5655,7 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		opacity: 0.6;
 	}
 
-	.badge .badge-remove:hover:not(:disabled) {
+	.badge .btn.badge-remove:hover:not(:disabled) {
 		background: transparent;
 		color: inherit;
 		opacity: 1;
@@ -5942,9 +5980,12 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		border-top-color: currentColor;
 	}
 
+	/* Icon buttons are squares exactly as tall as the text button of the same size: sm 30, md 32, lg 38 (px). */
 	.btn-icon {
-		padding: var(--space-sm);
-		aspect-ratio: 1;
+		--btn-icon-size: 2rem;
+		width: var(--btn-icon-size);
+		height: var(--btn-icon-size);
+		padding: 0;
 	}
 
 	.btn-sm {
@@ -5956,6 +5997,21 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		padding: var(--space-sm) var(--space-lg);
 		font-size: var(--text-base);
 		line-height: var(--text-base-lh);
+	}
+
+	.btn-icon.btn-sm {
+		--btn-icon-size: 1.875rem;
+		padding: 0;
+	}
+
+	.btn-icon.btn-lg {
+		--btn-icon-size: 2.375rem;
+		padding: 0;
+	}
+
+	.btn-icon.btn-lg .btn-label > svg {
+		width: 1.25em;
+		height: 1.25em;
 	}
 
 	/* card */
@@ -6009,11 +6065,12 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		box-shadow: var(--focus-ring);
 	}
 
+	/* Title, then description, stacked. Stretch (not flex-start) so a full-width .row child still spans. */
 	.card-header {
 		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-sm);
+		flex-direction: column;
+		align-items: stretch;
+		gap: var(--space-2xs);
 	}
 
 	.card-title {
@@ -6084,7 +6141,8 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		width: 1.125em;
 		height: 1.125em;
 		flex-shrink: 0;
-		border: 1px solid var(--border);
+		/* --fg-faint, not --border: a control's edge needs 3:1 against its surface */
+		border: 1px solid var(--fg-faint);
 		border-radius: var(--radius);
 		background: var(--bg-alt);
 		transition:
@@ -6093,7 +6151,7 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	}
 
 	.checkbox:hover:not(.checkbox-disabled) .checkbox-box {
-		border-color: var(--fg-faint);
+		border-color: var(--fg-subtle);
 	}
 
 	.checkbox-input:focus-visible + .checkbox-box {
@@ -6604,6 +6662,12 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 
 	.fieldset-highlighted .fieldset-legend {
 		color: var(--accent);
+	}
+
+	.fieldset-count {
+		margin-left: var(--space-sm);
+		font-variant-numeric: tabular-nums;
+		vertical-align: 1px;
 	}
 
 	.fieldset-note {
@@ -7150,9 +7214,9 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		transform: translate(-100%, 40%);
 	}
 
-	.mini-chart-plot:hover .mini-chart-end,
-	.mini-chart-plot:focus-visible .mini-chart-end {
-		opacity: 0.15;
+	/* The readout replaces the end labels while the crosshair shows; a ghosted label reads as a glitch. */
+	.mini-chart-plot[data-active] .mini-chart-end {
+		opacity: 0;
 	}
 
 	.mini-chart-crosshair {
@@ -7643,8 +7707,10 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	}
 
 	/* segmented-control */
+	/* fit-content: shrink-wraps even as a stretched flex/grid child */
 	.segmented {
 		display: inline-flex;
+		width: fit-content;
 		flex-wrap: wrap;
 		gap: var(--space-2xs);
 		padding: var(--space-2xs);
@@ -7703,15 +7769,9 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		color: var(--accent);
 	}
 
+	/* The count is a Badge sm, the one count look shared with Fieldset and standalone badges. */
 	.segmented-count {
-		font-size: var(--text-2xs);
-		line-height: var(--text-2xs-lh);
 		font-variant-numeric: tabular-nums;
-		color: var(--fg-faint);
-	}
-
-	.segmented-active .segmented-count {
-		color: inherit;
 	}
 
 	.segmented-sm .segmented-item {
@@ -7758,7 +7818,10 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	}
 
 	/* spinner */
+	/* flex-shrink + aspect-ratio: stays a circle inside a flex row of text */
 	.spinner {
+		flex-shrink: 0;
+		aspect-ratio: 1;
 		width: 16px;
 		height: 16px;
 		border: 2px solid var(--border);

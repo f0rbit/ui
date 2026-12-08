@@ -5,15 +5,23 @@ export function FieldsetDemo() {
 	return (
 		<DemoContainer title="Fieldset">
 			<div class="demo-section">
-				<Fieldset legend="Deploy target" description="2 active">
-					<FormField label="Repository">
+				<Fieldset legend="deploy targets" count={2}>
+					<FormField label="repository">
 						<Input placeholder="owner/repo" />
 					</FormField>
 				</Fieldset>
 			</div>
 
 			<div class="demo-section">
-				<Fieldset legend="Needs attention" highlighted>
+				<Fieldset legend="notifications" description="optional">
+					<FormField label="email">
+						<Input placeholder="you@example.com" />
+					</FormField>
+				</Fieldset>
+			</div>
+
+			<div class="demo-section">
+				<Fieldset legend="needs attention" highlighted>
 					<span class="text-muted">The accent border marks the section to fix first.</span>
 				</Fieldset>
 			</div>

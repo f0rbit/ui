@@ -249,10 +249,10 @@ function SaveButton() {
   align-items: center;
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md);
-  background: var(--color-error-bg);
-  color: var(--color-error);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-sm);
+  background: var(--error-bg);
+  color: var(--error-fg);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
 }
 
 .error-message svg {
@@ -296,12 +296,12 @@ function ErrorSummary(props: { errors: Record<string, string> }) {
 
 ```css
 .error-summary {
-  border-color: var(--color-error);
-  background: var(--color-error-bg);
+  border-color: var(--error-fg);
+  background: var(--error-bg);
 }
 
 .error-summary h4 {
-  color: var(--color-error);
+  color: var(--error-fg);
   margin: 0 0 var(--space-sm);
 }
 
@@ -311,7 +311,7 @@ function ErrorSummary(props: { errors: Record<string, string> }) {
 }
 
 .error-summary a {
-  color: var(--color-error);
+  color: var(--error-fg);
 }
 ```
 

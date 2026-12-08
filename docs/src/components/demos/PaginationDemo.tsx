@@ -7,12 +7,12 @@ export function PaginationDemo() {
 	return (
 		<DemoContainer title="Pagination">
 			<div class="demo-section">
-				<h4>Buttons</h4>
+				<h4>buttons</h4>
 				<Pagination page={page()} pageCount={12} onPageChange={setPage} />
 			</div>
 
 			<div class="demo-section">
-				<h4>Links</h4>
+				<h4>links</h4>
 				<Pagination page={2} pageCount={5} hrefFor={(n) => `#page-${String(n)}`} />
 			</div>
 		</DemoContainer>

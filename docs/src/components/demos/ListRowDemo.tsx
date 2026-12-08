@@ -18,7 +18,7 @@ export function ListRowDemo() {
 						subtitle="waiting on you"
 						onClick={() => undefined}
 						selected
-						trailing={<Button variant="primary" size="sm">Approve</Button>}
+						trailing={<Button variant="primary" size="sm">approve</Button>}
 					/>
 				</div>
 			</div>

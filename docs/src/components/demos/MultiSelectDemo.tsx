@@ -4,26 +4,26 @@ import type { MultiSelectOption } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 const fruits: MultiSelectOption[] = [
-	{ value: "apple", label: "Apple" },
-	{ value: "banana", label: "Banana" },
-	{ value: "cherry", label: "Cherry" },
-	{ value: "date", label: "Date" },
-	{ value: "elderberry", label: "Elderberry" },
+	{ value: "apple", label: "apple" },
+	{ value: "banana", label: "banana" },
+	{ value: "cherry", label: "cherry" },
+	{ value: "date", label: "date" },
+	{ value: "elderberry", label: "elderberry" },
 ];
 
 const roles: MultiSelectOption[] = [
-	{ value: "admin", label: "Admin", description: "Full system access" },
-	{ value: "editor", label: "Editor", description: "Can edit content" },
-	{ value: "viewer", label: "Viewer", description: "Read-only access" },
-	{ value: "guest", label: "Guest", description: "Limited access", disabled: true },
+	{ value: "admin", label: "admin", description: "Full system access" },
+	{ value: "editor", label: "editor", description: "Can edit content" },
+	{ value: "viewer", label: "viewer", description: "Read-only access" },
+	{ value: "guest", label: "guest", description: "Limited access", disabled: true },
 ];
 
 const tags: MultiSelectOption[] = [
-	{ value: "urgent", label: "Urgent" },
-	{ value: "bug", label: "Bug" },
-	{ value: "feature", label: "Feature" },
-	{ value: "docs", label: "Documentation" },
-	{ value: "help", label: "Help Wanted" },
+	{ value: "urgent", label: "urgent" },
+	{ value: "bug", label: "bug" },
+	{ value: "feature", label: "feature" },
+	{ value: "docs", label: "documentation" },
+	{ value: "help", label: "help wanted" },
 ];
 
 export function MultiSelectDemo() {
@@ -37,53 +37,53 @@ export function MultiSelectDemo() {
 	return (
 		<DemoContainer title="MultiSelect">
 			<div class="demo-section">
-				<h4>Basic Usage</h4>
+				<h4>basic usage</h4>
 				<MultiSelect
 					options={fruits}
 					value={selectedFruits()}
 					onChange={setSelectedFruits}
-					placeholder="Select fruits..."
+					placeholder="select fruits..."
 				/>
 			</div>
 
 			<div class="demo-section">
-				<h4>Searchable</h4>
+				<h4>searchable</h4>
 				<p class="demo-hint">Type to filter options</p>
 				<MultiSelect
 					options={fruits}
 					value={searchableFruits()}
 					onChange={setSearchableFruits}
 					searchable
-					searchPlaceholder="Search fruits..."
-					placeholder="Select fruits..."
+					searchPlaceholder="search fruits..."
+					placeholder="select fruits..."
 				/>
 			</div>
 
 			<div class="demo-section">
-				<h4>With Descriptions</h4>
+				<h4>with descriptions</h4>
 				<MultiSelect
 					options={roles}
 					value={selectedRoles()}
 					onChange={setSelectedRoles}
-					placeholder="Assign roles..."
-					addLabel="Assign"
+					placeholder="assign roles..."
+					addLabel="assign"
 				/>
 			</div>
 
 			<div class="demo-section">
-				<h4>Max Selection (2)</h4>
+				<h4>max selection (2)</h4>
 				<p class="demo-hint">Limited to 2 items. Button disables when limit reached.</p>
 				<MultiSelect
 					options={tags}
 					value={limitedSelection()}
 					onChange={setLimitedSelection}
 					max={2}
-					placeholder="Select up to 2 tags..."
+					placeholder="select up to 2 tags..."
 				/>
 			</div>
 
 			<div class="demo-section">
-				<h4>Layout Options</h4>
+				<h4>layout options</h4>
 				<div class="stack">
 					<div>
 						<p class="demo-hint">Right (default)</p>
@@ -91,7 +91,7 @@ export function MultiSelectDemo() {
 							options={fruits}
 							value={selectedFruits()}
 							onChange={setSelectedFruits}
-							placeholder="Button on right..."
+							placeholder="button on right..."
 							layout="right"
 						/>
 					</div>
@@ -101,7 +101,7 @@ export function MultiSelectDemo() {
 							options={fruits}
 							value={leftLayout()}
 							onChange={setLeftLayout}
-							placeholder="Button on left..."
+							placeholder="button on left..."
 							layout="left"
 						/>
 					</div>
@@ -111,7 +111,7 @@ export function MultiSelectDemo() {
 							options={fruits}
 							value={belowLayout()}
 							onChange={setBelowLayout}
-							placeholder="Button below..."
+							placeholder="button below..."
 							layout="below"
 						/>
 					</div>
@@ -119,13 +119,13 @@ export function MultiSelectDemo() {
 			</div>
 
 			<div class="demo-section">
-				<h4>Disabled</h4>
+				<h4>disabled</h4>
 				<MultiSelect
 					options={fruits}
 					value={["apple", "banana"]}
 					onChange={() => {}}
 					disabled
-					placeholder="Disabled..."
+					placeholder="disabled..."
 				/>
 			</div>
 		</DemoContainer>
