@@ -60,7 +60,10 @@ bun run lint:fix          # oxlint --fix . && eslint --fix .
 bun run lint:files a.tsx b.ts  # oxlint + eslint + oxfmt --check on just those files
 bun run fmt               # oxfmt .
 bun run fmt:check         # oxfmt --check .
-bun run docs / docs:dev / docs:build
+bun run docs / docs:dev / docs:build   # all run docs:sync first: docs resolve @f0rbit/ui through a COPY
+                          #   in docs/node_modules (file:..), so it is refreshed before every run. Never alias
+                          #   @f0rbit/ui to ../src in docs/astro.config.mjs: compiling the source in the docs
+                          #   build breaks Solid hydration (islands drop children / never open).
 ```
 
 ### Project verbs

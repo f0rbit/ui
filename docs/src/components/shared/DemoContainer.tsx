@@ -7,7 +7,7 @@ interface DemoContainerProps {
 
 export function DemoContainer(props: DemoContainerProps) {
 	return (
-		<div class="demo-container">
+		<div class="demo-container not-content">
 			<div class="demo-header">
 				<span class="demo-title">{props.title}</span>
 			</div>

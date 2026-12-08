@@ -84,14 +84,18 @@ const items: TimelineItem[] = [
 ## TimelineItem Type
 
 ```tsx
-interface TimelineItem {
+type TimelineItem = {
   id: string | number;
-  title: string;
-  description?: string;
-  timestamp?: string;
+  title: string | JSX.Element;
+  description?: string | JSX.Element;
+  timestamp?: string | JSX.Element;
+  meta?: string | JSX.Element; // right-aligned beside the title
   icon?: JSX.Element;
-  variant?: "default" | "success" | "error" | "warning" | "info";
-}
+  tone?: "default" | "success" | "error" | "warning" | "info";
+  variant?: TimelineTone; // alias of tone, kept from 0.1
+  children?: JSX.Element; // expandable body; the title becomes a disclosure
+  defaultExpanded?: boolean;
+};
 ```
 
 ## Props

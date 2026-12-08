@@ -33,6 +33,27 @@ export function BadgeDemo() {
 					</Badge>
 				</div>
 			</div>
+
+			<div class="demo-section">
+				<h4>Dot</h4>
+				<div class="cluster">
+					<Badge dot variant="success">Online</Badge>
+					<Badge dot variant="warning">Away</Badge>
+					<Badge dot variant="error">Offline</Badge>
+				</div>
+			</div>
+
+			<div class="demo-section">
+				<h4>Size and shape</h4>
+				<div class="cluster">
+					<Badge size="sm">Small</Badge>
+					<Badge>Medium</Badge>
+					<Badge shape="square">Chip</Badge>
+					<Badge shape="square" size="sm" variant="info">
+						v0.2.0
+					</Badge>
+				</div>
+			</div>
 		</DemoContainer>
 	);
 }
