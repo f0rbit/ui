@@ -1,0 +1,27 @@
+---
+title: KeyValue
+description: A definition list of labelled values, from items or KeyValueRow children
+---
+
+import { KeyValueDemo } from '../../../components/demos/KeyValueDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<KeyValueDemo client:load />
+
+## Usage
+
+```tsx
+import { KeyValue } from "@f0rbit/ui";
+
+<KeyValue
+  items={[
+    { label: "commit", value: "3f2c9ab", mono: true },
+    { label: "started", value: "2 minutes ago" },
+  ]}
+/>
+```
+
+## Props
+
+<PropsTable props={getComponent("KeyValue").props} client:load />

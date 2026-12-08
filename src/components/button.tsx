@@ -1,10 +1,12 @@
-import { type JSX, splitProps } from "solid-js";
+import { type JSX, Show, splitProps } from "solid-js";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "ghost";
+export type ButtonTone = "accent" | "info" | "success" | "warning" | "error";
 export type ButtonSize = "sm" | "md" | "lg";
 
 export type ButtonProps = {
-	variant?: ButtonVariant;
+	variant: ButtonVariant;
+	tone?: ButtonTone;
 	size?: ButtonSize;
 	icon?: boolean;
 	label?: string;
@@ -12,10 +14,9 @@ export type ButtonProps = {
 } & JSX.ButtonHTMLAttributes<HTMLButtonElement>;
 
 const variantClasses: Record<ButtonVariant, string> = {
-	primary: "",
+	primary: "btn-primary",
 	secondary: "btn-secondary",
 	ghost: "btn-ghost",
-	danger: "btn-danger",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -24,41 +25,61 @@ const sizeClasses: Record<ButtonSize, string> = {
 	lg: "btn-lg",
 };
 
+const toneColors: Record<ButtonTone, string> = {
+	accent: "var(--accent)",
+	info: "var(--info-fg)",
+	success: "var(--success-fg)",
+	warning: "var(--warning-fg)",
+	error: "var(--error-fg)",
+};
+
+function toneStyle(
+	tone: ButtonTone | undefined,
+	style: JSX.CSSProperties | string | undefined,
+): JSX.CSSProperties | string | undefined {
+	if (!tone) return style;
+	const color = toneColors[tone];
+	if (typeof style === "string") return `${style};--btn-tone:${color}`;
+	return { ...style, "--btn-tone": color };
+}
+
 export function Button(props: ButtonProps) {
 	const [local, rest] = splitProps(props, [
 		"variant",
+		"tone",
 		"size",
 		"icon",
 		"label",
 		"loading",
 		"class",
+		"style",
 		"disabled",
 		"children",
 	]);
 
 	const classes = () => {
-		const parts = ["btn"];
-		parts.push(variantClasses[local.variant ?? "primary"]);
-		if (local.size && local.size !== "md") {
-			parts.push(sizeClasses[local.size]);
-		}
-		if (local.icon) {
-			parts.push("btn-icon");
-		}
-		if (local.class) {
-			parts.push(local.class);
-		}
+		const parts = ["btn", variantClasses[local.variant]];
+		if (local.tone) parts.push(`btn-tone-${local.tone}`);
+		if (local.size && local.size !== "md") parts.push(sizeClasses[local.size]);
+		if (local.icon) parts.push("btn-icon");
+		if (local.loading) parts.push("btn-loading");
+		if (local.class) parts.push(local.class);
 		return parts.join(" ");
 	};
 
 	return (
 		<button
 			class={classes()}
+			style={toneStyle(local.tone, local.style)}
 			aria-label={local.icon ? local.label : undefined}
+			aria-busy={local.loading ? "true" : undefined}
 			disabled={local.disabled || local.loading}
 			{...rest}
 		>
-			{local.loading ? <span class="spinner spinner-sm" /> : local.children}
+			<span class="btn-label">{local.children}</span>
+			<Show when={local.loading}>
+				<span class="btn-spinner spinner spinner-sm" aria-hidden="true" />
+			</Show>
 		</button>
 	);
 }

@@ -17,7 +17,7 @@ import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter, Button } from "
 
 const [open, setOpen] = createSignal(false);
 
-<Button onClick={() => setOpen(true)}>Open Modal</Button>
+<Button variant="secondary" onClick={() => setOpen(true)}>Open Modal</Button>
 
 <Modal open={open()} onClose={() => setOpen(false)}>
   <ModalHeader>
@@ -28,7 +28,7 @@ const [open, setOpen] = createSignal(false);
   </ModalBody>
   <ModalFooter>
     <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
-    <Button onClick={() => setOpen(false)}>Confirm</Button>
+    <Button variant="primary" onClick={() => setOpen(false)}>Confirm</Button>
   </ModalFooter>
 </Modal>
 ```
@@ -71,7 +71,7 @@ The modal can be closed by:
     <Button variant="secondary" onClick={() => setConfirmOpen(false)}>
       Cancel
     </Button>
-    <Button variant="danger" onClick={handleDelete}>
+    <Button variant="secondary" tone="error" onClick={handleDelete}>
       Delete
     </Button>
   </ModalFooter>
@@ -93,7 +93,7 @@ The modal can be closed by:
     <Button variant="secondary" onClick={() => setFormOpen(false)}>
       Cancel
     </Button>
-    <Button onClick={handleSubmit}>Create</Button>
+    <Button variant="primary" onClick={handleSubmit}>Create</Button>
   </ModalFooter>
 </Modal>
 ```
@@ -106,7 +106,7 @@ The modal can be closed by:
     <p>Your changes have been saved.</p>
   </ModalBody>
   <ModalFooter>
-    <Button onClick={() => setAlertOpen(false)}>OK</Button>
+    <Button variant="primary" onClick={() => setAlertOpen(false)}>OK</Button>
   </ModalFooter>
 </Modal>
 ```

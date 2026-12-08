@@ -11,7 +11,7 @@ export function ModalDemo() {
 			<div class="demo-section">
 				<h4>Basic Modal</h4>
 				<div class="cluster">
-					<Button onClick={() => setBasicOpen(true)}>Open Basic Modal</Button>
+					<Button variant="secondary" onClick={() => setBasicOpen(true)}>Open Basic Modal</Button>
 				</div>
 
 				<Modal open={basicOpen()} onClose={() => setBasicOpen(false)}>
@@ -26,7 +26,7 @@ export function ModalDemo() {
 						<Button variant="secondary" onClick={() => setBasicOpen(false)}>
 							Cancel
 						</Button>
-						<Button onClick={() => setBasicOpen(false)}>Confirm</Button>
+						<Button variant="primary" onClick={() => setBasicOpen(false)}>Confirm</Button>
 					</ModalFooter>
 				</Modal>
 			</div>
@@ -34,7 +34,7 @@ export function ModalDemo() {
 			<div class="demo-section">
 				<h4>Confirmation Modal</h4>
 				<div class="cluster">
-					<Button variant="danger" onClick={() => setConfirmOpen(true)}>
+					<Button variant="secondary" tone="error" onClick={() => setConfirmOpen(true)}>
 						Delete Item
 					</Button>
 				</div>
@@ -50,7 +50,7 @@ export function ModalDemo() {
 						<Button variant="secondary" onClick={() => setConfirmOpen(false)}>
 							Cancel
 						</Button>
-						<Button variant="danger" onClick={() => setConfirmOpen(false)}>
+						<Button variant="secondary" tone="error" onClick={() => setConfirmOpen(false)}>
 							Delete
 						</Button>
 					</ModalFooter>

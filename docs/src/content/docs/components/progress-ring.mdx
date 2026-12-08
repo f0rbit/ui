@@ -1,0 +1,22 @@
+---
+title: ProgressRing
+description: A small circular progress indicator
+---
+
+import { ProgressRingDemo } from '../../../components/demos/ProgressRingDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<ProgressRingDemo client:load />
+
+## Usage
+
+```tsx
+import { ProgressRing } from "@f0rbit/ui";
+
+<ProgressRing value={done()} max={total()} label={`${done()} of ${total()} tasks`} />
+```
+
+## Props
+
+<PropsTable props={getComponent("ProgressRing").props} client:load />

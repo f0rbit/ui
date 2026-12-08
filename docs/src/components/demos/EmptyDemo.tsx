@@ -30,7 +30,7 @@ export function EmptyDemo() {
 			<div class="demo-section">
 				<h4>With Action Button</h4>
 				<Empty title="No projects yet" description="Get started by creating your first project.">
-					<Button>Create Project</Button>
+					<Button variant="primary">Create Project</Button>
 				</Empty>
 			</div>
 

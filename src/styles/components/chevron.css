@@ -1,0 +1,16 @@
+.chevron {
+	transition: transform var(--transition);
+	color: var(--fg-faint);
+}
+
+.chevron.active {
+	transform: rotate(90deg);
+}
+
+.chevron-down {
+	transform: rotate(90deg);
+}
+
+.chevron-down.active {
+	transform: rotate(180deg);
+}

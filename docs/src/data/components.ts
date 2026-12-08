@@ -27,7 +27,8 @@ export const components: ComponentMeta[] = [
 		description: "A clickable button with multiple variants and sizes.",
 		importStatement: 'import { Button } from "@f0rbit/ui";',
 		props: [
-			{ name: "variant", type: '"primary" | "secondary" | "ghost" | "danger"', default: '"primary"', description: "Visual style variant" },
+			{ name: "variant", type: '"primary" | "secondary" | "ghost"', description: "Visual style variant (required)" },
+			{ name: "tone", type: '"accent" | "info" | "success" | "warning" | "error"', description: "Colour tone; inherits from a Banner when unset" },
 			{ name: "size", type: '"sm" | "md" | "lg"', default: '"md"', description: "Button size" },
 			{ name: "icon", type: "boolean", default: "false", description: "Render as square icon-only button" },
 			{ name: "label", type: "string", description: "Accessible label for icon buttons (sets aria-label)" },
@@ -35,11 +36,11 @@ export const components: ComponentMeta[] = [
 			{ name: "disabled", type: "boolean", default: "false", description: "Disable the button" },
 		],
 		examples: [
-			{ title: "Basic", code: "<Button>Click me</Button>" },
-			{ title: "Variants", code: '<Button variant="secondary">Secondary</Button>\n<Button variant="ghost">Ghost</Button>\n<Button variant="danger">Danger</Button>' },
-			{ title: "Sizes", code: '<Button size="sm">Small</Button>\n<Button size="md">Medium</Button>\n<Button size="lg">Large</Button>' },
-			{ title: "Loading", code: "<Button loading>Loading...</Button>" },
-			{ title: "Icon Button", code: '<Button icon label="Add"><PlusIcon /></Button>\n<Button icon label="Edit" variant="ghost"><EditIcon /></Button>' },
+			{ title: "Basic", code: "<Button variant=\"primary\">Click me</Button>" },
+			{ title: "Variants", code: '<Button variant="secondary">Secondary</Button>\n<Button variant="ghost">Ghost</Button>\n<Button variant="secondary" tone="error">Delete</Button>' },
+			{ title: "Sizes", code: '<Button variant="primary" size="sm">Small</Button>\n<Button variant="primary" size="md">Medium</Button>\n<Button variant="primary" size="lg">Large</Button>' },
+			{ title: "Loading", code: "<Button variant=\"primary\" loading>Loading...</Button>" },
+			{ title: "Icon Button", code: '<Button variant="primary" icon label="Add"><PlusIcon /></Button>\n<Button icon label="Edit" variant="ghost"><EditIcon /></Button>' },
 		],
 		accessibilityNotes: [
 			"Always use the label prop for icon-only buttons (sets aria-label)",
@@ -47,9 +48,9 @@ export const components: ComponentMeta[] = [
 			"Disabled buttons are focusable but not interactive",
 		],
 		compositionPatterns: [
-			"Use with Dropdown: <DropdownTrigger><Button>Menu</Button></DropdownTrigger>",
-			"Use in Modal footer: <ModalFooter><Button variant=\"ghost\">Cancel</Button><Button>Confirm</Button></ModalFooter>",
-			"Use in Card: <CardFooter><Button>Action</Button></CardFooter>",
+			"Use with Dropdown: <DropdownTrigger><Button variant=\"primary\">Menu</Button></DropdownTrigger>",
+			"Use in Modal footer: <ModalFooter><Button variant=\"ghost\">Cancel</Button><Button variant=\"primary\">Confirm</Button></ModalFooter>",
+			"Use in Card: <CardFooter><Button variant=\"primary\">Action</Button></CardFooter>",
 		],
 		commonMistakes: [
 			"Forgetting label prop on icon buttons - screen readers won't announce the purpose",
@@ -61,7 +62,14 @@ export const components: ComponentMeta[] = [
 		name: "Badge",
 		description: "A small label for categorization or status indication.",
 		importStatement: 'import { Badge } from "@f0rbit/ui";',
-		props: [{ name: "variant", type: '"default" | "success" | "error" | "warning" | "info" | "accent"', default: '"default"', description: "Visual style variant" }],
+		props: [
+			{ name: "variant", type: '"default" | "success" | "error" | "warning" | "info" | "accent"', default: '"default"', description: "Tone; uses the tone's -bg/-fg/-border triplet" },
+			{ name: "size", type: '"sm" | "md"', default: '"md"', description: "Size" },
+			{ name: "shape", type: '"pill" | "square"', default: '"pill"', description: "pill is the status badge; square is an outline chip for tags and counts" },
+			{ name: "dot", type: "boolean", default: "false", description: "Leading status dot in the badge's colour" },
+			{ name: "onRemove", type: "(e: MouseEvent) => void", description: "Renders a remove button" },
+			{ name: "removeLabel", type: "string", description: "Accessible name of the remove button" },
+		],
 		examples: [
 			{ title: "Basic", code: "<Badge>Default</Badge>" },
 			{ title: "Variants", code: '<Badge variant="success">Success</Badge>\n<Badge variant="error">Error</Badge>\n<Badge variant="warning">Warning</Badge>\n<Badge variant="info">Info</Badge>\n<Badge variant="accent">Accent</Badge>' },
@@ -72,7 +80,7 @@ export const components: ComponentMeta[] = [
 		],
 		compositionPatterns: [
 			"In Card header: <CardTitle>Title <Badge>New</Badge></CardTitle>",
-			"With Button: <Button>Updates <Badge variant=\"accent\">3</Badge></Button>",
+			"With Button: <Button variant=\"primary\">Updates <Badge variant=\"accent\">3</Badge></Button>",
 			"Group badges with cluster: <div class=\"cluster\"><Badge>Tag1</Badge><Badge>Tag2</Badge></div>",
 		],
 		commonMistakes: [
@@ -84,7 +92,10 @@ export const components: ComponentMeta[] = [
 		name: "Card",
 		description: "A container component for grouping related content.",
 		importStatement: 'import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@f0rbit/ui";',
-		props: [{ name: "interactive", type: "boolean", default: "false", description: "Enable hover effects for clickable cards" }],
+		props: [
+			{ name: "variant", type: '"outline" | "elevated"', default: '"outline"', description: "outline is border-first with no fill; elevated is filled with a shadow" },
+			{ name: "interactive", type: "boolean", default: "false", description: "Enable hover effects for clickable cards" },
+		],
 		examples: [
 			{
 				title: "Basic",
@@ -97,7 +108,7 @@ export const components: ComponentMeta[] = [
 			"Use CardTitle for proper heading hierarchy",
 		],
 		compositionPatterns: [
-			"With form: <Card><CardContent><FormField>...</FormField></CardContent><CardFooter><Button>Submit</Button></CardFooter></Card>",
+			"With form: <Card><CardContent><FormField>...</FormField></CardContent><CardFooter><Button variant=\"primary\">Submit</Button></CardFooter></Card>",
 			"With tabs: <Card><Tabs>...</Tabs></Card>",
 			"Card grid: <div class=\"grid\"><Card>...</Card><Card>...</Card></div>",
 		],
@@ -118,7 +129,7 @@ export const components: ComponentMeta[] = [
 		examples: [
 			{
 				title: "Basic",
-				code: "const [open, setOpen] = createSignal(false);\n\n<Button onClick={() => setOpen(true)}>Open Modal</Button>\n<Modal open={open()} onClose={() => setOpen(false)}>\n  <ModalHeader>\n    <ModalTitle>Modal Title</ModalTitle>\n  </ModalHeader>\n  <ModalBody>Modal content</ModalBody>\n  <ModalFooter>\n    <Button onClick={() => setOpen(false)}>Close</Button>\n  </ModalFooter>\n</Modal>",
+				code: "const [open, setOpen] = createSignal(false);\n\n<Button variant=\"secondary\" onClick={() => setOpen(true)}>Open Modal</Button>\n<Modal open={open()} onClose={() => setOpen(false)}>\n  <ModalHeader>\n    <ModalTitle>Modal Title</ModalTitle>\n  </ModalHeader>\n  <ModalBody>Modal content</ModalBody>\n  <ModalFooter>\n    <Button variant=\"secondary\" onClick={() => setOpen(false)}>Close</Button>\n  </ModalFooter>\n</Modal>",
 			},
 		],
 		accessibilityNotes: [
@@ -129,7 +140,7 @@ export const components: ComponentMeta[] = [
 			"ModalTitle is announced as the dialog label",
 		],
 		compositionPatterns: [
-			"Confirmation dialog: <ModalFooter><Button variant=\"ghost\" onClick={onClose}>Cancel</Button><Button variant=\"danger\" onClick={onConfirm}>Delete</Button></ModalFooter>",
+			"Confirmation dialog: <ModalFooter><Button variant=\"ghost\" onClick={onClose}>Cancel</Button><Button variant=\"secondary\" tone=\"error\" onClick={onConfirm}>Delete</Button></ModalFooter>",
 			"Form modal: <ModalBody><form><FormField>...</FormField></form></ModalBody>",
 			"With Stepper: <ModalBody><Stepper>...</Stepper></ModalBody> for wizard flows",
 		],
@@ -147,7 +158,7 @@ export const components: ComponentMeta[] = [
 		examples: [
 			{
 				title: "Basic",
-				code: '<Dropdown>\n  <DropdownTrigger>\n    <Button>Open Menu</Button>\n  </DropdownTrigger>\n  <DropdownMenu>\n    <DropdownItem onClick={() => console.log("Item 1")}>Item 1</DropdownItem>\n    <DropdownItem onClick={() => console.log("Item 2")}>Item 2</DropdownItem>\n    <DropdownDivider />\n    <DropdownItem onClick={() => console.log("Item 3")}>Item 3</DropdownItem>\n  </DropdownMenu>\n</Dropdown>',
+				code: '<Dropdown>\n  <DropdownTrigger>\n    <Button variant="secondary">Open Menu</Button>\n  </DropdownTrigger>\n  <DropdownMenu>\n    <DropdownItem onClick={() => console.log("Item 1")}>Item 1</DropdownItem>\n    <DropdownItem onClick={() => console.log("Item 2")}>Item 2</DropdownItem>\n    <DropdownDivider />\n    <DropdownItem onClick={() => console.log("Item 3")}>Item 3</DropdownItem>\n  </DropdownMenu>\n</Dropdown>',
 			},
 		],
 		accessibilityNotes: [
@@ -158,7 +169,7 @@ export const components: ComponentMeta[] = [
 		compositionPatterns: [
 			"Actions menu: <DropdownItem><EditIcon /> Edit</DropdownItem>",
 			"Danger item: Use text-danger class for destructive actions",
-			"With Button: <DropdownTrigger><Button icon label=\"More\"><MoreIcon /></Button></DropdownTrigger>",
+			"With Button: <DropdownTrigger><Button variant=\"primary\" icon label=\"More\"><MoreIcon /></Button></DropdownTrigger>",
 		],
 		commonMistakes: [
 			"Putting complex interactive content in DropdownItem - keep items simple",
@@ -370,7 +381,7 @@ export const components: ComponentMeta[] = [
 			"Add aria-label or sr-only text for screen readers when used standalone",
 		],
 		compositionPatterns: [
-			"In Button: <Button loading> uses Spinner internally",
+			"In Button: <Button variant=\"primary\" loading> uses Spinner internally",
 			"Loading state: <Show when={loading()} fallback={<Content />}><Spinner /></Show>",
 			"Centered loading: <div class=\"stack\" style=\"align-items: center\"><Spinner /><span class=\"text-muted\">Loading...</span></div>",
 		],
@@ -390,7 +401,7 @@ export const components: ComponentMeta[] = [
 		],
 		examples: [
 			{ title: "Basic", code: '<Empty\n  title="No items found"\n  description="Try adjusting your filters"\n/>' },
-			{ title: "With Action", code: '<Empty title="No data" description="Get started by adding an item">\n  <Button>Add Item</Button>\n</Empty>' },
+			{ title: "With Action", code: '<Empty title="No data" description="Get started by adding an item">\n  <Button variant="primary">Add Item</Button>\n</Empty>' },
 		],
 		accessibilityNotes: [
 			"Title is a heading (h3) for proper document structure",
@@ -570,7 +581,7 @@ export const components: ComponentMeta[] = [
 			"Required indicator shown visually and via aria-required",
 		],
 		compositionPatterns: [
-			"Form layout: <form class=\"stack\"><FormField>...</FormField><FormField>...</FormField><Button type=\"submit\">Submit</Button></form>",
+			"Form layout: <form class=\"stack\"><FormField>...</FormField><FormField>...</FormField><Button variant=\"primary\" type=\"submit\">Submit</Button></form>",
 			"With any input type: Works with Input, Textarea, Select",
 		],
 		commonMistakes: [
@@ -583,7 +594,7 @@ export const components: ComponentMeta[] = [
 		description: "A vertical timeline for displaying chronological events.",
 		importStatement: 'import { Timeline, type TimelineItem } from "@f0rbit/ui";',
 		props: [
-			{ name: "items", type: "TimelineItem[]", description: "Array of timeline items to display" },
+			{ name: "items", type: "TimelineItem[]", description: "{ id, title, description?, timestamp?, meta?, tone?, icon?, children?, defaultExpanded? }; children make the title a disclosure" },
 		],
 		examples: [
 			{ title: "Basic", code: '<Timeline items={[\n  { id: 1, title: "Order placed", timestamp: "10:30 AM" },\n  { id: 2, title: "Processing", timestamp: "10:45 AM" },\n  { id: 3, title: "Shipped", timestamp: "2:15 PM" },\n]} />' },
@@ -680,7 +691,7 @@ export const components: ComponentMeta[] = [
 		examples: [
 			{ title: "Basic", code: '<Tree nodes={fileTree} />' },
 			{ title: "From Flat Data", code: 'const tree = buildTree(flatItems);\n<Tree nodes={tree} />' },
-			{ title: "With Actions", code: '<Tree nodes={nodes} renderActions={(node) => <Button size="sm">Select</Button>} />' },
+			{ title: "With Actions", code: '<Tree nodes={nodes} renderActions={(node) => <Button variant="secondary" size="sm">Select</Button>} />' },
 		],
 		accessibilityNotes: [
 			"Uses proper ARIA tree roles (tree, treeitem)",
@@ -738,6 +749,293 @@ export const components: ComponentMeta[] = [
 			"Forgetting onChange handler - selections won't persist",
 			"Not providing unique values in options - selection tracking breaks",
 			"Using max without communicating limit to user",
+		],
+	},
+	{
+		name: "Banner",
+		description: "A tone-tinted message strip with a title, a soft body, actions and an optional dismiss.",
+		importStatement: 'import { Banner } from "@f0rbit/ui";',
+		props: [
+			{ name: "tone", type: '"info" | "success" | "warning" | "error" | "neutral"', default: '"neutral"', description: "Colour tone of the edge, title, body and actions" },
+			{ name: "title", type: "JSX.Element", description: "Bold first line" },
+			{ name: "actions", type: "JSX.Element", description: 'Buttons; they inherit the tone, so use variant="primary" for the tinted action' },
+			{ name: "onDismiss", type: "() => void", description: "Renders a tone-coloured dismiss button when set" },
+			{ name: "dismissLabel", type: "string", default: '"Dismiss"', description: "Accessible name of the dismiss button" },
+			{ name: "size", type: '"md" | "compact"', default: '"md"', description: "Compact drops the body spacing for one-line notices" },
+			{ name: "children", type: "JSX.Element", description: "Body text, a soft 70% tone mix" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { Banner, Button } from \"@f0rbit/ui\";\n\n<Banner\n  tone=\"warning\"\n  title=\"CI never reported back\"\n  actions={<Button variant=\"primary\" size=\"sm\">Open workflow</Button>}\n>\n  Check the workflow run, then wait or cancel.\n</Banner>" },
+		],
+	},
+	{
+		name: "Toaster",
+		description: "Transient notifications, raised with toast() and rendered by one Toaster.",
+		importStatement: 'import { Toaster } from "@f0rbit/ui";',
+		props: [
+			{ name: "label", type: "string", default: '"Notifications"', description: "Accessible name of the notification region" },
+			{ name: "toast(options)", type: "(options: ToastOptions) => string | undefined", description: "Raises a toast and returns its id" },
+			{ name: "options.tone", type: '"info" | "success" | "warning" | "error" | "neutral"', default: '"neutral"', description: "Tone" },
+			{ name: "options.title", type: "string", description: "First line" },
+			{ name: "options.body", type: "string", description: "Optional second line" },
+			{ name: "options.action", type: "{ label: string; onClick: () => void }", description: "One action button" },
+			{ name: "options.duration", type: "number", default: "5000", description: "Milliseconds before auto-dismiss; 0 keeps it until dismissed" },
+			{ name: "dismissToast(id)", type: "(id: string) => void", description: "Dismisses a toast by id" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { Toaster, toast } from \"@f0rbit/ui\";\n\n// once, near the root of the app\n<Toaster />\n\n// anywhere\ntoast({ tone: \"success\", title: \"Saved\", body: \"Settings updated.\" });" },
+		],
+	},
+	{
+		name: "Tooltip",
+		description: "A short hint shown on hover and focus, linked to its trigger with aria-describedby.",
+		importStatement: 'import { Tooltip } from "@f0rbit/ui";',
+		props: [
+			{ name: "content", type: "JSX.Element", description: "The hint" },
+			{ name: "children", type: "JSX.Element", description: "The trigger; its first element gets aria-describedby" },
+			{ name: "placement", type: '"top" | "bottom"', default: '"top"', description: "Side of the trigger" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { Tooltip, Button } from \"@f0rbit/ui\";\n\n<Tooltip content=\"Copies the run id\">\n  <Button variant=\"secondary\">Copy</Button>\n</Tooltip>" },
+		],
+	},
+	{
+		name: "Popover",
+		description: "A click-opened floating panel for interactive content.",
+		importStatement: 'import { Popover } from "@f0rbit/ui";',
+		props: [
+			{ name: "trigger", type: "(props: PopoverTriggerProps) => JSX.Element", description: "Renders the trigger; spread the props onto it (ref, onClick, aria-*)" },
+			{ name: "label", type: "string", description: "Accessible name of the panel" },
+			{ name: "placement", type: '"bottom-start" | "bottom-end" | "top-start" | "top-end"', default: '"bottom-start"', description: "Panel position" },
+			{ name: "open", type: "boolean", description: "Controlled open state" },
+			{ name: "onOpenChange", type: "(open: boolean) => void", description: "Called when the popover opens or closes" },
+			{ name: "children", type: "JSX.Element", description: "Panel content" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { Popover, Button } from \"@f0rbit/ui\";\n\n<Popover label=\"Run details\" trigger={(trigger) => <Button variant=\"secondary\" {...trigger}>Details</Button>}>\n  <p>Started 2 minutes ago by CI.</p>\n</Popover>" },
+		],
+	},
+	{
+		name: "SegmentedControl",
+		description: "A compact single-choice switch, as radios or as a nav of links.",
+		importStatement: 'import { SegmentedControl } from "@f0rbit/ui";',
+		props: [
+			{ name: "items", type: "SegmentedItem[]", description: "{ value, label?, count?, href?, disabled? }" },
+			{ name: "value", type: "string", description: "Selected value" },
+			{ name: "onChange", type: "(value: string) => void", description: "Called with the new value" },
+			{ name: "size", type: '"sm" | "md"', default: '"md"', description: "Size" },
+			{ name: "label", type: "string", description: "Accessible name of the radiogroup or nav" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { SegmentedControl } from \"@f0rbit/ui\";\n\n<SegmentedControl\n  label=\"Range\"\n  value={range()}\n  onChange={setRange}\n  items={[{ value: \"day\" }, { value: \"week\" }, { value: \"month\", count: 3 }]}\n/>" },
+		],
+	},
+	{
+		name: "PageHeader",
+		description: "A page title with description, meta, actions and an optional breadcrumb.",
+		importStatement: 'import { PageHeader } from "@f0rbit/ui";',
+		props: [
+			{ name: "title", type: "JSX.Element", description: "The heading" },
+			{ name: "description", type: "JSX.Element", description: "One line under the title" },
+			{ name: "meta", type: "JSX.Element", description: "Inline beside the title, e.g. a status badge" },
+			{ name: "actions", type: "JSX.Element", description: "Right-aligned controls" },
+			{ name: "breadcrumb", type: "JSX.Element", description: "Rendered above the title" },
+			{ name: "level", type: "1 | 2", default: "1", description: "Heading level" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { PageHeader, Button } from \"@f0rbit/ui\";\n\n<PageHeader\n  title=\"pipelines\"\n  description=\"Every run for this project, newest first.\"\n  actions={<Button variant=\"primary\">New run</Button>}\n/>" },
+		],
+	},
+	{
+		name: "Section",
+		description: "A titled block of a page with optional actions and an empty state.",
+		importStatement: 'import { Section } from "@f0rbit/ui";',
+		props: [
+			{ name: "title", type: "JSX.Element", description: "Section heading" },
+			{ name: "description", type: "JSX.Element", description: "Quiet line under the title" },
+			{ name: "actions", type: "JSX.Element", description: "Right-aligned controls" },
+			{ name: "empty", type: "JSX.Element", description: "Shown when children resolve to nothing" },
+			{ name: "hideWhenEmpty", type: "boolean", default: "false", description: "Render nothing when children are empty" },
+			{ name: "level", type: "2 | 3 | 4", default: "2", description: "Heading level" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { Section } from \"@f0rbit/ui\";\n\n<Section title=\"Approvals\" empty=\"Nothing waiting on you.\">\n  {approvals().map((a) => <ApprovalRow approval={a} />)}\n</Section>" },
+		],
+	},
+	{
+		name: "Fieldset",
+		description: "A bordered group of related fields with a legend on its top edge.",
+		importStatement: 'import { Fieldset } from "@f0rbit/ui";',
+		props: [
+			{ name: "legend", type: "JSX.Element", description: "Sits on the top border" },
+			{ name: "description", type: "JSX.Element", description: "Quiet note beside the legend" },
+			{ name: "highlighted", type: "boolean", default: "false", description: "Accent border for the section that needs attention" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { Fieldset, FormField, Input } from \"@f0rbit/ui\";\n\n<Fieldset legend=\"Deploy target\" description=\"2 active\">\n  <FormField label=\"Repository\"><Input /></FormField>\n</Fieldset>" },
+		],
+	},
+	{
+		name: "KeyValue",
+		description: "A definition list of labelled values, from items or KeyValueRow children.",
+		importStatement: 'import { KeyValue } from "@f0rbit/ui";',
+		props: [
+			{ name: "items", type: "KeyValueItem[]", description: "{ label, value, mono? } rows" },
+			{ name: "bare", type: "boolean", default: "false", description: "Drop the border and padding, e.g. inside a Card" },
+			{ name: "children", type: "JSX.Element", description: "KeyValueRow elements (or dt/dd pairs) instead of items" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { KeyValue } from \"@f0rbit/ui\";\n\n<KeyValue\n  items={[\n    { label: \"commit\", value: \"3f2c9ab\", mono: true },\n    { label: \"started\", value: \"2 minutes ago\" },\n  ]}\n/>" },
+		],
+	},
+	{
+		name: "ListRow",
+		description: "A row with leading, title, subtitle and trailing slots, optionally a whole-row link.",
+		importStatement: 'import { ListRow } from "@f0rbit/ui";',
+		props: [
+			{ name: "title", type: "JSX.Element", description: "Main line" },
+			{ name: "subtitle", type: "JSX.Element", description: "Quiet second line" },
+			{ name: "leading", type: "JSX.Element", description: "Icon or avatar" },
+			{ name: "trailing", type: "JSX.Element", description: "Sits above the row's hit area, so it may hold its own buttons" },
+			{ name: "href", type: "string", description: "Title becomes a link whose hit area covers the row" },
+			{ name: "onClick", type: "(e: MouseEvent) => void", description: "Title becomes a button covering the row (ignored with href)" },
+			{ name: "selected", type: "boolean", default: "false", description: "Selected styling" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { ListRow, Badge } from \"@f0rbit/ui\";\n\n<ListRow title=\"run_7f3a\" subtitle=\"deployed 2m ago\" href=\"/runs/7f3a\" trailing={<Badge>prod</Badge>} />" },
+		],
+	},
+	{
+		name: "DataTable",
+		description: "A typed table with aligned numeric columns, an empty state and clickable rows.",
+		importStatement: 'import { DataTable } from "@f0rbit/ui";',
+		props: [
+			{ name: "columns", type: "DataTableColumn<T>[]", description: "{ key, header, label?, align?, numeric?, width?, render? }" },
+			{ name: "rows", type: "T[]", description: "Data" },
+			{ name: "rowKey", type: "(row: T, index: number) => string", description: "Stable key per row" },
+			{ name: "empty", type: "JSX.Element", description: "Shown when rows is empty" },
+			{ name: "onRowClick", type: "(row: T, index: number) => void", description: "Makes rows clickable (and keyboard-operable)" },
+			{ name: "label", type: "string", description: "Accessible name of the table" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { DataTable } from \"@f0rbit/ui\";\n\n<DataTable\n  label=\"Runs\"\n  rows={runs()}\n  rowKey={(run) => run.id}\n  columns={[\n    { key: \"id\", header: \"run\" },\n    { key: \"duration\", header: \"seconds\", numeric: true },\n  ]}\n/>" },
+		],
+	},
+	{
+		name: "CodeBlock",
+		description: "A monospace code surface with a copy button.",
+		importStatement: 'import { CodeBlock } from "@f0rbit/ui";',
+		props: [
+			{ name: "code", type: "string", description: "The text" },
+			{ name: "language", type: "string", description: "Shown as a label" },
+			{ name: "copy", type: "boolean", default: "true", description: "Show the copy button" },
+			{ name: "clipboard", type: "(text: string) => Promise<void>", description: "Clipboard writer; defaults to navigator.clipboard.writeText" },
+			{ name: "copiedDuration", type: "number", default: "1500", description: 'How long the button reads "copied", in ms' },
+		],
+		examples: [
+			{ title: "Basic", code: "import { CodeBlock } from \"@f0rbit/ui\";\n\n<CodeBlock language=\"bash\" code=\"bun add @f0rbit/ui\" />" },
+		],
+	},
+	{
+		name: "Skeleton",
+		description: "Placeholder bars, lines or rows shown while content loads.",
+		importStatement: 'import { Skeleton } from "@f0rbit/ui";',
+		props: [
+			{ name: "lines", type: "number", description: "Text-line placeholders; the last is shorter" },
+			{ name: "rows", type: "number", description: "Row-height blocks" },
+			{ name: "width", type: "string", description: "Width of a single bar" },
+			{ name: "height", type: "string", description: "Height of a single bar" },
+			{ name: "label", type: "string", default: '"Loading"', description: "Accessible name announced while loading" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { Skeleton } from \"@f0rbit/ui\";\n\n<Show when={data()} fallback={<Skeleton lines={3} />}>...</Show>" },
+		],
+	},
+	{
+		name: "Breadcrumb",
+		description: "A nav trail of links ending at the current page.",
+		importStatement: 'import { Breadcrumb } from "@f0rbit/ui";',
+		props: [
+			{ name: "items", type: "BreadcrumbItem[]", description: "{ label, href? }; the last item is the current page" },
+			{ name: "label", type: "string", default: '"Breadcrumb"', description: "Accessible name of the nav" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { Breadcrumb } from \"@f0rbit/ui\";\n\n<Breadcrumb items={[{ label: \"projects\", href: \"/projects\" }, { label: \"devpad\" }]} />" },
+		],
+	},
+	{
+		name: "Kbd",
+		description: "An inline keyboard key.",
+		importStatement: 'import { Kbd } from "@f0rbit/ui";',
+		props: [
+			{ name: "children", type: "JSX.Element", description: "The key label" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { Kbd } from \"@f0rbit/ui\";\n\nPress <Kbd>⌘</Kbd> <Kbd>K</Kbd> to search" },
+		],
+	},
+	{
+		name: "Avatar",
+		description: "A round image with an initials fallback, and an overlapping AvatarGroup.",
+		importStatement: 'import { Avatar } from "@f0rbit/ui";',
+		props: [
+			{ name: "name", type: "string", description: "Full name; the accessible name and the initials source" },
+			{ name: "src", type: "string", description: "Image URL; initials show when absent or broken" },
+			{ name: "size", type: '"sm" | "md" | "lg"', default: '"md"', description: "Size" },
+			{ name: "AvatarGroup items", type: "{ name, src? }[]", description: "Avatars to stack" },
+			{ name: "AvatarGroup max", type: "number", default: "3", description: "Shown before the rest collapse into +N" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { Avatar, AvatarGroup } from \"@f0rbit/ui\";\n\n<Avatar name=\"Ada Lovelace\" src={user.avatar_url} />\n<AvatarGroup items={reviewers()} max={3} label=\"Reviewers\" />" },
+		],
+	},
+	{
+		name: "Pagination",
+		description: "Page navigation with ellipses, as buttons or links.",
+		importStatement: 'import { Pagination } from "@f0rbit/ui";',
+		props: [
+			{ name: "page", type: "number", description: "Current page, 1-based" },
+			{ name: "pageCount", type: "number", description: "Total pages" },
+			{ name: "onPageChange", type: "(page: number) => void", description: "Renders buttons that call this" },
+			{ name: "hrefFor", type: "(page: number) => string", description: "Renders links instead (takes precedence)" },
+			{ name: "siblings", type: "number", default: "1", description: "Pages shown either side of the current one" },
+			{ name: "label", type: "string", default: '"Pagination"', description: "Accessible name of the nav" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { Pagination } from \"@f0rbit/ui\";\n\n<Pagination page={page()} pageCount={12} onPageChange={setPage} />\n<Pagination page={2} pageCount={5} hrefFor={(n) => `?page=${n}`} />" },
+		],
+	},
+	{
+		name: "ProgressRing",
+		description: "A small circular progress indicator.",
+		importStatement: 'import { ProgressRing } from "@f0rbit/ui";',
+		props: [
+			{ name: "value", type: "number", description: "Progress, 0..max" },
+			{ name: "max", type: "number", default: "1", description: "Upper bound" },
+			{ name: "size", type: "number", default: "18", description: "Diameter in px" },
+			{ name: "tone", type: '"accent" | "success" | "warning" | "error" | "info" | "neutral"', description: "Arc colour; muted by default, success when complete" },
+			{ name: "label", type: "string", description: "Accessible name" },
+			{ name: "children", type: "JSX.Element", description: "Centre content, legible at larger sizes" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { ProgressRing } from \"@f0rbit/ui\";\n\n<ProgressRing value={done()} max={total()} label={`${done()} of ${total()} tasks`} />" },
+		],
+	},
+	{
+		name: "MiniChart",
+		description: "A small line chart with stacked bands, keyboard crosshair and an accessible data table.",
+		importStatement: 'import { MiniChart } from "@f0rbit/ui";',
+		props: [
+			{ name: "series", type: "MiniChartSeries[]", description: "{ id, label, points: { x, y }[], tone?, band? }" },
+			{ name: "ariaLabel", type: "string", description: "Accessible name of the chart" },
+			{ name: "size", type: '"full" | "compact" | "inline"', default: '"full"', description: "full has axes and a legend; inline has neither" },
+			{ name: "formatY", type: "(value: number) => string", description: "Values in readout, labels and table" },
+			{ name: "formatX", type: "(ms: number) => string", description: "x labels; defaults to a UTC day" },
+			{ name: "minPoints", type: "number", default: "2", description: "Below this, a not-enough-data state renders" },
+			{ name: "empty", type: "JSX.Element", description: "Shown when there are no points" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { MiniChart } from \"@f0rbit/ui\";\n\n<MiniChart\n  ariaLabel=\"requests and errors\"\n  series={[\n    { id: \"requests\", label: \"requests\", points: requests },\n    { id: \"errors\", label: \"errors\", points: errors, tone: \"error\", band: \"sub\" },\n  ]}\n/>" },
 		],
 	},
 ];

@@ -1,0 +1,31 @@
+---
+title: Toaster
+description: Transient notifications, raised with toast() and rendered by one Toaster
+---
+
+import { ToasterDemo } from '../../../components/demos/ToasterDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<ToasterDemo client:load />
+
+## Usage
+
+```tsx
+import { Toaster, toast } from "@f0rbit/ui";
+
+// once, near the root of the app
+<Toaster />
+
+// anywhere
+toast({ tone: "success", title: "Saved", body: "Settings updated." });
+```
+
+## Props
+
+<PropsTable props={getComponent("Toaster").props} client:load />
+
+## Accessibility
+
+- The Toaster is a labelled live region, so new toasts are announced.
+- Every toast has a dismiss button, and sticky toasts (`duration: 0`) never disappear on their own.

@@ -2,3 +2,7 @@
 # @f0rbit/lint's umbrella model needs transitive bins (oxlint, oxfmt, eslint)
 # surfaced in node_modules/.bin — bun's isolated linker breaks that.
 linker = "hoisted"
+
+[test]
+# happy-dom globals + Solid's browser build + Solid JSX via babel — see test/setup.ts.
+preload = ["./test/setup.ts"]

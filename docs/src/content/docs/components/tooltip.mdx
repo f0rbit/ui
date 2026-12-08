@@ -1,0 +1,29 @@
+---
+title: Tooltip
+description: A short hint shown on hover and focus, linked to its trigger with aria-describedby
+---
+
+import { TooltipDemo } from '../../../components/demos/TooltipDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<TooltipDemo client:load />
+
+## Usage
+
+```tsx
+import { Tooltip, Button } from "@f0rbit/ui";
+
+<Tooltip content="Copies the run id">
+  <Button variant="secondary">Copy</Button>
+</Tooltip>
+```
+
+## Props
+
+<PropsTable props={getComponent("Tooltip").props} client:load />
+
+## Accessibility
+
+- Opens on hover and keyboard focus, closes on blur, mouse leave and Escape.
+- Never put interactive content in a tooltip; use a `Popover` instead.

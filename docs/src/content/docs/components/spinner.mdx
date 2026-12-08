@@ -41,7 +41,7 @@ const handleSubmit = async () => {
   setLoading(false);
 };
 
-<Button onClick={handleSubmit} disabled={loading()}>
+<Button variant="primary" onClick={handleSubmit} disabled={loading()}>
   {loading() ? (
     <>
       <Spinner size="sm" />
@@ -57,7 +57,7 @@ For multiple button states:
 
 ```tsx
 <div class="cluster">
-  <Button disabled={loading()}>
+  <Button variant="primary" disabled={loading()}>
     {loading() ? <Spinner size="sm" /> : null}
     {loading() ? "Loading..." : "Submit"}
   </Button>

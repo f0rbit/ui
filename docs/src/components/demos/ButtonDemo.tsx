@@ -32,54 +32,63 @@ export function ButtonDemo() {
 			<div class="demo-section">
 				<h4>Variants</h4>
 				<div class="cluster">
-					<Button>Primary</Button>
+					<Button variant="primary">Primary</Button>
 					<Button variant="secondary">Secondary</Button>
 					<Button variant="ghost">Ghost</Button>
-					<Button variant="danger">Danger</Button>
+				</div>
+			</div>
+
+			<div class="demo-section">
+				<h4>Tones</h4>
+				<div class="cluster">
+					<Button variant="secondary" tone="error">Delete</Button>
+					<Button variant="primary" tone="success">Approve</Button>
+					<Button variant="secondary" tone="info">Details</Button>
+					<Button variant="ghost" tone="warning">Retry</Button>
 				</div>
 			</div>
 
 			<div class="demo-section">
 				<h4>Sizes</h4>
 				<div class="cluster">
-					<Button size="sm">Small</Button>
-					<Button size="md">Medium</Button>
-					<Button size="lg">Large</Button>
+					<Button variant="primary" size="sm">Small</Button>
+					<Button variant="primary" size="md">Medium</Button>
+					<Button variant="primary" size="lg">Large</Button>
 				</div>
 			</div>
 
 			<div class="demo-section">
 				<h4>States</h4>
 				<div class="cluster">
-					<Button loading>Loading</Button>
-					<Button disabled>Disabled</Button>
+					<Button variant="primary" loading>Loading</Button>
+					<Button variant="primary" disabled>Disabled</Button>
 				</div>
 			</div>
 
 			<div class="demo-section">
 				<h4>Icon Button Variants</h4>
 				<div class="cluster">
-					<Button icon label="Add item"><PlusIcon /></Button>
+					<Button variant="primary" icon label="Add item"><PlusIcon /></Button>
 					<Button icon label="Edit" variant="secondary"><EditIcon /></Button>
 					<Button icon label="Settings" variant="ghost"><SettingsIcon /></Button>
-					<Button icon label="Delete" variant="danger"><TrashIcon /></Button>
+					<Button icon label="Delete" variant="secondary" tone="error"><TrashIcon /></Button>
 				</div>
 			</div>
 
 			<div class="demo-section">
 				<h4>Icon Button Sizes</h4>
 				<div class="cluster">
-					<Button icon label="Small" size="sm"><PlusIcon /></Button>
-					<Button icon label="Medium" size="md"><PlusIcon /></Button>
-					<Button icon label="Large" size="lg"><PlusIcon /></Button>
+					<Button variant="primary" icon label="Small" size="sm"><PlusIcon /></Button>
+					<Button variant="primary" icon label="Medium" size="md"><PlusIcon /></Button>
+					<Button variant="primary" icon label="Large" size="lg"><PlusIcon /></Button>
 				</div>
 			</div>
 
 			<div class="demo-section">
 				<h4>Icon Button States</h4>
 				<div class="cluster">
-					<Button icon label="Loading" loading><PlusIcon /></Button>
-					<Button icon label="Disabled" disabled><PlusIcon /></Button>
+					<Button variant="primary" icon label="Loading" loading><PlusIcon /></Button>
+					<Button variant="primary" icon label="Disabled" disabled><PlusIcon /></Button>
 				</div>
 			</div>
 		</DemoContainer>

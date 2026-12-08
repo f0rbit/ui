@@ -1,0 +1,25 @@
+---
+title: Pagination
+description: Page navigation with ellipses, as buttons or links
+---
+
+import { PaginationDemo } from '../../../components/demos/PaginationDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<PaginationDemo client:load />
+
+## Usage
+
+```tsx
+import { Pagination } from "@f0rbit/ui";
+
+<Pagination page={page()} pageCount={12} onPageChange={setPage} />
+<Pagination page={2} pageCount={5} hrefFor={(n) => `?page=${n}`} />
+```
+
+## Props
+
+<PropsTable props={getComponent("Pagination").props} client:load />
+
+`paginationItems(page, pageCount, siblings)` returns the same page/ellipsis sequence for custom renderers.

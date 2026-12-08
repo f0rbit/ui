@@ -1,0 +1,44 @@
+.popover {
+	position: relative;
+	display: inline-block;
+}
+
+.popover-panel {
+	position: absolute;
+	z-index: var(--z-dropdown);
+	min-width: 200px;
+	max-width: min(360px, calc(100vw - 2 * var(--space-md)));
+	padding: var(--space-md);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	background: var(--bg);
+	box-shadow: var(--shadow-lg);
+	color: var(--fg-muted);
+	font-size: var(--text-sm);
+	line-height: var(--text-sm-lh);
+}
+
+.popover-panel:focus-visible {
+	outline: none;
+	box-shadow: var(--focus-ring);
+}
+
+.popover-bottom-start {
+	top: calc(100% + var(--space-xs));
+	left: 0;
+}
+
+.popover-bottom-end {
+	top: calc(100% + var(--space-xs));
+	right: 0;
+}
+
+.popover-top-start {
+	bottom: calc(100% + var(--space-xs));
+	left: 0;
+}
+
+.popover-top-end {
+	bottom: calc(100% + var(--space-xs));
+	right: 0;
+}

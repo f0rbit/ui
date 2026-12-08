@@ -1,6 +1,6 @@
 // Components
-export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from "./components/button";
-export { Badge, type BadgeProps, type BadgeVariant } from "./components/badge";
+export { Button, type ButtonProps, type ButtonVariant, type ButtonSize, type ButtonTone } from "./components/button";
+export { Badge, type BadgeProps, type BadgeVariant, type BadgeSize, type BadgeShape } from "./components/badge";
 export {
 	Card,
 	CardHeader,
@@ -9,6 +9,7 @@ export {
 	CardContent,
 	CardFooter,
 	type CardProps,
+	type CardVariant,
 } from "./components/card";
 export { Input, Textarea, Select, type InputProps, type TextareaProps, type SelectProps } from "./components/input";
 export { Status, type StatusProps, type StatusState } from "./components/status";
@@ -44,7 +45,13 @@ export {
 export { Checkbox, type CheckboxProps } from "./components/checkbox";
 export { Toggle, type ToggleProps } from "./components/toggle";
 export { FormField, type FormFieldProps } from "./components/form-field";
-export { Timeline, type TimelineProps, type TimelineItem, type TimelineItemVariant } from "./components/timeline";
+export {
+	Timeline,
+	type TimelineProps,
+	type TimelineItem,
+	type TimelineItemVariant,
+	type TimelineTone,
+} from "./components/timeline";
 export { ChipInput, type ChipInputProps, type ChipInputLayout } from "./components/chip-input";
 export { Tree, buildTree, type TreeProps, type TreeNode, type FlatTreeItem } from "./components/tree";
 export {
@@ -53,3 +60,72 @@ export {
 	type MultiSelectOption,
 	type MultiSelectLayout,
 } from "./components/multi-select";
+
+// Feedback + layout
+export { Banner, bannerToneVars, type BannerProps, type BannerTone, type BannerSize } from "./components/banner";
+export {
+	Toaster,
+	toast,
+	dismissToast,
+	type ToasterProps,
+	type ToastOptions,
+	type ToastTone,
+	type ToastAction,
+	type ToastItem,
+} from "./components/toast";
+export { Tooltip, type TooltipProps, type TooltipPlacement } from "./components/tooltip";
+export { Popover, type PopoverProps, type PopoverTriggerProps, type PopoverPlacement } from "./components/popover";
+export {
+	SegmentedControl,
+	type SegmentedControlProps,
+	type SegmentedItem,
+	type SegmentedControlSize,
+} from "./components/segmented-control";
+export { PageHeader, type PageHeaderProps } from "./components/page-header";
+export { Section, type SectionProps } from "./components/section";
+export { Fieldset, type FieldsetProps } from "./components/fieldset";
+export {
+	KeyValue,
+	KeyValueRow,
+	type KeyValueProps,
+	type KeyValueRowProps,
+	type KeyValueItem,
+} from "./components/key-value";
+
+// Data display
+export { ListRow, type ListRowProps } from "./components/list-row";
+export { DataTable, type DataTableProps, type DataTableColumn, type DataTableAlign } from "./components/data-table";
+export { CodeBlock, type CodeBlockProps, type ClipboardWriter } from "./components/code-block";
+export { Skeleton, type SkeletonProps } from "./components/skeleton";
+export { Breadcrumb, type BreadcrumbProps, type BreadcrumbItem } from "./components/breadcrumb";
+export { Kbd, type KbdProps } from "./components/kbd";
+export {
+	Avatar,
+	AvatarGroup,
+	initials,
+	type AvatarProps,
+	type AvatarSize,
+	type AvatarGroupProps,
+	type AvatarGroupItem,
+} from "./components/avatar";
+export { Pagination, paginationItems, type PaginationProps, type PaginationItem } from "./components/pagination";
+export { ProgressRing, type ProgressRingProps, type ProgressRingTone } from "./components/progress-ring";
+export {
+	MiniChart,
+	type MiniChartProps,
+	type MiniChartSeries,
+	type MiniChartPoint,
+	type MiniChartSize,
+	type MiniChartTone,
+} from "./components/mini-chart";
+export {
+	niceTicks,
+	linearScale,
+	nearestIndex,
+	formatCompact,
+	formatNumber,
+	formatDay,
+} from "./components/mini-chart-scale";
+
+// Design tokens
+export { tokens, type TokenName, type TokenMap, type Theme } from "./styles/tokens";

@@ -1,0 +1,138 @@
+/* --btn-tone is set by the tone prop, or inherited from an ancestor (Banner); accent otherwise */
+.btn {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-sm);
+	padding: var(--space-sm) var(--space-md);
+	padding-bottom: calc(var(--space-sm) - 2px);
+	font-size: var(--text-sm);
+	font-weight: 500;
+	line-height: var(--text-sm-lh);
+	border-radius: var(--radius);
+	border: 1px solid var(--border);
+	background: transparent;
+	color: var(--fg-muted);
+	cursor: pointer;
+	white-space: nowrap;
+	transition:
+		background var(--transition),
+		border-color var(--transition),
+		color var(--transition),
+		box-shadow var(--transition);
+}
+
+.btn:focus-visible {
+	outline: none;
+	box-shadow: var(--focus-ring);
+}
+
+.btn:disabled {
+	opacity: var(--opacity-disabled);
+	cursor: not-allowed;
+}
+
+.btn-label {
+	display: contents;
+}
+
+/* primary: recipe E — transparent, tone border + text, 600; tint only on hover/press */
+.btn-primary {
+	border-color: var(--btn-tone, var(--accent));
+	color: var(--btn-tone, var(--accent));
+	font-weight: 600;
+}
+
+.btn-primary:hover:not(:disabled) {
+	background: color-mix(in oklch, var(--btn-tone, var(--accent)) 8%, transparent);
+	color: var(--fg);
+}
+
+.btn-primary:active:not(:disabled) {
+	background: color-mix(in oklch, var(--btn-tone, var(--accent)) 14%, transparent);
+	color: var(--fg);
+}
+
+.btn-secondary {
+	border-color: var(--border);
+	color: var(--fg-muted);
+}
+
+.btn-secondary:hover:not(:disabled) {
+	border-color: var(--fg-faint);
+	color: var(--fg);
+}
+
+.btn-secondary.btn-tone-accent {
+	color: var(--accent);
+}
+
+.btn-secondary.btn-tone-info {
+	border-color: var(--info-border);
+	color: var(--info-fg);
+}
+
+.btn-secondary.btn-tone-success {
+	border-color: var(--success-border);
+	color: var(--success-fg);
+}
+
+.btn-secondary.btn-tone-warning {
+	border-color: var(--warning-border);
+	color: var(--warning-fg);
+}
+
+/* quiet danger: variant="secondary" tone="error" */
+.btn-secondary.btn-tone-error {
+	border-color: var(--error-border);
+	color: var(--error-fg);
+}
+
+.btn-secondary[class*="btn-tone-"]:hover:not(:disabled) {
+	border-color: var(--btn-tone);
+	color: var(--btn-tone);
+}
+
+.btn-ghost {
+	border-color: transparent;
+	color: var(--fg-muted);
+}
+
+.btn-ghost:hover:not(:disabled) {
+	background: var(--bg-alt);
+	color: var(--fg);
+}
+
+.btn-ghost[class*="btn-tone-"] {
+	color: var(--btn-tone);
+}
+
+/* loading keeps the label's box so the width never changes */
+.btn-loading .btn-label {
+	visibility: hidden;
+}
+
+/* .btn scope: spinner.css concatenates after this file */
+.btn .btn-spinner {
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	border-top-color: currentColor;
+}
+
+.btn-icon {
+	padding: var(--space-sm);
+	aspect-ratio: 1;
+}
+
+.btn-sm {
+	padding: var(--space-xs) var(--space-sm);
+	font-size: var(--text-xs);
+}
+
+.btn-lg {
+	padding: var(--space-sm) var(--space-lg);
+	font-size: var(--text-base);
+	line-height: var(--text-base-lh);
+}

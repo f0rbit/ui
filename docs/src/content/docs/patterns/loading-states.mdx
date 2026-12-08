@@ -23,7 +23,7 @@ function SaveButton() {
   };
 
   return (
-    <Button loading={loading()} onClick={handleSave}>
+    <Button variant="primary" loading={loading()} onClick={handleSave}>
       {loading() ? "Saving..." : "Save Changes"}
     </Button>
   );
@@ -37,7 +37,7 @@ function SaveButton() {
 - Keep the button width consistent to avoid layout shift
 
 ```tsx
-<Button loading={loading()} style={{ "min-width": "120px" }}>
+<Button variant="primary" loading={loading()} style={{ "min-width": "120px" }}>
   {loading() ? "Saving..." : "Save"}
 </Button>
 ```
@@ -257,7 +257,7 @@ function LongOperationButton() {
 
   return (
     <div class="stack">
-      <Button loading={loading()} onClick={handleClick}>
+      <Button variant="primary" loading={loading()} onClick={handleClick}>
         Process Data
       </Button>
       <Show when={longWait()}>

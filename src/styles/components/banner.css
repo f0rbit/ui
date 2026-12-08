@@ -1,0 +1,147 @@
+/* Banner: --tone-fg / --tone-body / --btn-tone are set inline per tone by the component */
+.banner {
+	container: banner / inline-size;
+	border: 1px solid var(--neutral-border);
+	border-radius: var(--radius-lg);
+	background: var(--neutral-bg);
+	color: var(--tone-body, var(--fg-muted));
+	font-size: var(--text-sm);
+	line-height: var(--text-sm-lh);
+}
+
+.banner-info {
+	background: var(--info-bg);
+	border-color: var(--info-border);
+}
+
+.banner-success {
+	background: var(--success-bg);
+	border-color: var(--success-border);
+}
+
+.banner-warning {
+	background: var(--warning-bg);
+	border-color: var(--warning-border);
+}
+
+.banner-error {
+	background: var(--error-bg);
+	border-color: var(--error-border);
+}
+
+.banner-inner {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto auto;
+	grid-template-areas:
+		"icon title actions dismiss"
+		"icon body actions dismiss";
+	column-gap: var(--space-ms);
+	row-gap: var(--space-2xs);
+	align-items: start;
+	padding: var(--space-md);
+}
+
+.banner-icon {
+	grid-area: icon;
+	flex-shrink: 0;
+	margin-top: var(--space-2xs);
+	color: var(--tone-fg);
+}
+
+.banner-title {
+	grid-area: title;
+	min-width: 0;
+	font-weight: 600;
+	color: var(--tone-fg);
+}
+
+.banner-body {
+	grid-area: body;
+	min-width: 0;
+	color: var(--tone-body);
+}
+
+.banner-actions {
+	grid-area: actions;
+	align-self: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-sm);
+}
+
+.banner-dismiss {
+	grid-area: dismiss;
+	align-self: start;
+}
+
+/* tone-tinted action (option A): a 10% wash at rest lifts it off the tinted surface */
+.banner .btn-primary {
+	background: color-mix(in oklch, var(--btn-tone) 10%, transparent);
+	border-color: color-mix(in oklch, var(--btn-tone) 70%, transparent);
+	color: var(--btn-tone);
+}
+
+.banner .btn-primary:hover:not(:disabled) {
+	background: color-mix(in oklch, var(--btn-tone) 16%, transparent);
+	border-color: var(--btn-tone);
+	color: var(--btn-tone);
+}
+
+.banner .banner-dismiss {
+	color: var(--tone-fg);
+}
+
+.banner .banner-dismiss:hover:not(:disabled) {
+	background: color-mix(in oklch, var(--tone-fg) 10%, transparent);
+	color: var(--tone-fg);
+}
+
+.banner-compact .banner-inner {
+	grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+	grid-template-areas: "icon title body actions dismiss";
+	align-items: center;
+	padding: var(--space-sm) var(--space-ms);
+}
+
+.banner-compact .banner-icon {
+	margin-top: 0;
+}
+
+.banner-compact .banner-title {
+	font-weight: 500;
+}
+
+/* actions drop to a bottom row when the banner is narrow (container query) or has 3+ of them */
+@container banner (max-width: 32rem) {
+	.banner .banner-inner {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-areas:
+			"icon title dismiss"
+			"icon body body"
+			". actions actions";
+		align-items: start;
+	}
+
+	.banner .banner-actions {
+		align-self: stretch;
+		margin-top: var(--space-xs);
+		padding-top: var(--space-ms);
+		border-top: 1px solid color-mix(in oklch, var(--tone-fg) 22%, transparent);
+	}
+}
+
+.banner.banner-stacked .banner-inner {
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	grid-template-areas:
+		"icon title dismiss"
+		"icon body body"
+		". actions actions";
+	align-items: start;
+}
+
+.banner.banner-stacked .banner-actions {
+	align-self: stretch;
+	margin-top: var(--space-xs);
+	padding-top: var(--space-ms);
+	border-top: 1px solid color-mix(in oklch, var(--tone-fg) 22%, transparent);
+}

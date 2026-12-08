@@ -1,0 +1,34 @@
+---
+title: DataTable
+description: A typed table with aligned numeric columns, an empty state and clickable rows
+---
+
+import { DataTableDemo } from '../../../components/demos/DataTableDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<DataTableDemo client:load />
+
+## Usage
+
+```tsx
+import { DataTable } from "@f0rbit/ui";
+
+<DataTable
+  label="Runs"
+  rows={runs()}
+  rowKey={(run) => run.id}
+  columns={[
+    { key: "id", header: "run" },
+    { key: "duration", header: "seconds", numeric: true },
+  ]}
+/>
+```
+
+## Props
+
+<PropsTable props={getComponent("DataTable").props} client:load />
+
+## Narrow containers
+
+Below a container width, rows stack into label/value pairs; a column's `label` (or a string `header`) names each value.

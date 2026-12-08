@@ -25,14 +25,29 @@ description: CSS custom properties for theming
 |-------|-------------|
 | `--accent` | Primary accent color |
 | `--accent-fg` | Text on accent background |
+| `--primary-tint-hover` | 8% accent wash for primary hover |
+| `--primary-tint-active` | 14% accent wash for primary pressed |
 
-### Status
+### Tones
+Every tone is a triplet: `-bg` is a surface, `-fg` is readable text (on its `-bg` or on `--bg`), `-border` is its edge. Never use a `-bg` token as a text colour.
+
 | Token | Description |
 |-------|-------------|
-| `--success` / `--success-fg` | Success state |
-| `--error` / `--error-fg` | Error state |
-| `--warning` / `--warning-fg` | Warning state |
-| `--info` / `--info-fg` | Info state |
+| `--success-bg` / `--success-fg` / `--success-border` | Success state |
+| `--error-bg` / `--error-fg` / `--error-border` | Error state |
+| `--warning-bg` / `--warning-fg` / `--warning-border` | Warning state |
+| `--info-bg` / `--info-fg` / `--info-border` | Info state |
+| `--neutral-bg` / `--neutral-fg` / `--neutral-border` | Neutral state |
+
+### Interaction & surfaces
+| Token | Description |
+|-------|-------------|
+| `--focus` | Focus colour |
+| `--focus-ring` | Focus ring box-shadow |
+| `--scrim` | Backdrop behind modals and overlays |
+| `--opacity-disabled` | Opacity for disabled controls |
+| `--code-bg` / `--code-fg` / `--code-border` | Code surface |
+| `--chart-1` … `--chart-6` | Data-visualisation palette |
 
 ## Typography
 
@@ -41,6 +56,7 @@ description: CSS custom properties for theming
 | `--font` | System sans-serif stack |
 | `--font-mono` | System monospace stack |
 | `--font-semibold` | 600 |
+| `--text-2xs` | 0.6875rem |
 | `--text-xs` | 0.75rem |
 | `--text-sm` | 0.875rem |
 | `--text-base` | 1rem |
@@ -54,8 +70,10 @@ description: CSS custom properties for theming
 
 | Token | Value |
 |-------|-------|
+| `--space-2xs` | 0.125rem |
 | `--space-xs` | 0.25rem |
-| `--space-sm` | 0.35rem |
+| `--space-sm` | 0.375rem |
+| `--space-ms` | 0.5rem |
 | `--space-md` | 0.75rem |
 | `--space-lg` | 1.5rem |
 | `--space-xl` | 2.5rem |
@@ -64,8 +82,27 @@ description: CSS custom properties for theming
 
 | Token | Value |
 |-------|-------|
+| `--radius-sm` | 0.125rem |
 | `--radius` | 0.25rem |
 | `--radius-lg` | 0.5rem |
+| `--radius-full` | 9999px |
+| `--shadow-sm` | Hairline shadow |
 | `--shadow` | Subtle shadow |
 | `--shadow-lg` | Larger shadow |
 | `--transition` | 150ms ease |
+
+## Stacking
+
+| Token | Value |
+|-------|-------|
+| `--z-base` | 0 |
+| `--z-dropdown` | 100 |
+| `--z-sticky` | 200 |
+| `--z-overlay` | 300 |
+| `--z-modal` | 310 |
+| `--z-toast` | 400 |
+| `--z-tooltip` | 500 |
+
+## Source
+
+Tokens are authored once in `src/styles/tokens.ts` (light and dark values side by side) and rendered at build time to `@f0rbit/ui/styles/tokens` (CSS) and `@f0rbit/ui/tokens.json` (`{ light, dark }`). Dark mode applies under `prefers-color-scheme: dark` unless `data-theme="light"` is set on `:root`, and always under `data-theme="dark"`.

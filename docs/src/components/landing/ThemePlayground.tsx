@@ -160,7 +160,7 @@ export function ThemePlayground() {
 						<Input placeholder="Search users..." />
 
 						<div class="cluster preview-actions">
-							<Button>Submit</Button>
+							<Button variant="primary">Submit</Button>
 							<Button variant="secondary">Cancel</Button>
 							<Spinner />
 						</div>

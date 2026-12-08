@@ -110,12 +110,12 @@ import { Button, Modal } from "@f0rbit/ui";
 ---
 
 <!-- ✅ Will hydrate and be interactive -->
-<Button client:load onClick={() => console.log("clicked")}>
+<Button variant="primary" client:load onClick={() => console.log("clicked")}>
   Interactive
 </Button>
 
 <!-- ❌ Won't respond to events -->
-<Button onClick={() => console.log("clicked")}>
+<Button variant="primary" onClick={() => console.log("clicked")}>
   Static only
 </Button>
 ```

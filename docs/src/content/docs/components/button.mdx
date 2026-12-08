@@ -23,28 +23,38 @@ import { Button } from "@f0rbit/ui";
 
 ## Variants
 
-Buttons come in four variants to communicate different levels of emphasis:
+`variant` is required: every button states its level of emphasis.
 
 ```tsx
-<Button variant="primary">Primary</Button>
-<Button variant="secondary">Secondary</Button>
-<Button variant="ghost">Ghost</Button>
-<Button variant="danger">Danger</Button>
+<Button variant="primary">Save</Button>
+<Button variant="secondary">Cancel</Button>
+<Button variant="ghost">More</Button>
 ```
 
-- **Primary**: Use for main actions like "Save" or "Submit"
-- **Secondary**: Use for alternative actions
-- **Ghost**: Use for subtle actions that don't need emphasis
-- **Danger**: Use for destructive actions like "Delete"
+- **Primary**: the one main action on a surface. A tone-coloured edge and label at weight 600 on a transparent fill; an 8% tint on hover and 14% when pressed. Use at most one per region.
+- **Secondary**: alternative actions, with a neutral hairline edge.
+- **Ghost**: low-emphasis actions such as toolbars and row actions.
+
+## Tones
+
+`tone` recolours a button without changing its emphasis. A destructive action is a quiet `secondary` with `tone="error"` (the old `danger` variant is gone):
+
+```tsx
+<Button variant="secondary" tone="error">Delete</Button>
+<Button variant="primary" tone="success">Approve</Button>
+<Button variant="ghost" tone="warning">Retry</Button>
+```
+
+Inside a `Banner`, buttons inherit the banner's tone, so `<Button variant="primary">` in a warning banner is warning-coloured without a `tone` prop.
 
 ## Sizes
 
 Three sizes are available:
 
 ```tsx
-<Button size="sm">Small</Button>
-<Button size="md">Medium</Button>
-<Button size="lg">Large</Button>
+<Button variant="primary" size="sm">Small</Button>
+<Button variant="primary" size="md">Medium</Button>
+<Button variant="primary" size="lg">Large</Button>
 ```
 
 ## States
@@ -54,7 +64,7 @@ Three sizes are available:
 Show a loading spinner when an action is in progress:
 
 ```tsx
-<Button loading>Saving...</Button>
+<Button variant="primary" loading>Saving...</Button>
 ```
 
 ### Disabled
@@ -62,7 +72,7 @@ Show a loading spinner when an action is in progress:
 Disable interaction when the action is not available:
 
 ```tsx
-<Button disabled>Not available</Button>
+<Button variant="primary" disabled>Not available</Button>
 ```
 
 ## Icon Button
@@ -70,7 +80,7 @@ Disable interaction when the action is not available:
 Use the `icon` prop for square icon-only buttons. Add a `label` prop for accessibility:
 
 ```tsx
-<Button icon label="Add item">
+<Button variant="primary" icon label="Add item">
   <PlusIcon />
 </Button>
 ```
@@ -78,16 +88,16 @@ Use the `icon` prop for square icon-only buttons. Add a `label` prop for accessi
 Icon buttons support all the same variants:
 
 ```tsx
-<Button icon label="Add"><PlusIcon /></Button>
+<Button variant="primary" icon label="Add"><PlusIcon /></Button>
 <Button icon label="Edit" variant="secondary"><EditIcon /></Button>
 <Button icon label="Settings" variant="ghost"><SettingsIcon /></Button>
-<Button icon label="Delete" variant="danger"><TrashIcon /></Button>
+<Button icon label="Delete" variant="secondary" tone="error"><TrashIcon /></Button>
 ```
 
 And all the same sizes and states:
 
 ```tsx
-<Button icon label="Small" size="sm"><PlusIcon /></Button>
-<Button icon label="Loading" loading><PlusIcon /></Button>
-<Button icon label="Disabled" disabled><PlusIcon /></Button>
+<Button variant="primary" icon label="Small" size="sm"><PlusIcon /></Button>
+<Button variant="primary" icon label="Loading" loading><PlusIcon /></Button>
+<Button variant="primary" icon label="Disabled" disabled><PlusIcon /></Button>
 ```

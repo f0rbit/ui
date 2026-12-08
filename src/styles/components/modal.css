@@ -1,0 +1,70 @@
+.overlay {
+	position: fixed;
+	inset: 0;
+	background: var(--scrim);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: var(--space-md);
+	z-index: var(--z-overlay);
+}
+
+.modal {
+	position: relative;
+	z-index: var(--z-modal);
+	margin: 0;
+	background: var(--bg);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-lg);
+	width: 100%;
+	max-width: 480px;
+	max-height: calc(100vh - var(--space-xl));
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+}
+
+/* Focused only as a fallback when it holds nothing focusable. */
+.modal:focus {
+	outline: none;
+}
+
+.modal-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: var(--space-md);
+	border-bottom: 1px solid var(--border);
+}
+
+.modal-title {
+	font-size: var(--text-lg);
+	line-height: var(--text-lg-lh);
+	font-weight: 600;
+	color: var(--fg);
+	margin: 0;
+}
+
+/* Raised specificity: Button's ghost colour lives in another file. */
+.modal-header .modal-close {
+	color: var(--fg-faint);
+	flex-shrink: 0;
+}
+
+.modal-header .modal-close:hover {
+	color: var(--fg);
+}
+
+.modal-body {
+	padding: var(--space-md);
+	overflow-y: auto;
+}
+
+.modal-footer {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--space-sm);
+	padding: var(--space-md);
+	border-top: 1px solid var(--border);
+}

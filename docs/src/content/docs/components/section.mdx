@@ -1,0 +1,24 @@
+---
+title: Section
+description: A titled block of a page with optional actions and an empty state
+---
+
+import { SectionDemo } from '../../../components/demos/SectionDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<SectionDemo client:load />
+
+## Usage
+
+```tsx
+import { Section } from "@f0rbit/ui";
+
+<Section title="Approvals" empty="Nothing waiting on you.">
+  {approvals().map((a) => <ApprovalRow approval={a} />)}
+</Section>
+```
+
+## Props
+
+<PropsTable props={getComponent("Section").props} client:load />

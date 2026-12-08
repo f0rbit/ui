@@ -1,0 +1,26 @@
+---
+title: PageHeader
+description: A page title with description, meta, actions and an optional breadcrumb
+---
+
+import { PageHeaderDemo } from '../../../components/demos/PageHeaderDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<PageHeaderDemo client:load />
+
+## Usage
+
+```tsx
+import { PageHeader, Button } from "@f0rbit/ui";
+
+<PageHeader
+  title="pipelines"
+  description="Every run for this project, newest first."
+  actions={<Button variant="primary">New run</Button>}
+/>
+```
+
+## Props
+
+<PropsTable props={getComponent("PageHeader").props} client:load />

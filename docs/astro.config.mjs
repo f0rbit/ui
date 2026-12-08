@@ -1,10 +1,18 @@
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 import solidJs from "@astrojs/solid-js";
+import { fileURLToPath } from "node:url";
 
 export default defineConfig({
 	site: "https://f0rbit.github.io",
 	base: "/ui",
+	// Demos render the library's current source, not the copy `file:..` installed into
+	// node_modules (bun copies it at install time, so it goes stale on every edit).
+	vite: {
+		resolve: {
+			alias: [{ find: /^@f0rbit\/ui$/, replacement: fileURLToPath(new URL("../src/index.tsx", import.meta.url)) }],
+		},
+	},
 	integrations: [
 		solidJs(),
 		starlight({

@@ -1,0 +1,29 @@
+---
+title: Popover
+description: A click-opened floating panel for interactive content
+---
+
+import { PopoverDemo } from '../../../components/demos/PopoverDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<PopoverDemo client:load />
+
+## Usage
+
+```tsx
+import { Popover, Button } from "@f0rbit/ui";
+
+<Popover label="Run details" trigger={(trigger) => <Button variant="secondary" {...trigger}>Details</Button>}>
+  <p>Started 2 minutes ago by CI.</p>
+</Popover>
+```
+
+## Props
+
+<PropsTable props={getComponent("Popover").props} client:load />
+
+## Accessibility
+
+- The trigger carries `aria-expanded`, `aria-controls` and `aria-haspopup="dialog"`.
+- Escape and an outside click close the panel and return focus to the trigger.

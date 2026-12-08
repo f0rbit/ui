@@ -16,7 +16,7 @@ export function CardDemo() {
 					</CardContent>
 					<CardFooter>
 						<Button variant="secondary">Cancel</Button>
-						<Button>Save</Button>
+						<Button variant="primary">Save</Button>
 					</CardFooter>
 				</Card>
 			</div>

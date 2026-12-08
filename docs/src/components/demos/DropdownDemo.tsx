@@ -12,7 +12,7 @@ export function DropdownDemo() {
 				<div class="cluster">
 					<Dropdown>
 						<DropdownTrigger>
-							<Button>Open Menu</Button>
+							<Button variant="secondary">Open Menu</Button>
 						</DropdownTrigger>
 						<DropdownMenu>
 							<DropdownItem onClick={() => console.log("Edit clicked")}>Edit</DropdownItem>
@@ -52,7 +52,7 @@ export function DropdownDemo() {
 				<div class="cluster">
 					<Dropdown>
 						<DropdownTrigger>
-							<Button>Actions</Button>
+							<Button variant="secondary">Actions</Button>
 						</DropdownTrigger>
 						<DropdownMenu>
 							<DropdownItem>

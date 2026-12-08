@@ -1,0 +1,22 @@
+---
+title: Kbd
+description: An inline keyboard key
+---
+
+import { KbdDemo } from '../../../components/demos/KbdDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<KbdDemo client:load />
+
+## Usage
+
+```tsx
+import { Kbd } from "@f0rbit/ui";
+
+Press <Kbd>⌘</Kbd> <Kbd>K</Kbd> to search
+```
+
+## Props
+
+<PropsTable props={getComponent("Kbd").props} client:load />

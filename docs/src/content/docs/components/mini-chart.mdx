@@ -1,0 +1,41 @@
+---
+title: MiniChart
+description: A small line chart with stacked bands, keyboard crosshair and an accessible data table
+---
+
+import { MiniChartDemo } from '../../../components/demos/MiniChartDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<MiniChartDemo client:load />
+
+## Usage
+
+```tsx
+import { MiniChart } from "@f0rbit/ui";
+
+<MiniChart
+  ariaLabel="requests and errors"
+  series={[
+    { id: "requests", label: "requests", points: requests },
+    { id: "errors", label: "errors", points: errors, tone: "error", band: "sub" },
+  ]}
+/>
+```
+
+## Props
+
+<PropsTable props={getComponent("MiniChart").props} client:load />
+
+## Sizes
+
+- **full**: y ticks, x labels, end labels and a legend for two or more series.
+- **compact**: fewer ticks, for cards.
+- **inline**: the line only, for table cells and canvas nodes. No legend at any series count.
+
+## Accessibility
+
+- The plot is a focusable group; arrow keys move the crosshair, Escape clears it.
+- A visually hidden table carries every value.
+
+The scale helpers (`niceTicks`, `linearScale`, `nearestIndex`, `formatCompact`, `formatNumber`, `formatDay`) are exported for custom charts.
