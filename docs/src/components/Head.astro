@@ -2,6 +2,10 @@
 import Default from "@astrojs/starlight/components/Head.astro";
 ---
 
+<!-- First in <head>: the first @layer statement fixes the order. The library reset sits UNDER Starlight (its chrome relies on its own reset); library tokens/components/utilities sit above it. -->
+<style is:inline>
+	@layer reset, starlight.base, starlight.reset, starlight.core, starlight.content, starlight.components, starlight.utils, tokens, components, utilities;
+</style>
 <Default />
 <script>
 	import { initPulse } from "../lib/pulse";

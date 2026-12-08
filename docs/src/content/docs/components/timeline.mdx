@@ -46,22 +46,22 @@ const items: TimelineItem[] = [
 <Timeline items={items} />
 ```
 
-## Variants
+## Tones
 
-Use variants to indicate different event types:
+Use `tone` to indicate different event types:
 
 ```tsx
 const items: TimelineItem[] = [
-  { id: 1, title: "Build started", variant: "info", timestamp: "10:00 AM" },
-  { id: 2, title: "Tests passed", variant: "success", timestamp: "10:05 AM" },
-  { id: 3, title: "Linting warnings", variant: "warning", timestamp: "10:06 AM" },
-  { id: 4, title: "Deployment failed", variant: "error", timestamp: "10:10 AM" },
+  { id: 1, title: "Build started", tone: "info", timestamp: "10:00 AM" },
+  { id: 2, title: "Tests passed", tone: "success", timestamp: "10:05 AM" },
+  { id: 3, title: "Linting warnings", tone: "warning", timestamp: "10:06 AM" },
+  { id: 4, title: "Deployment failed", tone: "error", timestamp: "10:10 AM" },
 ];
 
 <Timeline items={items} />
 ```
 
-Available variants:
+Available tones:
 - **default**: Neutral styling
 - **success**: Positive events
 - **error**: Failed or negative events
@@ -74,8 +74,8 @@ Provide custom icons for timeline items:
 
 ```tsx
 const items: TimelineItem[] = [
-  { id: 1, title: "Completed", icon: <CheckIcon />, variant: "success" },
-  { id: 2, title: "Pending", icon: <AlertIcon />, variant: "warning" },
+  { id: 1, title: "Completed", icon: <CheckIcon />, tone: "success" },
+  { id: 2, title: "Pending", icon: <AlertIcon />, tone: "warning" },
 ];
 
 <Timeline items={items} />
@@ -84,14 +84,18 @@ const items: TimelineItem[] = [
 ## TimelineItem Type
 
 ```tsx
-interface TimelineItem {
+type TimelineItem = {
   id: string | number;
-  title: string;
-  description?: string;
-  timestamp?: string;
+  title: string | JSX.Element;
+  description?: string | JSX.Element;
+  timestamp?: string | JSX.Element;
+  meta?: string | JSX.Element; // right-aligned beside the title
   icon?: JSX.Element;
-  variant?: "default" | "success" | "error" | "warning" | "info";
-}
+  tone?: "default" | "success" | "error" | "warning" | "info";
+  variant?: TimelineTone; // deprecated alias of tone, kept from 0.1; use tone
+  children?: JSX.Element; // expandable body; the title becomes a disclosure
+  defaultExpanded?: boolean;
+};
 ```
 
 ## Props

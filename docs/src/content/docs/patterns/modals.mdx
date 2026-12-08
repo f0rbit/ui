@@ -31,7 +31,7 @@ function DeleteConfirmation(props: {
 
   return (
     <>
-      <Button variant="danger" onClick={() => setOpen(true)}>
+      <Button variant="secondary" tone="error" onClick={() => setOpen(true)}>
         Delete
       </Button>
 
@@ -48,7 +48,7 @@ function DeleteConfirmation(props: {
           <Button variant="secondary" onClick={() => setOpen(false)}>
             Cancel
           </Button>
-          <Button variant="danger" loading={deleting()} onClick={handleDelete}>
+          <Button variant="secondary" tone="error" loading={deleting()} onClick={handleDelete}>
             {deleting() ? "Deleting..." : "Delete"}
           </Button>
         </ModalFooter>
@@ -62,7 +62,7 @@ function DeleteConfirmation(props: {
 
 - State the action clearly in the title
 - Explain consequences in the body
-- Use `danger` variant for destructive confirm buttons
+- Use `variant="secondary" tone="error"` for destructive confirm buttons
 - Always provide a cancel option
 - Keep focus on cancel by default for destructive actions
 
@@ -121,7 +121,7 @@ function CreateProjectModal(props: { onCreate: (data: ProjectData) => void }) {
 
   return (
     <>
-      <Button onClick={() => setOpen(true)}>Create Project</Button>
+      <Button variant="primary" onClick={() => setOpen(true)}>Create Project</Button>
 
       <Modal open={open()} onClose={handleClose}>
         <ModalHeader>
@@ -181,7 +181,7 @@ function CreateProjectModal(props: { onCreate: (data: ProjectData) => void }) {
           <Button variant="secondary" onClick={handleClose}>
             Cancel
           </Button>
-          <Button loading={saving()} onClick={handleSubmit}>
+          <Button variant="primary" loading={saving()} onClick={handleSubmit}>
             {saving() ? "Creating..." : "Create Project"}
           </Button>
         </ModalFooter>
@@ -220,7 +220,7 @@ function SuccessAlert() {
         </div>
       </ModalBody>
       <ModalFooter>
-        <Button onClick={() => setOpen(false)}>OK</Button>
+        <Button variant="primary" onClick={() => setOpen(false)}>OK</Button>
       </ModalFooter>
     </Modal>
   );
@@ -240,11 +240,11 @@ function SuccessAlert() {
 }
 
 .alert-icon.success {
-  color: var(--color-success);
+  color: var(--success-fg);
 }
 
 .alert-icon.error {
-  color: var(--color-error);
+  color: var(--error-fg);
 }
 
 .alert-content h3 {
@@ -252,7 +252,7 @@ function SuccessAlert() {
 }
 
 .alert-content p {
-  color: var(--color-text-secondary);
+  color: var(--fg-muted);
   margin: 0;
 }
 ```
@@ -271,7 +271,7 @@ function ErrorAlert(props: { message: string; onClose: () => void }) {
         </div>
       </ModalBody>
       <ModalFooter>
-        <Button onClick={props.onClose}>Dismiss</Button>
+        <Button variant="secondary" onClick={props.onClose}>Dismiss</Button>
       </ModalFooter>
     </Modal>
   );
@@ -333,7 +333,7 @@ function OnboardingModal() {
         >
           Back
         </Button>
-        <Button onClick={handleNext}>
+        <Button variant="primary" onClick={handleNext}>
           {step() === steps.length - 1 ? "Finish" : "Next"}
         </Button>
       </ModalFooter>

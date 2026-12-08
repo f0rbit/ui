@@ -31,6 +31,15 @@ jobs:
       - name: Type check
         run: bun run typecheck
 
+      - name: Test
+        run: bun test
+
+      - name: SSR smoke
+        run: bun run test:ssr
+
+      - name: Generated docs drift
+        run: bun run check:docs
+
       - name: Lint
         run: |
           bun run lint

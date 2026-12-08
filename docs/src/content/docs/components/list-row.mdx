@@ -1,0 +1,22 @@
+---
+title: ListRow
+description: A row with leading, title, subtitle and trailing slots, optionally a whole-row link
+---
+
+import { ListRowDemo } from '../../../components/demos/ListRowDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<ListRowDemo client:load />
+
+## Usage
+
+```tsx
+import { ListRow, Badge } from "@f0rbit/ui";
+
+<ListRow title="run_7f3a" subtitle="deployed 2m ago" href="/runs/7f3a" trailing={<Badge>prod</Badge>} />
+```
+
+## Props
+
+<PropsTable props={getComponent("ListRow").props} client:load />

@@ -10,7 +10,7 @@ const componentCount = components.length;
   <div class="dot-grid" aria-hidden="true"></div>
   <div class="hero-content">
     <div class="badge-row">
-      {["SolidJS", "v0.1.9", "MIT License"].map((text, i) => (
+      {["SolidJS", "v0.2.0", "MIT License"].map((text, i) => (
         <span class="badge" style={`--badge-index: ${i}`}>{text}</span>
       ))}
     </div>
@@ -26,7 +26,7 @@ const componentCount = components.length;
     </p>
 
     <div class="hero-buttons">
-      <a href={`${base}getting-started/installation`} class="btn">Get Started</a>
+      <a href={`${base}getting-started/installation`} class="btn btn-primary">Get Started</a>
       <a href="https://github.com/f0rbit/ui" class="btn btn-secondary">
         GitHub
       </a>
@@ -34,7 +34,7 @@ const componentCount = components.length;
 
     <div class="hero-stats">
       <div class="stat hero-stat">
-        <div class="stat-value hero-stat-value" data-count-to={componentCount} data-suffix="+">{ componentCount }+</div>
+        <div class="stat-value hero-stat-value" data-count-to={componentCount}>{ componentCount }</div>
         <div class="stat-label hero-stat-label">Components</div>
       </div>
       <div class="stat hero-stat">

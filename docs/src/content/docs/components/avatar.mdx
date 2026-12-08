@@ -1,0 +1,25 @@
+---
+title: Avatar
+description: A round image with an initials fallback, and an overlapping AvatarGroup
+---
+
+import { AvatarDemo } from '../../../components/demos/AvatarDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<AvatarDemo client:load />
+
+## Usage
+
+```tsx
+import { Avatar, AvatarGroup } from "@f0rbit/ui";
+
+<Avatar name="Ada Lovelace" src={user.avatar_url} />
+<AvatarGroup items={reviewers()} max={3} label="Reviewers" />
+```
+
+## Props
+
+<PropsTable props={getComponent("Avatar").props} client:load />
+
+`initials(name)` is exported too, for the same two-letter fallback elsewhere.

@@ -1,0 +1,37 @@
+---
+title: Banner
+description: A tone-tinted message strip with a title, a soft body, actions and an optional dismiss
+---
+
+import { BannerDemo } from '../../../components/demos/BannerDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<BannerDemo client:load />
+
+## Usage
+
+```tsx
+import { Banner, Button } from "@f0rbit/ui";
+
+<Banner
+  tone="warning"
+  title="CI never reported back"
+  actions={<Button variant="primary" size="sm">Open workflow</Button>}
+>
+  Check the workflow run, then wait or cancel.
+</Banner>
+```
+
+## Props
+
+<PropsTable props={getComponent("Banner").props} client:load />
+
+## Body tint
+
+The body is `color-mix(in oklab, var(--<tone>-fg) 70%, var(--fg-muted))`: clearly tinted, a step quieter than the title and the action. Every tone passes 4.5:1 on its `-bg` in both themes (the library's contrast test asserts it). `bannerToneVars(tone)` returns the same custom properties if you build a tone-tinted surface by hand.
+
+## Accessibility
+
+- Renders `role="alert"` for `error`/`warning` and `role="status"` otherwise.
+- The dismiss button has an accessible name (`dismissLabel`).

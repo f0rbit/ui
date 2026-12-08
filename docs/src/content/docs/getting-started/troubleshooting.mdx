@@ -110,12 +110,12 @@ import { Button, Modal } from "@f0rbit/ui";
 ---
 
 <!-- ✅ Will hydrate and be interactive -->
-<Button client:load onClick={() => console.log("clicked")}>
+<Button variant="primary" client:load onClick={() => console.log("clicked")}>
   Interactive
 </Button>
 
 <!-- ❌ Won't respond to events -->
-<Button onClick={() => console.log("clicked")}>
+<Button variant="primary" onClick={() => console.log("clicked")}>
   Static only
 </Button>
 ```
@@ -216,24 +216,22 @@ See [Theming](/ui/getting-started/theming/) for the full list of customizable to
 
 **Symptom**: Dark mode toggle doesn't change component appearance.
 
-**Cause**: The library uses `prefers-color-scheme` by default.
+**Cause**: The theme is read from `data-theme` on the root element; with no attribute it follows `prefers-color-scheme`. A class such as `class="dark"` does nothing.
 
-**Solution**: To manually control the theme, add a class to the root element:
+**Solution**: Set (or remove) `data-theme` on `<html>`:
 
 ```html
-<html class="dark">  <!-- Forces dark mode -->
-<html class="light"> <!-- Forces light mode -->
-<html>               <!-- Uses system preference -->
+<html data-theme="dark">  <!-- Forces dark mode -->
+<html data-theme="light"> <!-- Forces light mode -->
+<html>                    <!-- Uses system preference -->
 ```
 
 In JavaScript:
 
 ```ts
 const setTheme = (theme: "light" | "dark" | "system") => {
-  document.documentElement.classList.remove("light", "dark");
-  if (theme !== "system") {
-    document.documentElement.classList.add(theme);
-  }
+  if (theme === "system") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", theme);
 };
 ```
 
@@ -243,16 +241,14 @@ const setTheme = (theme: "light" | "dark" | "system") => {
 
 **Cause**: Theme is set after page renders.
 
-**Solution**: Add a blocking script in `<head>` before any styles:
+**Solution**: Add a blocking script in `<head>` before any styles. Only a saved choice needs it; the system preference already applies through CSS:
 
 ```html
 <head>
   <script>
     (function() {
       const saved = localStorage.getItem("theme");
-      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      const theme = saved || (prefersDark ? "dark" : "light");
-      if (theme === "dark") document.documentElement.classList.add("dark");
+      if (saved === "light" || saved === "dark") document.documentElement.setAttribute("data-theme", saved);
     })();
   </script>
   <!-- styles load after -->
@@ -263,22 +259,21 @@ const setTheme = (theme: "light" | "dark" | "system") => {
 
 **Symptom**: Custom colors don't adapt to dark mode.
 
-**Solution**: Define both light and dark variants using CSS custom properties:
+**Solution**: Mirror the library's own selectors, so your colour follows both the system preference and a forced `data-theme`:
 
 ```css
 :root {
   --my-color: oklch(95% 0.02 250);
 }
 
-:root.dark,
-:root:has(html.dark) {
-  --my-color: oklch(25% 0.02 250);
-}
-
 @media (prefers-color-scheme: dark) {
-  :root:not(.light) {
+  :root:not([data-theme="light"]) {
     --my-color: oklch(25% 0.02 250);
   }
+}
+
+:root[data-theme="dark"] {
+  --my-color: oklch(25% 0.02 250);
 }
 ```
 

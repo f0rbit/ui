@@ -1,0 +1,35 @@
+---
+title: SegmentedControl
+description: A compact single-choice switch, as radios or as a nav of links
+---
+
+import { SegmentedControlDemo } from '../../../components/demos/SegmentedControlDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<SegmentedControlDemo client:load />
+
+## Usage
+
+```tsx
+import { SegmentedControl } from "@f0rbit/ui";
+
+<SegmentedControl
+  label="Range"
+  value={range()}
+  onChange={setRange}
+  items={[{ value: "day" }, { value: "week" }, { value: "month", count: 3 }]}
+/>
+```
+
+## Props
+
+<PropsTable props={getComponent("SegmentedControl").props} client:load />
+
+## Links
+
+When every item has an `href`, the control renders as a `<nav>` of links with `aria-current="page"` on the selected one, so it server-renders and deep-links.
+
+## Accessibility
+
+- As a radiogroup, arrow keys move the selection and only the selected item is in the tab order.

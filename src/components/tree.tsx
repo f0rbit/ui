@@ -1,4 +1,4 @@
-import { type JSX, splitProps, createSignal, For, Show } from "solid-js";
+import { type JSX, splitProps, createSignal, createMemo, For, Show } from "solid-js";
 import { Chevron } from "./chevron";
 import { Button } from "./button";
 
@@ -27,6 +27,17 @@ export type FlatTreeItem = {
 	parentId?: string | null;
 	[key: string]: unknown;
 };
+
+type VisibleItem = { id: string; parentId: string | null; hasChildren: boolean };
+
+/** The rows currently rendered, in order — what Up/Down walk. */
+const flattenVisible = <T,>(nodes: TreeNode<T>[], expanded: string[], parent_id: string | null): VisibleItem[] =>
+	nodes.flatMap((node) => {
+		const hasChildren = (node.children?.length ?? 0) > 0;
+		const self: VisibleItem = { id: node.id, parentId: parent_id, hasChildren };
+		if (!hasChildren || !expanded.includes(node.id)) return [self];
+		return [self, ...flattenVisible(node.children ?? [], expanded, node.id)];
+	});
 
 const collectAllIds = <T,>(nodes: TreeNode<T>[]): string[] =>
 	nodes.flatMap((n) => [n.id, ...(n.children ? collectAllIds(n.children) : [])]);
@@ -89,6 +100,61 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 		local.onExpandedChange?.(next);
 	};
 
+	let tree_ref: HTMLDivElement | undefined;
+	const visible = createMemo(() => flattenVisible(normalizedNodes(), expandedIds(), null));
+	const [focusedId, setFocusedId] = createSignal<string>();
+	/** The single tab stop: the last focused row while it is visible, else the first row. */
+	const tabStopId = () => {
+		const rows = visible();
+		const focused = focusedId();
+		return rows.some((row) => row.id === focused) ? focused : rows[0]?.id;
+	};
+
+	const focusRow = (id: string) => {
+		setFocusedId(id);
+		const row = Array.from(tree_ref?.querySelectorAll<HTMLElement>("[data-tree-id]") ?? []).find(
+			(el) => el.dataset.treeId === id,
+		);
+		row?.focus();
+	};
+
+	/** Returns the row to move to, or null when the key isn't a tree key. Expands/collapses as a side effect. */
+	const resolveKey = (key: string, rows: VisibleItem[], index: number): string | null => {
+		const row = rows[index];
+		const isExpanded = expandedIds().includes(row.id);
+		if (key === "ArrowDown") return rows[Math.min(index + 1, rows.length - 1)].id;
+		if (key === "ArrowUp") return rows[Math.max(index - 1, 0)].id;
+		if (key === "Home") return rows[0].id;
+		if (key === "End") return rows[rows.length - 1].id;
+		if (key === "ArrowRight") {
+			if (!row.hasChildren) return row.id;
+			if (!isExpanded) toggle(row.id);
+			// Expanded rows are directly followed by their first child.
+			return isExpanded ? rows[index + 1].id : row.id;
+		}
+		if (key === "ArrowLeft") {
+			if (row.hasChildren && isExpanded) {
+				toggle(row.id);
+				return row.id;
+			}
+			return row.parentId ?? row.id;
+		}
+		return null;
+	};
+
+	const handleKeyDown = (e: KeyboardEvent) => {
+		const target = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-tree-id]") : null;
+		const id = target?.dataset.treeId;
+		if (!id) return;
+		const rows = visible();
+		const index = rows.findIndex((row) => row.id === id);
+		if (index === -1) return;
+		const next = resolveKey(e.key, rows, index);
+		if (next === null) return;
+		e.preventDefault();
+		focusRow(next);
+	};
+
 	const renderTreeNode = (
 		node: TreeNode<T>,
 		depth: number,
@@ -102,7 +168,17 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 
 		return (
 			<>
-				<div class="tree-node" role="treeitem" aria-expanded={hasChildren() ? expanded() : undefined}>
+				<div
+					class="tree-node"
+					role="treeitem"
+					aria-expanded={hasChildren() ? expanded() : undefined}
+					aria-level={depth + 1}
+					aria-setsize={sibling_count}
+					aria-posinset={index + 1}
+					tabIndex={tabStopId() === node.id ? 0 : -1}
+					data-tree-id={node.id}
+					onFocus={() => setFocusedId(node.id)}
+				>
 					<Show when={showGuides()}>
 						<div class="tree-guides">
 							<For each={ancestor_is_last}>
@@ -118,6 +194,8 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 							variant="ghost"
 							icon
 							size="sm"
+							// Rows are reached with arrow keys; the toggle stays a mouse affordance.
+							tabIndex={-1}
 							onClick={() => {
 								toggle(node.id);
 							}}
@@ -144,7 +222,13 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 	};
 
 	return (
-		<div class={`tree ${local.class ?? ""}`} role="tree" {...rest}>
+		<div
+			ref={(el) => (tree_ref = el)}
+			class={`tree ${local.class ?? ""}`.trim()}
+			role="tree"
+			onKeyDown={handleKeyDown}
+			{...rest}
+		>
 			<Show when={normalizedNodes().length === 0}>
 				<div class="tree-empty">{local.emptyMessage ?? "No items"}</div>
 			</Show>

@@ -29,10 +29,10 @@ export const GET: APIRoute = () => {
 		})),
 		css: {
 			tokens: {
-				colors: ["--bg", "--bg-alt", "--border", "--fg", "--fg-muted", "--fg-subtle", "--fg-faint", "--accent", "--success", "--error", "--warning"],
-				spacing: ["--space-xs", "--space-sm", "--space-md", "--space-lg", "--space-xl"],
+				colors: ["--bg", "--bg-alt", "--border", "--fg", "--fg-muted", "--fg-subtle", "--fg-faint", "--accent", "--success-bg", "--success-fg", "--success-border", "--error-bg", "--error-fg", "--error-border", "--warning-bg", "--warning-fg", "--warning-border", "--info-bg", "--info-fg", "--info-border"],
+				spacing: ["--space-2xs", "--space-xs", "--space-sm", "--space-ms", "--space-md", "--space-lg", "--space-xl"],
 				typography: ["--font", "--font-mono", "--text-sm", "--text-base", "--text-lg", "--text-xl"],
-				other: ["--radius", "--radius-lg", "--shadow", "--shadow-lg", "--transition"],
+				other: ["--radius-sm", "--radius", "--radius-lg", "--radius-full", "--shadow-sm", "--shadow", "--shadow-lg", "--transition"],
 			},
 			utilities: {
 				layout: [".stack", ".stack-sm", ".stack-lg", ".row", ".row-between", ".grid", ".grid-2", ".grid-3", ".center", ".cluster"],

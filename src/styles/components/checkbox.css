@@ -1,0 +1,109 @@
+/* Checkbox */
+.checkbox {
+	display: inline-flex;
+	align-items: flex-start;
+	gap: var(--space-sm);
+	cursor: pointer;
+	user-select: none;
+}
+
+.checkbox-disabled {
+	opacity: var(--opacity-disabled);
+	cursor: not-allowed;
+}
+
+.checkbox-input {
+	position: absolute;
+	opacity: 0;
+	width: 0;
+	height: 0;
+	pointer-events: none;
+}
+
+.checkbox-box {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.125em;
+	height: 1.125em;
+	flex-shrink: 0;
+	/* --fg-faint, not --border: a control's edge needs 3:1 against its surface */
+	border: 1px solid var(--fg-faint);
+	border-radius: var(--radius);
+	background: var(--bg-alt);
+	transition:
+		border-color var(--transition),
+		background var(--transition);
+}
+
+.checkbox:hover:not(.checkbox-disabled) .checkbox-box {
+	border-color: var(--fg-subtle);
+}
+
+.checkbox-input:focus-visible + .checkbox-box {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.checkbox-input:checked + .checkbox-box {
+	background: var(--accent);
+	border-color: var(--accent);
+}
+
+.checkbox-check {
+	width: 0.75em;
+	height: 0.75em;
+	color: var(--accent-fg);
+	opacity: 0;
+	transform: scale(0.8);
+	transition:
+		opacity var(--transition),
+		transform var(--transition);
+}
+
+.checkbox-input:checked + .checkbox-box .checkbox-check {
+	opacity: 1;
+	transform: scale(1);
+}
+
+.checkbox-indeterminate {
+	width: 0.5em;
+	height: 0.125em;
+	background: var(--accent-fg);
+	border-radius: 1px;
+	opacity: 0;
+	position: absolute;
+	transition: opacity var(--transition);
+}
+
+.checkbox-input:indeterminate + .checkbox-box {
+	background: var(--accent);
+	border-color: var(--accent);
+}
+
+.checkbox-input:indeterminate + .checkbox-box .checkbox-check {
+	opacity: 0;
+}
+
+.checkbox-input:indeterminate + .checkbox-box .checkbox-indeterminate {
+	opacity: 1;
+}
+
+.checkbox-content {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding-top: 1px;
+}
+
+.checkbox-label {
+	font-size: var(--text-sm);
+	line-height: var(--text-sm-lh);
+	color: var(--fg);
+}
+
+.checkbox-description {
+	font-size: var(--text-xs);
+	line-height: var(--text-xs-lh);
+	color: var(--fg-muted);
+}

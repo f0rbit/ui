@@ -1,0 +1,53 @@
+/* named section-heading-title / section-subtitle: devpad's apps already own .section-title / .section-description */
+.section {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-ms);
+	min-width: 0;
+}
+
+.section-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-md);
+}
+
+.section-heading {
+	min-width: 0;
+	flex: 1 1 12rem;
+}
+
+.section-heading-title {
+	margin: 0;
+	font-size: var(--text-sm);
+	line-height: var(--text-sm-lh);
+	font-weight: 600;
+	color: var(--fg);
+}
+
+.section-subtitle {
+	margin: 0;
+	font-size: var(--text-xs);
+	line-height: var(--text-xs-lh);
+	color: var(--fg-faint);
+}
+
+.section-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-sm);
+}
+
+.section-body {
+	min-width: 0;
+}
+
+.section-empty {
+	padding: var(--space-md) 0;
+	font-size: var(--text-sm);
+	line-height: var(--text-sm-lh);
+	color: var(--fg-faint);
+}

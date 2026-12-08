@@ -179,6 +179,7 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 
 	const button = () => (
 		<Button
+			variant="secondary"
 			size="sm"
 			onClick={handleToggleClick}
 			disabled={local.disabled || (isMaxReached() && !open())}

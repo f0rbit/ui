@@ -1,6 +1,10 @@
 import { type JSX, splitProps } from "solid-js";
 
+export type CardVariant = "outline" | "elevated";
+
 export type CardProps = {
+	/** `outline` (default): border-first, no fill or shadow at rest. `elevated`: filled with a shadow. */
+	variant?: CardVariant;
 	interactive?: boolean;
 } & JSX.HTMLAttributes<HTMLDivElement>;
 
@@ -11,10 +15,10 @@ export type CardContentProps = JSX.HTMLAttributes<HTMLDivElement>;
 export type CardFooterProps = JSX.HTMLAttributes<HTMLDivElement>;
 
 export function Card(props: CardProps) {
-	const [local, rest] = splitProps(props, ["interactive", "class", "children"]);
+	const [local, rest] = splitProps(props, ["variant", "interactive", "class", "children"]);
 
 	const classes = () => {
-		const parts = ["card"];
+		const parts = ["card", `card-${local.variant ?? "outline"}`];
 		if (local.interactive) {
 			parts.push("card-interactive");
 		}

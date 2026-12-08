@@ -1,0 +1,47 @@
+/* FormField */
+.form-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-xs);
+}
+
+.form-field-label {
+	display: block;
+	font-size: var(--text-sm);
+	font-weight: 500;
+	color: var(--fg-muted);
+}
+
+.form-field-required {
+	color: var(--error-fg);
+	margin-left: var(--space-xs);
+}
+
+.form-field-description {
+	font-size: var(--text-xs);
+	line-height: var(--text-xs-lh);
+	color: var(--fg-faint);
+}
+
+.form-field-error {
+	font-size: var(--text-sm);
+	color: var(--error-fg);
+}
+
+/* Error state: the label, the inner control's border and the message take the error tone. */
+.form-field-has-error .form-field-label {
+	color: var(--error-fg);
+}
+
+.form-field-has-error :is(.input, .textarea, .select) {
+	border-color: var(--error-fg);
+}
+
+.form-field-has-error :is(.input, .textarea, .select):focus {
+	border-color: var(--error-fg);
+	box-shadow: 0 0 0 1px var(--error-fg);
+}
+
+.form-field-has-error .form-field-error {
+	color: var(--error-fg);
+}

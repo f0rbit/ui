@@ -1,0 +1,26 @@
+---
+title: Fieldset
+description: A bordered group of related fields with a legend on its top edge
+---
+
+import { FieldsetDemo } from '../../../components/demos/FieldsetDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<FieldsetDemo client:load />
+
+## Usage
+
+```tsx
+import { Fieldset, FormField, Input } from "@f0rbit/ui";
+
+<Fieldset legend="deploy targets" count={2}>
+  <FormField label="repository"><Input /></FormField>
+</Fieldset>
+```
+
+`count` renders as a small `Badge`, the same count look as `SegmentedControl` items. Use `description` for a quiet text note such as "optional".
+
+## Props
+
+<PropsTable props={getComponent("Fieldset").props} client:load />

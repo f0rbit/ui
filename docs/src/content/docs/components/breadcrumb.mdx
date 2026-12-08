@@ -1,0 +1,26 @@
+---
+title: Breadcrumb
+description: A nav trail of links ending at the current page
+---
+
+import { BreadcrumbDemo } from '../../../components/demos/BreadcrumbDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<BreadcrumbDemo client:load />
+
+## Usage
+
+```tsx
+import { Breadcrumb } from "@f0rbit/ui";
+
+<Breadcrumb items={[{ label: "projects", href: "/projects" }, { label: "devpad" }]} />
+```
+
+## Props
+
+<PropsTable props={getComponent("Breadcrumb").props} client:load />
+
+## Accessibility
+
+- A `<nav>` landmark; the last item carries `aria-current="page"`.

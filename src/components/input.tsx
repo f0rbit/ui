@@ -28,8 +28,10 @@ export function Select(props: SelectProps) {
 	const [local, rest] = splitProps(props, ["error", "class", "disabled", "children"]);
 	const classes = () => `select ${local.error ? "input-error" : ""} ${local.class ?? ""}`.trim();
 	return (
-		<select class={classes()} disabled={local.disabled} {...rest}>
-			{local.children}
-		</select>
+		<span class="select-wrap">
+			<select class={classes()} disabled={local.disabled} {...rest}>
+				{local.children}
+			</select>
+		</span>
 	);
 }

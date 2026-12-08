@@ -1,0 +1,35 @@
+.pagination-list {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-xs);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.pagination .pagination-control {
+	min-width: 2rem;
+	font-variant-numeric: tabular-nums;
+	text-decoration: none;
+}
+
+.pagination .pagination-current {
+	border-color: var(--border);
+	color: var(--fg);
+	font-weight: 600;
+}
+
+.pagination span.pagination-control[aria-disabled="true"] {
+	opacity: var(--opacity-disabled);
+	cursor: not-allowed;
+}
+
+.pagination-ellipsis {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.5rem;
+	color: var(--fg-faint);
+	font-size: var(--text-sm);
+}

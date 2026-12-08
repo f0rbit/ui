@@ -86,7 +86,7 @@ const toggle = (value: string) => {
   );
 };
 
-<div class="stack-sm">
+<div class="stack stack-sm">
   <Checkbox
     label="Email notifications"
     checked={selected().includes("email")}
@@ -128,14 +128,14 @@ const toggleItem = (item: string) => {
   );
 };
 
-<div class="stack-sm">
+<div class="stack stack-sm">
   <Checkbox
     label="Select all files"
     checked={allSelected()}
     indeterminate={someSelected()}
     onChange={toggleAll}
   />
-  <div class="stack-sm" style={{ "margin-left": "1.5rem" }}>
+  <div class="stack stack-sm" style={{ "margin-left": "1.5rem" }}>
     <For each={items}>
       {item => (
         <Checkbox

@@ -1,0 +1,33 @@
+.status {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-xs);
+	font-size: var(--text-xs);
+	padding: 2px var(--space-sm);
+	border-radius: var(--radius-full);
+	background: var(--bg-alt);
+	border: 1px solid var(--border);
+}
+
+.status-dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: currentColor;
+}
+
+.status-active {
+	color: var(--success-fg);
+}
+
+.status-inactive {
+	color: var(--fg-faint);
+}
+
+.status-error {
+	color: var(--error-fg);
+}
+
+.status-pending {
+	color: var(--warning-fg);
+}

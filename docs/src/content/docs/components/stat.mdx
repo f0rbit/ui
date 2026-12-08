@@ -60,11 +60,11 @@ const TrendStat = (props: {
   const isPositive = () => props.change >= 0;
 
   return (
-    <div class="stack-xs">
+    <div class="stack stack-sm">
       <Stat value={props.value} label={props.label} />
       <span
         style={{
-          color: isPositive() ? "var(--color-success)" : "var(--color-danger)",
+          color: isPositive() ? "var(--success-fg)" : "var(--error-fg)",
           "font-size": "0.875rem",
           display: "flex",
           "align-items": "center",
@@ -97,9 +97,9 @@ const ComparisonStat = (props: {
   previousValue: string | number;
   previousLabel: string;
 }) => (
-  <div class="stack-xs">
+  <div class="stack stack-sm">
     <Stat value={props.value} label={props.label} />
-    <span style={{ color: "var(--text-secondary)", "font-size": "0.75rem" }}>
+    <span style={{ color: "var(--fg-muted)", "font-size": "0.75rem" }}>
       vs {props.previousValue} {props.previousLabel}
     </span>
   </div>

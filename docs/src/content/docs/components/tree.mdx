@@ -148,7 +148,7 @@ const orgChart = buildTree(employees);
   nodes={orgChart}
   defaultExpanded
   renderActions={(node) => (
-    <Button size="sm" onClick={() => viewEmployee(node.data)}>
+    <Button variant="secondary" size="sm" onClick={() => viewEmployee(node.data)}>
       View
     </Button>
   )}

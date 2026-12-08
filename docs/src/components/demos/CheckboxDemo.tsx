@@ -23,39 +23,39 @@ export function CheckboxDemo() {
 	return (
 		<DemoContainer title="Checkbox">
 			<div class="demo-section">
-				<h4>Basic Checkbox</h4>
+				<h4>basic checkbox</h4>
 				<div class="stack stack-sm">
 					<Checkbox checked={checked()} onChange={() => setChecked(!checked())} />
 				</div>
 			</div>
 
 			<div class="demo-section">
-				<h4>With Label</h4>
+				<h4>with label</h4>
 				<div class="stack stack-sm">
-					<Checkbox label="Accept terms and conditions" />
-					<Checkbox label="Subscribe to newsletter" />
+					<Checkbox label="accept terms and conditions" />
+					<Checkbox label="subscribe to newsletter" />
 				</div>
 			</div>
 
 			<div class="demo-section">
-				<h4>With Label + Description</h4>
+				<h4>with label + description</h4>
 				<div class="stack stack-sm">
 					<Checkbox
-						label="Email notifications"
+						label="email notifications"
 						description="Receive email updates about your account activity"
 					/>
 					<Checkbox
-						label="Marketing emails"
+						label="marketing emails"
 						description="Get news about new features and special offers"
 					/>
 				</div>
 			</div>
 
 			<div class="demo-section">
-				<h4>Indeterminate State</h4>
+				<h4>indeterminate state</h4>
 				<div class="stack stack-sm">
 					<Checkbox
-						label="Select all"
+						label="select all"
 						checked={allChecked()}
 						indeterminate={someChecked()}
 						onChange={toggleAll}
@@ -63,17 +63,17 @@ export function CheckboxDemo() {
 					<div style="padding-left: 1.5rem">
 						<div class="stack stack-sm">
 							<Checkbox
-								label="Item 1"
+								label="item 1"
 								checked={items()[0]}
 								onChange={() => toggleItem(0)}
 							/>
 							<Checkbox
-								label="Item 2"
+								label="item 2"
 								checked={items()[1]}
 								onChange={() => toggleItem(1)}
 							/>
 							<Checkbox
-								label="Item 3"
+								label="item 3"
 								checked={items()[2]}
 								onChange={() => toggleItem(2)}
 							/>
@@ -83,10 +83,10 @@ export function CheckboxDemo() {
 			</div>
 
 			<div class="demo-section">
-				<h4>Disabled State</h4>
+				<h4>disabled state</h4>
 				<div class="stack stack-sm">
-					<Checkbox label="Disabled unchecked" disabled />
-					<Checkbox label="Disabled checked" disabled checked />
+					<Checkbox label="disabled unchecked" disabled />
+					<Checkbox label="disabled checked" disabled checked />
 				</div>
 			</div>
 		</DemoContainer>

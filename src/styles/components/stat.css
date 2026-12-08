@@ -1,0 +1,21 @@
+.stat {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	padding: var(--space-md);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+}
+
+.stat-value {
+	font-size: var(--text-xl);
+	line-height: var(--text-xl-lh);
+	font-weight: 600;
+	color: var(--fg);
+}
+
+.stat-label {
+	font-size: var(--text-xs);
+	color: var(--fg-faint);
+}

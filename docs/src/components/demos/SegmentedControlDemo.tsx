@@ -1,0 +1,44 @@
+import { createSignal } from "solid-js";
+import { SegmentedControl } from "@f0rbit/ui";
+import { DemoContainer } from "../shared/DemoContainer";
+
+export function SegmentedControlDemo() {
+	const [value, setValue] = createSignal("day");
+	return (
+		<DemoContainer title="SegmentedControl">
+			<div class="demo-section">
+				<h4>radiogroup</h4>
+				<SegmentedControl
+					label="range"
+					value={value()}
+					onChange={setValue}
+					items={[{ value: "day" }, { value: "week" }, { value: "month", count: 3 }]}
+				/>
+			</div>
+
+			<div class="demo-section">
+				<h4>links (every item has an href)</h4>
+				<p class="demo-hint">Renders a nav of links with aria-current, so tabs deep-link and work without JavaScript.</p>
+				<SegmentedControl
+					label="pipeline sections"
+					value="runs"
+					items={[
+						{ value: "runs", href: "#runs", count: 12 },
+						{ value: "approvals", href: "#approvals", count: 2 },
+						{ value: "dashboard", href: "#dashboard" },
+					]}
+				/>
+			</div>
+
+			<div class="demo-section">
+				<h4>small, with a disabled item</h4>
+				<SegmentedControl
+					size="sm"
+					label="view"
+					value="list"
+					items={[{ value: "list" }, { value: "board" }, { value: "graph", disabled: true }]}
+				/>
+			</div>
+		</DemoContainer>
+	);
+}

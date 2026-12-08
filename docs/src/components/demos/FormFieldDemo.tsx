@@ -13,32 +13,32 @@ export function FormFieldDemo() {
 	return (
 		<DemoContainer title="FormField">
 			<div class="demo-section">
-				<h4>Basic with Input</h4>
+				<h4>basic with input</h4>
 				<div class="stack stack-sm" style="max-width: 320px">
-					<FormField label="Username" id="username">
-						<Input id="username" placeholder="Enter username" />
+					<FormField label="username" id="username">
+						<Input id="username" placeholder="enter username" />
 					</FormField>
 				</div>
 			</div>
 
 			<div class="demo-section">
-				<h4>With Description</h4>
+				<h4>with description</h4>
 				<div class="stack stack-sm" style="max-width: 320px">
 					<FormField
-						label="Password"
+						label="password"
 						description="Must be at least 8 characters with one number"
 						id="password"
 					>
-						<Input id="password" type="password" placeholder="Enter password" />
+						<Input id="password" type="password" placeholder="enter password" />
 					</FormField>
 				</div>
 			</div>
 
 			<div class="demo-section">
-				<h4>With Error State</h4>
+				<h4>with error state</h4>
 				<div class="stack stack-sm" style="max-width: 320px">
 					<FormField
-						label="Email"
+						label="email"
 						description="We'll never share your email"
 						error={emailError()}
 						id="email"
@@ -52,34 +52,34 @@ export function FormFieldDemo() {
 							error={!!emailError()}
 						/>
 					</FormField>
-					<FormField label="Static Error Example" error="This field is required" id="static-error">
-						<Input id="static-error" placeholder="Enter value" error />
+					<FormField label="static error example" error="This field is required" id="static-error">
+						<Input id="static-error" placeholder="enter value" error />
 					</FormField>
 				</div>
 			</div>
 
 			<div class="demo-section">
-				<h4>Required Field</h4>
+				<h4>required field</h4>
 				<div class="stack stack-sm" style="max-width: 320px">
-					<FormField label="Full Name" required id="fullname">
+					<FormField label="full name" required id="fullname">
 						<Input id="fullname" placeholder="John Doe" />
 					</FormField>
-					<FormField label="Role" required id="role">
+					<FormField label="role" required id="role">
 						<Select id="role">
-							<option value="">Select a role</option>
-							<option value="admin">Admin</option>
-							<option value="user">User</option>
-							<option value="guest">Guest</option>
+							<option value="">select a role</option>
+							<option value="admin">admin</option>
+							<option value="user">user</option>
+							<option value="guest">guest</option>
 						</Select>
 					</FormField>
 				</div>
 			</div>
 
 			<div class="demo-section">
-				<h4>With Textarea</h4>
+				<h4>with textarea</h4>
 				<div class="stack stack-sm" style="max-width: 320px">
 					<FormField
-						label="Bio"
+						label="bio"
 						description="Tell us a little about yourself"
 						id="bio"
 					>

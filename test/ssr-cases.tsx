@@ -1,0 +1,228 @@
+/**
+ * One minimal server render per exported component, keyed by export name.
+ * `test/ssr.ts` compiles this file with `generate: "ssr"` and fails if an exported
+ * component has no case here, so a new component can't skip the SSR smoke.
+ */
+import type { JSX } from "solid-js";
+import {
+	Avatar,
+	AvatarGroup,
+	Badge,
+	Banner,
+	Breadcrumb,
+	Button,
+	Card,
+	CardContent,
+	CardDescription,
+	CardFooter,
+	CardHeader,
+	CardTitle,
+	Checkbox,
+	Chevron,
+	ChipInput,
+	Clamp,
+	CodeBlock,
+	Collapsible,
+	DataTable,
+	Dropdown,
+	DropdownDivider,
+	DropdownItem,
+	DropdownMenu,
+	DropdownTrigger,
+	Empty,
+	Fieldset,
+	FormField,
+	Input,
+	Kbd,
+	KeyValue,
+	KeyValueRow,
+	ListRow,
+	MiniChart,
+	Modal,
+	ModalBody,
+	ModalFooter,
+	ModalHeader,
+	ModalTitle,
+	MultiSelect,
+	PageHeader,
+	Pagination,
+	Popover,
+	ProgressRing,
+	Section,
+	SegmentedControl,
+	Select,
+	Skeleton,
+	Spinner,
+	Stat,
+	Status,
+	Step,
+	Stepper,
+	Tab,
+	TabList,
+	TabPanel,
+	Tabs,
+	Textarea,
+	Timeline,
+	Toaster,
+	Toggle,
+	Tooltip,
+	Tree,
+} from "../src/index";
+
+const noop = () => undefined;
+const DAY = 86_400_000;
+
+export const cases: Partial<Record<string, () => JSX.Element>> = {
+	Avatar: () => <Avatar name="Ada Lovelace" />,
+	AvatarGroup: () => <AvatarGroup items={[{ name: "Ada" }, { name: "Grace" }]} />,
+	Badge: () => <Badge variant="success">ok</Badge>,
+	Banner: () => (
+		<Banner tone="warning" title="CI never reported back">
+			Check the workflow run.
+		</Banner>
+	),
+	Breadcrumb: () => <Breadcrumb items={[{ label: "home", href: "/" }, { label: "here" }]} />,
+	Button: () => <Button variant="primary">save</Button>,
+	Card: () => <Card>body</Card>,
+	CardContent: () => <CardContent>content</CardContent>,
+	CardDescription: () => <CardDescription>description</CardDescription>,
+	CardFooter: () => <CardFooter>footer</CardFooter>,
+	CardHeader: () => <CardHeader>header</CardHeader>,
+	CardTitle: () => <CardTitle>title</CardTitle>,
+	Checkbox: () => <Checkbox label="agree" />,
+	Chevron: () => <Chevron />,
+	ChipInput: () => <ChipInput value={["a"]} onChange={noop} />,
+	Clamp: () => <Clamp>long text</Clamp>,
+	CodeBlock: () => <CodeBlock code="bun run gate" />,
+	Collapsible: () => <Collapsible trigger="more">hidden</Collapsible>,
+	DataTable: () => (
+		<DataTable columns={[{ key: "name", header: "name" }]} rows={[{ name: "row" }]} rowKey={(row) => row.name} />
+	),
+	Dropdown: () => (
+		<Dropdown>
+			<DropdownTrigger>open</DropdownTrigger>
+			<DropdownMenu>
+				<DropdownItem>one</DropdownItem>
+				<DropdownDivider />
+			</DropdownMenu>
+		</Dropdown>
+	),
+	DropdownDivider: () => <DropdownDivider />,
+	DropdownItem: () => <DropdownItem>item</DropdownItem>,
+	DropdownMenu: () => (
+		<Dropdown>
+			<DropdownMenu>
+				<DropdownItem>item</DropdownItem>
+			</DropdownMenu>
+		</Dropdown>
+	),
+	DropdownTrigger: () => (
+		<Dropdown>
+			<DropdownTrigger>open</DropdownTrigger>
+		</Dropdown>
+	),
+	Empty: () => <Empty title="nothing here" />,
+	Fieldset: () => <Fieldset legend="group">fields</Fieldset>,
+	FormField: () => (
+		<FormField label="name">
+			<Input />
+		</FormField>
+	),
+	Input: () => <Input placeholder="name" />,
+	Kbd: () => <Kbd>⌘K</Kbd>,
+	KeyValue: () => <KeyValue items={[{ label: "status", value: "ok" }]} />,
+	KeyValueRow: () => <KeyValueRow label="status" value="ok" />,
+	ListRow: () => <ListRow title="row" />,
+	MiniChart: () => (
+		<MiniChart
+			ariaLabel="requests"
+			series={[{ id: "r", label: "requests", points: [1, 2, 3].map((y, i) => ({ x: i * DAY, y })) }]}
+		/>
+	),
+	Modal: () => (
+		<Modal open onClose={noop}>
+			<ModalHeader>
+				<ModalTitle>title</ModalTitle>
+			</ModalHeader>
+			<ModalBody>body</ModalBody>
+			<ModalFooter>footer</ModalFooter>
+		</Modal>
+	),
+	ModalBody: () => <ModalBody>body</ModalBody>,
+	ModalFooter: () => <ModalFooter>footer</ModalFooter>,
+	ModalHeader: () => <ModalHeader>header</ModalHeader>,
+	ModalTitle: () => <ModalTitle>title</ModalTitle>,
+	MultiSelect: () => <MultiSelect options={[{ value: "a", label: "A" }]} value={["a"]} onChange={noop} />,
+	PageHeader: () => <PageHeader title="pipelines" />,
+	Pagination: () => <Pagination page={2} pageCount={9} />,
+	Popover: () => (
+		<Popover label="details" trigger={(trigger) => <button {...trigger}>open</button>}>
+			content
+		</Popover>
+	),
+	ProgressRing: () => <ProgressRing value={0.4} label="progress" />,
+	Section: () => <Section title="section">body</Section>,
+	SegmentedControl: () => (
+		<SegmentedControl items={[{ value: "a" }, { value: "b", count: 2 }]} value="a" onChange={noop} />
+	),
+	Select: () => (
+		<Select>
+			<option>one</option>
+		</Select>
+	),
+	Skeleton: () => <Skeleton />,
+	Spinner: () => <Spinner />,
+	Stat: () => <Stat label="runs" value="12" />,
+	Status: () => <Status state="active" />,
+	Step: () => (
+		<Stepper>
+			<Step title="one" />
+		</Stepper>
+	),
+	Stepper: () => (
+		<Stepper>
+			<Step title="one" status="completed" />
+			<Step title="two" status="current" />
+		</Stepper>
+	),
+	Tab: () => (
+		<Tabs defaultValue="a">
+			<TabList>
+				<Tab value="a">a</Tab>
+			</TabList>
+		</Tabs>
+	),
+	TabList: () => (
+		<Tabs defaultValue="a">
+			<TabList>
+				<Tab value="a">a</Tab>
+			</TabList>
+		</Tabs>
+	),
+	TabPanel: () => (
+		<Tabs defaultValue="a">
+			<TabPanel value="a">panel</TabPanel>
+		</Tabs>
+	),
+	Tabs: () => (
+		<Tabs defaultValue="a">
+			<TabList>
+				<Tab value="a">a</Tab>
+				<Tab value="b" href="/b">
+					b
+				</Tab>
+			</TabList>
+			<TabPanel value="a">panel</TabPanel>
+		</Tabs>
+	),
+	Textarea: () => <Textarea />,
+	Timeline: () => <Timeline items={[{ id: 1, title: "deployed", tone: "success", meta: "2m" }]} />,
+	Toaster: () => <Toaster />,
+	Toggle: () => <Toggle label="on" />,
+	Tooltip: () => (
+		<Tooltip content="hint">
+			<span>hover</span>
+		</Tooltip>
+	),
+	Tree: () => <Tree nodes={[{ id: "1", label: "root", children: [{ id: "2", label: "leaf" }] }]} />,
+};

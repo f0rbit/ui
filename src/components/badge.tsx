@@ -2,9 +2,16 @@ import { type JSX, splitProps, Show } from "solid-js";
 import { Button } from "./button";
 
 export type BadgeVariant = "default" | "success" | "error" | "warning" | "info" | "accent";
+export type BadgeSize = "sm" | "md";
+/** `pill` is the status badge; `square` is the Chip — outline only, for tags and counts. */
+export type BadgeShape = "pill" | "square";
 
 export type BadgeProps = {
 	variant?: BadgeVariant;
+	/** Leading status dot in the badge's colour */
+	dot?: boolean;
+	size?: BadgeSize;
+	shape?: BadgeShape;
 	/** When provided, renders a remove button */
 	onRemove?: (e: MouseEvent) => void;
 	/** Accessible label for the remove button */
@@ -30,19 +37,35 @@ const CloseIcon = () => (
 		stroke-width="2"
 		stroke-linecap="round"
 		stroke-linejoin="round"
+		aria-hidden="true"
 	>
 		<path d="M18 6L6 18M6 6l12 12" />
 	</svg>
 );
 
 export function Badge(props: BadgeProps) {
-	const [local, rest] = splitProps(props, ["variant", "class", "children", "onRemove", "removeLabel"]);
+	const [local, rest] = splitProps(props, [
+		"variant",
+		"dot",
+		"size",
+		"shape",
+		"class",
+		"children",
+		"onRemove",
+		"removeLabel",
+	]);
 
 	const classes = () => {
 		const parts = ["badge"];
 		const variant = local.variant ?? "default";
 		if (variant !== "default") {
 			parts.push(variantClasses[variant]);
+		}
+		if (local.size === "sm") {
+			parts.push("badge-sm");
+		}
+		if (local.shape === "square") {
+			parts.push("badge-square");
 		}
 		if (local.onRemove) {
 			parts.push("badge-removable");
@@ -55,6 +78,9 @@ export function Badge(props: BadgeProps) {
 
 	return (
 		<span class={classes()} {...rest}>
+			<Show when={local.dot}>
+				<span class="badge-dot" aria-hidden="true" />
+			</Show>
 			{local.children}
 			<Show when={local.onRemove}>
 				<Button
@@ -62,11 +88,12 @@ export function Badge(props: BadgeProps) {
 					icon
 					size="sm"
 					class="badge-remove"
+					label={local.removeLabel ?? "Remove"}
+					aria-label={local.removeLabel ?? "Remove"}
 					onClick={(e) => {
 						e.stopPropagation();
 						local.onRemove?.(e);
 					}}
-					aria-label={local.removeLabel ?? "Remove"}
 				>
 					<CloseIcon />
 				</Button>

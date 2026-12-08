@@ -76,7 +76,7 @@ function SignupForm() {
         />
       </FormField>
 
-      <Button type="submit">Sign Up</Button>
+      <Button variant="primary" type="submit">Sign Up</Button>
     </form>
   );
 }
@@ -133,7 +133,7 @@ function ErrorState(props: { onRetry: () => void }) {
       title="Failed to load data"
       description="Something went wrong while fetching the data. Please try again."
     >
-      <Button onClick={props.onRetry}>Try Again</Button>
+      <Button variant="primary" onClick={props.onRetry}>Try Again</Button>
     </Empty>
   );
 }
@@ -160,7 +160,7 @@ function DataList(props: { items: Item[]; loading: boolean; error?: Error }) {
           title="Unable to load items"
           description={props.error.message}
         >
-          <Button onClick={() => refetch()}>Retry</Button>
+          <Button variant="primary" onClick={() => refetch()}>Retry</Button>
         </Empty>
       </Match>
 
@@ -169,7 +169,7 @@ function DataList(props: { items: Item[]; loading: boolean; error?: Error }) {
           title="No items yet"
           description="Create your first item to get started."
         >
-          <Button>Create Item</Button>
+          <Button variant="primary">Create Item</Button>
         </Empty>
       </Match>
 
@@ -223,7 +223,7 @@ function SaveButton() {
 
   return (
     <div class="stack">
-      <Button
+      <Button variant="primary"
         loading={result().status === "loading"}
         onClick={execute}
       >
@@ -249,10 +249,10 @@ function SaveButton() {
   align-items: center;
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md);
-  background: var(--color-error-bg);
-  color: var(--color-error);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-sm);
+  background: var(--error-bg);
+  color: var(--error-fg);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
 }
 
 .error-message svg {
@@ -296,12 +296,12 @@ function ErrorSummary(props: { errors: Record<string, string> }) {
 
 ```css
 .error-summary {
-  border-color: var(--color-error);
-  background: var(--color-error-bg);
+  border-color: var(--error-fg);
+  background: var(--error-bg);
 }
 
 .error-summary h4 {
-  color: var(--color-error);
+  color: var(--error-fg);
   margin: 0 0 var(--space-sm);
 }
 
@@ -311,7 +311,7 @@ function ErrorSummary(props: { errors: Record<string, string> }) {
 }
 
 .error-summary a {
-  color: var(--color-error);
+  color: var(--error-fg);
 }
 ```
 
@@ -361,7 +361,7 @@ function SubmitModal() {
         <Button variant="secondary" onClick={closeModal}>
           Cancel
         </Button>
-        <Button loading={loading()} onClick={handleSubmit}>
+        <Button variant="primary" loading={loading()} onClick={handleSubmit}>
           Submit
         </Button>
       </ModalFooter>

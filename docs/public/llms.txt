@@ -1,4 +1,4 @@
-# @f0rbit/ui v0.1.9
+# @f0rbit/ui v0.2.0
 
 > A minimal, composable UI component library for SolidJS
 
@@ -22,7 +22,67 @@ import { Button, Card, Modal } from "@f0rbit/ui";
 
 ## Components
 
-### Badge
+### button
+A clickable button with multiple variants and sizes
+
+**Exports:** Button
+
+**Examples:**
+
+```tsx
+import { Button } from "@f0rbit/ui";
+
+<Button variant="primary">Click me</Button>
+```
+
+```tsx
+<Button variant="primary">Save</Button>
+<Button variant="secondary">Cancel</Button>
+<Button variant="ghost">More</Button>
+```
+
+```tsx
+<Button variant="secondary" tone="error">Delete</Button>
+<Button variant="primary" tone="success">Approve</Button>
+<Button variant="ghost" tone="warning">Retry</Button>
+```
+
+```tsx
+<Button variant="primary" size="sm">Small</Button>
+<Button variant="primary" size="md">Medium</Button>
+<Button variant="primary" size="lg">Large</Button>
+```
+
+```tsx
+<Button variant="primary" loading>Saving...</Button>
+```
+
+```tsx
+<Button variant="primary" disabled>Not available</Button>
+```
+
+```tsx
+<Button variant="primary" icon label="Add item">
+  <PlusIcon />
+</Button>
+```
+
+```tsx
+<Button variant="primary" icon label="Add"><PlusIcon /></Button>
+<Button icon label="Edit" variant="secondary"><EditIcon /></Button>
+<Button icon label="Settings" variant="ghost"><SettingsIcon /></Button>
+<Button icon label="Delete" variant="secondary" tone="error"><TrashIcon /></Button>
+```
+
+```tsx
+<Button variant="primary" icon label="Small" size="sm"><PlusIcon /></Button>
+<Button variant="primary" icon label="Loading" loading><PlusIcon /></Button>
+<Button variant="primary" icon label="Disabled" disabled><PlusIcon /></Button>
+```
+
+---
+
+### badge
 A small label for categorization or status indication
 
 **Exports:** Badge
@@ -76,62 +136,7 @@ import { Badge } from "@f0rbit/ui";
 
 ---
 
-### Button
-A clickable button with multiple variants and sizes
-
-**Exports:** Button
-
-**Examples:**
-
-```tsx
-import { Button } from "@f0rbit/ui";
-
-<Button variant="primary">Click me</Button>
-```
-
-```tsx
-<Button variant="primary">Primary</Button>
-<Button variant="secondary">Secondary</Button>
-<Button variant="ghost">Ghost</Button>
-<Button variant="danger">Danger</Button>
-```
-
-```tsx
-<Button size="sm">Small</Button>
-<Button size="md">Medium</Button>
-<Button size="lg">Large</Button>
-```
-
-```tsx
-<Button loading>Saving...</Button>
-```
-
-```tsx
-<Button disabled>Not available</Button>
-```
-
-```tsx
-<Button icon label="Add item">
-  <PlusIcon />
-</Button>
-```
-
-```tsx
-<Button icon label="Add"><PlusIcon /></Button>
-<Button icon label="Edit" variant="secondary"><EditIcon /></Button>
-<Button icon label="Settings" variant="ghost"><SettingsIcon /></Button>
-<Button icon label="Delete" variant="danger"><TrashIcon /></Button>
-```
-
-```tsx
-<Button icon label="Small" size="sm"><PlusIcon /></Button>
-<Button icon label="Loading" loading><PlusIcon /></Button>
-<Button icon label="Disabled" disabled><PlusIcon /></Button>
-```
-
----
-
-### Card
+### card
 A container component for grouping related content
 
 **Exports:** Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter
@@ -182,7 +187,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
   </CardContent>
   <CardFooter>
     <Button variant="secondary">Cancel</Button>
-    <Button>Confirm</Button>
+    <Button variant="primary">Confirm</Button>
   </CardFooter>
 </Card>
 ```
@@ -203,7 +208,748 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 
 ---
 
-### Checkbox
+### input
+Form input components including text input, textarea, and select.
+
+**Exports:** Input, Textarea, Select
+
+**Examples:**
+
+```tsx
+import { Input, Textarea, Select } from "@f0rbit/ui";
+```
+
+```tsx
+<Input placeholder="Enter your name..." />
+```
+
+```tsx
+<Input placeholder="Invalid input" error />
+```
+
+```tsx
+<Input placeholder="Disabled" disabled />
+```
+
+```tsx
+<Input type="password" placeholder="Password" />
+```
+
+```tsx
+<Textarea placeholder="Enter your message..." />
+```
+
+```tsx
+<Textarea placeholder="Invalid content" error />
+```
+
+```tsx
+<Select>
+  <option value="">Select an option</option>
+  <option value="1">Option 1</option>
+  <option value="2">Option 2</option>
+  <option value="3">Option 3</option>
+</Select>
+```
+
+```tsx
+<Select error>
+  <option value="">Selection required</option>
+  <option value="1">Option 1</option>
+</Select>
+```
+
+---
+
+### status
+A status indicator with colored dot and label for displaying state.
+
+**Exports:** Status
+
+**Examples:**
+
+```tsx
+import { Status } from "@f0rbit/ui";
+
+<Status state="active" />
+```
+
+```tsx
+<Status state="active" />   {/* Green */}
+<Status state="inactive" /> {/* Gray */}
+<Status state="error" />    {/* Red */}
+<Status state="pending" />  {/* Yellow */}
+```
+
+```tsx
+<Status state="active" label="Online" />
+<Status state="inactive" label="Offline" />
+<Status state="error" label="Failed" />
+<Status state="pending" label="Processing" />
+```
+
+```tsx
+<div>
+  <span>API Server</span>
+  <Status state="active" label="Healthy" />
+</div>
+<div>
+  <span>Database</span>
+  <Status state="pending" label="Connecting" />
+</div>
+<div>
+  <span>Cache</span>
+  <Status state="error" label="Down" />
+</div>
+```
+
+---
+
+### stat
+A display component for statistics with value and label.
+
+**Exports:** Stat
+
+**Examples:**
+
+```tsx
+import { Stat } from "@f0rbit/ui";
+
+<Stat value={42} label="Total Users" />
+```
+
+```tsx
+<Stat value={1234} label="Total Users" />
+<Stat value={99.9} label="Success Rate" />
+```
+
+```tsx
+<Stat value="99.9%" label="Uptime" />
+<Stat value="$12,345" label="Revenue" />
+<Stat value="1.2M" label="Downloads" />
+```
+
+```tsx
+<div class="stats-grid">
+  <Stat value={42} label="Active Projects" />
+  <Stat value={128} label="Team Members" />
+  <Stat value="2.5k" label="Commits" />
+  <Stat value="99%" label="Test Coverage" />
+</div>
+```
+
+```tsx
+const TrendStat = (props: {
+  value: string | number;
+  label: string;
+  change: number;
+}) => {
+  const isPositive = () => props.change >= 0;
+
+  return (
+    <div class="stack stack-sm">
+      <Stat value={props.value} label={props.label} />
+      <span
+        style={{
+          color: isPositive() ? "var(--success-fg)" : "var(--error-fg)",
+          "font-size": "0.875rem",
+          display: "flex",
+          "align-items": "center",
+          gap: "0.25rem",
+        }}
+      >
+        <Chevron direction={isPositive() ? "up" : "down"} size={12} />
+        {Math.abs(props.change)}%
+      </span>
+    </div>
+  );
+};
+
+<div class="stats-grid">
+  <TrendStat value="$48,352" label="Revenue" change={12.5} />
+  <TrendStat value="2,847" label="Orders" change={8.2} />
+  <TrendStat value="1.2k" label="Returns" change={-3.1} />
+  <TrendStat value="4.8" label="Rating" change={0.3} />
+</div>
+```
+
+```tsx
+const ComparisonStat = (props: {
+  value: string | number;
+  label: string;
+  previousValue: string | number;
+  previousLabel: string;
+}) => (
+  <div class="stack stack-sm">
+    <Stat value={props.value} label={props.label} />
+    <span style={{ color: "var(--fg-muted)", "font-size": "0.75rem" }}>
+      vs {props.previousValue} {props.previousLabel}
+    </span>
+  </div>
+);
+
+<div class="stats-grid">
+  <ComparisonStat
+    value="1,234"
+    label="Users this month"
+    previousValue="987"
+    previousLabel="last month"
+  />
+  <ComparisonStat
+    value="$52k"
+    label="Revenue this quarter"
+    previousValue="$41k"
+    previousLabel="last quarter"
+  />
+  <ComparisonStat
+    value="89%"
+    label="Satisfaction rate"
+    previousValue="84%"
+    previousLabel="last survey"
+  />
+</div>
+```
+
+---
+
+### spinner
+A loading indicator animation for async operations.
+
+**Exports:** Spinner
+
+**Examples:**
+
+```tsx
+import { Spinner } from "@f0rbit/ui";
+
+<Spinner />
+<Spinner size="sm" />
+<Spinner size="lg" />
+```
+
+```tsx
+<span style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+  <Spinner size="sm" />
+  Loading...
+</span>
+```
+
+```tsx
+const [loading, setLoading] = createSignal(false);
+
+const handleSubmit = async () => {
+  setLoading(true);
+  await submitForm();
+  setLoading(false);
+};
+
+<Button variant="primary" onClick={handleSubmit} disabled={loading()}>
+  {loading() ? (
+    <>
+      <Spinner size="sm" />
+      Saving...
+    </>
+  ) : (
+    "Save changes"
+  )}
+</Button>
+```
+
+```tsx
+<div class="cluster">
+  <Button variant="primary" disabled={loading()}>
+    {loading() ? <Spinner size="sm" /> : null}
+    {loading() ? "Loading..." : "Submit"}
+  </Button>
+  <Button variant="secondary" disabled={loading()}>
+    Cancel
+  </Button>
+</div>
+```
+
+```tsx
+const PageLoader = () => (
+  <div
+    style={{
+      display: "flex",
+      "flex-direction": "column",
+      "align-items": "center",
+      "justify-content": "center",
+      "min-height": "50vh",
+      gap: "1rem",
+    }}
+  >
+    <Spinner size="lg" />
+    <p style={{ color: "var(--fg-muted)" }}>Loading your dashboard...</p>
+  </div>
+);
+
+const Dashboard = () => {
+  const [data] = createResource(fetchDashboardData);
+
+  return (
+    <Show when={!data.loading} fallback={<PageLoader />}>
+      <DashboardContent data={data()} />
+    </Show>
+  );
+};
+```
+
+```tsx
+const FullScreenLoader = () => (
+  <div
+    style={{
+      position: "fixed",
+      inset: 0,
+      display: "flex",
+      "align-items": "center",
+      "justify-content": "center",
+      "background-color": "var(--bg)",
+      "z-index": 50,
+    }}
+  >
+    <div class="stack" style={{ "align-items": "center" }}>
+      <Spinner size="lg" />
+      <p>Please wait...</p>
+    </div>
+  </div>
+);
+```
+
+---
+
+### chevron
+An animated chevron icon for expand/collapse indicators.
+
+**Exports:** Chevron
+
+**Examples:**
+
+```tsx
+import { Chevron } from "@f0rbit/ui";
+
+<Chevron />
+<Chevron expanded />
+```
+
+```tsx
+<Chevron facing="right" />
+<Chevron facing="down" />
+```
+
+```tsx
+const [expanded, setExpanded] = createSignal(false);
+
+<button onClick={() => setExpanded(e => !e)}>
+  <Chevron expanded={expanded()} />
+  Toggle
+</button>
+```
+
+```tsx
+<Chevron size="0.75em" />
+<Chevron size="1em" />
+<Chevron size="1.5em" />
+<Chevron size={24} />
+```
+
+---
+
+### empty
+A placeholder component for empty states with optional icon, message, and actions.
+
+**Exports:** Empty
+
+**Examples:**
+
+```tsx
+import { Empty } from "@f0rbit/ui";
+
+<Empty
+  title="No items found"
+  description="Try adjusting your search or filters."
+/>
+```
+
+```tsx
+import { Empty, Button } from "@f0rbit/ui";
+
+<Empty
+  title="No projects yet"
+  description="Get started by creating your first project."
+>
+  <Button variant="primary">Create Project</Button>
+</Empty>
+```
+
+```tsx
+import { Empty } from "@f0rbit/ui";
+
+<Empty
+  icon={<InboxIcon />}
+  title="Inbox is empty"
+  description="You're all caught up!"
+/>
+```
+
+---
+
+### modal
+A dialog overlay for focused user interactions
+
+**Exports:** Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter
+
+**Examples:**
+
+```tsx
+import { createSignal } from "solid-js";
+import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter, Button } from "@f0rbit/ui";
+
+const [open, setOpen] = createSignal(false);
+
+<Button variant="secondary" onClick={() => setOpen(true)}>Open Modal</Button>
+
+<Modal open={open()} onClose={() => setOpen(false)}>
+  <ModalHeader>
+    <ModalTitle>Modal Title</ModalTitle>
+  </ModalHeader>
+  <ModalBody>
+    Modal content goes here
+  </ModalBody>
+  <ModalFooter>
+    <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
+    <Button variant="primary" onClick={() => setOpen(false)}>Confirm</Button>
+  </ModalFooter>
+</Modal>
+```
+
+```tsx
+<Modal open={confirmOpen()} onClose={() => setConfirmOpen(false)}>
+  <ModalHeader>
+    <ModalTitle>Delete Item?</ModalTitle>
+  </ModalHeader>
+  <ModalBody>
+    <p>This action cannot be undone.</p>
+  </ModalBody>
+  <ModalFooter>
+    <Button variant="secondary" onClick={() => setConfirmOpen(false)}>
+      Cancel
+    </Button>
+    <Button variant="secondary" tone="error" onClick={handleDelete}>
+      Delete
+    </Button>
+  </ModalFooter>
+</Modal>
+```
+
+```tsx
+<Modal open={formOpen()} onClose={() => setFormOpen(false)}>
+  <ModalHeader>
+    <ModalTitle>Create New Item</ModalTitle>
+  </ModalHeader>
+  <ModalBody>
+    <Input placeholder="Name" />
+    <Textarea placeholder="Description" />
+  </ModalBody>
+  <ModalFooter>
+    <Button variant="secondary" onClick={() => setFormOpen(false)}>
+      Cancel
+    </Button>
+    <Button variant="primary" onClick={handleSubmit}>Create</Button>
+  </ModalFooter>
+</Modal>
+```
+
+```tsx
+<Modal open={alertOpen()} onClose={() => setAlertOpen(false)}>
+  <ModalBody>
+    <p>Your changes have been saved.</p>
+  </ModalBody>
+  <ModalFooter>
+    <Button variant="primary" onClick={() => setAlertOpen(false)}>OK</Button>
+  </ModalFooter>
+</Modal>
+```
+
+---
+
+### dropdown
+A floating menu triggered by a button or element
+
+**Exports:** Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownDivider
+
+**Examples:**
+
+```tsx
+import { Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownDivider } from "@f0rbit/ui";
+
+<Dropdown>
+  <DropdownTrigger>
+    <Button variant="secondary">Open Menu</Button>
+  </DropdownTrigger>
+  <DropdownMenu>
+    <DropdownItem onClick={() => console.log("Edit")}>Edit</DropdownItem>
+    <DropdownItem onClick={() => console.log("Duplicate")}>Duplicate</DropdownItem>
+    <DropdownDivider />
+    <DropdownItem onClick={() => console.log("Delete")}>Delete</DropdownItem>
+  </DropdownMenu>
+</Dropdown>
+```
+
+```tsx
+<DropdownItem active={selected() === "Option 1"} onClick={() => setSelected("Option 1")}>
+  Option 1
+</DropdownItem>
+```
+
+```tsx
+<DropdownMenu>
+  <DropdownItem>
+    <span>📝</span> Edit
+  </DropdownItem>
+  <DropdownItem>
+    <span>📋</span> Copy
+  </DropdownItem>
+  <DropdownItem>
+    <span>🗑️</span> Delete
+  </DropdownItem>
+</DropdownMenu>
+```
+
+```tsx
+<Dropdown>
+  <DropdownTrigger>
+    <Button variant="secondary">Actions</Button>
+  </DropdownTrigger>
+  <DropdownMenu>
+    <DropdownItem onClick={handleEdit}>Edit</DropdownItem>
+    <DropdownItem onClick={handleDuplicate}>Duplicate</DropdownItem>
+    <DropdownItem onClick={handleArchive}>Archive</DropdownItem>
+    <DropdownDivider />
+    <DropdownItem onClick={handleDelete}>Delete</DropdownItem>
+  </DropdownMenu>
+</Dropdown>
+```
+
+```tsx
+const [sort, setSort] = createSignal("date");
+
+<Dropdown>
+  <DropdownTrigger>
+    <Button variant="secondary">Sort by: {sort()}</Button>
+  </DropdownTrigger>
+  <DropdownMenu>
+    <DropdownItem active={sort() === "date"} onClick={() => setSort("date")}>
+      Date
+    </DropdownItem>
+    <DropdownItem active={sort() === "name"} onClick={() => setSort("name")}>
+      Name
+    </DropdownItem>
+    <DropdownItem active={sort() === "size"} onClick={() => setSort("size")}>
+      Size
+    </DropdownItem>
+  </DropdownMenu>
+</Dropdown>
+```
+
+```tsx
+<Dropdown>
+  <DropdownTrigger>
+    <Button variant="ghost">
+      <Avatar src={user.avatar} />
+    </Button>
+  </DropdownTrigger>
+  <DropdownMenu>
+    <DropdownItem onClick={() => navigate("/profile")}>Profile</DropdownItem>
+    <DropdownItem onClick={() => navigate("/settings")}>Settings</DropdownItem>
+    <DropdownDivider />
+    <DropdownItem onClick={handleLogout}>Log out</DropdownItem>
+  </DropdownMenu>
+</Dropdown>
+```
+
+---
+
+### clamp
+A text clamping component with expand/collapse functionality.
+
+**Exports:** Clamp
+
+**Examples:**
+
+```tsx
+import { Clamp } from "@f0rbit/ui";
+
+<Clamp lines={3}>
+  <p>Long text content that will be clamped after 3 lines...</p>
+</Clamp>
+```
+
+```tsx
+<Clamp lines={2}>
+  <p>Clamped to 2 lines...</p>
+</Clamp>
+
+<Clamp lines={4}>
+  <p>Clamped to 4 lines...</p>
+</Clamp>
+```
+
+```tsx
+<Clamp
+  lines={2}
+  showMoreText="Read more"
+  showLessText="Read less"
+>
+  <p>Content with custom toggle labels...</p>
+</Clamp>
+```
+
+---
+
+### collapsible
+An expandable/collapsible content section with animated transitions.
+
+**Exports:** Collapsible
+
+**Examples:**
+
+```tsx
+import { Collapsible } from "@f0rbit/ui";
+
+<Collapsible trigger="Click to expand">
+  <p>Hidden content revealed on click.</p>
+</Collapsible>
+```
+
+```tsx
+<Collapsible trigger="Click me">
+  <p>This content toggles when you click the trigger.</p>
+</Collapsible>
+```
+
+```tsx
+<Collapsible trigger="Already expanded" defaultOpen>
+  <p>This is visible by default.</p>
+</Collapsible>
+```
+
+```tsx
+const [isOpen, setIsOpen] = createSignal(false);
+
+<Collapsible 
+  trigger="Controlled" 
+  open={isOpen()} 
+  onOpenChange={setIsOpen}
+>
+  <p>Controlled by external state.</p>
+</Collapsible>
+```
+
+---
+
+### stepper
+A multi-step progress indicator for wizards and multi-step forms.
+
+**Exports:** Stepper, Step
+
+**Examples:**
+
+```tsx
+import { Stepper, Step } from "@f0rbit/ui";
+
+<Stepper>
+  <Step title="Step 1" status="completed" />
+  <Step title="Step 2" status="current" />
+  <Step title="Step 3" status="upcoming" />
+</Stepper>
+```
+
+```tsx
+<Stepper>
+  <Step title="Account" description="Create your account" status="completed" />
+  <Step title="Profile" description="Set up your profile" status="current" />
+  <Step title="Review" description="Review and submit" status="upcoming" />
+</Stepper>
+```
+
+```tsx
+<Stepper orientation="vertical">
+  <Step title="Order placed" status="completed" />
+  <Step title="Processing" status="completed" />
+  <Step title="Shipping" status="current" />
+  <Step title="Delivered" status="upcoming" />
+</Stepper>
+```
+
+```tsx
+<Stepper orientation="vertical">
+  <Step title="Select plan" status="completed">
+    <p>You selected the Pro plan at $19/month.</p>
+  </Step>
+  <Step title="Payment details" status="current">
+    <form>
+      <input type="text" placeholder="Card number" class="input" />
+      <button type="submit" class="btn btn-primary">Continue</button>
+    </form>
+  </Step>
+  <Step title="Confirmation" status="upcoming" />
+</Stepper>
+```
+
+---
+
+### tabs
+A tabbed interface for organizing content into separate views.
+
+**Exports:** Tabs, TabList, Tab, TabPanel
+
+**Examples:**
+
+```tsx
+import { Tabs, TabList, Tab, TabPanel } from "@f0rbit/ui";
+
+<Tabs defaultValue="overview">
+  <TabList>
+    <Tab value="overview">Overview</Tab>
+    <Tab value="features">Features</Tab>
+  </TabList>
+  <TabPanel value="overview">
+    <p>Overview content here.</p>
+  </TabPanel>
+  <TabPanel value="features">
+    <p>Features content here.</p>
+  </TabPanel>
+</Tabs>
+```
+
+```tsx
+<Tabs defaultValue="first">
+  <TabList>
+    <Tab value="first">First</Tab>
+    <Tab value="second">Second</Tab>
+  </TabList>
+  <TabPanel value="first">First panel content</TabPanel>
+  <TabPanel value="second">Second panel content</TabPanel>
+</Tabs>
+```
+
+```tsx
+const [activeTab, setActiveTab] = createSignal("tab1");
+
+<Tabs value={activeTab()} onValueChange={setActiveTab}>
+  <TabList>
+    <Tab value="tab1">Tab 1</Tab>
+    <Tab value="tab2">Tab 2</Tab>
+  </TabList>
+  <TabPanel value="tab1">Controlled content 1</TabPanel>
+  <TabPanel value="tab2">Controlled content 2</TabPanel>
+</Tabs>
+```
+
+---
+
+### checkbox
 A checkbox input for boolean or indeterminate selections.
 
 **Exports:** Checkbox
@@ -263,7 +1009,7 @@ const toggle = (value: string) => {
   );
 };
 
-<div class="stack-sm">
+<div class="stack stack-sm">
   <Checkbox
     label="Email notifications"
     checked={selected().includes("email")}
@@ -301,14 +1047,14 @@ const toggleItem = (item: string) => {
   );
 };
 
-<div class="stack-sm">
+<div class="stack stack-sm">
   <Checkbox
     label="Select all files"
     checked={allSelected()}
     indeterminate={someSelected()}
     onChange={toggleAll}
   />
-  <div class="stack-sm" style={{ "margin-left": "1.5rem" }}>
+  <div class="stack stack-sm" style={{ "margin-left": "1.5rem" }}>
     <For each={items}>
       {item => (
         <Checkbox
@@ -324,834 +1070,7 @@ const toggleItem = (item: string) => {
 
 ---
 
-### Chevron
-An animated chevron icon for expand/collapse indicators.
-
-**Exports:** Chevron
-
-**Examples:**
-
-```tsx
-import { Chevron } from "@f0rbit/ui";
-
-<Chevron />
-<Chevron expanded />
-```
-
-```tsx
-<Chevron facing="right" />
-<Chevron facing="down" />
-```
-
-```tsx
-const [expanded, setExpanded] = createSignal(false);
-
-<button onClick={() => setExpanded(e => !e)}>
-  <Chevron expanded={expanded()} />
-  Toggle
-</button>
-```
-
-```tsx
-<Chevron size="0.75em" />
-<Chevron size="1em" />
-<Chevron size="1.5em" />
-<Chevron size={24} />
-```
-
----
-
-### ChipInput
-**Exports:** ChipInput
-
----
-
-### Clamp
-A text clamping component with expand/collapse functionality.
-
-**Exports:** Clamp
-
-**Examples:**
-
-```tsx
-import { Clamp } from "@f0rbit/ui";
-
-<Clamp lines={3}>
-  <p>Long text content that will be clamped after 3 lines...</p>
-</Clamp>
-```
-
-```tsx
-<Clamp lines={2}>
-  <p>Clamped to 2 lines...</p>
-</Clamp>
-
-<Clamp lines={4}>
-  <p>Clamped to 4 lines...</p>
-</Clamp>
-```
-
-```tsx
-<Clamp
-  lines={2}
-  showMoreText="Read more"
-  showLessText="Read less"
->
-  <p>Content with custom toggle labels...</p>
-</Clamp>
-```
-
----
-
-### Collapsible
-An expandable/collapsible content section with animated transitions.
-
-**Exports:** Collapsible
-
-**Examples:**
-
-```tsx
-import { Collapsible } from "@f0rbit/ui";
-
-<Collapsible trigger="Click to expand">
-  <p>Hidden content revealed on click.</p>
-</Collapsible>
-```
-
-```tsx
-<Collapsible trigger="Click me">
-  <p>This content toggles when you click the trigger.</p>
-</Collapsible>
-```
-
-```tsx
-<Collapsible trigger="Already expanded" defaultOpen>
-  <p>This is visible by default.</p>
-</Collapsible>
-```
-
-```tsx
-const [isOpen, setIsOpen] = createSignal(false);
-
-<Collapsible 
-  trigger="Controlled" 
-  open={isOpen()} 
-  onOpenChange={setIsOpen}
->
-  <p>Controlled by external state.</p>
-</Collapsible>
-```
-
----
-
-### Dropdown
-A floating menu triggered by a button or element
-
-**Exports:** Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownDivider
-
-**Examples:**
-
-```tsx
-import { Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownDivider } from "@f0rbit/ui";
-
-<Dropdown>
-  <DropdownTrigger>
-    <Button>Open Menu</Button>
-  </DropdownTrigger>
-  <DropdownMenu>
-    <DropdownItem onClick={() => console.log("Edit")}>Edit</DropdownItem>
-    <DropdownItem onClick={() => console.log("Duplicate")}>Duplicate</DropdownItem>
-    <DropdownDivider />
-    <DropdownItem onClick={() => console.log("Delete")}>Delete</DropdownItem>
-  </DropdownMenu>
-</Dropdown>
-```
-
-```tsx
-<DropdownItem active={selected() === "Option 1"} onClick={() => setSelected("Option 1")}>
-  Option 1
-</DropdownItem>
-```
-
-```tsx
-<DropdownMenu>
-  <DropdownItem>
-    <span>📝</span> Edit
-  </DropdownItem>
-  <DropdownItem>
-    <span>📋</span> Copy
-  </DropdownItem>
-  <DropdownItem>
-    <span>🗑️</span> Delete
-  </DropdownItem>
-</DropdownMenu>
-```
-
-```tsx
-<Dropdown>
-  <DropdownTrigger>
-    <Button>Actions</Button>
-  </DropdownTrigger>
-  <DropdownMenu>
-    <DropdownItem onClick={handleEdit}>Edit</DropdownItem>
-    <DropdownItem onClick={handleDuplicate}>Duplicate</DropdownItem>
-    <DropdownItem onClick={handleArchive}>Archive</DropdownItem>
-    <DropdownDivider />
-    <DropdownItem onClick={handleDelete}>Delete</DropdownItem>
-  </DropdownMenu>
-</Dropdown>
-```
-
-```tsx
-const [sort, setSort] = createSignal("date");
-
-<Dropdown>
-  <DropdownTrigger>
-    <Button variant="secondary">Sort by: {sort()}</Button>
-  </DropdownTrigger>
-  <DropdownMenu>
-    <DropdownItem active={sort() === "date"} onClick={() => setSort("date")}>
-      Date
-    </DropdownItem>
-    <DropdownItem active={sort() === "name"} onClick={() => setSort("name")}>
-      Name
-    </DropdownItem>
-    <DropdownItem active={sort() === "size"} onClick={() => setSort("size")}>
-      Size
-    </DropdownItem>
-  </DropdownMenu>
-</Dropdown>
-```
-
-```tsx
-<Dropdown>
-  <DropdownTrigger>
-    <Button variant="ghost">
-      <Avatar src={user.avatar} />
-    </Button>
-  </DropdownTrigger>
-  <DropdownMenu>
-    <DropdownItem onClick={() => navigate("/profile")}>Profile</DropdownItem>
-    <DropdownItem onClick={() => navigate("/settings")}>Settings</DropdownItem>
-    <DropdownDivider />
-    <DropdownItem onClick={handleLogout}>Log out</DropdownItem>
-  </DropdownMenu>
-</Dropdown>
-```
-
----
-
-### Empty
-A placeholder component for empty states with optional icon, message, and actions.
-
-**Exports:** Empty
-
-**Examples:**
-
-```tsx
-import { Empty } from "@f0rbit/ui";
-
-<Empty
-  title="No items found"
-  description="Try adjusting your search or filters."
-/>
-```
-
-```tsx
-import { Empty, Button } from "@f0rbit/ui";
-
-<Empty
-  title="No projects yet"
-  description="Get started by creating your first project."
->
-  <Button>Create Project</Button>
-</Empty>
-```
-
-```tsx
-import { Empty } from "@f0rbit/ui";
-
-<Empty
-  icon={<InboxIcon />}
-  title="Inbox is empty"
-  description="You're all caught up!"
-/>
-```
-
----
-
-### FormField
-**Exports:** FormField
-
----
-
-### Input
-Form input components including text input, textarea, and select.
-
-**Exports:** Input, Textarea, Select
-
-**Examples:**
-
-```tsx
-import { Input, Textarea, Select } from "@f0rbit/ui";
-```
-
-```tsx
-<Input placeholder="Enter your name..." />
-```
-
-```tsx
-<Input placeholder="Invalid input" error />
-```
-
-```tsx
-<Input placeholder="Disabled" disabled />
-```
-
-```tsx
-<Input type="password" placeholder="Password" />
-```
-
-```tsx
-<Textarea placeholder="Enter your message..." />
-```
-
-```tsx
-<Textarea placeholder="Invalid content" error />
-```
-
-```tsx
-<Select>
-  <option value="">Select an option</option>
-  <option value="1">Option 1</option>
-  <option value="2">Option 2</option>
-  <option value="3">Option 3</option>
-</Select>
-```
-
-```tsx
-<Select error>
-  <option value="">Selection required</option>
-  <option value="1">Option 1</option>
-</Select>
-```
-
----
-
-### Modal
-A dialog overlay for focused user interactions
-
-**Exports:** Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter
-
-**Examples:**
-
-```tsx
-import { createSignal } from "solid-js";
-import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter, Button } from "@f0rbit/ui";
-
-const [open, setOpen] = createSignal(false);
-
-<Button onClick={() => setOpen(true)}>Open Modal</Button>
-
-<Modal open={open()} onClose={() => setOpen(false)}>
-  <ModalHeader>
-    <ModalTitle>Modal Title</ModalTitle>
-  </ModalHeader>
-  <ModalBody>
-    Modal content goes here
-  </ModalBody>
-  <ModalFooter>
-    <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
-    <Button onClick={() => setOpen(false)}>Confirm</Button>
-  </ModalFooter>
-</Modal>
-```
-
-```tsx
-<Modal open={confirmOpen()} onClose={() => setConfirmOpen(false)}>
-  <ModalHeader>
-    <ModalTitle>Delete Item?</ModalTitle>
-  </ModalHeader>
-  <ModalBody>
-    <p>This action cannot be undone.</p>
-  </ModalBody>
-  <ModalFooter>
-    <Button variant="secondary" onClick={() => setConfirmOpen(false)}>
-      Cancel
-    </Button>
-    <Button variant="danger" onClick={handleDelete}>
-      Delete
-    </Button>
-  </ModalFooter>
-</Modal>
-```
-
-```tsx
-<Modal open={formOpen()} onClose={() => setFormOpen(false)}>
-  <ModalHeader>
-    <ModalTitle>Create New Item</ModalTitle>
-  </ModalHeader>
-  <ModalBody>
-    <Input placeholder="Name" />
-    <Textarea placeholder="Description" />
-  </ModalBody>
-  <ModalFooter>
-    <Button variant="secondary" onClick={() => setFormOpen(false)}>
-      Cancel
-    </Button>
-    <Button onClick={handleSubmit}>Create</Button>
-  </ModalFooter>
-</Modal>
-```
-
-```tsx
-<Modal open={alertOpen()} onClose={() => setAlertOpen(false)}>
-  <ModalBody>
-    <p>Your changes have been saved.</p>
-  </ModalBody>
-  <ModalFooter>
-    <Button onClick={() => setAlertOpen(false)}>OK</Button>
-  </ModalFooter>
-</Modal>
-```
-
----
-
-### MultiSelect
-**Exports:** MultiSelect
-
----
-
-### Spinner
-A loading indicator animation for async operations.
-
-**Exports:** Spinner
-
-**Examples:**
-
-```tsx
-import { Spinner } from "@f0rbit/ui";
-
-<Spinner />
-<Spinner size="sm" />
-<Spinner size="lg" />
-```
-
-```tsx
-<span style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-  <Spinner size="sm" />
-  Loading...
-</span>
-```
-
-```tsx
-const [loading, setLoading] = createSignal(false);
-
-const handleSubmit = async () => {
-  setLoading(true);
-  await submitForm();
-  setLoading(false);
-};
-
-<Button onClick={handleSubmit} disabled={loading()}>
-  {loading() ? (
-    <>
-      <Spinner size="sm" />
-      Saving...
-    </>
-  ) : (
-    "Save changes"
-  )}
-</Button>
-```
-
-```tsx
-<div class="cluster">
-  <Button disabled={loading()}>
-    {loading() ? <Spinner size="sm" /> : null}
-    {loading() ? "Loading..." : "Submit"}
-  </Button>
-  <Button variant="secondary" disabled={loading()}>
-    Cancel
-  </Button>
-</div>
-```
-
-```tsx
-const PageLoader = () => (
-  <div
-    style={{
-      display: "flex",
-      "flex-direction": "column",
-      "align-items": "center",
-      "justify-content": "center",
-      "min-height": "50vh",
-      gap: "1rem",
-    }}
-  >
-    <Spinner size="lg" />
-    <p style={{ color: "var(--text-secondary)" }}>Loading your dashboard...</p>
-  </div>
-);
-
-const Dashboard = () => {
-  const [data] = createResource(fetchDashboardData);
-
-  return (
-    <Show when={!data.loading} fallback={<PageLoader />}>
-      <DashboardContent data={data()} />
-    </Show>
-  );
-};
-```
-
-```tsx
-const FullScreenLoader = () => (
-  <div
-    style={{
-      position: "fixed",
-      inset: 0,
-      display: "flex",
-      "align-items": "center",
-      "justify-content": "center",
-      "background-color": "var(--bg-primary)",
-      "z-index": 50,
-    }}
-  >
-    <div class="stack" style={{ "align-items": "center" }}>
-      <Spinner size="lg" />
-      <p>Please wait...</p>
-    </div>
-  </div>
-);
-```
-
----
-
-### Stat
-A display component for statistics with value and label.
-
-**Exports:** Stat
-
-**Examples:**
-
-```tsx
-import { Stat } from "@f0rbit/ui";
-
-<Stat value={42} label="Total Users" />
-```
-
-```tsx
-<Stat value={1234} label="Total Users" />
-<Stat value={99.9} label="Success Rate" />
-```
-
-```tsx
-<Stat value="99.9%" label="Uptime" />
-<Stat value="$12,345" label="Revenue" />
-<Stat value="1.2M" label="Downloads" />
-```
-
-```tsx
-<div class="stats-grid">
-  <Stat value={42} label="Active Projects" />
-  <Stat value={128} label="Team Members" />
-  <Stat value="2.5k" label="Commits" />
-  <Stat value="99%" label="Test Coverage" />
-</div>
-```
-
-```tsx
-const TrendStat = (props: {
-  value: string | number;
-  label: string;
-  change: number;
-}) => {
-  const isPositive = () => props.change >= 0;
-
-  return (
-    <div class="stack-xs">
-      <Stat value={props.value} label={props.label} />
-      <span
-        style={{
-          color: isPositive() ? "var(--color-success)" : "var(--color-danger)",
-          "font-size": "0.875rem",
-          display: "flex",
-          "align-items": "center",
-          gap: "0.25rem",
-        }}
-      >
-        <Chevron direction={isPositive() ? "up" : "down"} size={12} />
-        {Math.abs(props.change)}%
-      </span>
-    </div>
-  );
-};
-
-<div class="stats-grid">
-  <TrendStat value="$48,352" label="Revenue" change={12.5} />
-  <TrendStat value="2,847" label="Orders" change={8.2} />
-  <TrendStat value="1.2k" label="Returns" change={-3.1} />
-  <TrendStat value="4.8" label="Rating" change={0.3} />
-</div>
-```
-
-```tsx
-const ComparisonStat = (props: {
-  value: string | number;
-  label: string;
-  previousValue: string | number;
-  previousLabel: string;
-}) => (
-  <div class="stack-xs">
-    <Stat value={props.value} label={props.label} />
-    <span style={{ color: "var(--text-secondary)", "font-size": "0.75rem" }}>
-      vs {props.previousValue} {props.previousLabel}
-    </span>
-  </div>
-);
-
-<div class="stats-grid">
-  <ComparisonStat
-    value="1,234"
-    label="Users this month"
-    previousValue="987"
-    previousLabel="last month"
-  />
-  <ComparisonStat
-    value="$52k"
-    label="Revenue this quarter"
-    previousValue="$41k"
-    previousLabel="last quarter"
-  />
-  <ComparisonStat
-    value="89%"
-    label="Satisfaction rate"
-    previousValue="84%"
-    previousLabel="last survey"
-  />
-</div>
-```
-
----
-
-### Status
-A status indicator with colored dot and label for displaying state.
-
-**Exports:** Status
-
-**Examples:**
-
-```tsx
-import { Status } from "@f0rbit/ui";
-
-<Status state="active" />
-```
-
-```tsx
-<Status state="active" />   {/* Green */}
-<Status state="inactive" /> {/* Gray */}
-<Status state="error" />    {/* Red */}
-<Status state="pending" />  {/* Yellow */}
-```
-
-```tsx
-<Status state="active" label="Online" />
-<Status state="inactive" label="Offline" />
-<Status state="error" label="Failed" />
-<Status state="pending" label="Processing" />
-```
-
-```tsx
-<div>
-  <span>API Server</span>
-  <Status state="active" label="Healthy" />
-</div>
-<div>
-  <span>Database</span>
-  <Status state="pending" label="Connecting" />
-</div>
-<div>
-  <span>Cache</span>
-  <Status state="error" label="Down" />
-</div>
-```
-
----
-
-### Stepper
-A multi-step progress indicator for wizards and multi-step forms.
-
-**Exports:** Step, Stepper
-
-**Examples:**
-
-```tsx
-import { Stepper, Step } from "@f0rbit/ui";
-
-<Stepper>
-  <Step title="Step 1" status="completed" />
-  <Step title="Step 2" status="current" />
-  <Step title="Step 3" status="upcoming" />
-</Stepper>
-```
-
-```tsx
-<Stepper>
-  <Step title="Account" description="Create your account" status="completed" />
-  <Step title="Profile" description="Set up your profile" status="current" />
-  <Step title="Review" description="Review and submit" status="upcoming" />
-</Stepper>
-```
-
-```tsx
-<Stepper orientation="vertical">
-  <Step title="Order placed" status="completed" />
-  <Step title="Processing" status="completed" />
-  <Step title="Shipping" status="current" />
-  <Step title="Delivered" status="upcoming" />
-</Stepper>
-```
-
-```tsx
-<Stepper orientation="vertical">
-  <Step title="Select plan" status="completed">
-    <p>You selected the Pro plan at $19/month.</p>
-  </Step>
-  <Step title="Payment details" status="current">
-    <form>
-      <input type="text" placeholder="Card number" class="input" />
-      <button type="submit" class="btn">Continue</button>
-    </form>
-  </Step>
-  <Step title="Confirmation" status="upcoming" />
-</Stepper>
-```
-
----
-
-### Tabs
-A tabbed interface for organizing content into separate views.
-
-**Exports:** MyTabs, Tabs, TabList, Tab, TabPanel
-
-**Examples:**
-
-```tsx
-import { Tabs, TabList, Tab, TabPanel } from "@f0rbit/ui";
-
-<Tabs defaultValue="overview">
-  <TabList>
-    <Tab value="overview">Overview</Tab>
-    <Tab value="features">Features</Tab>
-  </TabList>
-  <TabPanel value="overview">
-    <p>Overview content here.</p>
-  </TabPanel>
-  <TabPanel value="features">
-    <p>Features content here.</p>
-  </TabPanel>
-</Tabs>
-```
-
-```tsx
-<Tabs defaultValue="first">
-  <TabList>
-    <Tab value="first">First</Tab>
-    <Tab value="second">Second</Tab>
-  </TabList>
-  <TabPanel value="first">First panel content</TabPanel>
-  <TabPanel value="second">Second panel content</TabPanel>
-</Tabs>
-```
-
-```tsx
-const [activeTab, setActiveTab] = createSignal("tab1");
-
-<Tabs value={activeTab()} onValueChange={setActiveTab}>
-  <TabList>
-    <Tab value="tab1">Tab 1</Tab>
-    <Tab value="tab2">Tab 2</Tab>
-  </TabList>
-  <TabPanel value="tab1">Controlled content 1</TabPanel>
-  <TabPanel value="tab2">Controlled content 2</TabPanel>
-</Tabs>
-```
-
----
-
-### Timeline
-A vertical timeline for displaying chronological events.
-
-**Exports:** Timeline
-
-**Examples:**
-
-```tsx
-import { Timeline, type TimelineItem } from "@f0rbit/ui";
-
-const items: TimelineItem[] = [
-  { id: 1, title: "Order placed", timestamp: "10:30 AM" },
-  { id: 2, title: "Processing", timestamp: "10:45 AM" },
-  { id: 3, title: "Shipped", timestamp: "2:15 PM" },
-];
-
-<Timeline items={items} />
-```
-
-```tsx
-const items: TimelineItem[] = [
-  {
-    id: 1,
-    title: "Pull request opened",
-    description: "feat: add new authentication flow",
-    timestamp: "2 hours ago",
-  },
-  {
-    id: 2,
-    title: "Code review completed",
-    description: "Approved by 2 reviewers",
-    timestamp: "1 hour ago",
-  },
-];
-
-<Timeline items={items} />
-```
-
-```tsx
-const items: TimelineItem[] = [
-  { id: 1, title: "Build started", variant: "info", timestamp: "10:00 AM" },
-  { id: 2, title: "Tests passed", variant: "success", timestamp: "10:05 AM" },
-  { id: 3, title: "Linting warnings", variant: "warning", timestamp: "10:06 AM" },
-  { id: 4, title: "Deployment failed", variant: "error", timestamp: "10:10 AM" },
-];
-
-<Timeline items={items} />
-```
-
-```tsx
-const items: TimelineItem[] = [
-  { id: 1, title: "Completed", icon: <CheckIcon />, variant: "success" },
-  { id: 2, title: "Pending", icon: <AlertIcon />, variant: "warning" },
-];
-
-<Timeline items={items} />
-```
-
-```tsx
-interface TimelineItem {
-  id: string | number;
-  title: string;
-  description?: string;
-  timestamp?: string;
-  icon?: JSX.Element;
-  variant?: "default" | "success" | "error" | "warning" | "info";
-}
-```
-
----
-
-### Toggle
+### toggle
 A switch component for toggling between on/off states.
 
 **Exports:** Toggle
@@ -1274,10 +1193,246 @@ const updateSetting = (key: keyof typeof settings) => {
 
 ---
 
-### Tree
+### form-field
+A wrapper component for form inputs with label, description, and error states.
+
+**Exports:** FormField
+
+**Examples:**
+
+```tsx
+import { FormField, Input } from "@f0rbit/ui";
+
+<FormField label="Username" id="username">
+  <Input id="username" placeholder="Enter username" />
+</FormField>
+```
+
+```tsx
+<FormField
+  label="Password"
+  description="Must be at least 8 characters with one number"
+  id="password"
+>
+  <Input id="password" type="password" />
+</FormField>
+```
+
+```tsx
+<FormField
+  label="Email"
+  error="Please enter a valid email address"
+  id="email"
+>
+  <Input id="email" error />
+</FormField>
+```
+
+```tsx
+<FormField label="Full Name" required id="fullname">
+  <Input id="fullname" />
+</FormField>
+```
+
+```tsx
+<FormField label="Role" required id="role">
+  <Select id="role">
+    <option value="">Select a role</option>
+    <option value="admin">Admin</option>
+    <option value="user">User</option>
+  </Select>
+</FormField>
+```
+
+```tsx
+<FormField
+  label="Bio"
+  description="Tell us a little about yourself"
+  id="bio"
+>
+  <Textarea id="bio" placeholder="I'm a software developer who..." />
+</FormField>
+```
+
+---
+
+### timeline
+A vertical timeline for displaying chronological events.
+
+**Exports:** Timeline
+
+**Examples:**
+
+```tsx
+import { Timeline, type TimelineItem } from "@f0rbit/ui";
+
+const items: TimelineItem[] = [
+  { id: 1, title: "Order placed", timestamp: "10:30 AM" },
+  { id: 2, title: "Processing", timestamp: "10:45 AM" },
+  { id: 3, title: "Shipped", timestamp: "2:15 PM" },
+];
+
+<Timeline items={items} />
+```
+
+```tsx
+const items: TimelineItem[] = [
+  {
+    id: 1,
+    title: "Pull request opened",
+    description: "feat: add new authentication flow",
+    timestamp: "2 hours ago",
+  },
+  {
+    id: 2,
+    title: "Code review completed",
+    description: "Approved by 2 reviewers",
+    timestamp: "1 hour ago",
+  },
+];
+
+<Timeline items={items} />
+```
+
+```tsx
+const items: TimelineItem[] = [
+  { id: 1, title: "Build started", tone: "info", timestamp: "10:00 AM" },
+  { id: 2, title: "Tests passed", tone: "success", timestamp: "10:05 AM" },
+  { id: 3, title: "Linting warnings", tone: "warning", timestamp: "10:06 AM" },
+  { id: 4, title: "Deployment failed", tone: "error", timestamp: "10:10 AM" },
+];
+
+<Timeline items={items} />
+```
+
+```tsx
+const items: TimelineItem[] = [
+  { id: 1, title: "Completed", icon: <CheckIcon />, tone: "success" },
+  { id: 2, title: "Pending", icon: <AlertIcon />, tone: "warning" },
+];
+
+<Timeline items={items} />
+```
+
+```tsx
+type TimelineItem = {
+  id: string | number;
+  title: string | JSX.Element;
+  description?: string | JSX.Element;
+  timestamp?: string | JSX.Element;
+  meta?: string | JSX.Element; // right-aligned beside the title
+  icon?: JSX.Element;
+  tone?: "default" | "success" | "error" | "warning" | "info";
+  variant?: TimelineTone; // deprecated alias of tone, kept from 0.1; use tone
+  children?: JSX.Element; // expandable body; the title becomes a disclosure
+  defaultExpanded?: boolean;
+};
+```
+
+---
+
+### chip-input
+An input field for managing a collection of string values displayed as removable chips
+
+**Exports:** ChipInput
+
+**Examples:**
+
+```tsx
+import { ChipInput } from "@f0rbit/ui";
+
+const [tags, setTags] = createSignal<string[]>([]);
+
+<ChipInput
+  value={tags()}
+  onChange={setTags}
+  placeholder="Add a tag..."
+/>
+```
+
+```tsx
+<ChipInput
+  value={tags()}
+  onChange={setTags}
+  transform={(s) => s.trim().toLowerCase()}
+  placeholder="Lowercase tags..."
+/>
+```
+
+```tsx
+const isValidEmail = (email: string) =>
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+<ChipInput
+  value={emails()}
+  onChange={setEmails}
+  validate={(email) => isValidEmail(email)}
+  placeholder="Add email..."
+/>
+```
+
+```tsx
+<ChipInput
+  value={items()}
+  onChange={setItems}
+  addKeys={["Enter", ","]}
+  placeholder="Press Enter or comma..."
+/>
+```
+
+```tsx
+<ChipInput
+  value={items()}
+  onChange={setItems}
+  allowDuplicates
+  placeholder="Duplicates allowed..."
+/>
+```
+
+```tsx
+<FormField label="Tags" error={error()}>
+  <ChipInput
+    value={tags()}
+    onChange={setTags}
+    error={!!error()}
+    placeholder="Add tags..."
+  />
+</FormField>
+```
+
+```tsx
+<ChipInput
+  value={tags()}
+  onChange={setTags}
+  transform={(s) => s.trim().toLowerCase()}
+  placeholder="Add tag..."
+/>
+```
+
+```tsx
+<ChipInput
+  value={emails()}
+  onChange={setEmails}
+  validate={(email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)}
+  placeholder="Add email address..."
+/>
+```
+
+```tsx
+<ChipInput
+  value={values()}
+  onChange={setValues}
+  addKeys={["Enter", ","]}
+  placeholder="Type values separated by comma..."
+/>
+```
+
+---
+
+### tree
 A hierarchical tree view for nested data structures with expand/collapse
 
-**Exports:** buildTree, Tree
+**Exports:** Tree, buildTree
 
 **Examples:**
 
@@ -1380,7 +1535,7 @@ const orgChart = buildTree(employees);
   nodes={orgChart}
   defaultExpanded
   renderActions={(node) => (
-    <Button size="sm" onClick={() => viewEmployee(node.data)}>
+    <Button variant="secondary" size="sm" onClick={() => viewEmployee(node.data)}>
       View
     </Button>
   )}
@@ -1400,17 +1555,503 @@ const orgChart = buildTree(employees);
 
 ---
 
+### multi-select
+A dropdown for selecting multiple items from a list with searchable dropdown
+
+**Exports:** MultiSelect
+
+**Examples:**
+
+```tsx
+import { MultiSelect, type MultiSelectOption } from "@f0rbit/ui";
+
+const options: MultiSelectOption[] = [
+  { value: "apple", label: "Apple" },
+  { value: "banana", label: "Banana" },
+  { value: "cherry", label: "Cherry" },
+];
+
+const [selected, setSelected] = createSignal<string[]>([]);
+
+<MultiSelect
+  options={options}
+  value={selected()}
+  onChange={setSelected}
+  placeholder="Select fruits..."
+/>
+```
+
+```tsx
+<MultiSelect
+  options={options}
+  value={selected()}
+  onChange={setSelected}
+  searchable
+  searchPlaceholder="Search options..."
+/>
+```
+
+```tsx
+const roles: MultiSelectOption[] = [
+  { value: "admin", label: "Admin", description: "Full system access" },
+  { value: "editor", label: "Editor", description: "Can edit content" },
+  { value: "viewer", label: "Viewer", description: "Read-only access" },
+];
+
+<MultiSelect
+  options={roles}
+  value={selected()}
+  onChange={setSelected}
+/>
+```
+
+```tsx
+const options: MultiSelectOption[] = [
+  { value: "available", label: "Available" },
+  { value: "unavailable", label: "Unavailable", disabled: true },
+];
+```
+
+```tsx
+<MultiSelect
+  options={options}
+  value={selected()}
+  onChange={setSelected}
+  max={3}
+  placeholder="Select up to 3..."
+/>
+```
+
+```tsx
+<MultiSelect
+  options={options}
+  value={selected()}
+  onChange={setSelected}
+  addLabel="Assign"
+  doneLabel="Close"
+/>
+```
+
+```tsx
+<MultiSelect
+  options={tags}
+  value={selected()}
+  onChange={setSelected}
+  renderBadge={(opt) => (
+    <Badge variant={opt.value === "urgent" ? "error" : "default"}>
+      {opt.label}
+    </Badge>
+  )}
+/>
+```
+
+```tsx
+<MultiSelect
+  options={users}
+  value={selected()}
+  onChange={setSelected}
+  renderOption={(opt) => (
+    <div class="row">
+      <Avatar src={opt.data.avatar} />
+      <span>{opt.label}</span>
+    </div>
+  )}
+/>
+```
+
+```tsx
+<MultiSelect
+  options={[]}
+  value={[]}
+  onChange={() => {}}
+  emptyMessage="No options available"
+/>
+```
+
+```tsx
+<MultiSelect
+  options={availableTags}
+  value={selectedTags()}
+  onChange={setSelectedTags}
+  searchable
+  placeholder="Add tags..."
+  addLabel="Add Tags"
+/>
+```
+
+```tsx
+<MultiSelect
+  options={roles}
+  value={userRoles()}
+  onChange={setUserRoles}
+  placeholder="Assign roles..."
+  max={3}
+/>
+```
+
+```tsx
+<MultiSelect
+  options={categories}
+  value={activeFilters()}
+  onChange={setActiveFilters}
+  searchable
+  placeholder="Filter by category..."
+/>
+```
+
+---
+
+### banner
+A tone-tinted message strip with a title, a soft body, actions and an optional dismiss
+
+**Exports:** Banner, bannerToneVars
+
+**Examples:**
+
+```tsx
+import { Banner, Button } from "@f0rbit/ui";
+
+<Banner
+  tone="warning"
+  title="CI never reported back"
+  actions={<Button variant="primary" size="sm">Open workflow</Button>}
+>
+  Check the workflow run, then wait or cancel.
+</Banner>
+```
+
+---
+
+### toast
+Transient notifications, raised with toast() and rendered by one Toaster
+
+**Exports:** Toaster, toast, dismissToast
+
+**Examples:**
+
+```tsx
+import { Toaster, toast } from "@f0rbit/ui";
+
+// once, near the root of the app
+<Toaster />
+
+// anywhere
+toast({ tone: "success", title: "Saved", body: "Settings updated." });
+```
+
+---
+
+### tooltip
+A short hint shown on hover and focus, linked to its trigger with aria-describedby
+
+**Exports:** Tooltip
+
+**Examples:**
+
+```tsx
+import { Tooltip, Button } from "@f0rbit/ui";
+
+<Tooltip content="Copies the run id">
+  <Button variant="secondary">Copy</Button>
+</Tooltip>
+```
+
+---
+
+### popover
+A click-opened floating panel for interactive content
+
+**Exports:** Popover
+
+**Examples:**
+
+```tsx
+import { Popover, Button } from "@f0rbit/ui";
+
+<Popover label="Run details" trigger={(trigger) => <Button variant="secondary" {...trigger}>Details</Button>}>
+  <p>Started 2 minutes ago by CI.</p>
+</Popover>
+```
+
+---
+
+### segmented-control
+A compact single-choice switch, as radios or as a nav of links
+
+**Exports:** SegmentedControl
+
+**Examples:**
+
+```tsx
+import { SegmentedControl } from "@f0rbit/ui";
+
+<SegmentedControl
+  label="Range"
+  value={range()}
+  onChange={setRange}
+  items={[{ value: "day" }, { value: "week" }, { value: "month", count: 3 }]}
+/>
+```
+
+---
+
+### page-header
+A page title with description, meta, actions and an optional breadcrumb
+
+**Exports:** PageHeader
+
+**Examples:**
+
+```tsx
+import { PageHeader, Button } from "@f0rbit/ui";
+
+<PageHeader
+  title="pipelines"
+  description="Every run for this project, newest first."
+  actions={<Button variant="primary">New run</Button>}
+/>
+```
+
+---
+
+### section
+A titled block of a page with optional actions and an empty state
+
+**Exports:** Section
+
+**Examples:**
+
+```tsx
+import { Section } from "@f0rbit/ui";
+
+<Section title="Approvals" empty="Nothing waiting on you.">
+  {approvals().map((a) => <ApprovalRow approval={a} />)}
+</Section>
+```
+
+---
+
+### fieldset
+A bordered group of related fields with a legend on its top edge
+
+**Exports:** Fieldset
+
+**Examples:**
+
+```tsx
+import { Fieldset, FormField, Input } from "@f0rbit/ui";
+
+<Fieldset legend="deploy targets" count={2}>
+  <FormField label="repository"><Input /></FormField>
+</Fieldset>
+```
+
+---
+
+### key-value
+A definition list of labelled values, from items or KeyValueRow children
+
+**Exports:** KeyValue, KeyValueRow
+
+**Examples:**
+
+```tsx
+import { KeyValue } from "@f0rbit/ui";
+
+<KeyValue
+  items={[
+    { label: "commit", value: "3f2c9ab", mono: true },
+    { label: "started", value: "2 minutes ago" },
+  ]}
+/>
+```
+
+---
+
+### list-row
+A row with leading, title, subtitle and trailing slots, optionally a whole-row link
+
+**Exports:** ListRow
+
+**Examples:**
+
+```tsx
+import { ListRow, Badge } from "@f0rbit/ui";
+
+<ListRow title="run_7f3a" subtitle="deployed 2m ago" href="/runs/7f3a" trailing={<Badge>prod</Badge>} />
+```
+
+---
+
+### data-table
+A typed table with aligned numeric columns, an empty state and clickable rows
+
+**Exports:** DataTable
+
+**Examples:**
+
+```tsx
+import { DataTable } from "@f0rbit/ui";
+
+<DataTable
+  label="Runs"
+  rows={runs()}
+  rowKey={(run) => run.id}
+  columns={[
+    { key: "id", header: "run" },
+    { key: "duration", header: "seconds", numeric: true },
+  ]}
+/>
+```
+
+---
+
+### code-block
+A monospace code surface with a copy button
+
+**Exports:** CodeBlock
+
+**Examples:**
+
+```tsx
+import { CodeBlock } from "@f0rbit/ui";
+
+<CodeBlock language="bash" code="bun add @f0rbit/ui" />
+```
+
+---
+
+### skeleton
+Placeholder bars, lines or rows shown while content loads
+
+**Exports:** Skeleton
+
+**Examples:**
+
+```tsx
+import { Skeleton } from "@f0rbit/ui";
+
+<Show when={data()} fallback={<Skeleton lines={3} />}>...</Show>
+```
+
+---
+
+### breadcrumb
+A nav trail of links ending at the current page
+
+**Exports:** Breadcrumb
+
+**Examples:**
+
+```tsx
+import { Breadcrumb } from "@f0rbit/ui";
+
+<Breadcrumb items={[{ label: "projects", href: "/projects" }, { label: "devpad" }]} />
+```
+
+---
+
+### kbd
+An inline keyboard key
+
+**Exports:** Kbd
+
+**Examples:**
+
+```tsx
+import { Kbd } from "@f0rbit/ui";
+
+Press <Kbd>⌘</Kbd> <Kbd>K</Kbd> to search
+```
+
+---
+
+### avatar
+A round image with an initials fallback, and an overlapping AvatarGroup
+
+**Exports:** Avatar, AvatarGroup, initials
+
+**Examples:**
+
+```tsx
+import { Avatar, AvatarGroup } from "@f0rbit/ui";
+
+<Avatar name="Ada Lovelace" src={user.avatar_url} />
+<AvatarGroup items={reviewers()} max={3} label="Reviewers" />
+```
+
+---
+
+### pagination
+Page navigation with ellipses, as buttons or links
+
+**Exports:** Pagination, paginationItems
+
+**Examples:**
+
+```tsx
+import { Pagination } from "@f0rbit/ui";
+
+<Pagination page={page()} pageCount={12} onPageChange={setPage} />
+<Pagination page={2} pageCount={5} hrefFor={(n) => `?page=${n}`} />
+```
+
+---
+
+### progress-ring
+A small circular progress indicator
+
+**Exports:** ProgressRing
+
+**Examples:**
+
+```tsx
+import { ProgressRing } from "@f0rbit/ui";
+
+<ProgressRing value={done()} max={total()} label={`${done()} of ${total()} tasks`} />
+```
+
+---
+
+### mini-chart
+A small line chart with stacked bands, keyboard crosshair and an accessible data table
+
+**Exports:** MiniChart, niceTicks, linearScale, nearestIndex, formatCompact, formatNumber, formatDay
+
+**Examples:**
+
+```tsx
+import { MiniChart } from "@f0rbit/ui";
+
+<MiniChart
+  ariaLabel="requests and errors"
+  series={[
+    { id: "requests", label: "requests", points: requests },
+    { id: "errors", label: "errors", points: errors, tone: "error", band: "sub" },
+  ]}
+/>
+```
+
+---
+
 ## CSS Tokens
 
 The library uses CSS custom properties for theming. Key tokens:
 
 - `--bg`, `--bg-alt` - Background colors
 - `--fg`, `--fg-muted`, `--fg-subtle`, `--fg-faint` - Text colors  
-- `--accent`, `--accent-fg` - Accent/primary colors
+- `--accent`, `--accent-fg`, `--primary-tint-hover`, `--primary-tint-active` - Accent/primary colors
+- `--{success,error,warning,info,neutral}-{bg,fg,border}` - Tone triplets (`-fg` is the text colour; never use `-bg` as text)
 - `--border` - Border color
-- `--radius`, `--radius-lg` - Border radius
-- `--space-xs`, `--space-sm`, `--space-md`, `--space-lg`, `--space-xl` - Spacing
-- `--text-xs`, `--text-sm`, `--text-base`, `--text-lg`, `--text-xl` - Font sizes
+- `--focus`, `--focus-ring`, `--scrim`, `--opacity-disabled` - Interaction + overlays
+- `--code-bg`, `--code-fg`, `--code-border` - Code surface
+- `--chart-1` … `--chart-6` - Data-viz palette
+- `--z-base`, `--z-dropdown`, `--z-sticky`, `--z-overlay`, `--z-modal`, `--z-toast`, `--z-tooltip` - Stacking
+- `--radius-sm`, `--radius`, `--radius-lg`, `--radius-full` - Border radius
+- `--space-2xs`, `--space-xs`, `--space-sm`, `--space-ms`, `--space-md`, `--space-lg`, `--space-xl` - Spacing
+- `--text-2xs`, `--text-xs`, `--text-sm`, `--text-base`, `--text-lg`, `--text-xl` - Font sizes
+
+The full list, resolved per theme, ships as `@f0rbit/ui/tokens.json` (`{ light, dark }`).
 
 ## Utility Classes
 

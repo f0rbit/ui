@@ -1,0 +1,99 @@
+/* Stretched-link row: the title's link/button covers the row via ::after; trailing sits above it */
+.list-row {
+	position: relative;
+	display: grid;
+	grid-template-columns: 1fr auto;
+	column-gap: var(--space-md);
+	row-gap: var(--space-2xs);
+	align-items: center;
+	padding: var(--space-ms) var(--space-md);
+	border-bottom: 1px solid var(--border);
+	transition: background var(--transition);
+}
+
+.list-row:last-child {
+	border-bottom: none;
+}
+
+.list-row-has-leading {
+	grid-template-columns: auto 1fr auto;
+}
+
+.list-row-leading {
+	grid-row: 1 / span 2;
+	display: flex;
+	align-items: center;
+	color: var(--fg-faint);
+}
+
+.list-row-title {
+	display: flex;
+	align-items: center;
+	gap: var(--space-sm);
+	min-width: 0;
+	font-size: var(--text-sm);
+	line-height: var(--text-sm-lh);
+	font-weight: 500;
+	color: var(--fg);
+}
+
+.list-row-subtitle {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-xs);
+	min-width: 0;
+	font-size: var(--text-xs);
+	line-height: var(--text-xs-lh);
+	color: var(--fg-faint);
+}
+
+.list-row-has-leading .list-row-title,
+.list-row-has-leading .list-row-subtitle {
+	grid-column: 2;
+}
+
+.list-row-trailing {
+	position: relative;
+	z-index: 1;
+	grid-row: 1 / span 2;
+	grid-column: -2;
+	display: flex;
+	align-items: center;
+	gap: var(--space-sm);
+	font-size: var(--text-xs);
+	color: var(--fg-muted);
+}
+
+.list-row-action {
+	all: unset;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: inherit;
+	cursor: pointer;
+}
+
+.list-row-action::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+
+.list-row-interactive:hover {
+	background: var(--bg-alt);
+}
+
+.list-row-interactive:has(.list-row-action:focus-visible) {
+	outline: 2px solid var(--focus);
+	outline-offset: -2px;
+}
+
+.list-row-selected {
+	background: var(--primary-tint-hover);
+}
+
+.list-row-selected.list-row-interactive:hover {
+	background: var(--primary-tint-active);
+}

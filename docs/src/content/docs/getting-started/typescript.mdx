@@ -61,8 +61,8 @@ import type { ButtonVariant } from "@f0rbit/ui";
 
 const variantMap: Record<string, ButtonVariant> = {
   save: "primary",
-  cancel: "outline",
-  delete: "danger",
+  cancel: "secondary",
+  delete: "secondary", // pair with tone="error"
 };
 ```
 
@@ -119,9 +119,10 @@ type CurrencyInputProps = Omit<InputProps, "type" | "value" | "onInput"> & {
 
 | Type | Values |
 |------|--------|
-| `ButtonVariant` | `"primary"` \| `"secondary"` \| `"outline"` \| `"ghost"` \| `"danger"` |
+| `ButtonVariant` | `"primary"` \| `"secondary"` \| `"ghost"` (required) |
+| `ButtonTone` | `"accent"` \| `"info"` \| `"success"` \| `"warning"` \| `"error"` |
 | `ButtonSize` | `"sm"` \| `"md"` \| `"lg"` |
-| `BadgeVariant` | `"default"` \| `"secondary"` \| `"success"` \| `"warning"` \| `"danger"` |
+| `BadgeVariant` | `"default"` \| `"success"` \| `"error"` \| `"warning"` \| `"info"` \| `"accent"` |
 | `StatusState` | `"success"` \| `"warning"` \| `"error"` \| `"info"` \| `"inactive"` |
 | `SpinnerSize` | `"sm"` \| `"md"` \| `"lg"` |
 | `ChevronFacing` | `"up"` \| `"down"` \| `"left"` \| `"right"` |

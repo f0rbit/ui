@@ -1,0 +1,99 @@
+/* Badge: tones carry -bg/-fg/-border, so each tone reads as fill + text + edge. */
+.badge {
+	--badge-bg: var(--neutral-bg);
+	--badge-fg: var(--neutral-fg);
+	--badge-border: var(--neutral-border);
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-xs);
+	padding: 0 var(--space-ms);
+	font-size: var(--text-xs);
+	line-height: 1.25rem;
+	font-weight: 500;
+	white-space: nowrap;
+	border-radius: var(--radius-full);
+	background: var(--badge-bg);
+	color: var(--badge-fg);
+	border: 1px solid var(--badge-border);
+}
+
+.badge-success {
+	--badge-bg: var(--success-bg);
+	--badge-fg: var(--success-fg);
+	--badge-border: var(--success-border);
+}
+
+.badge-error {
+	--badge-bg: var(--error-bg);
+	--badge-fg: var(--error-fg);
+	--badge-border: var(--error-border);
+}
+
+.badge-warning {
+	--badge-bg: var(--warning-bg);
+	--badge-fg: var(--warning-fg);
+	--badge-border: var(--warning-border);
+}
+
+.badge-info {
+	--badge-bg: var(--info-bg);
+	--badge-fg: var(--info-fg);
+	--badge-border: var(--info-border);
+}
+
+.badge-accent {
+	--badge-bg: var(--accent);
+	--badge-fg: var(--accent-fg);
+	--badge-border: transparent;
+}
+
+.badge-sm {
+	gap: var(--space-2xs);
+	padding: 0 var(--space-sm);
+	font-size: var(--text-2xs);
+	line-height: 1.125rem;
+}
+
+/* Chip: square corners, outline only — the tone shows in the text and edge. */
+.badge-square {
+	--badge-fg: var(--fg-subtle);
+	border-radius: var(--radius);
+	padding: 0 var(--space-sm);
+	background: transparent;
+}
+
+.badge-square.badge-accent {
+	--badge-fg: var(--accent);
+	--badge-border: var(--accent);
+}
+
+.badge-dot {
+	width: 6px;
+	height: 6px;
+	flex-shrink: 0;
+	border-radius: var(--radius-full);
+	background: currentColor;
+}
+
+/* Badge removable variant */
+.badge-removable {
+	padding-right: var(--space-2xs);
+}
+
+/* Raised specificity: Button's icon sizing (.btn-icon.btn-sm) lives in a later file. */
+.badge .btn.badge-remove {
+	margin-left: var(--space-2xs);
+	padding: 0;
+	width: auto;
+	height: auto;
+	min-height: 0;
+	border: none;
+	color: inherit;
+	opacity: 0.6;
+}
+
+.badge .btn.badge-remove:hover:not(:disabled) {
+	background: transparent;
+	color: inherit;
+	opacity: 1;
+}

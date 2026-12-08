@@ -49,7 +49,7 @@ import "@f0rbit/ui/styles/components";  // Component styles
 import { Button, Card } from "@f0rbit/ui";
 
 <Card>
-  <Button>Click me</Button>
+  <Button variant="primary">Click me</Button>
 </Card>
 ```
 
@@ -113,7 +113,7 @@ import "@f0rbit/ui/styles";
 import { Button } from "@f0rbit/ui";
 ---
 
-<Button client:load>Click me</Button>
+<Button variant="primary" client:load>Click me</Button>
 ```
 
 Or in SolidJS components (`.tsx` files) as normal:
@@ -125,7 +125,7 @@ import { Button, Card } from "@f0rbit/ui";
 export default function MyComponent() {
   return (
     <Card>
-      <Button>Click me</Button>
+      <Button variant="primary">Click me</Button>
     </Card>
   );
 }
@@ -219,8 +219,8 @@ For Astro, import in your layout file or use `is:global` in a style tag.
 **Solution**: For Astro, ensure you add a `client:` directive:
 
 ```astro
-<Button client:load>Works</Button>  <!-- Correct -->
-<Button>Missing directive</Button>  <!-- Won't hydrate -->
+<Button variant="primary" client:load>Works</Button>  <!-- Correct -->
+<Button variant="primary">Missing directive</Button>  <!-- Won't hydrate -->
 ```
 
 Available directives: `client:load`, `client:idle`, `client:visible`.
@@ -250,11 +250,12 @@ Or use CSS variables for theming instead:
 
 **Symptom**: Components don't respond to dark mode.
 
-**Solution**: @f0rbit/ui automatically respects `prefers-color-scheme`. To force a mode, add a class to your root element:
+**Solution**: With no attribute, @f0rbit/ui follows the system preference (`prefers-color-scheme`). To force a mode, set `data-theme` on the root element:
 
 ```html
-<html class="dark">  <!-- Force dark mode -->
-<html class="light"> <!-- Force light mode -->
+<html data-theme="dark">  <!-- Force dark mode -->
+<html data-theme="light"> <!-- Force light mode -->
+<html>                    <!-- Follow the system preference -->
 ```
 
 Or use CSS custom properties to override token values. See [Theming](/getting-started/theming/) for details.

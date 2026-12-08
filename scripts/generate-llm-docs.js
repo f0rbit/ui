@@ -1,84 +1,18 @@
-import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { allCssSources } from "./css-sources.js";
+import { componentCatalog, sourceOf } from "./component-catalog.js";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const rootDir = join(scriptDir, "..");
-const srcDir = join(rootDir, "src");
-const componentsDir = join(srcDir, "components");
-const stylesDir = join(srcDir, "styles");
 const docsDir = join(rootDir, "docs/src/content/docs");
-const componentDocsDir = join(docsDir, "components");
+const check = process.argv.includes("--check");
 
 // Read package.json for metadata
 const pkg = JSON.parse(readFileSync(join(rootDir, "package.json"), "utf-8"));
 
-// Get all component files
-const componentFiles = readdirSync(componentsDir).filter((f) => f.endsWith(".tsx"));
-
-// Get all CSS files
-const cssFiles = ["tokens.css", "reset.css", "utilities.css", "components.css"];
-
-// Extract code examples from mdx content
-function extractExamples(mdxContent) {
-	const examples = [];
-	const codeBlockRegex = /```tsx\n([\s\S]*?)```/g;
-	let match;
-
-	while ((match = codeBlockRegex.exec(mdxContent)) !== null) {
-		examples.push(match[1].trim());
-	}
-
-	return examples;
-}
-
-// Get documentation for a component from its mdx file
-function getComponentDocs(componentName) {
-	const mdxPath = join(componentDocsDir, `${componentName.toLowerCase()}.mdx`);
-
-	if (!existsSync(mdxPath)) {
-		return null;
-	}
-
-	const content = readFileSync(mdxPath, "utf-8");
-	const examples = extractExamples(content);
-
-	// Extract description from frontmatter
-	const descMatch = content.match(/description:\s*(.+)/);
-	const description = descMatch ? descMatch[1].trim() : "";
-
-	return {
-		description,
-		examples,
-	};
-}
-
-// Generate component documentation
-function extractComponentInfo(filename) {
-	const content = readFileSync(join(componentsDir, filename), "utf-8");
-	const name = filename.replace(".tsx", "");
-
-	// Extract interface/type definitions
-	const interfaceMatch = content.match(/export interface (\w+Props)[^{]*\{([^}]+)\}/g) || [];
-	const typeMatch = content.match(/export type (\w+) = ([^;]+);/g) || [];
-
-	// Extract export names
-	const exportMatch = content.match(/export function (\w+)/g) || [];
-	const exports = exportMatch.map((e) => e.replace("export function ", ""));
-
-	// Get docs/examples
-	const docs = getComponentDocs(name);
-
-	return {
-		name,
-		exports,
-		interfaces: interfaceMatch.join("\n\n"),
-		types: typeMatch.join("\n"),
-		source: content,
-		description: docs?.description || "",
-		examples: docs?.examples || [],
-	};
-}
+const catalog = componentCatalog();
 
 // Generate llms.txt (concise version)
 function generateLlmsTxt() {
@@ -108,9 +42,8 @@ import { Button, Card, Modal } from "${pkg.name}";
 
 `;
 
-	for (const file of componentFiles) {
-		const info = extractComponentInfo(file);
-		output += `### ${info.name}\n`;
+	for (const info of catalog) {
+		output += `### ${info.module}\n`;
 		if (info.description) {
 			output += `${info.description}\n\n`;
 		}
@@ -131,11 +64,18 @@ The library uses CSS custom properties for theming. Key tokens:
 
 - \`--bg\`, \`--bg-alt\` - Background colors
 - \`--fg\`, \`--fg-muted\`, \`--fg-subtle\`, \`--fg-faint\` - Text colors  
-- \`--accent\`, \`--accent-fg\` - Accent/primary colors
+- \`--accent\`, \`--accent-fg\`, \`--primary-tint-hover\`, \`--primary-tint-active\` - Accent/primary colors
+- \`--{success,error,warning,info,neutral}-{bg,fg,border}\` - Tone triplets (\`-fg\` is the text colour; never use \`-bg\` as text)
 - \`--border\` - Border color
-- \`--radius\`, \`--radius-lg\` - Border radius
-- \`--space-xs\`, \`--space-sm\`, \`--space-md\`, \`--space-lg\`, \`--space-xl\` - Spacing
-- \`--text-xs\`, \`--text-sm\`, \`--text-base\`, \`--text-lg\`, \`--text-xl\` - Font sizes
+- \`--focus\`, \`--focus-ring\`, \`--scrim\`, \`--opacity-disabled\` - Interaction + overlays
+- \`--code-bg\`, \`--code-fg\`, \`--code-border\` - Code surface
+- \`--chart-1\` … \`--chart-6\` - Data-viz palette
+- \`--z-base\`, \`--z-dropdown\`, \`--z-sticky\`, \`--z-overlay\`, \`--z-modal\`, \`--z-toast\`, \`--z-tooltip\` - Stacking
+- \`--radius-sm\`, \`--radius\`, \`--radius-lg\`, \`--radius-full\` - Border radius
+- \`--space-2xs\`, \`--space-xs\`, \`--space-sm\`, \`--space-ms\`, \`--space-md\`, \`--space-lg\`, \`--space-xl\` - Spacing
+- \`--text-2xs\`, \`--text-xs\`, \`--text-sm\`, \`--text-base\`, \`--text-lg\`, \`--text-xl\` - Font sizes
+
+The full list, resolved per theme, ships as \`${pkg.name}/tokens.json\` (\`{ light, dark }\`).
 
 ## Utility Classes
 
@@ -181,25 +121,25 @@ import { Button, Card, Modal } from "${pkg.name}";
 
 `;
 
-	for (const file of componentFiles) {
-		const info = extractComponentInfo(file);
-		output += `### ${info.name}
+	for (const info of catalog) {
+		for (const file of info.sources) {
+			output += `### ${file}
 
 \`\`\`tsx
-${info.source}
+${sourceOf(file)}
 \`\`\`
 
 ---
 
 `;
+		}
 	}
 
 	output += `## Styles
 
 `;
 
-	for (const file of cssFiles) {
-		const content = readFileSync(join(stylesDir, file), "utf-8");
+	for (const [file, content] of allCssSources()) {
 		output += `### ${file}
 
 \`\`\`css
@@ -257,20 +197,51 @@ Please read https://f0rbit.github.io/ui/llms-full.txt to understand the @f0rbit/
 `;
 }
 
-// Write files
-const llmsTxt = generateLlmsTxt();
-const llmsFullTxt = generateLlmsFullTxt();
-const docsPage = generateDocsPage();
+// README component list, between the markers
+const README_START = "<!-- components:start (generated by scripts/generate-llm-docs.js) -->";
+const README_END = "<!-- components:end -->";
 
-// Write to docs/public for static serving
-writeFileSync(join(rootDir, "docs/public/llms.txt"), llmsTxt);
-console.log("✓ docs/public/llms.txt");
+function generateReadme(current) {
+	const startAt = current.indexOf(README_START);
+	const endAt = current.indexOf(README_END);
+	if (startAt === -1 || endAt === -1) throw new Error("README.md is missing the components markers");
+	const list = catalog
+		.filter((info) => info.components.length > 0)
+		.map((info) => {
+			const names = info.components.map((name) => `\`${name}\``).join(", ");
+			return info.description ? `- ${names}: ${info.description}` : `- ${names}`;
+		})
+		.join("\n");
+	return `${current.slice(0, startAt)}${README_START}\n\n${list}\n\n${current.slice(endAt)}`;
+}
 
-writeFileSync(join(rootDir, "docs/public/llms-full.txt"), llmsFullTxt);
-console.log("✓ docs/public/llms-full.txt");
+const readmePath = join(rootDir, "README.md");
+const outputs = [
+	[join(rootDir, "docs/public/llms.txt"), generateLlmsTxt()],
+	[join(rootDir, "docs/public/llms-full.txt"), generateLlmsFullTxt()],
+	[join(docsDir, "llms.mdx"), generateDocsPage()],
+	[readmePath, generateReadme(readFileSync(readmePath, "utf-8"))],
+];
 
-// Write docs page
-writeFileSync(join(docsDir, "llms.mdx"), docsPage);
-console.log("✓ docs/src/content/docs/llms.mdx");
+const missingDocs = catalog.filter((info) => info.components.length > 0 && !info.description);
+if (missingDocs.length > 0) {
+	console.error(`components without a docs page: ${missingDocs.map((info) => info.module).join(", ")}`);
+	process.exit(1);
+}
 
-console.log("\nLLM docs generated!");
+if (check) {
+	const drifted = outputs.filter(([path, content]) => !existsSync(path) || readFileSync(path, "utf-8") !== content);
+	if (drifted.length > 0) {
+		console.error(
+			`generated docs are stale, run \`bun run build:llm\`:\n${drifted.map(([path]) => `  ${path}`).join("\n")}`,
+		);
+		process.exit(1);
+	}
+	console.log(`✓ generated docs match src/index.tsx (${String(catalog.length)} modules)`);
+} else {
+	for (const [path, content] of outputs) {
+		writeFileSync(path, content);
+		console.log(`✓ ${path.slice(rootDir.length + 1)}`);
+	}
+	console.log("\nLLM docs generated!");
+}

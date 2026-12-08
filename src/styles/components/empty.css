@@ -1,0 +1,54 @@
+.empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	padding: var(--space-xl) var(--space-md);
+	color: var(--fg-faint);
+}
+
+.empty-icon {
+	margin-bottom: var(--space-md);
+	opacity: 0.5;
+}
+
+.empty-title {
+	font-size: var(--text-lg);
+	line-height: var(--text-lg-lh);
+	font-weight: 500;
+	color: var(--fg-muted);
+	margin-bottom: var(--space-sm);
+}
+
+.empty-description {
+	font-size: var(--text-sm);
+	line-height: var(--text-sm-lh);
+	max-width: 400px;
+	margin-bottom: var(--space-md);
+}
+
+.empty-sm {
+	align-items: flex-start;
+	text-align: left;
+	padding: var(--space-sm) 0;
+	font-size: var(--text-sm);
+	line-height: var(--text-sm-lh);
+}
+
+.empty-sm .empty-icon {
+	margin-bottom: var(--space-xs);
+}
+
+.empty-sm .empty-title {
+	font-size: var(--text-sm);
+	line-height: var(--text-sm-lh);
+	margin-bottom: var(--space-2xs);
+}
+
+.empty-sm .empty-description {
+	margin-bottom: var(--space-sm);
+}
+
+.empty-sm > :last-child {
+	margin-bottom: 0;
+}

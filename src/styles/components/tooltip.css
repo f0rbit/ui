@@ -1,0 +1,39 @@
+/* the one bordered tooltip surface; MiniChart's hover readout reuses it */
+.tooltip-surface {
+	z-index: var(--z-tooltip);
+	padding: var(--space-xs) var(--space-ms);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	background: var(--bg);
+	box-shadow: var(--shadow-sm);
+	color: var(--fg);
+	font-size: var(--text-xs);
+	line-height: var(--text-xs-lh);
+	font-variant-numeric: tabular-nums;
+}
+
+.tooltip {
+	position: relative;
+	display: inline-flex;
+}
+
+.tooltip-bubble {
+	position: absolute;
+	left: 50%;
+	transform: translateX(-50%);
+	width: max-content;
+	max-width: 280px;
+	pointer-events: none;
+}
+
+.tooltip-bubble[hidden] {
+	display: none;
+}
+
+.tooltip-top .tooltip-bubble {
+	bottom: calc(100% + var(--space-sm));
+}
+
+.tooltip-bottom .tooltip-bubble {
+	top: calc(100% + var(--space-sm));
+}

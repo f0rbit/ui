@@ -1,0 +1,22 @@
+---
+title: Skeleton
+description: Placeholder bars, lines or rows shown while content loads
+---
+
+import { SkeletonDemo } from '../../../components/demos/SkeletonDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<SkeletonDemo client:load />
+
+## Usage
+
+```tsx
+import { Skeleton } from "@f0rbit/ui";
+
+<Show when={data()} fallback={<Skeleton lines={3} />}>...</Show>
+```
+
+## Props
+
+<PropsTable props={getComponent("Skeleton").props} client:load />

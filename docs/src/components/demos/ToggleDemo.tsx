@@ -8,7 +8,7 @@ export function ToggleDemo() {
 	return (
 		<DemoContainer title="Toggle">
 			<div class="demo-section">
-				<h4>Basic Toggle</h4>
+				<h4>basic toggle</h4>
 				<div class="stack stack-sm">
 					<Toggle checked={enabled()} onChange={() => setEnabled(!enabled())} />
 					<p class="demo-hint">Status: {enabled() ? "On" : "Off"}</p>
@@ -16,22 +16,22 @@ export function ToggleDemo() {
 			</div>
 
 			<div class="demo-section">
-				<h4>With Label</h4>
+				<h4>with label</h4>
 				<div class="stack stack-sm">
-					<Toggle label="Dark mode" />
-					<Toggle label="Auto-save" checked />
+					<Toggle label="dark mode" />
+					<Toggle label="auto-save" checked />
 				</div>
 			</div>
 
 			<div class="demo-section">
-				<h4>With Label + Description</h4>
+				<h4>with label + description</h4>
 				<div class="stack stack-sm">
 					<Toggle
-						label="Push notifications"
+						label="push notifications"
 						description="Receive alerts when someone mentions you"
 					/>
 					<Toggle
-						label="Two-factor authentication"
+						label="two-factor authentication"
 						description="Add an extra layer of security to your account"
 						checked
 					/>
@@ -39,18 +39,18 @@ export function ToggleDemo() {
 			</div>
 
 			<div class="demo-section">
-				<h4>Small Size</h4>
+				<h4>small size</h4>
 				<div class="stack stack-sm">
-					<Toggle size="sm" label="Compact toggle" />
-					<Toggle size="sm" label="Another small one" checked />
+					<Toggle size="sm" label="compact toggle" />
+					<Toggle size="sm" label="another small one" checked />
 				</div>
 			</div>
 
 			<div class="demo-section">
-				<h4>Disabled State</h4>
+				<h4>disabled state</h4>
 				<div class="stack stack-sm">
-					<Toggle label="Disabled off" disabled />
-					<Toggle label="Disabled on" disabled checked />
+					<Toggle label="disabled off" disabled />
+					<Toggle label="disabled on" disabled checked />
 				</div>
 			</div>
 		</DemoContainer>

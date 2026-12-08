@@ -1,44 +1,39 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stylesDir, allCssSources, buildTokensJson } from "./css-sources.js";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
-const srcDir = join(scriptDir, "../src/styles");
 const distDir = join(scriptDir, "../dist");
 
-// Ensure dist directory exists
 mkdirSync(distDir, { recursive: true });
 
-// CSS files to process (included in combined styles.css)
-const cssFiles = ["tokens.css", "reset.css", "utilities.css", "components.css"];
+// [output file, css] — tokens.css is rendered from tokens.ts, components.css is
+// concatenated from src/styles/components/*.css. Order is the combined styles.css order.
+const layered = allCssSources();
 
 // CSS files to copy but not include in combined bundle
 const standaloneCssFiles = ["starlight.css"];
 
-// Copy individual CSS files
-for (const file of cssFiles) {
-	const content = readFileSync(join(srcDir, file), "utf-8");
-	writeFileSync(join(distDir, file), content);
+for (const [file, css] of layered) {
+	writeFileSync(join(distDir, file), css);
 	console.log(`✓ ${file}`);
 }
 
 // Create combined styles.css with layer order declaration
 const layerOrder = "@layer reset, tokens, components, utilities;\n\n";
-const combined = cssFiles
-	.map((file) => {
-		const content = readFileSync(join(srcDir, file), "utf-8");
-		return `/* ===== ${file} ===== */\n\n${content}`;
-	})
-	.join("\n\n");
+const combined = layered.map(([file, css]) => `/* ===== ${file} ===== */\n\n${css}`).join("\n\n");
 
 writeFileSync(join(distDir, "styles.css"), layerOrder + combined);
 console.log("✓ styles.css (combined)");
 
-// Copy standalone CSS files (not included in combined bundle)
 for (const file of standaloneCssFiles) {
-	const content = readFileSync(join(srcDir, file), "utf-8");
+	const content = readFileSync(join(stylesDir, file), "utf-8");
 	writeFileSync(join(distDir, file), content);
 	console.log(`✓ ${file} (standalone)`);
 }
+
+writeFileSync(join(distDir, "tokens.json"), buildTokensJson());
+console.log("✓ tokens.json");
 
 console.log("\nCSS build complete!");

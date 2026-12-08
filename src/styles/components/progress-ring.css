@@ -1,0 +1,65 @@
+.progress-ring {
+	--progress-ring-arc: var(--fg-subtle);
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	vertical-align: middle;
+}
+
+.progress-ring-svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	transform: rotate(-90deg);
+}
+
+.progress-ring-track {
+	stroke: var(--border);
+}
+
+.progress-ring-arc {
+	stroke: var(--progress-ring-arc);
+	transition: stroke-dashoffset var(--transition);
+}
+
+.progress-ring-accent {
+	--progress-ring-arc: var(--accent);
+}
+
+.progress-ring-success {
+	--progress-ring-arc: var(--success-fg);
+}
+
+.progress-ring-warning {
+	--progress-ring-arc: var(--warning-fg);
+}
+
+.progress-ring-error {
+	--progress-ring-arc: var(--error-fg);
+}
+
+.progress-ring-info {
+	--progress-ring-arc: var(--info-fg);
+}
+
+.progress-ring-neutral {
+	--progress-ring-arc: var(--neutral-fg);
+}
+
+.progress-ring-text {
+	position: relative;
+	font-size: var(--text-2xs);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--fg-muted);
+	line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.progress-ring-arc {
+		transition: none;
+	}
+}

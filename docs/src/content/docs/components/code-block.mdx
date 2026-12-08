@@ -1,0 +1,22 @@
+---
+title: CodeBlock
+description: A monospace code surface with a copy button
+---
+
+import { CodeBlockDemo } from '../../../components/demos/CodeBlockDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<CodeBlockDemo client:load />
+
+## Usage
+
+```tsx
+import { CodeBlock } from "@f0rbit/ui";
+
+<CodeBlock language="bash" code="bun add @f0rbit/ui" />
+```
+
+## Props
+
+<PropsTable props={getComponent("CodeBlock").props} client:load />

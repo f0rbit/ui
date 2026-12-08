@@ -1,0 +1,54 @@
+.avatar {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 1.5rem;
+	height: 1.5rem;
+	overflow: hidden;
+	border-radius: var(--radius-full);
+	border: 1px solid var(--border);
+	background: var(--bg-alt);
+	color: var(--fg-muted);
+	font-family: var(--font);
+	font-size: var(--text-2xs);
+	font-weight: 600;
+	line-height: 1;
+	user-select: none;
+}
+
+.avatar-sm {
+	width: 1.25rem;
+	height: 1.25rem;
+	font-size: 0.5625rem;
+}
+
+.avatar-lg {
+	width: 2rem;
+	height: 2rem;
+	font-size: var(--text-xs);
+}
+
+.avatar-image {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.avatar-group {
+	display: inline-flex;
+	align-items: center;
+}
+
+.avatar-group .avatar {
+	box-shadow: 0 0 0 2px var(--bg);
+}
+
+/* Overlap by the 2px --bg ring only, so the ring separates the circles and never covers an initial. */
+.avatar-group .avatar + .avatar {
+	margin-left: calc(var(--space-2xs) * -1);
+}
+
+.avatar-overflow {
+	color: var(--fg-subtle);
+}
