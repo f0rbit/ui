@@ -14,6 +14,8 @@
 	z-index: var(--z-modal);
 	margin: 0;
 	background: var(--bg);
+	/* A <dialog>: without this its text is the browser default (black), unreadable in dark mode. */
+	color: var(--fg);
 	border: 1px solid var(--border);
 	border-radius: var(--radius-lg);
 	box-shadow: var(--shadow-lg);

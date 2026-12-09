@@ -6,6 +6,8 @@ export function MiniChartDemo() {
 	const start = Date.UTC(2026, 10, 24);
 	const requests = [820, 910, 870, 1040, 1450, 1320, 1610].map((y, i) => ({ x: start + i * DAY, y }));
 	const errors = [2, 1, 3, 0, 4, 1, 2].map((y, i) => ({ x: start + i * DAY, y }));
+	const HOUR = 3_600_000;
+	const hourly = Array.from({ length: 168 }, (_, i) => ({ x: start + i * HOUR, y: 900 + Math.round(400 * Math.sin(i / 9)) }));
 	return (
 		<DemoContainer title="MiniChart">
 			<div class="demo-section">
@@ -15,6 +17,17 @@ export function MiniChartDemo() {
 					series={[
 						{ id: "requests", label: "requests", points: requests },
 						{ id: "errors", label: "errors", points: errors, tone: "error", band: "sub" },
+					]}
+				/>
+			</div>
+
+			<div class="demo-section">
+				<h4>two series in one band (lines only)</h4>
+				<MiniChart
+					ariaLabel="requests by region"
+					series={[
+						{ id: "eu", label: "eu", points: requests },
+						{ id: "us", label: "us", points: requests.map((p, i) => ({ x: p.x, y: [640, 700, 760, 720, 980, 1100, 1040][i] ?? 0 })) },
 					]}
 				/>
 			</div>
@@ -57,6 +70,11 @@ export function MiniChartDemo() {
 						</>
 					}
 				/>
+			</div>
+
+			<div class="demo-section" data-demo="long-series">
+				<h4>7 days, hourly (168 points)</h4>
+				<MiniChart size="compact" ariaLabel="requests, hourly" series={[{ id: "requests", label: "requests", points: hourly }]} />
 			</div>
 		</DemoContainer>
 	);

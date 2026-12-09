@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.2
+
+Visual fixes found while devpad adopted 0.2.1: a tinted accent Badge, stronger outline card edges and skeletons in light mode, line-only MiniCharts for shared bands, and readable Modal text in dark mode. The accent colour itself is unchanged.
+
+### Changes
+
+- **Accent Badge is tinted, not filled.** `variant="accent"` now matches the other tones: a 10% accent fill (`color-mix(in oklch, var(--accent) 10%, transparent)`), `--accent` text and a 35% accent edge. The label reaches 5.67:1 in both themes. It no longer uses `--accent-fg`.
+- **Outline card edge.** New token `--border-card`: light `oklch(85% 0.01 290)` (1.44:1 against `--bg`, up from `--border`'s 1.19:1), dark `var(--border)` (unchanged). `.card-outline` uses it. The interactive hover still goes to `--fg-faint`, and elevated cards keep `--border`.
+- **Skeleton.** New token `--skeleton`: light `color-mix(in oklch, var(--fg) 9%, var(--bg))` (a touch darker, 1.30:1 against `--bg`, up from 1.09:1). Dark is unchanged (`color-mix(in oklch, var(--bg-alt) 60%, var(--border))`). `.skeleton-bar` reads it.
+- **MiniChart fills.** When two or more series with points share a band, they draw lines only, because overlapping area fills muddy each other. A lone series keeps its fill. The main and sub bands count separately, so one main series plus an errors sub band keeps both fills.
+
+### Fixes
+
+- **MiniChart's hidden data table no longer inflates the page.** A `<table>`'s height is only a minimum, so the 1px sr-only table still grew to fit every row (a 7-day hourly series made the page ~3,700px taller). The table now sits in a visually-hidden wrapper div (`.mini-chart-table-wrap`, the `.sr-only` pattern) that it can overflow. No other visually-hidden table or `display:table` element exists in the library.
+- **Modal text in dark mode.** `.modal` is a `<dialog>`, whose browser default text colour is black, so dark-mode body text was black on near-black. `.modal` now sets `color: var(--fg)`.
+
+### Tests
+
+- Contrast: the accent badge label on `--bg` plus its 10% tint (≥ 4.5:1, both themes), and the light outline card border against `--bg` (≥ 1.4:1 and at least 0.2 above `--border`). The card edge is decorative, so it isn't held to the 3:1 UI bar.
+- MiniChart: fill per band (single series, two main series, main + sub, two main + sub, two sub, empty series, inline).
+- New `docs:shots` checks: the Modal body colour equals `--fg` (both themes), the outline card border equals `--border-card`, and a 168-point MiniChart doesn't make the page taller than its content. Plus a DOM test for the table wrapper.
+
 ## 0.2.1
 
 Fixes found while devpad adopted 0.2.0: hydration of components with JSX slots, plus `StatStrip`, per-item SegmentedControl attributes, `PageHeader` `actionsAlign` and KeyValue rows under Astro.

@@ -1,4 +1,4 @@
-# @f0rbit/ui v0.2.1 - Full Documentation
+# @f0rbit/ui v0.2.2 - Full Documentation
 
 > A minimal, composable UI component library for SolidJS
 
@@ -4526,6 +4526,15 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 	const pointCount = createMemo(() => series().reduce((n, s) => n + s.xs.length, 0));
 	const isTrend = createMemo(() => series().some((s) => s.xs.length >= (local.minPoints ?? 2)));
 	const hasSub = createMemo(() => series().some((s) => s.band === "sub" && s.xs.length > 0));
+	// Overlapping fills muddy each other, so a band shared by 2+ series draws lines only.
+	const bandSize = createMemo(() => {
+		const plotted = series().filter((s) => s.xs.length > 0);
+		return {
+			main: plotted.filter((s) => s.band === "main").length,
+			sub: plotted.filter((s) => s.band === "sub").length,
+		};
+	});
+	const filled = (s: Projected) => size() !== "inline" && bandSize()[s.band] < 2;
 
 	const slots = createMemo(() => [...new Set(series().flatMap((s) => s.xs))].toSorted((a, b) => a - b));
 	const xScale = createMemo(() => {
@@ -4776,7 +4785,7 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 								<For each={series()}>
 									{(s) => (
 										<g style={{ "--mini-chart-c": s.color }}>
-											<Show when={size() !== "inline"}>
+											<Show when={filled(s)}>
 												<path
 													class="mini-chart-area"
 													d={areaPath(coords(s), s.band === "sub" ? 100 : bands().main.bottom)}
@@ -4849,30 +4858,32 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 				</Show>
 			</div>
 			<Show when={pointCount() > 0}>
-				<table class="mini-chart-table">
-					<caption>{local.ariaLabel}</caption>
-					<thead>
-						<tr>
-							<th scope="col">date</th>
-							<For each={series()}>{(s) => <th scope="col">{s.label}</th>}</For>
-						</tr>
-					</thead>
-					<tbody>
-						<For each={slots()}>
-							{(x) => (
-								<tr>
-									<th scope="row">{formatX(x)}</th>
-									<For each={series()}>
-										{(s) => {
-											const i = s.xs.indexOf(x);
-											return <td>{i === -1 ? "–" : formatValue(s.ys[i] ?? 0)}</td>;
-										}}
-									</For>
-								</tr>
-							)}
-						</For>
-					</tbody>
-				</table>
+				<div class="mini-chart-table-wrap">
+					<table class="mini-chart-table">
+						<caption>{local.ariaLabel}</caption>
+						<thead>
+							<tr>
+								<th scope="col">date</th>
+								<For each={series()}>{(s) => <th scope="col">{s.label}</th>}</For>
+							</tr>
+						</thead>
+						<tbody>
+							<For each={slots()}>
+								{(x) => (
+									<tr>
+										<th scope="row">{formatX(x)}</th>
+										<For each={series()}>
+											{(s) => {
+												const i = s.xs.indexOf(x);
+												return <td>{i === -1 ? "–" : formatValue(s.ys[i] ?? 0)}</td>;
+											}}
+										</For>
+									</tr>
+								)}
+							</For>
+						</tbody>
+					</table>
+				</div>
 			</Show>
 		</div>
 	);
@@ -5047,6 +5058,8 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	--bg: oklch(97% 0.02 290);
 	--bg-alt: oklch(96% 0.01 290);
 	--border: oklch(91% 0.01 290);
+	--border-card: oklch(85% 0.01 290);
+	--skeleton: color-mix(in oklch, var(--fg) 9%, var(--bg));
 	--fg: oklch(1% 0.02 290);
 	--fg-muted: oklch(25% 0.02 290);
 	--fg-subtle: oklch(35% 0.02 290);
@@ -5136,6 +5149,8 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	--bg: oklch(21% 0.015 280);
 	--bg-alt: oklch(27% 0.02 290);
 	--border: oklch(32% 0.02 290);
+	--border-card: var(--border);
+	--skeleton: color-mix(in oklch, var(--bg-alt) 60%, var(--border));
 	--fg: oklch(100% 0 0);
 	--fg-muted: oklch(85% 0.02 290);
 	--fg-subtle: oklch(75% 0.02 290);
@@ -5174,6 +5189,8 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	--bg: oklch(21% 0.015 280);
 	--bg-alt: oklch(27% 0.02 290);
 	--border: oklch(32% 0.02 290);
+	--border-card: var(--border);
+	--skeleton: color-mix(in oklch, var(--bg-alt) 60%, var(--border));
 	--fg: oklch(100% 0 0);
 	--fg-muted: oklch(85% 0.02 290);
 	--fg-subtle: oklch(75% 0.02 290);
@@ -5761,10 +5778,11 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		--badge-border: var(--info-border);
 	}
 
+	/* Tinted like the status tones, not a solid fill. */
 	.badge-accent {
-		--badge-bg: var(--accent);
-		--badge-fg: var(--accent-fg);
-		--badge-border: transparent;
+		--badge-bg: color-mix(in oklch, var(--accent) 10%, transparent);
+		--badge-fg: var(--accent);
+		--badge-border: color-mix(in oklch, var(--accent) 35%, transparent);
 	}
 
 	.badge-sm {
@@ -6184,6 +6202,7 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 
 	/* The house card: the border does the work — no fill or shadow at rest. */
 	.card-outline {
+		border-color: var(--border-card);
 		background: transparent;
 		box-shadow: none;
 	}
@@ -7472,8 +7491,9 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		gap: var(--space-sm);
 	}
 
+	/* A <table>'s height is only a minimum, so the visually-hidden box is a wrapper div the table can overflow. */
 	.mini-chart-live,
-	.mini-chart-table {
+	.mini-chart-table-wrap {
 		position: absolute;
 		width: 1px;
 		height: 1px;
@@ -7502,6 +7522,8 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		z-index: var(--z-modal);
 		margin: 0;
 		background: var(--bg);
+		/* A <dialog>: without this its text is the browser default (black), unreadable in dark mode. */
+		color: var(--fg);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 		box-shadow: var(--shadow-lg);
@@ -7972,7 +7994,7 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		width: 100%;
 		height: 0.75rem;
 		border-radius: var(--radius);
-		background: color-mix(in oklch, var(--bg-alt) 60%, var(--border));
+		background: var(--skeleton);
 		animation: skeleton-pulse 2s ease-in-out infinite;
 	}
 

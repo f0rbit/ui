@@ -20,3 +20,7 @@ import { Skeleton } from "@f0rbit/ui";
 ## Props
 
 <PropsTable props={getComponent("Skeleton").props} client:load />
+
+## Styling
+
+Bars are filled with `--skeleton`: 9% `--fg` mixed into `--bg` in light mode, so placeholders read clearly on the page, and a `--bg-alt`/`--border` mix in dark. Override the token to retint every skeleton.

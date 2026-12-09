@@ -63,7 +63,7 @@ export const components: ComponentMeta[] = [
 		description: "A small label for categorization or status indication.",
 		importStatement: 'import { Badge } from "@f0rbit/ui";',
 		props: [
-			{ name: "variant", type: '"default" | "success" | "error" | "warning" | "info" | "accent"', default: '"default"', description: "Tone; uses the tone's -bg/-fg/-border triplet" },
+			{ name: "variant", type: '"default" | "success" | "error" | "warning" | "info" | "accent"', default: '"default"', description: "Tone; uses the tone's -bg/-fg/-border triplet. accent is tinted the same way (10% accent fill, --accent text, 35% accent edge)" },
 			{ name: "size", type: '"sm" | "md"', default: '"md"', description: "Size" },
 			{ name: "shape", type: '"pill" | "square"', default: '"pill"', description: "pill is the status badge; square is an outline chip for tags and counts" },
 			{ name: "dot", type: "boolean", default: "false", description: "Leading status dot in the badge's colour" },
@@ -93,7 +93,7 @@ export const components: ComponentMeta[] = [
 		description: "A container component for grouping related content.",
 		importStatement: 'import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@f0rbit/ui";',
 		props: [
-			{ name: "variant", type: '"outline" | "elevated"', default: '"outline"', description: "outline is border-first with no fill; elevated is filled with a shadow" },
+			{ name: "variant", type: '"outline" | "elevated"', default: '"outline"', description: "outline is border-first with no fill (edge: --border-card); elevated is filled with a shadow" },
 			{ name: "interactive", type: "boolean", default: "false", description: "Enable hover effects for clickable cards" },
 		],
 		examples: [
@@ -1049,7 +1049,7 @@ export const components: ComponentMeta[] = [
 		description: "A small line chart with stacked bands, keyboard crosshair and an accessible data table.",
 		importStatement: 'import { MiniChart } from "@f0rbit/ui";',
 		props: [
-			{ name: "series", type: "MiniChartSeries[]", description: "{ id, label, points: { x, y }[], tone?, band? }" },
+			{ name: "series", type: "MiniChartSeries[]", description: "{ id, label, points: { x, y }[], tone?, band? }. A band with 2+ series draws lines only; a lone series is filled" },
 			{ name: "ariaLabel", type: "string", description: "Accessible name of the chart" },
 			{ name: "size", type: '"full" | "compact" | "inline"', default: '"full"', description: "full has axes and a legend; inline has neither" },
 			{ name: "formatY", type: "(value: number) => string", description: "Values in readout, labels and table" },
