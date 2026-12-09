@@ -11,7 +11,10 @@ import {
 	DataTable,
 	Empty,
 	ErrorState,
+	Checkbox,
+	ChipInput,
 	Fieldset,
+	Input,
 	KeyValue,
 	KeyValueRow,
 	ListRow,
@@ -19,8 +22,11 @@ import {
 	ProgressRing,
 	Section,
 	SegmentedControl,
+	Select,
 	Step,
 	Stepper,
+	Textarea,
+	Toggle,
 } from "../src/index";
 
 const noop = () => undefined;
@@ -29,7 +35,44 @@ const rows = [
 	{ chip: "rollback", title: "rollback", sha: "", detail: "production", count: 0 },
 ];
 
+const letters = ["a", "b", "c"];
+
 export const cases: Record<string, () => JSX.Element> = {
+	// Value-bearing form controls: see `checks` below.
+	Textarea: () => <Textarea value={'hello <b> & "you"'} />,
+	"Textarea (multi-line)": () => <Textarea value={"line one\nline two"} onInput={noop} />,
+	"Textarea (uncontrolled)": () => <Textarea placeholder="notes" />,
+	Select: () => (
+		<Select value="b" onChange={noop}>
+			<option value="a">a</option>
+			<option value="b">b</option>
+			<option value="c">c</option>
+		</Select>
+	),
+	"Select (options from For)": () => (
+		<Select value="c">
+			<For each={letters}>{(letter) => <option value={letter}>{letter}</option>}</For>
+		</Select>
+	),
+	"Select (optgroup, escaped value)": () => (
+		<Select value={'q"&<'}>
+			<optgroup label="group">
+				<option value="a">a</option>
+				<option value={'q"&<'}>quoted</option>
+			</optgroup>
+		</Select>
+	),
+	"Select (uncontrolled)": () => (
+		<Select>
+			<option value="a">a</option>
+			<option value="b">b</option>
+		</Select>
+	),
+	Input: () => <Input value="typed" onInput={noop} />,
+	Checkbox: () => <Checkbox label="on" checked onChange={noop} />,
+	Toggle: () => <Toggle label="on" checked onChange={noop} />,
+	ChipInput: () => <ChipInput value={["one", "two"]} onChange={noop} />,
+
 	Banner: () => (
 		<Banner
 			tone="warning"
@@ -184,4 +227,52 @@ export const cases: Record<string, () => JSX.Element> = {
 			]}
 		/>
 	),
+};
+
+const field = (root: Element, selector: string) => {
+	const el = root.querySelector(selector);
+	return el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || el instanceof HTMLInputElement
+		? el
+		: null;
+};
+/**
+ * The value a <select> shows on first paint, from the markup: the last `selected` option, else the
+ * first option (HTML's rule). happy-dom's own `.value` after `innerHTML` is unreliable for selects
+ * (it picks the wrong index), so the server phase reads the attributes.
+ */
+const firstPaintSelectValue = (select: HTMLSelectElement) => {
+	const options = [...select.querySelectorAll("option")];
+	const chosen = options.filter((option) => option.hasAttribute("selected")).at(-1) ?? options.at(0);
+	return chosen ? (chosen.getAttribute("value") ?? chosen.textContent) : "";
+};
+const valueIs =
+	(selector: string, expected: string) =>
+	(root: Element, phase: "server" | "hydrated"): string[] => {
+		const el = field(root, selector);
+		if (!el) return [`no ${selector}`];
+		const actual = phase === "server" && el instanceof HTMLSelectElement ? firstPaintSelectValue(el) : el.value;
+		return actual === expected
+			? []
+			: [`${selector} shows ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`];
+	};
+const checkedIs =
+	(selector: string, expected: boolean) =>
+	(root: Element): string[] => {
+		const el = field(root, selector);
+		if (!(el instanceof HTMLInputElement)) return [`no ${selector}`];
+		return el.checked === expected ? [] : [`${selector}.checked is ${String(el.checked)}`];
+	};
+
+/** Assertions on the parsed server markup and on the hydrated DOM (`test/hydration.ts`). */
+export const checks: Partial<Record<string, (root: Element, phase: "server" | "hydrated") => string[]>> = {
+	Textarea: valueIs("textarea", 'hello <b> & "you"'),
+	"Textarea (multi-line)": valueIs("textarea", "line one\nline two"),
+	"Textarea (uncontrolled)": valueIs("textarea", ""),
+	Select: valueIs("select", "b"),
+	"Select (options from For)": valueIs("select", "c"),
+	"Select (optgroup, escaped value)": valueIs("select", 'q"&<'),
+	"Select (uncontrolled)": valueIs("select", "a"),
+	Input: valueIs("input", "typed"),
+	Checkbox: checkedIs("input", true),
+	Toggle: checkedIs("input", true),
 };

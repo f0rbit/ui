@@ -282,6 +282,7 @@ export const components: ComponentMeta[] = [
 		props: [
 			{ name: "error", type: "boolean", default: "false", description: "Show error styling" },
 			{ name: "disabled", type: "boolean", default: "false", description: "Disable the textarea" },
+			{ name: "value", type: "string", description: "Bound value: rendered as the text on the server, synced to .value on the client" },
 			{ name: "placeholder", type: "string", description: "Placeholder text" },
 		],
 		examples: [
@@ -306,6 +307,7 @@ export const components: ComponentMeta[] = [
 		props: [
 			{ name: "error", type: "boolean", default: "false", description: "Show error styling" },
 			{ name: "disabled", type: "boolean", default: "false", description: "Disable the select" },
+			{ name: "value", type: "string | string[]", description: "Selected value: marks the matching option selected on the server, synced to .value on the client (string[] with multiple)" },
 		],
 		examples: [
 			{ title: "Basic", code: '<Select>\n  <option value="">Select an option</option>\n  <option value="1">Option 1</option>\n  <option value="2">Option 2</option>\n  <option value="3">Option 3</option>\n</Select>' },
@@ -756,6 +758,7 @@ export const components: ComponentMeta[] = [
 			{ name: "searchPlaceholder", type: "string", default: '"Search..."', description: "Search input placeholder" },
 			{ name: "max", type: "number", description: "Maximum number of selections" },
 			{ name: "disabled", type: "boolean", default: "false", description: "Disable the select" },
+			{ name: "value", type: "string | string[]", description: "Selected value: marks the matching option selected on the server, synced to .value on the client (string[] with multiple)" },
 			{ name: "renderBadge", type: "(option: MultiSelectOption) => JSX.Element", description: "Custom badge rendering" },
 			{ name: "renderOption", type: "(option: MultiSelectOption) => JSX.Element", description: "Custom option rendering" },
 		],
