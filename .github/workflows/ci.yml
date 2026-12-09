@@ -37,6 +37,9 @@ jobs:
       - name: SSR smoke
         run: bun run test:ssr
 
+      - name: Hydration
+        run: bun run test:hydration
+
       - name: Generated docs drift
         run: bun run check:docs
 

@@ -173,6 +173,19 @@ const expectEqual = (label: string, actual: unknown, expected: unknown): string[
 		? []
 		: [`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`];
 
+/** Cells per visual row of each `.stat-strip` in the demo, e.g. [[4], [3, 3]]. */
+const measureStatStrips = (page: Page) =>
+	page.evaluate(() => ({
+		rows: [...document.querySelectorAll(".demo-preview .stat-strip")].map((strip) => {
+			const tops = [...strip.querySelectorAll(".stat")].map((cell) => Math.round(cell.getBoundingClientRect().top));
+			return [...new Set(tops)].map((top) => tops.filter((t) => t === top).length);
+		}),
+		hairline: (() => {
+			const cell = document.querySelector(".demo-preview .stat-strip .stat");
+			return cell ? getComputedStyle(cell).borderRightWidth : null;
+		})(),
+	}));
+
 const CHECKS: Check[] = [
 	{
 		// Starlight's chrome relies on its own reset winning over the library reset (critic pass 2 regression).
@@ -362,6 +375,114 @@ const CHECKS: Check[] = [
 				"12x12",
 				"12x12",
 			]),
+	},
+	{
+		// Astro's Solid renderer wraps slotted children in <astro-static-slot>/<astro-slot>, and a static
+		// docs build strips the static wrapper again, so the fixture is injected here: the exact markup,
+		// measured against the built CSS. The kv row rules must reach through both wrappers.
+		name: "key-value-astro-slot",
+		route: `${BASE}/components/key-value/`,
+		viewport: DESKTOP,
+		measure: (page) =>
+			page.evaluate(() => {
+				const probe = document.createElement("span");
+				probe.style.paddingRight = "var(--space-lg)";
+				document.body.append(probe);
+				const spaceLg = getComputedStyle(probe).paddingRight;
+				probe.remove();
+				const host = document.createElement("div");
+				host.className = "demo-container";
+				host.innerHTML = ["astro-static-slot", "astro-slot"]
+					.map(
+						(tag) =>
+							`<dl class="kv" data-wrapper="${tag}"><${tag}><dt>commit</dt><dd class="kv-mono">3f2c9ab</dd>` +
+							`<dt>started</dt><dd>2 minutes ago</dd></${tag}></dl>`,
+					)
+					.join("");
+				document.querySelector(".sl-markdown-content")?.append(host);
+				const lists = [...host.querySelectorAll<HTMLElement>("dl.kv")];
+				return {
+					spaceLg,
+					lists: lists.map((dl) => {
+						const dt = dl.querySelector("dt");
+						const dd = dl.querySelector("dd");
+						const lastDd = [...dl.querySelectorAll("dd")].at(-1);
+						return {
+							wrapper: dl.dataset.wrapper ?? null,
+							wrapperDisplay: dl.firstElementChild ? getComputedStyle(dl.firstElementChild).display : null,
+							sameRow:
+								dt && dd
+									? Math.round(dt.getBoundingClientRect().top) === Math.round(dd.getBoundingClientRect().top)
+									: null,
+							labelPadRight: dt ? getComputedStyle(dt).paddingRight : null,
+							rowBorder: dt ? getComputedStyle(dt).borderBottomStyle : null,
+							lastBorder: lastDd ? getComputedStyle(lastDd).borderBottomStyle : null,
+						};
+					}),
+				};
+			}),
+		failures: (seen) => {
+			const lists = Array.isArray(seen.lists) ? seen.lists : [];
+			const expected = (wrapper: string) => ({
+				wrapper,
+				wrapperDisplay: "contents",
+				sameRow: true,
+				labelPadRight: seen.spaceLg,
+				rowBorder: "solid",
+				lastBorder: "none",
+			});
+			return expectEqual("wrapped kv rows", lists, [expected("astro-static-slot"), expected("astro-slot")]);
+		},
+	},
+	{
+		name: "stat-strip",
+		route: `${BASE}/components/stat-strip/`,
+		viewport: DESKTOP,
+		measure: measureStatStrips,
+		failures: (seen) => [
+			...expectEqual("cells per row (4 items in 4 columns; 6 in 3)", seen.rows, [[4], [3, 3]]),
+			...expectEqual("hairline between cells", seen.hairline, "1px"),
+		],
+	},
+	{
+		name: "stat-strip-390",
+		route: `${BASE}/components/stat-strip/`,
+		viewport: MOBILE,
+		measure: measureStatStrips,
+		failures: (seen) =>
+			expectEqual("cells per row on mobile (at most 2)", seen.rows, [
+				[2, 2],
+				[2, 2, 2],
+			]),
+	},
+	{
+		name: "page-header-actions-center",
+		route: `${BASE}/components/page-header/`,
+		viewport: DESKTOP,
+		measure: (page) =>
+			page.evaluate(() => {
+				const headers = [...document.querySelectorAll(".demo-preview .page-header")];
+				const [defaultHeader, centred] = [headers.at(0), headers.at(1)];
+				// page.evaluate runs in the browser, so the centre maths stays inline.
+				const [title, actions, description, defaultActions] = [
+					centred?.querySelector(".page-header-title"),
+					centred?.querySelector(".page-header-actions"),
+					defaultHeader?.querySelector(".page-header-description"),
+					defaultHeader?.querySelector(".page-header-actions"),
+				].map((el) => {
+					const box = el?.getBoundingClientRect();
+					return box ? box.top + box.height / 2 : null;
+				});
+				return {
+					centreOffset: title !== null && actions !== null ? Math.round(Math.abs(title - actions)) : null,
+					defaultBelowTitleRow:
+						description !== null && defaultActions !== null ? Math.abs(description - defaultActions) < 12 : null,
+				};
+			}),
+		failures: (seen) => [
+			...expectEqual("center: actions centred on the title row (px off)", seen.centreOffset, 0),
+			...expectEqual("default: actions on the bottom line, beside the description", seen.defaultBelowTitleRow, true),
+		],
 	},
 ];
 

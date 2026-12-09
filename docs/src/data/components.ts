@@ -354,10 +354,12 @@ export const components: ComponentMeta[] = [
 		props: [
 			{ name: "value", type: "string | number", description: "The statistic value to display" },
 			{ name: "label", type: "string", description: "Label describing the statistic" },
+			{ name: "delta", type: "StatDelta", description: "{ value, tone?, direction? }: a change under the label, coloured by tone; direction adds an arrow" },
 		],
 		examples: [
 			{ title: "Basic", code: '<Stat value={42} label="Total Users" />' },
 			{ title: "String Value", code: '<Stat value="99.9%" label="Uptime" />' },
+			{ title: "With a delta", code: '<Stat value="1,204" label="requests" delta={{ value: "+12%", tone: "success", direction: "up" }} />' },
 		],
 		accessibilityNotes: [
 			"Label and value are properly associated for screen readers",
@@ -367,6 +369,7 @@ export const components: ComponentMeta[] = [
 			"In Card: <Card><CardContent><div class=\"grid-3\"><Stat /><Stat /><Stat /></div></CardContent></Card>",
 		],
 		commonMistakes: [
+			"Inferring tone from direction - up isn't always good (errors up = error tone)",
 			"Using for interactive data - Stat is display only",
 		],
 	},
@@ -816,11 +819,28 @@ export const components: ComponentMeta[] = [
 		],
 	},
 	{
+		name: "StatStrip",
+		description: "Stats joined into one bordered strip with hairlines between cells.",
+		importStatement: 'import { StatStrip } from "@f0rbit/ui";',
+		props: [
+			{ name: "items", type: "StatProps[]", description: "One cell per item ({ value, label, delta? }); or pass <Stat>s as children" },
+			{ name: "columns", type: "number", default: "4", description: "Columns at full width; at most 2 on screens ≤ 640px" },
+			{ name: "label", type: "string", description: "Accessible name of the group (role=\"group\")" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { StatStrip } from \"@f0rbit/ui\";\n\n<StatStrip\n  label=\"last 24h\"\n  items={[\n    { value: \"1,204\", label: \"requests\", delta: { value: \"+12%\", tone: \"success\", direction: \"up\" } },\n    { value: \"3\", label: \"errors\", delta: { value: \"+2\", tone: \"error\", direction: \"up\" } },\n    { value: \"182ms\", label: \"p95\" },\n    { value: \"99.9%\", label: \"uptime\" },\n  ]}\n/>" },
+		],
+		accessibilityNotes: [
+			"Renders role=\"group\" named by label",
+			"Delta arrows are aria-hidden: write the direction into the delta value if it matters",
+		],
+	},
+	{
 		name: "SegmentedControl",
 		description: "A compact single-choice switch, as radios or as a nav of links.",
 		importStatement: 'import { SegmentedControl } from "@f0rbit/ui";',
 		props: [
-			{ name: "items", type: "SegmentedItem[]", description: "{ value, label?, count?, href?, disabled? }" },
+			{ name: "items", type: "SegmentedItem[]", description: "{ value, label?, count?, href?, disabled?, attrs? }; attrs are extra attributes on the item's <a>/<button> (class is appended)" },
 			{ name: "value", type: "string", description: "Selected value" },
 			{ name: "onChange", type: "(value: string) => void", description: "Called with the new value" },
 			{ name: "size", type: '"sm" | "md"', default: '"md"', description: "Size" },
@@ -841,8 +861,10 @@ export const components: ComponentMeta[] = [
 			{ name: "actions", type: "JSX.Element", description: "Right-aligned controls" },
 			{ name: "breadcrumb", type: "JSX.Element", description: "Rendered above the title" },
 			{ name: "level", type: "1 | 2", default: "1", description: "Heading level" },
+			{ name: "actionsAlign", type: '"end" | "center" | "start"', default: '"end"', description: "Where actions sit against the title block: end = bottom line, center = the title row, start = top" },
 		],
 		examples: [
+			{ title: "Actions on the title row", code: "<PageHeader\n  title=\"run 41\"\n  description=\"deploy · production\"\n  actionsAlign=\"center\"\n  actions={<Button variant=\"secondary\">Cancel</Button>}\n/>" },
 			{ title: "Basic", code: "import { PageHeader, Button } from \"@f0rbit/ui\";\n\n<PageHeader\n  title=\"pipelines\"\n  description=\"Every run for this project, newest first.\"\n  actions={<Button variant=\"primary\">New run</Button>}\n/>" },
 		],
 	},

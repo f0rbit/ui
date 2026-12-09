@@ -1,4 +1,5 @@
 import { type JSX, Show, splitProps } from "solid-js";
+import { slot } from "./slot";
 
 export type ListRowProps = {
 	leading?: JSX.Element;
@@ -25,11 +26,16 @@ export function ListRow(props: ListRowProps) {
 		"class",
 	]);
 
+	const leading = slot(() => local.leading);
+	const label = slot(() => local.title);
+	const subtitle = slot(() => local.subtitle);
+	const trailing = slot(() => local.trailing);
+
 	const classes = () => {
 		const parts = ["list-row"];
 		if (local.href !== undefined || local.onClick) parts.push("list-row-interactive");
 		if (local.selected) parts.push("list-row-selected");
-		if (local.leading !== undefined) parts.push("list-row-has-leading");
+		if (leading.filled()) parts.push("list-row-has-leading");
 		if (local.class) parts.push(local.class);
 		return parts.join(" ");
 	};
@@ -40,7 +46,7 @@ export function ListRow(props: ListRowProps) {
 		if (local.href !== undefined) {
 			return (
 				<a class="list-row-action" href={local.href} aria-current={current()}>
-					{local.title}
+					{label()}
 				</a>
 			);
 		}
@@ -53,24 +59,24 @@ export function ListRow(props: ListRowProps) {
 					aria-pressed={local.selected ? "true" : undefined}
 					onClick={handler}
 				>
-					{local.title}
+					{label()}
 				</button>
 			);
 		}
-		return local.title;
+		return label();
 	};
 
 	return (
 		<div class={classes()} data-selected={local.selected ? "" : undefined} {...rest}>
-			<Show when={local.leading !== undefined}>
-				<span class="list-row-leading">{local.leading}</span>
+			<Show when={leading.filled()}>
+				<span class="list-row-leading">{leading()}</span>
 			</Show>
 			<span class="list-row-title">{title()}</span>
-			<Show when={local.subtitle !== undefined}>
-				<span class="list-row-subtitle">{local.subtitle}</span>
+			<Show when={subtitle.filled()}>
+				<span class="list-row-subtitle">{subtitle()}</span>
 			</Show>
-			<Show when={local.trailing !== undefined}>
-				<span class="list-row-trailing">{local.trailing}</span>
+			<Show when={trailing.filled()}>
+				<span class="list-row-trailing">{trailing()}</span>
 			</Show>
 		</div>
 	);

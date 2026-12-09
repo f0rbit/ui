@@ -27,6 +27,42 @@ describe("SegmentedControl", () => {
 		expect(screen.queryByRole("radiogroup")).toBeNull();
 	});
 
+	test("passes per-item attrs to links and buttons, appending class and keeping its own aria", () => {
+		const links = render(() => (
+			<SegmentedControl
+				label="view"
+				value="list"
+				items={[
+					{ value: "canvas", href: "?view=canvas", attrs: { "data-testid": "view-canvas" } },
+					{
+						value: "list",
+						href: "?view=list",
+						attrs: { "data-testid": "view-list", class: "view-toggle", "aria-current": "false", href: "/nope" },
+					},
+				]}
+			/>
+		));
+		const list = links.getByTestId("view-list");
+		expect(list.tagName).toBe("A");
+		expect(list.getAttribute("class")).toBe("segmented-item segmented-active view-toggle");
+		expect(list.getAttribute("aria-current")).toBe("page");
+		expect(list.getAttribute("href")).toBe("?view=list");
+		expect(links.getByTestId("view-canvas").hasAttribute("aria-current")).toBe(false);
+		cleanup();
+
+		const radios = render(() => (
+			<SegmentedControl
+				label="range"
+				value="day"
+				items={[{ value: "day", attrs: { "data-testid": "range-day", role: "tab" } }, { value: "week" }]}
+			/>
+		));
+		const day = radios.getByTestId("range-day");
+		expect(day.tagName).toBe("BUTTON");
+		expect(day.getAttribute("role")).toBe("radio");
+		expect(day.getAttribute("aria-checked")).toBe("true");
+	});
+
 	test("renders a radiogroup that moves selection with the arrow keys", () => {
 		const [value, setValue] = createSignal("24h");
 		const screen = render(() => (

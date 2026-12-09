@@ -1,4 +1,4 @@
-import { For, type JSX, Show, splitProps } from "solid-js";
+import { For, type JSX, Show, createMemo, splitProps } from "solid-js";
 
 export type DataTableAlign = "left" | "right" | "center";
 
@@ -51,6 +51,9 @@ function labelOf<T>(column: DataTableColumn<T>): string {
 export function DataTable<T extends object>(props: DataTableProps<T>) {
 	const [local, rest] = splitProps(props, ["columns", "rows", "rowKey", "empty", "onRowClick", "label", "class"]);
 
+	// Read once: inline `columns={[…]}`/`rows={[…]}` are getters, so each read would rebuild JSX headers.
+	const columns = createMemo(() => local.columns);
+	const rows = createMemo(() => local.rows);
 	const classes = () => (local.class ? `data-table ${local.class}` : "data-table");
 
 	const activate = (row: T, index: number) => {
@@ -65,11 +68,11 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 
 	return (
 		<div class={classes()} {...rest}>
-			<Show when={local.rows.length > 0} fallback={<div class="data-table-empty">{local.empty ?? "No rows"}</div>}>
+			<Show when={rows().length > 0} fallback={<div class="data-table-empty">{local.empty ?? "No rows"}</div>}>
 				<table class="data-table-table" aria-label={local.label}>
 					<thead>
 						<tr>
-							<For each={local.columns}>
+							<For each={columns()}>
 								{(column) => (
 									<th scope="col" class={cellClass(column)} style={column.width ? { width: column.width } : undefined}>
 										{column.header}
@@ -79,7 +82,7 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 						</tr>
 					</thead>
 					<tbody>
-						<For each={local.rows}>
+						<For each={rows()}>
 							{(row, index) => (
 								<tr
 									data-key={local.rowKey(row, index())}
@@ -100,7 +103,7 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 											: undefined
 									}
 								>
-									<For each={local.columns}>
+									<For each={columns()}>
 										{(column) => (
 											<td class={cellClass(column)} data-label={labelOf(column)}>
 												{column.render ? column.render(row, index()) : cellValue(row, column.key)}

@@ -30,6 +30,21 @@ import { SegmentedControl } from "@f0rbit/ui";
 
 When every item has an `href`, the control renders as a `<nav>` of links with `aria-current="page"` on the selected one, so it server-renders and deep-links.
 
+## Per-item attributes
+
+`attrs` puts extra attributes on an item's `<a>` or `<button>`, e.g. a test id. A `class` is appended to the item's own; the control's role, `aria-*`, `href` and `type` win over the rest.
+
+```tsx
+<SegmentedControl
+  label="view"
+  value="canvas"
+  items={[
+    { value: "canvas", href: "?view=canvas", attrs: { "data-testid": "view-canvas" } },
+    { value: "list", href: "?view=list", attrs: { "data-testid": "view-list", class: "view-toggle" } },
+  ]}
+/>
+```
+
 ## Accessibility
 
 - As a radiogroup, arrow keys move the selection and only the selected item is in the tab order.

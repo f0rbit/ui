@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Full local verification, fail-fast, in CI's order:
-# lint-config drift → typecheck → test → ssr smoke → generated-docs drift → lint → fmt:check → build.
+# lint-config drift → typecheck → test → ssr smoke → hydration → generated-docs drift → lint → fmt:check → build.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -20,6 +20,7 @@ step "lint config drift" bunx f0rbit-lint check
 step "typecheck" bun run typecheck
 step "test" bun test
 step "ssr smoke" bun run test:ssr
+step "hydration" bun run test:hydration
 step "generated docs drift" bun run check:docs
 step "lint" bun run lint
 step "lint:sh" bun run lint:sh

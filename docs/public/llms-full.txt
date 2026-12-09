@@ -1,4 +1,4 @@
-# @f0rbit/ui v0.2.0 - Full Documentation
+# @f0rbit/ui v0.2.1 - Full Documentation
 
 > A minimal, composable UI component library for SolidJS
 
@@ -418,24 +418,111 @@ export function Status(props: StatusProps) {
 ### stat.tsx
 
 ```tsx
-import { type JSX, splitProps } from "solid-js";
+import { type JSX, Show, createMemo, splitProps } from "solid-js";
+
+export type StatDeltaTone = "success" | "error" | "warning" | "info" | "neutral";
+export type StatDeltaDirection = "up" | "down" | "flat";
+
+export type StatDelta = {
+	/** The change, e.g. `"+12%"` or `"−3 vs last week"`. */
+	value: JSX.Element;
+	/** Colour of the delta (`--{tone}-fg`). Unset = faint text. Direction never implies a tone: up isn't always good. */
+	tone?: StatDeltaTone;
+	/** Prefixes a ↑ / ↓ / → glyph (hidden from screen readers — say the direction in `value` if it matters). */
+	direction?: StatDeltaDirection;
+};
 
 type StatProps = {
 	value: string | number;
 	label: string;
+	delta?: StatDelta;
 } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">;
 
+const arrows: Record<StatDeltaDirection, string> = { up: "↑", down: "↓", flat: "→" };
+
 export function Stat(props: StatProps): JSX.Element {
-	const [local, rest] = splitProps(props, ["value", "label", "class"]);
+	const [local, rest] = splitProps(props, ["value", "label", "delta", "class"]);
+	// Read once: an inline `delta={{ value: <b>…</b> }}` is a getter that rebuilds its JSX per read.
+	const delta = createMemo(() => local.delta);
 
 	return (
 		<div class={local.class ? `stat ${local.class}` : "stat"} {...rest}>
 			<span class="stat-value">{local.value}</span>
 			<span class="stat-label">{local.label}</span>
+			<Show when={delta()}>
+				{(d) => (
+					<span class="stat-delta" data-tone={d().tone} data-direction={d().direction}>
+						<Show when={d().direction}>
+							{(direction) => (
+								<span class="stat-delta-arrow" aria-hidden="true">
+									{arrows[direction()]}
+								</span>
+							)}
+						</Show>
+						{d().value}
+					</span>
+				)}
+			</Show>
 		</div>
 	);
 }
 export type { StatProps };
+
+```
+
+---
+
+### stat-strip.tsx
+
+```tsx
+import { For, type JSX, Show, createMemo, splitProps } from "solid-js";
+import { Stat, type StatProps } from "./stat";
+
+export type StatStripItem = StatProps;
+
+export type StatStripProps = {
+	/** One cell per item. Or pass `<Stat>`s as children. */
+	items?: StatStripItem[];
+	/** Columns at full width (default 4). Narrow screens (≤ 640px) show at most 2. */
+	columns?: number;
+	/** Accessible name of the group, e.g. "pipeline totals". */
+	label?: string;
+	children?: JSX.Element;
+} & Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">;
+
+/** Stats joined into one bordered strip: hairlines between cells, left-aligned figures. */
+export function StatStrip(props: StatStripProps) {
+	const [local, rest] = splitProps(props, ["items", "columns", "label", "children", "class", "style"]);
+	// Read once: an inline `items={[…]}` is a getter that rebuilds any JSX deltas per read.
+	const items = createMemo(() => local.items);
+
+	const columns = () => Math.max(1, Math.floor(local.columns ?? 4));
+	const style = (): JSX.CSSProperties | string => {
+		const vars = {
+			"--stat-strip-columns": String(columns()),
+			"--stat-strip-columns-narrow": String(Math.min(columns(), 2)),
+		};
+		if (typeof local.style === "string") {
+			const declarations = Object.entries(vars).map(([name, value]) => `${name}:${value}`);
+			return [local.style, ...declarations].join(";");
+		}
+		return { ...local.style, ...vars };
+	};
+
+	return (
+		<div
+			class={local.class ? `stat-strip ${local.class}` : "stat-strip"}
+			role="group"
+			aria-label={local.label}
+			style={style()}
+			{...rest}
+		>
+			<Show when={items()} fallback={local.children}>
+				{(list) => <For each={list()}>{(item) => <Stat {...item} />}</For>}
+			</Show>
+		</div>
+	);
+}
 
 ```
 
@@ -538,7 +625,8 @@ export function Chevron(props: ChevronProps) {
 ### empty.tsx
 
 ```tsx
-import { type JSX, splitProps } from "solid-js";
+import { type JSX, Show, splitProps } from "solid-js";
+import { slot } from "./slot";
 
 type EmptyProps = {
 	icon?: JSX.Element;
@@ -551,11 +639,14 @@ type EmptyProps = {
 
 export function Empty(props: EmptyProps): JSX.Element {
 	const [local, rest] = splitProps(props, ["icon", "title", "description", "size", "class", "children"]);
+	const icon = slot(() => local.icon);
 	const classes = () => ["empty", local.size === "sm" ? "empty-sm" : "", local.class ?? ""].filter(Boolean).join(" ");
 
 	return (
 		<div class={classes()} {...rest}>
-			{local.icon && <div class="empty-icon">{local.icon}</div>}
+			<Show when={icon.filled()}>
+				<div class="empty-icon">{icon()}</div>
+			</Show>
 			{local.title && <h3 class="empty-title">{local.title}</h3>}
 			{local.description && <p class="empty-description">{local.description}</p>}
 			{local.children}
@@ -1081,6 +1172,7 @@ export function Collapsible(props: CollapsibleProps) {
 
 ```tsx
 import { type JSX, splitProps, Show, createContext, useContext } from "solid-js";
+import { slot } from "./slot";
 
 export type StepStatus = "completed" | "current" | "upcoming";
 
@@ -1154,6 +1246,8 @@ export function Step(props: StepProps) {
 	const orientation = () => local.orientation ?? stepCtx?.orientation() ?? "vertical";
 
 	const status = () => local.status ?? "upcoming";
+	const icon = slot(() => local.icon);
+	const body = slot(() => local.children);
 
 	const isVertical = () => orientation() === "vertical";
 
@@ -1196,8 +1290,8 @@ export function Step(props: StepProps) {
 		if (status() === "completed") {
 			return <CheckIcon />;
 		}
-		if (local.icon) {
-			return local.icon;
+		if (icon.filled()) {
+			return icon();
 		}
 		return stepNumber;
 	};
@@ -1210,8 +1304,8 @@ export function Step(props: StepProps) {
 				<Show when={local.description}>
 					<div class="step-description">{local.description}</div>
 				</Show>
-				<Show when={local.children}>
-					<div class="step-body">{local.children}</div>
+				<Show when={body.filled()}>
+					<div class="step-body">{body()}</div>
 				</Show>
 			</div>
 			<div class={connectorClasses()} />
@@ -2431,8 +2525,9 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 ### banner.tsx
 
 ```tsx
-import { type JSX, Show, children, splitProps } from "solid-js";
+import { type JSX, Show, splitProps } from "solid-js";
 import { Button } from "./button";
+import { isPresent, slot } from "./slot";
 
 export type BannerTone = "info" | "success" | "warning" | "error" | "neutral";
 export type BannerSize = "md" | "compact";
@@ -2504,8 +2599,7 @@ function BannerIcon(props: { tone: BannerTone }) {
 	);
 }
 
-const countActions = (nodes: unknown[]) =>
-	nodes.filter((node) => node !== null && node !== undefined && node !== false && node !== "").length;
+const countActions = (nodes: unknown[]) => nodes.filter(isPresent).length;
 
 export function Banner(props: BannerProps) {
 	const [local, rest] = splitProps(props, [
@@ -2520,7 +2614,9 @@ export function Banner(props: BannerProps) {
 		"style",
 	]);
 	const tone = () => local.tone ?? "neutral";
-	const actions = children(() => local.actions);
+	const title = slot(() => local.title);
+	const body = slot(() => local.children);
+	const actions = slot(() => local.actions);
 	const stacked = () => countActions(actions.toArray()) >= 3;
 
 	const classes = () => {
@@ -2546,13 +2642,13 @@ export function Banner(props: BannerProps) {
 		<div class={classes()} style={style()} role={role()} {...rest}>
 			<div class="banner-inner">
 				<BannerIcon tone={tone()} />
-				<Show when={local.title}>
-					<div class="banner-title">{local.title}</div>
+				<Show when={title.filled()}>
+					<div class="banner-title">{title()}</div>
 				</Show>
-				<Show when={local.children}>
-					<div class="banner-body">{local.children}</div>
+				<Show when={body.filled()}>
+					<div class="banner-body">{body()}</div>
 				</Show>
-				<Show when={countActions(actions.toArray()) > 0}>
+				<Show when={actions.filled()}>
 					<div class="banner-actions">{actions()}</div>
 				</Show>
 				<Show when={local.onDismiss}>
@@ -2965,7 +3061,7 @@ export function Popover(props: PopoverProps) {
 ### segmented-control.tsx
 
 ```tsx
-import { type JSX, For, Show, splitProps } from "solid-js";
+import { type JSX, For, Show, createMemo, splitProps } from "solid-js";
 import { Badge } from "./badge";
 
 export type SegmentedItem = {
@@ -2976,6 +3072,9 @@ export type SegmentedItem = {
 	/** When every item has an href the control renders as a `<nav>` of links (SSR, deep-linkable). */
 	href?: string;
 	disabled?: boolean;
+	/** Extra attributes for this item's `<a>`/`<button>`, e.g. `{ "data-testid": "view-list", class: "x" }`.
+	 * `class` is appended; the control's own role/aria/href attributes win over the rest. */
+	attrs?: Record<string, string | undefined>;
 };
 
 export type SegmentedControlSize = "sm" | "md";
@@ -3005,13 +3104,22 @@ function SegmentContent(props: { item: SegmentedItem }) {
 	);
 }
 
+/** `class` is merged by `itemClass`; everything else is spread before the control's own attributes. */
+const ownAttrs = (item: SegmentedItem): Record<string, string | undefined> =>
+	Object.fromEntries(Object.entries(item.attrs ?? {}).filter(([name]) => name !== "class"));
+
+const itemClass = (item: SegmentedItem, active: boolean) =>
+	["segmented-item", active ? "segmented-active" : "", item.attrs?.class ?? ""].filter(Boolean).join(" ");
+
 export function SegmentedControl(props: SegmentedControlProps) {
 	const [local, rest] = splitProps(props, ["items", "value", "onChange", "size", "label", "class"]);
 
-	const asLinks = () => local.items.length > 0 && local.items.every((item) => item.href !== undefined);
+	// Read once: an inline `items={[…]}` is a getter, so each read would rebuild any JSX labels.
+	const items = createMemo(() => local.items);
+	const asLinks = () => items().length > 0 && items().every((item) => item.href !== undefined);
 	const classes = () => `segmented ${local.size === "sm" ? "segmented-sm" : ""} ${local.class ?? ""}`.trim();
 
-	const enabled = () => local.items.filter((item) => !item.disabled);
+	const enabled = () => items().filter((item) => !item.disabled);
 	const focusIndex = () => {
 		const index = enabled().findIndex((item) => item.value === local.value);
 		return index === -1 ? 0 : index;
@@ -3042,19 +3150,20 @@ export function SegmentedControl(props: SegmentedControlProps) {
 			when={asLinks()}
 			fallback={
 				<div role="radiogroup" aria-label={local.label} class={classes()} onKeyDown={handleKeyDown} {...rest}>
-					<For each={local.items}>
+					<For each={items()}>
 						{(item) => {
 							const checked = () => item.value === local.value;
 							const tabbable = () => !item.disabled && enabled()[focusIndex()]?.value === item.value;
 							return (
 								<button
+									{...ownAttrs(item)}
 									type="button"
 									role="radio"
 									aria-checked={checked()}
 									tabIndex={tabbable() ? 0 : -1}
 									disabled={item.disabled}
 									data-value={item.value}
-									class={`segmented-item ${checked() ? "segmented-active" : ""}`.trim()}
+									class={itemClass(item, checked())}
 									onClick={() => local.onChange?.(item.value)}
 								>
 									<SegmentContent item={item} />
@@ -3066,15 +3175,16 @@ export function SegmentedControl(props: SegmentedControlProps) {
 			}
 		>
 			<nav aria-label={local.label} class={classes()} {...rest}>
-				<For each={local.items}>
+				<For each={items()}>
 					{(item) => {
 						const active = () => item.value === local.value;
 						return (
 							<a
+								{...ownAttrs(item)}
 								href={item.href}
 								aria-current={active() ? "page" : undefined}
 								aria-disabled={item.disabled ? "true" : undefined}
-								class={`segmented-item ${active() ? "segmented-active" : ""}`.trim()}
+								class={itemClass(item, active())}
 							>
 								<SegmentContent item={item} />
 							</a>
@@ -3095,6 +3205,9 @@ export function SegmentedControl(props: SegmentedControlProps) {
 ```tsx
 import { type JSX, Show, splitProps } from "solid-js";
 import { Dynamic } from "solid-js/web";
+import { slot } from "./slot";
+
+export type PageHeaderActionsAlign = "end" | "center" | "start";
 
 export type PageHeaderProps = {
 	title: JSX.Element;
@@ -3106,32 +3219,55 @@ export type PageHeaderProps = {
 	breadcrumb?: JSX.Element;
 	/** Heading level of the title. Default 1. */
 	level?: 1 | 2;
+	/**
+	 * Vertical alignment of `actions` against the title block. `end` (default) sits them on the
+	 * bottom line (beside the description); `center` lines them up with the title row; `start` tops them.
+	 */
+	actionsAlign?: PageHeaderActionsAlign;
 } & Omit<JSX.HTMLAttributes<HTMLElement>, "title">;
 
 export function PageHeader(props: PageHeaderProps) {
-	const [local, rest] = splitProps(props, ["title", "description", "meta", "actions", "breadcrumb", "level", "class"]);
+	const [local, rest] = splitProps(props, [
+		"title",
+		"description",
+		"meta",
+		"actions",
+		"breadcrumb",
+		"level",
+		"actionsAlign",
+		"class",
+	]);
+	const breadcrumb = slot(() => local.breadcrumb);
+	const meta = slot(() => local.meta);
+	const description = slot(() => local.description);
+	const actions = slot(() => local.actions);
+	const align = () => local.actionsAlign ?? "end";
+	const rowClass = () => (align() === "start" ? "page-header-row page-header-row-start" : "page-header-row");
 
 	return (
 		<header class={`page-header ${local.class ?? ""}`.trim()} {...rest}>
-			<Show when={local.breadcrumb}>
-				<div class="page-header-breadcrumb">{local.breadcrumb}</div>
+			<Show when={breadcrumb.filled()}>
+				<div class="page-header-breadcrumb">{breadcrumb()}</div>
 			</Show>
-			<div class="page-header-row">
+			<div class={rowClass()}>
 				<div class="page-header-text">
 					<div class="page-header-heading">
 						<Dynamic component={local.level === 2 ? "h2" : "h1"} class="page-header-title">
 							{local.title}
 						</Dynamic>
-						<Show when={local.meta}>
-							<div class="page-header-meta">{local.meta}</div>
+						<Show when={meta.filled()}>
+							<div class="page-header-meta">{meta()}</div>
+						</Show>
+						<Show when={align() === "center" && actions.filled()}>
+							<div class="page-header-actions page-header-actions-inline">{actions()}</div>
 						</Show>
 					</div>
-					<Show when={local.description}>
-						<p class="page-header-description">{local.description}</p>
+					<Show when={description.filled()}>
+						<p class="page-header-description">{description()}</p>
 					</Show>
 				</div>
-				<Show when={local.actions}>
-					<div class="page-header-actions">{local.actions}</div>
+				<Show when={align() !== "center" && actions.filled()}>
+					<div class="page-header-actions">{actions()}</div>
 				</Show>
 			</div>
 		</header>
@@ -3145,8 +3281,9 @@ export function PageHeader(props: PageHeaderProps) {
 ### section.tsx
 
 ```tsx
-import { type JSX, Show, children, createUniqueId, splitProps } from "solid-js";
+import { type JSX, Show, createUniqueId, splitProps } from "solid-js";
 import { Dynamic } from "solid-js/web";
+import { slot } from "./slot";
 
 export type SectionProps = {
 	title?: JSX.Element;
@@ -3163,9 +3300,6 @@ export type SectionProps = {
 
 const headingTags = { 2: "h2", 3: "h3", 4: "h4" } as const;
 
-const isPresent = (node: unknown) =>
-	node !== null && node !== undefined && node !== false && node !== true && node !== "";
-
 export function Section(props: SectionProps) {
 	const [local, rest] = splitProps(props, [
 		"title",
@@ -3178,37 +3312,45 @@ export function Section(props: SectionProps) {
 		"class",
 	]);
 	const headingId = `section-${createUniqueId()}`;
-	const body = children(() => local.children);
-	const isEmpty = () => !body.toArray().some(isPresent);
-	const hasHeader = () => Boolean(local.title) || Boolean(local.description) || Boolean(local.actions);
+	const title = slot(() => local.title);
+	const description = slot(() => local.description);
+	const actions = slot(() => local.actions);
+	const empty = slot(() => local.empty);
+	const body = slot(() => local.children);
+	const isEmpty = () => !body.filled();
+	const hasHeader = () => title.filled() || description.filled() || actions.filled();
 
 	return (
 		<Show when={!(local.hideWhenEmpty && isEmpty())}>
 			<section
 				class={`section ${local.class ?? ""}`.trim()}
-				aria-labelledby={local.title ? headingId : undefined}
+				aria-labelledby={title.filled() ? headingId : undefined}
 				{...rest}
 			>
 				<Show when={hasHeader()}>
 					<div class="section-header">
 						<div class="section-heading">
-							<Show when={local.title}>
+							<Show when={title.filled()}>
 								<Dynamic component={headingTags[local.level ?? 2]} id={headingId} class="section-heading-title">
-									{local.title}
+									{title()}
 								</Dynamic>
 							</Show>
-							<Show when={local.description}>
-								<p class="section-subtitle">{local.description}</p>
+							<Show when={description.filled()}>
+								<p class="section-subtitle">{description()}</p>
 							</Show>
 						</div>
-						<Show when={local.actions}>
-							<div class="section-actions">{local.actions}</div>
+						<Show when={actions.filled()}>
+							<div class="section-actions">{actions()}</div>
 						</Show>
 					</div>
 				</Show>
 				<Show
 					when={!isEmpty()}
-					fallback={<Show when={local.empty}>{<div class="section-empty">{local.empty}</div>}</Show>}
+					fallback={
+						<Show when={empty.filled()}>
+							<div class="section-empty">{empty()}</div>
+						</Show>
+					}
 				>
 					<div class="section-body">{body()}</div>
 				</Show>
@@ -3226,6 +3368,7 @@ export function Section(props: SectionProps) {
 ```tsx
 import { type JSX, Show, splitProps } from "solid-js";
 import { Badge } from "./badge";
+import { slot } from "./slot";
 
 export type FieldsetProps = {
 	/** Sits on the top border. */
@@ -3242,6 +3385,7 @@ export type FieldsetProps = {
 /** The floating-legend section: the label sits on the border, so a settings page needs no headings. */
 export function Fieldset(props: FieldsetProps) {
 	const [local, rest] = splitProps(props, ["legend", "description", "count", "highlighted", "children", "class"]);
+	const description = slot(() => local.description);
 	const classes = () => `fieldset ${local.highlighted ? "fieldset-highlighted" : ""} ${local.class ?? ""}`.trim();
 
 	return (
@@ -3253,8 +3397,8 @@ export function Fieldset(props: FieldsetProps) {
 						{local.count}
 					</Badge>
 				</Show>
-				<Show when={local.description}>
-					<small class="fieldset-note">{local.description}</small>
+				<Show when={description.filled()}>
+					<small class="fieldset-note">{description()}</small>
 				</Show>
 			</legend>
 			<div class="fieldset-body">{local.children}</div>
@@ -3319,6 +3463,7 @@ export function KeyValue(props: KeyValueProps) {
 
 ```tsx
 import { type JSX, Show, splitProps } from "solid-js";
+import { slot } from "./slot";
 
 export type ListRowProps = {
 	leading?: JSX.Element;
@@ -3345,11 +3490,16 @@ export function ListRow(props: ListRowProps) {
 		"class",
 	]);
 
+	const leading = slot(() => local.leading);
+	const label = slot(() => local.title);
+	const subtitle = slot(() => local.subtitle);
+	const trailing = slot(() => local.trailing);
+
 	const classes = () => {
 		const parts = ["list-row"];
 		if (local.href !== undefined || local.onClick) parts.push("list-row-interactive");
 		if (local.selected) parts.push("list-row-selected");
-		if (local.leading !== undefined) parts.push("list-row-has-leading");
+		if (leading.filled()) parts.push("list-row-has-leading");
 		if (local.class) parts.push(local.class);
 		return parts.join(" ");
 	};
@@ -3360,7 +3510,7 @@ export function ListRow(props: ListRowProps) {
 		if (local.href !== undefined) {
 			return (
 				<a class="list-row-action" href={local.href} aria-current={current()}>
-					{local.title}
+					{label()}
 				</a>
 			);
 		}
@@ -3373,24 +3523,24 @@ export function ListRow(props: ListRowProps) {
 					aria-pressed={local.selected ? "true" : undefined}
 					onClick={handler}
 				>
-					{local.title}
+					{label()}
 				</button>
 			);
 		}
-		return local.title;
+		return label();
 	};
 
 	return (
 		<div class={classes()} data-selected={local.selected ? "" : undefined} {...rest}>
-			<Show when={local.leading !== undefined}>
-				<span class="list-row-leading">{local.leading}</span>
+			<Show when={leading.filled()}>
+				<span class="list-row-leading">{leading()}</span>
 			</Show>
 			<span class="list-row-title">{title()}</span>
-			<Show when={local.subtitle !== undefined}>
-				<span class="list-row-subtitle">{local.subtitle}</span>
+			<Show when={subtitle.filled()}>
+				<span class="list-row-subtitle">{subtitle()}</span>
 			</Show>
-			<Show when={local.trailing !== undefined}>
-				<span class="list-row-trailing">{local.trailing}</span>
+			<Show when={trailing.filled()}>
+				<span class="list-row-trailing">{trailing()}</span>
 			</Show>
 		</div>
 	);
@@ -3403,7 +3553,7 @@ export function ListRow(props: ListRowProps) {
 ### data-table.tsx
 
 ```tsx
-import { For, type JSX, Show, splitProps } from "solid-js";
+import { For, type JSX, Show, createMemo, splitProps } from "solid-js";
 
 export type DataTableAlign = "left" | "right" | "center";
 
@@ -3456,6 +3606,9 @@ function labelOf<T>(column: DataTableColumn<T>): string {
 export function DataTable<T extends object>(props: DataTableProps<T>) {
 	const [local, rest] = splitProps(props, ["columns", "rows", "rowKey", "empty", "onRowClick", "label", "class"]);
 
+	// Read once: inline `columns={[…]}`/`rows={[…]}` are getters, so each read would rebuild JSX headers.
+	const columns = createMemo(() => local.columns);
+	const rows = createMemo(() => local.rows);
 	const classes = () => (local.class ? `data-table ${local.class}` : "data-table");
 
 	const activate = (row: T, index: number) => {
@@ -3470,11 +3623,11 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 
 	return (
 		<div class={classes()} {...rest}>
-			<Show when={local.rows.length > 0} fallback={<div class="data-table-empty">{local.empty ?? "No rows"}</div>}>
+			<Show when={rows().length > 0} fallback={<div class="data-table-empty">{local.empty ?? "No rows"}</div>}>
 				<table class="data-table-table" aria-label={local.label}>
 					<thead>
 						<tr>
-							<For each={local.columns}>
+							<For each={columns()}>
 								{(column) => (
 									<th scope="col" class={cellClass(column)} style={column.width ? { width: column.width } : undefined}>
 										{column.header}
@@ -3484,7 +3637,7 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 						</tr>
 					</thead>
 					<tbody>
-						<For each={local.rows}>
+						<For each={rows()}>
 							{(row, index) => (
 								<tr
 									data-key={local.rowKey(row, index())}
@@ -3505,7 +3658,7 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 											: undefined
 									}
 								>
-									<For each={local.columns}>
+									<For each={columns()}>
 										{(column) => (
 											<td class={cellClass(column)} data-label={labelOf(column)}>
 												{column.render ? column.render(row, index()) : cellValue(row, column.key)}
@@ -3709,7 +3862,7 @@ export function Skeleton(props: SkeletonProps) {
 ### breadcrumb.tsx
 
 ```tsx
-import { For, type JSX, Show, splitProps } from "solid-js";
+import { For, type JSX, Show, createMemo, splitProps } from "solid-js";
 
 export type BreadcrumbItem = {
 	label: JSX.Element;
@@ -3742,14 +3895,16 @@ const ChevronRight = () => (
 export function Breadcrumb(props: BreadcrumbProps) {
 	const [local, rest] = splitProps(props, ["items", "label", "class"]);
 
+	// Read once: an inline `items={[…]}` is a getter, so each read would rebuild any JSX labels.
+	const items = createMemo(() => local.items);
 	const classes = () => (local.class ? `breadcrumb ${local.class}` : "breadcrumb");
 
 	return (
 		<nav class={classes()} aria-label={local.label ?? "Breadcrumb"} {...rest}>
 			<ol class="breadcrumb-list">
-				<For each={local.items}>
+				<For each={items()}>
 					{(item, index) => {
-						const last = () => index() === local.items.length - 1;
+						const last = () => index() === items().length - 1;
 						return (
 							<li class="breadcrumb-item">
 								<Show when={index() > 0}>
@@ -4136,6 +4291,7 @@ export function Pagination(props: PaginationProps) {
 
 ```tsx
 import { type JSX, Show, splitProps } from "solid-js";
+import { slot } from "./slot";
 
 export type ProgressRingTone = "accent" | "success" | "warning" | "error" | "info" | "neutral";
 
@@ -4161,6 +4317,7 @@ function clamp(n: number, lo: number, hi: number): number {
 export function ProgressRing(props: ProgressRingProps) {
 	const [local, rest] = splitProps(props, ["value", "max", "size", "tone", "label", "children", "class", "style"]);
 
+	const centre = slot(() => local.children);
 	const max = () => (local.max !== undefined && local.max > 0 ? local.max : 1);
 	const fraction = () => (Number.isFinite(local.value) ? clamp(local.value / max(), 0, 1) : 0);
 	const size = () => local.size ?? 18;
@@ -4221,9 +4378,9 @@ export function ProgressRing(props: ProgressRingProps) {
 					visibility={fraction() > 0 ? "visible" : "hidden"}
 				/>
 			</svg>
-			<Show when={local.children !== undefined}>
+			<Show when={centre.filled()}>
 				<span class="progress-ring-text" aria-hidden="true">
-					{local.children}
+					{centre()}
 				</span>
 			</Show>
 		</span>
@@ -6841,6 +6998,14 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	}
 
 	/* key-value */
+	/* `.kv > dt` would miss rows passed as children from Astro, which wraps them in <astro-slot> /
+	   <astro-static-slot>. The wrapper is display: contents and the row rules match
+	   dt/dd under the dl itself or under a slot wrapper directly inside it (`:where` keeps the
+	   specificity of the plain `.kv > dt`). */
+	.kv > :is(astro-slot, astro-static-slot) {
+		display: contents;
+	}
+
 	.kv {
 		display: grid;
 		grid-template-columns: max-content minmax(0, 1fr);
@@ -6852,26 +7017,26 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		line-height: var(--text-sm-lh);
 	}
 
-	.kv > dt,
-	.kv > dd {
+	:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dt,
+	:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dd {
 		margin: 0;
 		padding: var(--space-ms) var(--space-md);
 		border-bottom: 1px solid var(--border);
 	}
 
-	.kv > dt {
+	:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dt {
 		padding-right: var(--space-lg);
 		color: var(--fg-faint);
 	}
 
-	.kv > dd {
+	:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dd {
 		min-width: 0;
 		overflow-wrap: anywhere;
 		color: var(--fg);
 	}
 
-	.kv > dt:last-of-type,
-	.kv > dd:last-of-type {
+	:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dt:last-of-type,
+	:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dd:last-of-type {
 		border-bottom: none;
 	}
 
@@ -6885,7 +7050,7 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		border-radius: 0;
 	}
 
-	.kv-bare > dt {
+	:is(.kv-bare, .kv-bare > :where(astro-slot, astro-static-slot)) > dt {
 		padding-left: 0;
 	}
 
@@ -6895,17 +7060,17 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 			grid-template-columns: minmax(0, 1fr);
 		}
 
-		.kv > dt {
+		:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dt {
 			padding-bottom: 0;
 			border-bottom: none;
 			font-size: var(--text-xs);
 		}
 
-		.kv > dd {
+		:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dd {
 			padding-top: var(--space-2xs);
 		}
 
-		.kv > dt:last-of-type {
+		:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dt:last-of-type {
 			border-bottom: none;
 		}
 	}
@@ -7501,6 +7666,15 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		gap: var(--space-sm);
 	}
 
+	.page-header-row-start {
+		align-items: flex-start;
+	}
+
+	/* actionsAlign="center": the actions sit in the title row, so they centre on the title line. */
+	.page-header-actions-inline {
+		margin-left: auto;
+	}
+
 	/* pagination */
 	.pagination-list {
 		display: flex;
@@ -7842,6 +8016,41 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		border-width: 3px;
 	}
 
+	/* stat-strip */
+	/* Cells draw their own right + bottom hairline and overhang it by 1px; the strip clips the
+	   overhang, so the outer edge is the strip's border alone and an unfilled last row stays blank. */
+	.stat-strip {
+		display: grid;
+		grid-template-columns: repeat(var(--stat-strip-columns, 4), minmax(0, 1fr));
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+		overflow: hidden;
+		background: var(--bg);
+	}
+
+	/* Astro wraps slotted children in <astro-slot>/<astro-static-slot>: keep them out of the grid. */
+	.stat-strip > :is(astro-slot, astro-static-slot) {
+		display: contents;
+	}
+
+	.stat-strip .stat {
+		align-items: flex-start;
+		min-width: 0;
+		margin: 0 -1px -1px 0;
+		border: 0;
+		border-right: 1px solid var(--border);
+		border-bottom: 1px solid var(--border);
+		border-radius: 0;
+		text-align: left;
+		font-variant-numeric: tabular-nums;
+	}
+
+	@media (max-width: 640px) {
+		.stat-strip {
+			grid-template-columns: repeat(var(--stat-strip-columns-narrow, 2), minmax(0, 1fr));
+		}
+	}
+
 	/* stat */
 	.stat {
 		display: flex;
@@ -7863,6 +8072,37 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	.stat-label {
 		font-size: var(--text-xs);
 		color: var(--fg-faint);
+	}
+
+	.stat-delta {
+		display: inline-flex;
+		align-items: baseline;
+		gap: var(--space-2xs);
+		margin-top: var(--space-2xs);
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+		color: var(--fg-faint);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.stat-delta[data-tone="success"] {
+		color: var(--success-fg);
+	}
+
+	.stat-delta[data-tone="error"] {
+		color: var(--error-fg);
+	}
+
+	.stat-delta[data-tone="warning"] {
+		color: var(--warning-fg);
+	}
+
+	.stat-delta[data-tone="info"] {
+		color: var(--info-fg);
+	}
+
+	.stat-delta[data-tone="neutral"] {
+		color: var(--neutral-fg);
 	}
 
 	/* status */

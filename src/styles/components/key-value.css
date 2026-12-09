@@ -1,3 +1,11 @@
+/* `.kv > dt` would miss rows passed as children from Astro, which wraps them in <astro-slot> /
+   <astro-static-slot>. The wrapper is display: contents and the row rules match
+   dt/dd under the dl itself or under a slot wrapper directly inside it (`:where` keeps the
+   specificity of the plain `.kv > dt`). */
+.kv > :is(astro-slot, astro-static-slot) {
+	display: contents;
+}
+
 .kv {
 	display: grid;
 	grid-template-columns: max-content minmax(0, 1fr);
@@ -9,26 +17,26 @@
 	line-height: var(--text-sm-lh);
 }
 
-.kv > dt,
-.kv > dd {
+:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dt,
+:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dd {
 	margin: 0;
 	padding: var(--space-ms) var(--space-md);
 	border-bottom: 1px solid var(--border);
 }
 
-.kv > dt {
+:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dt {
 	padding-right: var(--space-lg);
 	color: var(--fg-faint);
 }
 
-.kv > dd {
+:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dd {
 	min-width: 0;
 	overflow-wrap: anywhere;
 	color: var(--fg);
 }
 
-.kv > dt:last-of-type,
-.kv > dd:last-of-type {
+:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dt:last-of-type,
+:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dd:last-of-type {
 	border-bottom: none;
 }
 
@@ -42,7 +50,7 @@
 	border-radius: 0;
 }
 
-.kv-bare > dt {
+:is(.kv-bare, .kv-bare > :where(astro-slot, astro-static-slot)) > dt {
 	padding-left: 0;
 }
 
@@ -52,17 +60,17 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 
-	.kv > dt {
+	:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dt {
 		padding-bottom: 0;
 		border-bottom: none;
 		font-size: var(--text-xs);
 	}
 
-	.kv > dd {
+	:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dd {
 		padding-top: var(--space-2xs);
 	}
 
-	.kv > dt:last-of-type {
+	:is(.kv, .kv > :where(astro-slot, astro-static-slot)) > dt:last-of-type {
 		border-bottom: none;
 	}
 }

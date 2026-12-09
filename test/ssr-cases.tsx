@@ -54,6 +54,7 @@ import {
 	Skeleton,
 	Spinner,
 	Stat,
+	StatStrip,
 	Status,
 	Step,
 	Stepper,
@@ -173,6 +174,15 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	Skeleton: () => <Skeleton />,
 	Spinner: () => <Spinner />,
 	Stat: () => <Stat label="runs" value="12" />,
+	StatStrip: () => (
+		<StatStrip
+			label="totals"
+			items={[
+				{ label: "runs", value: "12", delta: { value: "+2", tone: "success", direction: "up" } },
+				{ label: "failed", value: "1" },
+			]}
+		/>
+	),
 	Status: () => <Status state="active" />,
 	Step: () => (
 		<Stepper>

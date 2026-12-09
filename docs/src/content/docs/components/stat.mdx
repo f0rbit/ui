@@ -47,44 +47,17 @@ Display multiple stats in a grid layout:
 </div>
 ```
 
-## Stat with Trend Indicator
+## Delta
 
-Show a trend direction with percentage change:
+`delta` adds a change under the label. `tone` colours it (`--{tone}-fg`); `direction` prefixes an arrow but never picks the colour, because a rise isn't always good:
 
 ```tsx
-const TrendStat = (props: {
-  value: string | number;
-  label: string;
-  change: number;
-}) => {
-  const isPositive = () => props.change >= 0;
-
-  return (
-    <div class="stack stack-sm">
-      <Stat value={props.value} label={props.label} />
-      <span
-        style={{
-          color: isPositive() ? "var(--success-fg)" : "var(--error-fg)",
-          "font-size": "0.875rem",
-          display: "flex",
-          "align-items": "center",
-          gap: "0.25rem",
-        }}
-      >
-        <Chevron direction={isPositive() ? "up" : "down"} size={12} />
-        {Math.abs(props.change)}%
-      </span>
-    </div>
-  );
-};
-
-<div class="stats-grid">
-  <TrendStat value="$48,352" label="Revenue" change={12.5} />
-  <TrendStat value="2,847" label="Orders" change={8.2} />
-  <TrendStat value="1.2k" label="Returns" change={-3.1} />
-  <TrendStat value="4.8" label="Rating" change={0.3} />
-</div>
+<Stat value="$48,352" label="Revenue" delta={{ value: "+12.5%", tone: "success", direction: "up" }} />
+<Stat value="1.2k" label="Returns" delta={{ value: "−3.1%", tone: "success", direction: "down" }} />
+<Stat value="12" label="Errors" delta={{ value: "+4", tone: "error", direction: "up" }} />
 ```
+
+To join stats into one bordered strip, use [StatStrip](../stat-strip/).
 
 ## Stat with Comparison
 

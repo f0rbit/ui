@@ -1,4 +1,4 @@
-# @f0rbit/ui v0.2.0
+# @f0rbit/ui v0.2.1
 
 > A minimal, composable UI component library for SolidJS
 
@@ -339,38 +339,9 @@ import { Stat } from "@f0rbit/ui";
 ```
 
 ```tsx
-const TrendStat = (props: {
-  value: string | number;
-  label: string;
-  change: number;
-}) => {
-  const isPositive = () => props.change >= 0;
-
-  return (
-    <div class="stack stack-sm">
-      <Stat value={props.value} label={props.label} />
-      <span
-        style={{
-          color: isPositive() ? "var(--success-fg)" : "var(--error-fg)",
-          "font-size": "0.875rem",
-          display: "flex",
-          "align-items": "center",
-          gap: "0.25rem",
-        }}
-      >
-        <Chevron direction={isPositive() ? "up" : "down"} size={12} />
-        {Math.abs(props.change)}%
-      </span>
-    </div>
-  );
-};
-
-<div class="stats-grid">
-  <TrendStat value="$48,352" label="Revenue" change={12.5} />
-  <TrendStat value="2,847" label="Orders" change={8.2} />
-  <TrendStat value="1.2k" label="Returns" change={-3.1} />
-  <TrendStat value="4.8" label="Rating" change={0.3} />
-</div>
+<Stat value="$48,352" label="Revenue" delta={{ value: "+12.5%", tone: "success", direction: "up" }} />
+<Stat value="1.2k" label="Returns" delta={{ value: "−3.1%", tone: "success", direction: "down" }} />
+<Stat value="12" label="Errors" delta={{ value: "+4", tone: "error", direction: "up" }} />
 ```
 
 ```tsx
@@ -408,6 +379,36 @@ const ComparisonStat = (props: {
     previousLabel="last survey"
   />
 </div>
+```
+
+---
+
+### stat-strip
+Stats joined into one bordered strip with hairlines between cells
+
+**Exports:** StatStrip
+
+**Examples:**
+
+```tsx
+import { StatStrip } from "@f0rbit/ui";
+
+<StatStrip
+  label="last 24 hours"
+  items={[
+    { value: "1,204", label: "requests", delta: { value: "+12%", tone: "success", direction: "up" } },
+    { value: "3", label: "errors", delta: { value: "+2", tone: "error", direction: "up" } },
+    { value: "182ms", label: "p95 latency" },
+    { value: "99.9%", label: "uptime" },
+  ]}
+/>
+```
+
+```tsx
+<StatStrip label="pipeline totals" columns={3}>
+  <Stat value="48" label="runs" data-testid="run-total" />
+  <Stat value="5" label="failed" delta={{ value: "−3 this week", tone: "success", direction: "down" }} />
+</StatStrip>
 ```
 
 ---
@@ -1793,6 +1794,17 @@ import { SegmentedControl } from "@f0rbit/ui";
 />
 ```
 
+```tsx
+<SegmentedControl
+  label="view"
+  value="canvas"
+  items={[
+    { value: "canvas", href: "?view=canvas", attrs: { "data-testid": "view-canvas" } },
+    { value: "list", href: "?view=list", attrs: { "data-testid": "view-list", class: "view-toggle" } },
+  ]}
+/>
+```
+
 ---
 
 ### page-header
@@ -1810,6 +1822,10 @@ import { PageHeader, Button } from "@f0rbit/ui";
   description="Every run for this project, newest first."
   actions={<Button variant="primary">New run</Button>}
 />
+```
+
+```tsx
+<PageHeader title="run 41" description="deploy · production" actionsAlign="center" actions={<Button variant="secondary">Cancel</Button>} />
 ```
 
 ---

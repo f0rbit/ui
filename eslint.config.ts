@@ -17,5 +17,11 @@ export default define_lint_config({
 			// oxlint still covers it untyped; only the type-aware ESLint layer is excluded.
 			ignores: ["tsup.config.ts"],
 		},
+		{
+			// The hydration harness swaps console.error/warn for a capture while it hydrates: Solid's
+			// dev build reports some hydration problems there instead of throwing.
+			files: ["test/hydration.ts"],
+			rules: { "no-console": "off" },
+		},
 	],
 });

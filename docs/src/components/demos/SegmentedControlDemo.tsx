@@ -23,9 +23,9 @@ export function SegmentedControlDemo() {
 					label="pipeline sections"
 					value="runs"
 					items={[
-						{ value: "runs", href: "#runs", count: 12 },
-						{ value: "approvals", href: "#approvals", count: 2 },
-						{ value: "dashboard", href: "#dashboard" },
+						{ value: "runs", href: "#runs", count: 12, attrs: { "data-testid": "section-runs" } },
+						{ value: "approvals", href: "#approvals", count: 2, attrs: { "data-testid": "section-approvals" } },
+						{ value: "dashboard", href: "#dashboard", attrs: { "data-testid": "section-dashboard" } },
 					]}
 				/>
 			</div>

@@ -48,3 +48,12 @@
 	align-items: center;
 	gap: var(--space-sm);
 }
+
+.page-header-row-start {
+	align-items: flex-start;
+}
+
+/* actionsAlign="center": the actions sit in the title row, so they centre on the title line. */
+.page-header-actions-inline {
+	margin-left: auto;
+}
