@@ -1,20 +1,25 @@
 /* Cells draw their own right + bottom hairline and overhang it by 1px; the strip clips the
-   overhang, so the outer edge is the strip's border alone and an unfilled last row stays blank. */
+   overhang, so the outer edge is the strip's border alone. Cells wrap at `--stat-strip-columns`
+   per row and grow, so a short last row stretches to the full width: no empty cells at any count. */
 .stat-strip {
-	display: grid;
-	grid-template-columns: repeat(var(--stat-strip-columns, 4), minmax(0, 1fr));
+	--stat-strip-cols: var(--stat-strip-columns, 4);
+	display: flex;
+	flex-wrap: wrap;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-lg);
 	overflow: hidden;
 	background: var(--bg);
 }
 
-/* Astro wraps slotted children in <astro-slot>/<astro-static-slot>: keep them out of the grid. */
+/* Astro wraps slotted children in <astro-slot>/<astro-static-slot>: keep them out of the row. */
 .stat-strip > :is(astro-slot, astro-static-slot) {
 	display: contents;
 }
 
 .stat-strip .stat {
+	/* border-box keeps the basis exact without the reset, so a full row never wraps early. */
+	box-sizing: border-box;
+	flex: 1 1 calc(100% / var(--stat-strip-cols));
 	align-items: flex-start;
 	min-width: 0;
 	margin: 0 -1px -1px 0;
@@ -28,6 +33,6 @@
 
 @media (max-width: 640px) {
 	.stat-strip {
-		grid-template-columns: repeat(var(--stat-strip-columns-narrow, 2), minmax(0, 1fr));
+		--stat-strip-cols: var(--stat-strip-columns-narrow, 2);
 	}
 }

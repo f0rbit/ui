@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.3
+
+Fixes found while devpad adopted 0.2.2: slots that were built for a branch that never renders (which broke hydration), empty cells in StatStrip, long Tree rows on narrow screens, a Popover that can open without taking focus, and a page-level `ErrorState`.
+
+### Fixes
+
+- **Slots are built only when their branch renders (hydration).** `slot()` now resolves a JSX prop lazily, on first use, instead of when the component is created. Before, a slot passed to a branch that doesn't render was still built: the server spent a hydration key on it but emitted no markup, so the client failed with "Hydration Mismatch" / "e is not a function". Affected in 0.2.2:
+  - `Step`: `icon` when `status="completed"` (the check mark renders instead). This was devpad media's how-it-works failure.
+  - `Section`: `empty` when the section has a body, and `title`/`description`/`actions`/`empty` when `hideWhenEmpty` hides an empty section.
+  - Audited the rest: `Banner`, `ListRow`, `PageHeader`, `Fieldset`, `ProgressRing` and `Empty` render every slot they build. The memoised array props (`items`, `columns`, `rows`, `delta`) and `Tooltip`'s trigger are always rendered.
+- **StatStrip never shows an empty cell.** Cells wrap at `columns` per row (2 at ≤ 640px) and grow, so a short last row stretches to the full width: 3 stats on a phone are 2 + 1, 5 in four columns are 4 + 1. The strip is a wrapping flex row now, not a grid. `columns`, the `--stat-strip-columns(-narrow)` vars and the markup are unchanged.
+- **Tree rows truncate on narrow screens.** `.tree-content` has `min-width: 0`, so a long row shrinks instead of pushing past the screen and the actions off it. The toggle and actions don't shrink. A plain label now renders as `.tree-content.tree-label` and truncates with an ellipsis; in `renderNode`, `class="truncate"` on the returned element truncates the same way.
+
+### Added
+
+- `Popover` `focusOnOpen?: boolean` (default `true`). With `false` the panel opens without moving focus, for a panel driven by a selection elsewhere. Escape and an outside click still close it, and focus is never trapped. Escape now returns focus to the trigger only when focus was inside the panel, in both modes, so closing a panel never pulls focus from elsewhere on the page.
+- `ErrorState`: a page-level state for 401/404/500 pages. It has a mono `code` line, a ~26px semibold heading (`h1` by default, `level={2}` inside a page with one), a `description` capped at 44ch and an `actions` row. It is left-aligned by default, with `align="center"` to centre it, and uses tokens only. It renders a `<section>` labelled by its heading. Use it when the state is the page; `Empty` stays the in-section placeholder. Type: `ErrorStateProps`.
+
+### Tests
+
+- Hydration harness: a completed `Step` with an `icon`, a `Section` with a body and an `empty`, a hidden `hideWhenEmpty` Section, `PageHeader` with centred actions, and `ErrorState`. The first three fail on 0.2.2 ("Unable to find DOM nodes for hydration key").
+- Slot reads: unused slots are read 0 times (`Step` completed, `Section` with a body or hidden), and `ErrorState` reads each slot once.
+- Popover: default focus move and restore, plus `focusOnOpen={false}`: focus stays put, Escape and outside click close it, and Tab isn't swallowed.
+- New `docs:shots` checks: StatStrip with 3 and 5 stats at 1280px and 390px leaves no uncovered width in any row, and long Tree rows at 390px stay inside the screen and truncate, with their actions inside the row.
+
 ## 0.2.2
 
 Visual fixes found while devpad adopted 0.2.1: a tinted accent Badge, stronger outline card edges and skeletons in light mode, line-only MiniCharts for shared bands, and readable Modal text in dark mode. The accent colour itself is unchanged.

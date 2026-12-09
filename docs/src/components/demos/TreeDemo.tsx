@@ -92,6 +92,30 @@ export function TreeDemo() {
 				<Tree nodes={buildTree(flatItems)} defaultExpanded />
 			</div>
 
+			<div class="demo-section" data-demo="long-rows">
+				<h4>long rows truncate</h4>
+				<p class="demo-hint">A plain label truncates; a renderNode row truncates what it marks <code>.truncate</code>.</p>
+				<Tree
+					nodes={[
+						{
+							id: "long",
+							label: "packages/core/src/services/pipelines/__tests__/integration/external-deploy-dispatch.test.ts",
+							children: [{ id: "long-child", label: "a very long nested row that has to give way on a phone" }],
+						},
+					]}
+					defaultExpanded
+					renderActions={() => (
+						<Button size="sm" variant="ghost">
+							open
+						</Button>
+					)}
+				/>
+				<Tree
+					nodes={[{ id: "custom", label: "ship the long-running deploy and wait for the post-deploy smoke checks" }]}
+					renderNode={(node: TreeNode) => <span class="truncate">{node.label}</span>}
+				/>
+			</div>
+
 			<div class="demo-section">
 				<h4>empty state</h4>
 				<Tree nodes={[]} emptyMessage="no files found" />

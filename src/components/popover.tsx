@@ -21,12 +21,21 @@ export type PopoverProps = {
 	/** Controlled open state; omit to let the popover manage itself. */
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
+	/**
+	 * Move focus into the panel when it opens (default true). Set false for a panel that opens from a
+	 * selection elsewhere (e.g. a canvas node's details): focus stays where it is, Escape and an
+	 * outside click still close it, and Tab moves through the page as usual.
+	 */
+	focusOnOpen?: boolean;
 } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">;
 
 const FOCUSABLE =
 	'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** An anchored, non-modal panel: click toggles, Escape or an outside click closes, focus moves into the panel. */
+/**
+ * An anchored, non-modal panel: click toggles, Escape or an outside click closes, focus moves into the
+ * panel (unless `focusOnOpen={false}`). Focus is never trapped.
+ */
 export function Popover(props: PopoverProps) {
 	const [local, rest] = splitProps(props, [
 		"trigger",
@@ -35,6 +44,7 @@ export function Popover(props: PopoverProps) {
 		"placement",
 		"open",
 		"onOpenChange",
+		"focusOnOpen",
 		"class",
 	]);
 	const panelId = `popover-${createUniqueId()}`;
@@ -62,8 +72,12 @@ export function Popover(props: PopoverProps) {
 		close(false);
 	};
 
+	// Escape returns focus to the trigger only from inside the panel: a panel opened without taking
+	// focus must not pull it away from wherever the user is working.
 	const handleKeyDown = (e: KeyboardEvent) => {
-		if (e.key === "Escape" && isOpen()) close(true);
+		if (e.key !== "Escape" || !isOpen()) return;
+		const active = document.activeElement;
+		close(active !== null && (panel_ref?.contains(active) ?? false));
 	};
 
 	onMount(() => {
@@ -79,7 +93,7 @@ export function Popover(props: PopoverProps) {
 	});
 
 	createEffect(() => {
-		if (isServer || !isOpen() || !panel_ref) return;
+		if (isServer || !isOpen() || !panel_ref || local.focusOnOpen === false) return;
 		const target = panel_ref.querySelector<HTMLElement>(FOCUSABLE) ?? panel_ref;
 		target.focus();
 	});

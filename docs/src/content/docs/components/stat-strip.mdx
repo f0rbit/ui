@@ -36,7 +36,8 @@ Or pass `<Stat>`s as children, e.g. to give a cell its own `data-testid`:
 
 ## Layout
 
-- Cells sit in `columns` columns (default 4), separated by hairlines inside one border. On screens up to 640px the strip shows at most 2 columns.
+- Cells sit `columns` to a row (default 4), separated by hairlines inside one border. On screens up to 640px the strip shows at most 2 per row.
+- A short last row stretches to the full width, so a strip never shows an empty cell: 3 stats on a phone are 2 + 1 wide, 5 in four columns are 4 + 1 wide.
 - Figures are left-aligned with tabular numbers, so a column of strips lines up.
 - A delta is coloured by its `tone` only. `direction` adds an arrow but never picks a colour, because a rise isn't always good.
 

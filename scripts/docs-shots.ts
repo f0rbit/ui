@@ -173,18 +173,48 @@ const expectEqual = (label: string, actual: unknown, expected: unknown): string[
 		? []
 		: [`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`];
 
-/** Cells per visual row of each `.stat-strip` in the demo, e.g. [[4], [3, 3]]. */
+/**
+ * Per `.stat-strip` in the demo: cells per visual row (e.g. [[4], [3, 3]]) and the px of strip
+ * width each row leaves uncovered (0 everywhere = no empty cells, the last row stretches).
+ */
 const measureStatStrips = (page: Page) =>
-	page.evaluate(() => ({
-		rows: [...document.querySelectorAll(".demo-preview .stat-strip")].map((strip) => {
-			const tops = [...strip.querySelectorAll(".stat")].map((cell) => Math.round(cell.getBoundingClientRect().top));
-			return [...new Set(tops)].map((top) => tops.filter((t) => t === top).length);
-		}),
-		hairline: (() => {
-			const cell = document.querySelector(".demo-preview .stat-strip .stat");
-			return cell ? getComputedStyle(cell).borderRightWidth : null;
-		})(),
-	}));
+	page.evaluate(() => {
+		const strips = [...document.querySelectorAll(".demo-preview .stat-strip")];
+		return {
+			rows: strips.map((strip) => {
+				const tops = [...strip.querySelectorAll(".stat")].map((cell) => Math.round(cell.getBoundingClientRect().top));
+				return [...new Set(tops)].map((top) => tops.filter((t) => t === top).length);
+			}),
+			uncovered: strips.map((strip) => {
+				const inner = strip.getBoundingClientRect().width - 2;
+				const cells = [...strip.querySelectorAll(".stat")].map((cell) => cell.getBoundingClientRect());
+				const tops = [...new Set(cells.map((box) => Math.round(box.top)))];
+				// Each cell overhangs its right hairline by 1px into the next (or into the clipped edge).
+				return tops.map((top) =>
+					Math.max(
+						0,
+						Math.round(
+							inner - cells.filter((box) => Math.round(box.top) === top).reduce((sum, box) => sum + box.width - 1, 0),
+						),
+					),
+				);
+			}),
+			hairline: (() => {
+				const cell = document.querySelector(".demo-preview .stat-strip .stat");
+				return cell ? getComputedStyle(cell).borderRightWidth : null;
+			})(),
+		};
+	});
+
+/** Every row of every strip covers the strip's width (0px uncovered). */
+const noEmptyCells = (seen: Record<string, unknown>) => {
+	const uncovered = Array.isArray(seen.uncovered) ? seen.uncovered : [];
+	return expectEqual(
+		"px of strip width left uncovered per row",
+		uncovered,
+		uncovered.map((rows: unknown) => (Array.isArray(rows) ? rows.map(() => 0) : [])),
+	);
+};
 
 const CHECKS: Check[] = [
 	{
@@ -499,8 +529,9 @@ const CHECKS: Check[] = [
 		viewport: DESKTOP,
 		measure: measureStatStrips,
 		failures: (seen) => [
-			...expectEqual("cells per row (4 items in 4 columns; 6 in 3)", seen.rows, [[4], [3, 3]]),
+			...expectEqual("cells per row (4 in 4 cols; 6 in 3; 3 in 3; 5 in 4)", seen.rows, [[4], [3, 3], [3], [4, 1]]),
 			...expectEqual("hairline between cells", seen.hairline, "1px"),
+			...noEmptyCells(seen),
 		],
 	},
 	{
@@ -508,11 +539,43 @@ const CHECKS: Check[] = [
 		route: `${BASE}/components/stat-strip/`,
 		viewport: MOBILE,
 		measure: measureStatStrips,
-		failures: (seen) =>
-			expectEqual("cells per row on mobile (at most 2)", seen.rows, [
+		failures: (seen) => [
+			...expectEqual("cells per row on mobile (at most 2)", seen.rows, [
 				[2, 2],
 				[2, 2, 2],
+				[2, 1],
+				[2, 2, 1],
 			]),
+			...noEmptyCells(seen),
+		],
+	},
+	{
+		// .tree-content needs min-width: 0, or a long row pushes past the screen instead of truncating.
+		name: "tree-long-rows-390",
+		route: `${BASE}/components/tree/`,
+		viewport: MOBILE,
+		measure: (page) =>
+			page.evaluate(() => {
+				const rows = [...document.querySelectorAll<HTMLElement>('[data-demo="long-rows"] .tree-node')];
+				return {
+					rows: rows.length,
+					overflowing: rows.filter((row) => row.scrollWidth > row.clientWidth + 1).length,
+					truncated: rows.filter((row) => {
+						const text = row.querySelector<HTMLElement>(".tree-label, .tree-content > .truncate");
+						return text !== null && text.scrollWidth > text.clientWidth;
+					}).length,
+					actionsInside: rows.every((row) => {
+						const actions = row.querySelector(".tree-actions");
+						return actions === null || actions.getBoundingClientRect().right <= row.getBoundingClientRect().right + 0.5;
+					}),
+				};
+			}),
+		failures: (seen) => [
+			...expectEqual("long rows in the demo", seen.rows, 3),
+			...expectEqual("rows wider than the screen", seen.overflowing, 0),
+			...expectEqual("rows that truncate with an ellipsis", seen.truncated, 3),
+			...expectEqual("actions stay inside the row", seen.actionsInside, true),
+		],
 	},
 	{
 		name: "page-header-actions-center",

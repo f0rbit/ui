@@ -415,7 +415,34 @@ export const components: ComponentMeta[] = [
 			"Search empty: <Empty icon={<SearchIcon />} title=\"No results\" description={`No results for \"${query}\"`} />",
 		],
 		commonMistakes: [
-			"Using Empty for error states - consider a dedicated error component",
+			"Using Empty for a full-page error - use ErrorState",
+		],
+	},
+	{
+		name: "ErrorState",
+		description: "A page-level state (401, 404, 500): a code line, a prominent heading, a short explanation and a way out.",
+		importStatement: 'import { ErrorState } from "@f0rbit/ui";',
+		props: [
+			{ name: "title", type: "JSX.Element", description: "The page heading, e.g. \"page not found\"" },
+			{ name: "code", type: "JSX.Element", description: "Mono code line above the heading, e.g. 404" },
+			{ name: "description", type: "JSX.Element", description: "A sentence of help, capped at ~44ch" },
+			{ name: "actions", type: "JSX.Element", description: "Buttons or links in a wrapping row; at most one primary" },
+			{ name: "align", type: '"start" | "center"', default: '"start"', description: "Left-aligned with the page, or centred" },
+			{ name: "level", type: "1 | 2", default: "1", description: "Heading level; 2 when the page already has an h1" },
+		],
+		examples: [
+			{ title: "Not found", code: 'import { ErrorState, Button } from "@f0rbit/ui";\n\n<ErrorState\n  code="404"\n  title="page not found"\n  description="It may have moved, or the link is wrong."\n  actions={<Button variant="primary">go home</Button>}\n/>' },
+		],
+		accessibilityNotes: [
+			"A <section> labelled by its heading",
+			"Heading is h1 by default; pass level={2} inside a page that already has an h1",
+			"Never moves focus; actions are native buttons/links",
+		],
+		compositionPatterns: [
+			"Error page: return <ErrorState code={status} title=… actions={…} /> as the page body",
+		],
+		commonMistakes: [
+			"Using ErrorState for an empty section inside a page - use Empty",
 		],
 	},
 	{
@@ -812,6 +839,7 @@ export const components: ComponentMeta[] = [
 			{ name: "placement", type: '"bottom-start" | "bottom-end" | "top-start" | "top-end"', default: '"bottom-start"', description: "Panel position" },
 			{ name: "open", type: "boolean", description: "Controlled open state" },
 			{ name: "onOpenChange", type: "(open: boolean) => void", description: "Called when the popover opens or closes" },
+			{ name: "focusOnOpen", type: "boolean", default: "true", description: "Move focus into the panel on open; false keeps focus where it is (a selection-driven panel)" },
 			{ name: "children", type: "JSX.Element", description: "Panel content" },
 		],
 		examples: [
@@ -824,7 +852,7 @@ export const components: ComponentMeta[] = [
 		importStatement: 'import { StatStrip } from "@f0rbit/ui";',
 		props: [
 			{ name: "items", type: "StatProps[]", description: "One cell per item ({ value, label, delta? }); or pass <Stat>s as children" },
-			{ name: "columns", type: "number", default: "4", description: "Columns at full width; at most 2 on screens ≤ 640px" },
+			{ name: "columns", type: "number", default: "4", description: "Cells per row at full width; at most 2 on screens ≤ 640px. A short last row stretches to fill" },
 			{ name: "label", type: "string", description: "Accessible name of the group (role=\"group\")" },
 		],
 		examples: [

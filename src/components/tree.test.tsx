@@ -47,4 +47,14 @@ describe("Tree", () => {
 		fireEvent.keyDown(alpha, { key: "ArrowRight" });
 		expect(document.activeElement).toBe(row(screen, "alpha one"));
 	});
+
+	test("a plain label is a truncatable .tree-label; a renderNode row is not wrapped in one", () => {
+		const plain = render(() => <Tree nodes={nodes} />);
+		expect(row(plain, "beta").querySelector(".tree-content.tree-label")?.textContent).toBe("beta");
+		cleanup();
+		const custom = render(() => <Tree nodes={nodes} renderNode={(node) => <b>{node.label}</b>} />);
+		const content = row(custom, "beta").querySelector(".tree-content");
+		expect(content?.classList.contains("tree-label")).toBe(false);
+		expect(content?.querySelector("b")?.textContent).toBe("beta");
+	});
 });
