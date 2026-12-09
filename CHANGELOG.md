@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.2.1
+
+Fixes found while devpad adopted 0.2.0: hydration of components with JSX slots, plus `StatStrip`, per-item SegmentedControl attributes, `PageHeader` `actionsAlign` and KeyValue rows under Astro.
+
+### Fixes
+
+- **Slot props are read once (hydration).** An inline JSX prop compiles to a getter that builds the element on every read, so a slot read in both a `<Show when>` guard and its body was built twice. In a hydrated island that consumed extra hydration keys and failed with "Hydration Mismatch", "template is not a function" or "e is not a function", or with missing or duplicated nodes. Every JSX slot is now resolved once:
+  - `ListRow`: `leading` (it was read 3×), `title`, `subtitle`, `trailing`. `title` is also no longer rebuilt when `selected` changes.
+  - `Banner`: `title`, `children`.
+  - `Section`: `title`, `description`, `actions`, `empty` (the Section + Show + DataTable failure).
+  - `PageHeader`: `breadcrumb`, `meta`, `description`, `actions`.
+  - `Fieldset`: `description`. `ProgressRing`: `children`. `Empty`: `icon`. `Step`: `icon`, `children`.
+  - The array props `SegmentedControl` `items`, `Breadcrumb` `items` and `DataTable` `columns`/`rows` are now read once, so JSX labels and headers inside them aren't rebuilt.
+  - Workarounds that build slot JSX into a local `const` keep working and can be removed.
+  - A slot now counts as empty when it resolves to nothing (`null`, `undefined`, booleans, `""`). For example, `ListRow leading={null}` no longer renders an empty leading cell.
+- **KeyValue under Astro.** A static `<KeyValue>` with `<dt>`/`<dd>` children in an `.astro` page gets its rows wrapped in `<astro-static-slot>`, which defeated `.kv > dt`. The wrapper is now `display: contents` and the row rules also match through it, with unchanged specificity.
+
+### Added
+
+- `StatStrip`: stats joined into one bordered strip with hairlines between cells. Props: `items` (or `<Stat>` children), `columns` (default 4, at most 2 at ≤ 640px) and `label` (role="group"). Types: `StatStripProps`, `StatStripItem`.
+- `Stat` `delta?: { value, tone?, direction? }`: a change under the label, coloured by `tone` (`--{tone}-fg`), with an optional ↑/↓/→ arrow. Types: `StatDelta`, `StatDeltaTone`, `StatDeltaDirection`.
+- `SegmentedControl` items take `attrs?: Record<string, string | undefined>`, extra attributes for the item's `<a>`/`<button>`, e.g. `data-testid`. A `class` is appended; the control's own role, `aria-*`, `href` and `type` win.
+- `PageHeader` `actionsAlign?: "end" | "center" | "start"`. `"end"` is the default and unchanged; `"center"` puts the actions on the title row; `"start"` tops them. Type: `PageHeaderActionsAlign`.
+
+### Tests
+
+- `bun run test:hydration` (in `gate` and CI) server-renders each case in `test/hydration-cases.tsx` and hydrates it in happy-dom with Solid's browser build. It fails on a hydration error or a changed element tree.
+- `src/components/slots.test.tsx` counts the reads of every JSX-bearing prop, including across a re-render.
+- New `docs:shots` checks: KeyValue rows through both Astro slot wrappers, StatStrip columns at 1280px and 390px, and PageHeader `actionsAlign="center"`.
+
 ## 0.2.0
 
 A breaking release: generated tokens with tone triplets, a required Button `variant`, library accessibility fixes, 19 new components, and the repo's first tests (DOM harness, contrast test, SSR smoke).

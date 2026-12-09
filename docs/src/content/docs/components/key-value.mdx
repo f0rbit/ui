@@ -22,6 +22,20 @@ import { KeyValue } from "@f0rbit/ui";
 />
 ```
 
+## From Astro
+
+Astro's Solid renderer wraps slotted children in `<astro-static-slot>` (or `<astro-slot>` in an island), so `<dt>`/`<dd>` children passed from an `.astro` page can end up one level below the `<dl>`. The wrapper is `display: contents` and the row styles apply through it, so this works:
+
+```astro
+---
+import { KeyValue } from "@f0rbit/ui";
+---
+<KeyValue>
+  <dt>commit</dt>
+  <dd class="kv-mono">3f2c9ab</dd>
+</KeyValue>
+```
+
 ## Props
 
 <PropsTable props={getComponent("KeyValue").props} client:load />

@@ -24,6 +24,15 @@ export function StatDemo() {
 			</div>
 
 			<div class="demo-section">
+				<h4>with a delta</h4>
+				<div class="cluster">
+					<Stat value="1,204" label="requests" delta={{ value: "+12%", tone: "success", direction: "up" }} />
+					<Stat value="3" label="errors" delta={{ value: "+2", tone: "error", direction: "up" }} />
+					<Stat value="182ms" label="p95" delta={{ value: "no change", direction: "flat" }} />
+				</div>
+			</div>
+
+			<div class="demo-section">
 				<h4>large numbers</h4>
 				<div class="cluster">
 					<Stat value="1.2M" label="downloads" />

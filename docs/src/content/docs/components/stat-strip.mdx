@@ -1,0 +1,45 @@
+---
+title: StatStrip
+description: Stats joined into one bordered strip with hairlines between cells
+---
+
+import { StatStripDemo } from '../../../components/demos/StatStripDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<StatStripDemo client:load />
+
+## Usage
+
+```tsx
+import { StatStrip } from "@f0rbit/ui";
+
+<StatStrip
+  label="last 24 hours"
+  items={[
+    { value: "1,204", label: "requests", delta: { value: "+12%", tone: "success", direction: "up" } },
+    { value: "3", label: "errors", delta: { value: "+2", tone: "error", direction: "up" } },
+    { value: "182ms", label: "p95 latency" },
+    { value: "99.9%", label: "uptime" },
+  ]}
+/>
+```
+
+Or pass `<Stat>`s as children, e.g. to give a cell its own `data-testid`:
+
+```tsx
+<StatStrip label="pipeline totals" columns={3}>
+  <Stat value="48" label="runs" data-testid="run-total" />
+  <Stat value="5" label="failed" delta={{ value: "−3 this week", tone: "success", direction: "down" }} />
+</StatStrip>
+```
+
+## Layout
+
+- Cells sit in `columns` columns (default 4), separated by hairlines inside one border. On screens up to 640px the strip shows at most 2 columns.
+- Figures are left-aligned with tabular numbers, so a column of strips lines up.
+- A delta is coloured by its `tone` only. `direction` adds an arrow but never picks a colour, because a rise isn't always good.
+
+## Props
+
+<PropsTable props={getComponent("StatStrip").props} client:load />

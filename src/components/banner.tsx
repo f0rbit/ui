@@ -1,5 +1,6 @@
-import { type JSX, Show, children, splitProps } from "solid-js";
+import { type JSX, Show, splitProps } from "solid-js";
 import { Button } from "./button";
+import { isPresent, slot } from "./slot";
 
 export type BannerTone = "info" | "success" | "warning" | "error" | "neutral";
 export type BannerSize = "md" | "compact";
@@ -71,8 +72,7 @@ function BannerIcon(props: { tone: BannerTone }) {
 	);
 }
 
-const countActions = (nodes: unknown[]) =>
-	nodes.filter((node) => node !== null && node !== undefined && node !== false && node !== "").length;
+const countActions = (nodes: unknown[]) => nodes.filter(isPresent).length;
 
 export function Banner(props: BannerProps) {
 	const [local, rest] = splitProps(props, [
@@ -87,7 +87,9 @@ export function Banner(props: BannerProps) {
 		"style",
 	]);
 	const tone = () => local.tone ?? "neutral";
-	const actions = children(() => local.actions);
+	const title = slot(() => local.title);
+	const body = slot(() => local.children);
+	const actions = slot(() => local.actions);
 	const stacked = () => countActions(actions.toArray()) >= 3;
 
 	const classes = () => {
@@ -113,13 +115,13 @@ export function Banner(props: BannerProps) {
 		<div class={classes()} style={style()} role={role()} {...rest}>
 			<div class="banner-inner">
 				<BannerIcon tone={tone()} />
-				<Show when={local.title}>
-					<div class="banner-title">{local.title}</div>
+				<Show when={title.filled()}>
+					<div class="banner-title">{title()}</div>
 				</Show>
-				<Show when={local.children}>
-					<div class="banner-body">{local.children}</div>
+				<Show when={body.filled()}>
+					<div class="banner-body">{body()}</div>
 				</Show>
-				<Show when={countActions(actions.toArray()) > 0}>
+				<Show when={actions.filled()}>
 					<div class="banner-actions">{actions()}</div>
 				</Show>
 				<Show when={local.onDismiss}>

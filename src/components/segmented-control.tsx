@@ -1,4 +1,4 @@
-import { type JSX, For, Show, splitProps } from "solid-js";
+import { type JSX, For, Show, createMemo, splitProps } from "solid-js";
 import { Badge } from "./badge";
 
 export type SegmentedItem = {
@@ -9,6 +9,9 @@ export type SegmentedItem = {
 	/** When every item has an href the control renders as a `<nav>` of links (SSR, deep-linkable). */
 	href?: string;
 	disabled?: boolean;
+	/** Extra attributes for this item's `<a>`/`<button>`, e.g. `{ "data-testid": "view-list", class: "x" }`.
+	 * `class` is appended; the control's own role/aria/href attributes win over the rest. */
+	attrs?: Record<string, string | undefined>;
 };
 
 export type SegmentedControlSize = "sm" | "md";
@@ -38,13 +41,22 @@ function SegmentContent(props: { item: SegmentedItem }) {
 	);
 }
 
+/** `class` is merged by `itemClass`; everything else is spread before the control's own attributes. */
+const ownAttrs = (item: SegmentedItem): Record<string, string | undefined> =>
+	Object.fromEntries(Object.entries(item.attrs ?? {}).filter(([name]) => name !== "class"));
+
+const itemClass = (item: SegmentedItem, active: boolean) =>
+	["segmented-item", active ? "segmented-active" : "", item.attrs?.class ?? ""].filter(Boolean).join(" ");
+
 export function SegmentedControl(props: SegmentedControlProps) {
 	const [local, rest] = splitProps(props, ["items", "value", "onChange", "size", "label", "class"]);
 
-	const asLinks = () => local.items.length > 0 && local.items.every((item) => item.href !== undefined);
+	// Read once: an inline `items={[…]}` is a getter, so each read would rebuild any JSX labels.
+	const items = createMemo(() => local.items);
+	const asLinks = () => items().length > 0 && items().every((item) => item.href !== undefined);
 	const classes = () => `segmented ${local.size === "sm" ? "segmented-sm" : ""} ${local.class ?? ""}`.trim();
 
-	const enabled = () => local.items.filter((item) => !item.disabled);
+	const enabled = () => items().filter((item) => !item.disabled);
 	const focusIndex = () => {
 		const index = enabled().findIndex((item) => item.value === local.value);
 		return index === -1 ? 0 : index;
@@ -75,19 +87,20 @@ export function SegmentedControl(props: SegmentedControlProps) {
 			when={asLinks()}
 			fallback={
 				<div role="radiogroup" aria-label={local.label} class={classes()} onKeyDown={handleKeyDown} {...rest}>
-					<For each={local.items}>
+					<For each={items()}>
 						{(item) => {
 							const checked = () => item.value === local.value;
 							const tabbable = () => !item.disabled && enabled()[focusIndex()]?.value === item.value;
 							return (
 								<button
+									{...ownAttrs(item)}
 									type="button"
 									role="radio"
 									aria-checked={checked()}
 									tabIndex={tabbable() ? 0 : -1}
 									disabled={item.disabled}
 									data-value={item.value}
-									class={`segmented-item ${checked() ? "segmented-active" : ""}`.trim()}
+									class={itemClass(item, checked())}
 									onClick={() => local.onChange?.(item.value)}
 								>
 									<SegmentContent item={item} />
@@ -99,15 +112,16 @@ export function SegmentedControl(props: SegmentedControlProps) {
 			}
 		>
 			<nav aria-label={local.label} class={classes()} {...rest}>
-				<For each={local.items}>
+				<For each={items()}>
 					{(item) => {
 						const active = () => item.value === local.value;
 						return (
 							<a
+								{...ownAttrs(item)}
 								href={item.href}
 								aria-current={active() ? "page" : undefined}
 								aria-disabled={item.disabled ? "true" : undefined}
-								class={`segmented-item ${active() ? "segmented-active" : ""}`.trim()}
+								class={itemClass(item, active())}
 							>
 								<SegmentContent item={item} />
 							</a>

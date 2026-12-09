@@ -21,6 +21,14 @@ import { PageHeader, Button } from "@f0rbit/ui";
 />
 ```
 
+## Aligning the actions
+
+By default (`actionsAlign="end"`) the actions sit on the bottom line, beside the description. `actionsAlign="center"` puts them on the title row instead, centred on the title; `"start"` tops them.
+
+```tsx
+<PageHeader title="run 41" description="deploy · production" actionsAlign="center" actions={<Button variant="secondary">Cancel</Button>} />
+```
+
 ## Props
 
 <PropsTable props={getComponent("PageHeader").props} client:load />

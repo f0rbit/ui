@@ -1,4 +1,5 @@
 import { type JSX, splitProps, Show, createContext, useContext } from "solid-js";
+import { slot } from "./slot";
 
 export type StepStatus = "completed" | "current" | "upcoming";
 
@@ -72,6 +73,8 @@ export function Step(props: StepProps) {
 	const orientation = () => local.orientation ?? stepCtx?.orientation() ?? "vertical";
 
 	const status = () => local.status ?? "upcoming";
+	const icon = slot(() => local.icon);
+	const body = slot(() => local.children);
 
 	const isVertical = () => orientation() === "vertical";
 
@@ -114,8 +117,8 @@ export function Step(props: StepProps) {
 		if (status() === "completed") {
 			return <CheckIcon />;
 		}
-		if (local.icon) {
-			return local.icon;
+		if (icon.filled()) {
+			return icon();
 		}
 		return stepNumber;
 	};
@@ -128,8 +131,8 @@ export function Step(props: StepProps) {
 				<Show when={local.description}>
 					<div class="step-description">{local.description}</div>
 				</Show>
-				<Show when={local.children}>
-					<div class="step-body">{local.children}</div>
+				<Show when={body.filled()}>
+					<div class="step-body">{body()}</div>
 				</Show>
 			</div>
 			<div class={connectorClasses()} />

@@ -1,4 +1,5 @@
-import { type JSX, splitProps } from "solid-js";
+import { type JSX, Show, splitProps } from "solid-js";
+import { slot } from "./slot";
 
 type EmptyProps = {
 	icon?: JSX.Element;
@@ -11,11 +12,14 @@ type EmptyProps = {
 
 export function Empty(props: EmptyProps): JSX.Element {
 	const [local, rest] = splitProps(props, ["icon", "title", "description", "size", "class", "children"]);
+	const icon = slot(() => local.icon);
 	const classes = () => ["empty", local.size === "sm" ? "empty-sm" : "", local.class ?? ""].filter(Boolean).join(" ");
 
 	return (
 		<div class={classes()} {...rest}>
-			{local.icon && <div class="empty-icon">{local.icon}</div>}
+			<Show when={icon.filled()}>
+				<div class="empty-icon">{icon()}</div>
+			</Show>
 			{local.title && <h3 class="empty-title">{local.title}</h3>}
 			{local.description && <p class="empty-description">{local.description}</p>}
 			{local.children}

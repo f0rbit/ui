@@ -13,7 +13,8 @@ export {
 } from "./components/card";
 export { Input, Textarea, Select, type InputProps, type TextareaProps, type SelectProps } from "./components/input";
 export { Status, type StatusProps, type StatusState } from "./components/status";
-export { Stat, type StatProps } from "./components/stat";
+export { Stat, type StatProps, type StatDelta, type StatDeltaTone, type StatDeltaDirection } from "./components/stat";
+export { StatStrip, type StatStripProps, type StatStripItem } from "./components/stat-strip";
 export { Spinner, type SpinnerProps, type SpinnerSize } from "./components/spinner";
 export { Chevron, type ChevronProps, type ChevronFacing } from "./components/chevron";
 export { Empty, type EmptyProps } from "./components/empty";
@@ -81,7 +82,7 @@ export {
 	type SegmentedItem,
 	type SegmentedControlSize,
 } from "./components/segmented-control";
-export { PageHeader, type PageHeaderProps } from "./components/page-header";
+export { PageHeader, type PageHeaderProps, type PageHeaderActionsAlign } from "./components/page-header";
 export { Section, type SectionProps } from "./components/section";
 export { Fieldset, type FieldsetProps } from "./components/fieldset";
 export {

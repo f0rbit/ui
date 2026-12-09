@@ -1,4 +1,5 @@
 import { type JSX, Show, splitProps } from "solid-js";
+import { slot } from "./slot";
 
 export type ProgressRingTone = "accent" | "success" | "warning" | "error" | "info" | "neutral";
 
@@ -24,6 +25,7 @@ function clamp(n: number, lo: number, hi: number): number {
 export function ProgressRing(props: ProgressRingProps) {
 	const [local, rest] = splitProps(props, ["value", "max", "size", "tone", "label", "children", "class", "style"]);
 
+	const centre = slot(() => local.children);
 	const max = () => (local.max !== undefined && local.max > 0 ? local.max : 1);
 	const fraction = () => (Number.isFinite(local.value) ? clamp(local.value / max(), 0, 1) : 0);
 	const size = () => local.size ?? 18;
@@ -84,9 +86,9 @@ export function ProgressRing(props: ProgressRingProps) {
 					visibility={fraction() > 0 ? "visible" : "hidden"}
 				/>
 			</svg>
-			<Show when={local.children !== undefined}>
+			<Show when={centre.filled()}>
 				<span class="progress-ring-text" aria-hidden="true">
-					{local.children}
+					{centre()}
 				</span>
 			</Show>
 		</span>

@@ -13,6 +13,17 @@ export function PageHeaderDemo() {
 					actions={<Button variant="primary">new run</Button>}
 				/>
 			</div>
+
+			<div class="demo-section">
+				<h4>actionsAlign="center": actions on the title row</h4>
+				<PageHeader
+					title="run 41"
+					meta={<Badge variant="warning">awaiting approval</Badge>}
+					description="deploy · production · started 4 minutes ago"
+					actionsAlign="center"
+					actions={<Button variant="secondary">cancel</Button>}
+				/>
+			</div>
 		</DemoContainer>
 	);
 }
