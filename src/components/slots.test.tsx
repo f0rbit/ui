@@ -1,5 +1,5 @@
 /**
- * Every JSX-bearing prop is read exactly once. An inline JSX prop compiles to a getter that builds
+ * Every JSX-bearing prop is read at most once — and not at all when its branch never renders. An inline JSX prop compiles to a getter that builds
  * the element on each read, so a second read (a `<Show when>` guard, a class check, a re-run) makes
  * a second copy — in a hydrating island that desynchronises the hydration keys. `test/hydration.ts`
  * proves the hydration symptom; this counts the reads directly, including across a re-render.
@@ -11,6 +11,7 @@ import { Banner } from "./banner";
 import { Breadcrumb } from "./breadcrumb";
 import { DataTable } from "./data-table";
 import { Empty } from "./empty";
+import { ErrorState } from "./error-state";
 import { Fieldset } from "./fieldset";
 import { ListRow } from "./list-row";
 import { PageHeader } from "./page-header";
@@ -90,21 +91,30 @@ describe("slot props are read once", () => {
 		);
 	});
 
-	test("Section, with a body", () => {
-		renderOnce(
+	test("Section, with a body: `empty` is never built", () => {
+		const c = counted(
 			Section,
-			counted(
-				Section,
-				{},
-				{
-					title: () => <span>title</span>,
-					description: () => <em>description</em>,
-					actions: () => <button>all</button>,
-					children: () => <p>body</p>,
-					empty: () => <em>empty</em>,
-				},
-			),
+			{},
+			{
+				title: () => <span>title</span>,
+				description: () => <em>description</em>,
+				actions: () => <button>all</button>,
+				children: () => <p>body</p>,
+				empty: () => <em>empty</em>,
+			},
 		);
+		render(() => createComponent(Section, c.props));
+		expect(c.counts).toEqual({ ...once(c.counts), empty: 0 });
+	});
+
+	test("Section, hidden when empty: header slots are never built", () => {
+		const c = counted(
+			Section,
+			{ hideWhenEmpty: true },
+			{ title: () => <span>title</span>, actions: () => <button>all</button>, empty: () => <em>empty</em> },
+		);
+		render(() => createComponent(Section, c.props));
+		expect(c.counts).toEqual({ title: 0, actions: 0, empty: 0 });
 	});
 
 	test("Section, empty", () => {
@@ -150,6 +160,17 @@ describe("slot props are read once", () => {
 		renderOnce(Empty, counted(Empty, {}, { icon: () => <i>∅</i>, children: () => <button>create</button> }));
 	});
 
+	test("ErrorState", () => {
+		renderOnce(
+			ErrorState,
+			counted(
+				ErrorState,
+				{ title: "" },
+				{ code: () => <b>404</b>, description: () => <em>gone</em>, actions: () => <a href="/">home</a> },
+			),
+		);
+	});
+
 	test("Step", () => {
 		const c = counted(Step, { title: "one" }, { icon: () => <i>1</i>, children: () => <p>body</p> });
 		render(() => (
@@ -158,6 +179,16 @@ describe("slot props are read once", () => {
 			</Stepper>
 		));
 		expect(c.counts).toEqual(once(c.counts));
+	});
+
+	test("Step, completed: `icon` is never built", () => {
+		const c = counted(Step, { title: "done", status: "completed" }, { icon: () => <i>1</i> });
+		render(() => (
+			<Stepper>
+				<Step {...c.props} />
+			</Stepper>
+		));
+		expect(c.counts).toEqual({ icon: 0 });
 	});
 
 	test("SegmentedControl items", () => {

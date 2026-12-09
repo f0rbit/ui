@@ -1,4 +1,4 @@
-# @f0rbit/ui v0.2.2 - Full Documentation
+# @f0rbit/ui v0.2.3 - Full Documentation
 
 > A minimal, composable UI component library for SolidJS
 
@@ -483,7 +483,7 @@ export type StatStripItem = StatProps;
 export type StatStripProps = {
 	/** One cell per item. Or pass `<Stat>`s as children. */
 	items?: StatStripItem[];
-	/** Columns at full width (default 4). Narrow screens (≤ 640px) show at most 2. */
+	/** Cells per row at full width (default 4); narrow screens (≤ 640px) show at most 2. A short last row stretches to fill. */
 	columns?: number;
 	/** Accessible name of the group, e.g. "pipeline totals". */
 	label?: string;
@@ -654,6 +654,64 @@ export function Empty(props: EmptyProps): JSX.Element {
 	);
 }
 export type { EmptyProps };
+
+```
+
+---
+
+### error-state.tsx
+
+```tsx
+import { type JSX, Show, createUniqueId, splitProps } from "solid-js";
+import { Dynamic } from "solid-js/web";
+import { slot } from "./slot";
+
+export type ErrorStateProps = {
+	/** The page heading, e.g. "page not found". */
+	title: JSX.Element;
+	/** A mono code line above the heading, e.g. `404` or `error 401 · unauthorized`. */
+	code?: JSX.Element;
+	/** A sentence of help; capped at ~44ch so it reads as one short paragraph. */
+	description?: JSX.Element;
+	/** A way out: buttons or links, at most one primary. */
+	actions?: JSX.Element;
+	/** `start` (default) left-aligns, like the page around it; `center` centres in the viewport column. */
+	align?: "start" | "center";
+	/** Heading level: 1 (default) when it is the page's own heading, 2 inside a page that already has one. */
+	level?: 1 | 2;
+} & Omit<JSX.HTMLAttributes<HTMLElement>, "title">;
+
+/**
+ * A page-level state (401, 404, 500, "nothing here yet"): a code line, a prominent heading, a sentence
+ * of help and a way out. Use it when the state IS the page; for a quiet placeholder inside a section,
+ * use `Empty`.
+ */
+export function ErrorState(props: ErrorStateProps) {
+	const [local, rest] = splitProps(props, ["title", "code", "description", "actions", "align", "level", "class"]);
+	const headingId = `error-state-${createUniqueId()}`;
+	const code = slot(() => local.code);
+	const description = slot(() => local.description);
+	const actions = slot(() => local.actions);
+	const classes = () =>
+		["error-state", local.align === "center" ? "error-state-center" : "", local.class ?? ""].filter(Boolean).join(" ");
+
+	return (
+		<section class={classes()} aria-labelledby={headingId} {...rest}>
+			<Show when={code.filled()}>
+				<p class="error-state-code">{code()}</p>
+			</Show>
+			<Dynamic component={local.level === 2 ? "h2" : "h1"} id={headingId} class="error-state-title">
+				{local.title}
+			</Dynamic>
+			<Show when={description.filled()}>
+				<p class="error-state-description">{description()}</p>
+			</Show>
+			<Show when={actions.filled()}>
+				<div class="error-state-actions">{actions()}</div>
+			</Show>
+		</section>
+	);
+}
 
 ```
 
@@ -2223,7 +2281,9 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 							<Chevron expanded={expanded()} size="0.75em" />
 						</Button>
 					</Show>
-					<span class="tree-content">{local.renderNode ? local.renderNode(node, depth) : node.label}</span>
+					<Show when={local.renderNode} fallback={<span class="tree-content tree-label">{node.label}</span>}>
+						{(render_node) => <span class="tree-content">{render_node()(node, depth)}</span>}
+					</Show>
 					<Show when={local.renderActions}>
 						{(render_actions) => <span class="tree-actions">{render_actions()(node, depth)}</span>}
 					</Show>
@@ -2957,12 +3017,21 @@ export type PopoverProps = {
 	/** Controlled open state; omit to let the popover manage itself. */
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
+	/**
+	 * Move focus into the panel when it opens (default true). Set false for a panel that opens from a
+	 * selection elsewhere (e.g. a canvas node's details): focus stays where it is, Escape and an
+	 * outside click still close it, and Tab moves through the page as usual.
+	 */
+	focusOnOpen?: boolean;
 } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">;
 
 const FOCUSABLE =
 	'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** An anchored, non-modal panel: click toggles, Escape or an outside click closes, focus moves into the panel. */
+/**
+ * An anchored, non-modal panel: click toggles, Escape or an outside click closes, focus moves into the
+ * panel (unless `focusOnOpen={false}`). Focus is never trapped.
+ */
 export function Popover(props: PopoverProps) {
 	const [local, rest] = splitProps(props, [
 		"trigger",
@@ -2971,6 +3040,7 @@ export function Popover(props: PopoverProps) {
 		"placement",
 		"open",
 		"onOpenChange",
+		"focusOnOpen",
 		"class",
 	]);
 	const panelId = `popover-${createUniqueId()}`;
@@ -2998,8 +3068,12 @@ export function Popover(props: PopoverProps) {
 		close(false);
 	};
 
+	// Escape returns focus to the trigger only from inside the panel: a panel opened without taking
+	// focus must not pull it away from wherever the user is working.
 	const handleKeyDown = (e: KeyboardEvent) => {
-		if (e.key === "Escape" && isOpen()) close(true);
+		if (e.key !== "Escape" || !isOpen()) return;
+		const active = document.activeElement;
+		close(active !== null && (panel_ref?.contains(active) ?? false));
 	};
 
 	onMount(() => {
@@ -3015,7 +3089,7 @@ export function Popover(props: PopoverProps) {
 	});
 
 	createEffect(() => {
-		if (isServer || !isOpen() || !panel_ref) return;
+		if (isServer || !isOpen() || !panel_ref || local.focusOnOpen === false) return;
 		const target = panel_ref.querySelector<HTMLElement>(FOCUSABLE) ?? panel_ref;
 		target.focus();
 	});
@@ -6814,6 +6888,61 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		margin-bottom: 0;
 	}
 
+	/* error-state */
+	/* ErrorState: a page-level state. Left-aligned like the page around it; `.error-state-center` centres. */
+	.error-state {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-ms);
+		padding: var(--space-xl) var(--space-xs) var(--space-lg);
+		text-align: left;
+	}
+
+	.error-state-center {
+		align-items: center;
+		text-align: center;
+	}
+
+	.error-state-code {
+		margin: 0;
+		font-family: var(--font-mono);
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+		font-weight: 500;
+		color: var(--fg-faint);
+	}
+
+	/* ~26px: one step above --text-2xl, so it outranks a section heading without shouting. */
+	.error-state .error-state-title {
+		margin: 0;
+		font-size: calc(var(--text-2xl) + 0.125rem);
+		font-weight: var(--font-semibold);
+		letter-spacing: -0.02em;
+		line-height: 1.15;
+		color: var(--fg);
+	}
+
+	.error-state-description {
+		margin: 0;
+		max-width: 44ch;
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-lh);
+		color: var(--fg-subtle);
+	}
+
+	.error-state-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
+		margin-top: var(--space-xs);
+	}
+
+	.error-state-center .error-state-actions {
+		justify-content: center;
+	}
+
 	/* fieldset */
 	.fieldset {
 		min-width: 0;
@@ -8040,22 +8169,27 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 
 	/* stat-strip */
 	/* Cells draw their own right + bottom hairline and overhang it by 1px; the strip clips the
-	   overhang, so the outer edge is the strip's border alone and an unfilled last row stays blank. */
+	   overhang, so the outer edge is the strip's border alone. Cells wrap at `--stat-strip-columns`
+	   per row and grow, so a short last row stretches to the full width: no empty cells at any count. */
 	.stat-strip {
-		display: grid;
-		grid-template-columns: repeat(var(--stat-strip-columns, 4), minmax(0, 1fr));
+		--stat-strip-cols: var(--stat-strip-columns, 4);
+		display: flex;
+		flex-wrap: wrap;
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 		overflow: hidden;
 		background: var(--bg);
 	}
 
-	/* Astro wraps slotted children in <astro-slot>/<astro-static-slot>: keep them out of the grid. */
+	/* Astro wraps slotted children in <astro-slot>/<astro-static-slot>: keep them out of the row. */
 	.stat-strip > :is(astro-slot, astro-static-slot) {
 		display: contents;
 	}
 
 	.stat-strip .stat {
+		/* border-box keeps the basis exact without the reset, so a full row never wraps early. */
+		box-sizing: border-box;
+		flex: 1 1 calc(100% / var(--stat-strip-cols));
 		align-items: flex-start;
 		min-width: 0;
 		margin: 0 -1px -1px 0;
@@ -8069,7 +8203,7 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 
 	@media (max-width: 640px) {
 		.stat-strip {
-			grid-template-columns: repeat(var(--stat-strip-columns-narrow, 2), minmax(0, 1fr));
+			--stat-strip-cols: var(--stat-strip-columns-narrow, 2);
 		}
 	}
 
@@ -8716,14 +8850,27 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	}
 
 	.tree-toggle {
+		flex-shrink: 0;
 		padding: 2px;
 	}
 
+	/* min-width: 0 lets a long row shrink below its text, so it can truncate on a narrow screen. */
 	.tree-content {
 		flex: 1;
+		min-width: 0;
+	}
+
+	/* A plain label truncates; a renderNode row truncates whatever it marks `.truncate`. */
+	.tree-label,
+	.tree-content > .truncate {
+		display: block;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.tree-actions {
+		flex-shrink: 0;
 		opacity: 0;
 	}
 

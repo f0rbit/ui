@@ -1,4 +1,4 @@
-# @f0rbit/ui v0.2.2
+# @f0rbit/ui v0.2.3
 
 > A minimal, composable UI component library for SolidJS
 
@@ -590,6 +590,26 @@ import { Empty } from "@f0rbit/ui";
   icon={<InboxIcon />}
   title="Inbox is empty"
   description="You're all caught up!"
+/>
+```
+
+---
+
+### error-state
+A page-level state with a code line, a prominent heading, a short explanation and a way out
+
+**Exports:** ErrorState
+
+**Examples:**
+
+```tsx
+import { ErrorState, Button } from "@f0rbit/ui";
+
+<ErrorState
+  code="error 404 · not_found"
+  title="page not found"
+  description="This project doesn't exist, or you don't have access to it."
+  actions={<Button variant="primary">go to projects</Button>}
 />
 ```
 
@@ -1499,6 +1519,10 @@ const [expanded, setExpanded] = createSignal<string[]>(["src"]);
 ```
 
 ```tsx
+<Tree nodes={nodes} renderNode={(node) => <span class="truncate">{node.label}</span>} />
+```
+
+```tsx
 <Tree
   nodes={nodes}
   renderActions={(node) => (
@@ -1771,6 +1795,18 @@ import { Popover, Button } from "@f0rbit/ui";
 
 <Popover label="Run details" trigger={(trigger) => <Button variant="secondary" {...trigger}>Details</Button>}>
   <p>Started 2 minutes ago by CI.</p>
+</Popover>
+```
+
+```tsx
+<Popover
+  label="Node details"
+  open={selected() !== null}
+  onOpenChange={(open) => !open && setSelected(null)}
+  focusOnOpen={false}
+  trigger={(trigger) => <Button variant="ghost" {...trigger}>details</Button>}
+>
+  <NodeDetails node={selected()} />
 </Popover>
 ```
 

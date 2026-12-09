@@ -12,14 +12,27 @@
 }
 
 .tree-toggle {
+	flex-shrink: 0;
 	padding: 2px;
 }
 
+/* min-width: 0 lets a long row shrink below its text, so it can truncate on a narrow screen. */
 .tree-content {
 	flex: 1;
+	min-width: 0;
+}
+
+/* A plain label truncates; a renderNode row truncates whatever it marks `.truncate`. */
+.tree-label,
+.tree-content > .truncate {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .tree-actions {
+	flex-shrink: 0;
 	opacity: 0;
 }
 

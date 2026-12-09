@@ -10,6 +10,7 @@ import {
 	Button,
 	DataTable,
 	Empty,
+	ErrorState,
 	Fieldset,
 	KeyValue,
 	KeyValueRow,
@@ -121,6 +122,14 @@ export const cases: Record<string, () => JSX.Element> = {
 			<Button variant="primary">create</Button>
 		</Empty>
 	),
+	ErrorState: () => (
+		<ErrorState
+			code={<span>error 404</span>}
+			title="page not found"
+			description={<em>It may have moved.</em>}
+			actions={<Button variant="primary">go home</Button>}
+		/>
+	),
 	Stepper: () => (
 		<Stepper>
 			<Step title="one" icon={<i>1</i>}>
@@ -128,6 +137,37 @@ export const cases: Record<string, () => JSX.Element> = {
 			</Step>
 			<Step title="two" status="current" icon={<i>2</i>} />
 		</Stepper>
+	),
+	// A slot passed to a branch that doesn't render must not be built: the server would spend a
+	// hydration key on JSX the client never claims.
+	"Step (completed, icon unused)": () => (
+		<Stepper>
+			<Step title="done" status="completed" icon={<Badge>1</Badge>} />
+			<Step title="next" status="current" icon={<Badge>2</Badge>} />
+		</Stepper>
+	),
+	"Section (body, empty unused)": () => (
+		<Section title={<span>runs</span>} empty={<Badge>nothing yet</Badge>}>
+			<span>row</span>
+		</Section>
+	),
+	"Section (hidden when empty, slots unused)": () => (
+		<div>
+			<Section
+				hideWhenEmpty
+				title={<Badge>runs</Badge>}
+				actions={
+					<Button variant="ghost" size="sm">
+						all
+					</Button>
+				}
+				empty={<Badge>nothing</Badge>}
+			/>
+			<Badge>after</Badge>
+		</div>
+	),
+	"PageHeader (centre actions)": () => (
+		<PageHeader title="runs" actionsAlign="center" actions={<Button variant="primary">new</Button>} />
 	),
 	KeyValue: () => (
 		<KeyValue>

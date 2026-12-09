@@ -205,7 +205,9 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 							<Chevron expanded={expanded()} size="0.75em" />
 						</Button>
 					</Show>
-					<span class="tree-content">{local.renderNode ? local.renderNode(node, depth) : node.label}</span>
+					<Show when={local.renderNode} fallback={<span class="tree-content tree-label">{node.label}</span>}>
+						{(render_node) => <span class="tree-content">{render_node()(node, depth)}</span>}
+					</Show>
 					<Show when={local.renderActions}>
 						{(render_actions) => <span class="tree-actions">{render_actions()(node, depth)}</span>}
 					</Show>

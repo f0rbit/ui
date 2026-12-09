@@ -1,0 +1,53 @@
+/* ErrorState: a page-level state. Left-aligned like the page around it; `.error-state-center` centres. */
+.error-state {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--space-ms);
+	padding: var(--space-xl) var(--space-xs) var(--space-lg);
+	text-align: left;
+}
+
+.error-state-center {
+	align-items: center;
+	text-align: center;
+}
+
+.error-state-code {
+	margin: 0;
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+	line-height: var(--text-xs-lh);
+	font-weight: 500;
+	color: var(--fg-faint);
+}
+
+/* ~26px: one step above --text-2xl, so it outranks a section heading without shouting. */
+.error-state .error-state-title {
+	margin: 0;
+	font-size: calc(var(--text-2xl) + 0.125rem);
+	font-weight: var(--font-semibold);
+	letter-spacing: -0.02em;
+	line-height: 1.15;
+	color: var(--fg);
+}
+
+.error-state-description {
+	margin: 0;
+	max-width: 44ch;
+	font-size: var(--text-sm);
+	line-height: var(--text-sm-lh);
+	color: var(--fg-subtle);
+}
+
+.error-state-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-sm);
+	margin-top: var(--space-xs);
+}
+
+.error-state-center .error-state-actions {
+	justify-content: center;
+}

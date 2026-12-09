@@ -18,6 +18,7 @@ export { StatStrip, type StatStripProps, type StatStripItem } from "./components
 export { Spinner, type SpinnerProps, type SpinnerSize } from "./components/spinner";
 export { Chevron, type ChevronProps, type ChevronFacing } from "./components/chevron";
 export { Empty, type EmptyProps } from "./components/empty";
+export { ErrorState, type ErrorStateProps } from "./components/error-state";
 export { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter, type ModalProps } from "./components/modal";
 export {
 	Dropdown,

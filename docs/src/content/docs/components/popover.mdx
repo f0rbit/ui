@@ -19,6 +19,24 @@ import { Popover, Button } from "@f0rbit/ui";
 </Popover>
 ```
 
+## Opening without taking focus
+
+A panel that opens because something was selected elsewhere (a canvas node, a table row) shouldn't pull focus away from what the user is working on. Control it with `open` and pass `focusOnOpen={false}`:
+
+```tsx
+<Popover
+  label="Node details"
+  open={selected() !== null}
+  onOpenChange={(open) => !open && setSelected(null)}
+  focusOnOpen={false}
+  trigger={(trigger) => <Button variant="ghost" {...trigger}>details</Button>}
+>
+  <NodeDetails node={selected()} />
+</Popover>
+```
+
+Focus stays put, and Escape and an outside click still close the panel. Focus is never trapped: Tab reaches the panel's controls in document order and leaves them again.
+
 ## Props
 
 <PropsTable props={getComponent("Popover").props} client:load />
@@ -26,4 +44,5 @@ import { Popover, Button } from "@f0rbit/ui";
 ## Accessibility
 
 - The trigger carries `aria-expanded`, `aria-controls` and `aria-haspopup="dialog"`.
-- Escape and an outside click close the panel and return focus to the trigger.
+- Escape and an outside click close the panel. Escape returns focus to the trigger when focus was inside the panel; otherwise focus stays where it is.
+- The panel is non-modal: focus is never trapped.

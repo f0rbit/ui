@@ -6,7 +6,7 @@ export type StatStripItem = StatProps;
 export type StatStripProps = {
 	/** One cell per item. Or pass `<Stat>`s as children. */
 	items?: StatStripItem[];
-	/** Columns at full width (default 4). Narrow screens (≤ 640px) show at most 2. */
+	/** Cells per row at full width (default 4); narrow screens (≤ 640px) show at most 2. A short last row stretches to fill. */
 	columns?: number;
 	/** Accessible name of the group, e.g. "pipeline totals". */
 	label?: string;

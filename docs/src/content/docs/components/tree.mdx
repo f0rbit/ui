@@ -92,6 +92,14 @@ Customize how nodes are rendered with `renderNode`:
 />
 ```
 
+### Long rows
+
+A row's content can shrink below its text (`min-width: 0`), so a long row never pushes the actions off a narrow screen. A plain label truncates with an ellipsis. In `renderNode`, put `class="truncate"` on the outermost element you return and it truncates the same way:
+
+```tsx
+<Tree nodes={nodes} renderNode={(node) => <span class="truncate">{node.label}</span>} />
+```
+
 ## Node Actions
 
 Add action buttons to nodes with `renderActions`:

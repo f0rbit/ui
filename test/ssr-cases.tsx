@@ -30,6 +30,7 @@ import {
 	DropdownMenu,
 	DropdownTrigger,
 	Empty,
+	ErrorState,
 	Fieldset,
 	FormField,
 	Input,
@@ -123,6 +124,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 		</Dropdown>
 	),
 	Empty: () => <Empty title="nothing here" />,
+	ErrorState: () => <ErrorState code="404" title="page not found" />,
 	Fieldset: () => <Fieldset legend="group">fields</Fieldset>,
 	FormField: () => (
 		<FormField label="name">
