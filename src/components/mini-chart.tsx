@@ -130,6 +130,15 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 	const pointCount = createMemo(() => series().reduce((n, s) => n + s.xs.length, 0));
 	const isTrend = createMemo(() => series().some((s) => s.xs.length >= (local.minPoints ?? 2)));
 	const hasSub = createMemo(() => series().some((s) => s.band === "sub" && s.xs.length > 0));
+	// Overlapping fills muddy each other, so a band shared by 2+ series draws lines only.
+	const bandSize = createMemo(() => {
+		const plotted = series().filter((s) => s.xs.length > 0);
+		return {
+			main: plotted.filter((s) => s.band === "main").length,
+			sub: plotted.filter((s) => s.band === "sub").length,
+		};
+	});
+	const filled = (s: Projected) => size() !== "inline" && bandSize()[s.band] < 2;
 
 	const slots = createMemo(() => [...new Set(series().flatMap((s) => s.xs))].toSorted((a, b) => a - b));
 	const xScale = createMemo(() => {
@@ -380,7 +389,7 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 								<For each={series()}>
 									{(s) => (
 										<g style={{ "--mini-chart-c": s.color }}>
-											<Show when={size() !== "inline"}>
+											<Show when={filled(s)}>
 												<path
 													class="mini-chart-area"
 													d={areaPath(coords(s), s.band === "sub" ? 100 : bands().main.bottom)}
@@ -453,30 +462,32 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 				</Show>
 			</div>
 			<Show when={pointCount() > 0}>
-				<table class="mini-chart-table">
-					<caption>{local.ariaLabel}</caption>
-					<thead>
-						<tr>
-							<th scope="col">date</th>
-							<For each={series()}>{(s) => <th scope="col">{s.label}</th>}</For>
-						</tr>
-					</thead>
-					<tbody>
-						<For each={slots()}>
-							{(x) => (
-								<tr>
-									<th scope="row">{formatX(x)}</th>
-									<For each={series()}>
-										{(s) => {
-											const i = s.xs.indexOf(x);
-											return <td>{i === -1 ? "–" : formatValue(s.ys[i] ?? 0)}</td>;
-										}}
-									</For>
-								</tr>
-							)}
-						</For>
-					</tbody>
-				</table>
+				<div class="mini-chart-table-wrap">
+					<table class="mini-chart-table">
+						<caption>{local.ariaLabel}</caption>
+						<thead>
+							<tr>
+								<th scope="col">date</th>
+								<For each={series()}>{(s) => <th scope="col">{s.label}</th>}</For>
+							</tr>
+						</thead>
+						<tbody>
+							<For each={slots()}>
+								{(x) => (
+									<tr>
+										<th scope="row">{formatX(x)}</th>
+										<For each={series()}>
+											{(s) => {
+												const i = s.xs.indexOf(x);
+												return <td>{i === -1 ? "–" : formatValue(s.ys[i] ?? 0)}</td>;
+											}}
+										</For>
+									</tr>
+								)}
+							</For>
+						</tbody>
+					</table>
+				</div>
 			</Show>
 		</div>
 	);

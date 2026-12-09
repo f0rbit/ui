@@ -33,6 +33,10 @@ import { MiniChart } from "@f0rbit/ui";
 - **compact**: fewer ticks, for cards.
 - **inline**: the line only, for table cells and canvas nodes. No legend at any series count.
 
+## Area fill
+
+A lone series in a band gets a soft area fill under its line. When two or more series share a band they draw lines only, because overlapping fills muddy each other. The main and sub bands count separately: one main series plus an errors sub band keeps both fills.
+
 ## Accessibility
 
 - The plot is a focusable group; arrow keys move the crosshair, Escape clears it.

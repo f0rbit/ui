@@ -15,7 +15,7 @@
 	width: 100%;
 	height: 0.75rem;
 	border-radius: var(--radius);
-	background: color-mix(in oklch, var(--bg-alt) 60%, var(--border));
+	background: var(--skeleton);
 	animation: skeleton-pulse 2s ease-in-out infinite;
 }
 

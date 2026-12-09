@@ -357,6 +357,65 @@ const CHECKS: Check[] = [
 		failures: (seen) => expectEqual("unchecked box border is --fg-faint", seen.border, seen.faint),
 	},
 	{
+		// .modal is a <dialog>; without `color: var(--fg)` its text is the browser default black (unreadable in dark).
+		name: "modal-text-colour",
+		route: `${BASE}/components/modal/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await page.getByRole("button", { name: "open basic modal" }).click();
+			await page.getByRole("dialog").filter({ hasText: "basic modal" }).waitFor({ state: "visible" });
+			return page.evaluate(() => {
+				const body = document.querySelector(".modal .modal-body");
+				const probe = document.createElement("span");
+				probe.style.color = "var(--fg)";
+				document.body.append(probe);
+				const fg = getComputedStyle(probe).color;
+				probe.remove();
+				return { body: body ? getComputedStyle(body).color : null, fg };
+			});
+		},
+		failures: (seen) => expectEqual("modal body colour is --fg", seen.body, seen.fg),
+	},
+	{
+		name: "card-outline-border",
+		route: `${BASE}/components/card/`,
+		viewport: DESKTOP,
+		measure: (page) =>
+			page.evaluate(() => {
+				const card = document.querySelector(".demo-preview .card-outline:not(.card-interactive)");
+				const probe = document.createElement("span");
+				probe.style.color = "var(--border-card)";
+				document.body.append(probe);
+				const borderCard = getComputedStyle(probe).color;
+				probe.remove();
+				return { border: card ? getComputedStyle(card).borderTopColor : null, borderCard };
+			}),
+		failures: (seen) => expectEqual("outline card border is --border-card", seen.border, seen.borderCard),
+	},
+	{
+		// The hidden data table must not grow the page: a <table>'s height is only a minimum, so it lives in a clipped wrapper.
+		name: "mini-chart-long-series",
+		route: `${BASE}/components/mini-chart/`,
+		viewport: DESKTOP,
+		measure: (page) =>
+			page.evaluate(() => {
+				const rows = document.querySelectorAll('[data-demo="long-series"] .mini-chart-table tbody tr').length;
+				const last = document.querySelector("footer");
+				const bottom = last ? last.getBoundingClientRect().bottom + window.scrollY : 0;
+				return { rows, scrollHeight: document.documentElement.scrollHeight, bottom };
+			}),
+		failures: (seen) => {
+			const rows = Number(seen.rows);
+			const gap = Number(seen.scrollHeight) - Number(seen.bottom);
+			return [
+				...(rows >= 168 ? [] : [`expected the 168-point demo's data table, saw ${String(rows)} rows`]),
+				...(Number(seen.bottom) > 0 && gap <= 200
+					? []
+					: [`page is ${String(gap)}px taller than its last element (hidden table leaking into layout)`]),
+			];
+		},
+	},
+	{
 		name: "spinner",
 		route: `${BASE}/components/spinner/`,
 		viewport: DESKTOP,

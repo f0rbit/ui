@@ -10,6 +10,7 @@
 
 /* The house card: the border does the work — no fill or shadow at rest. */
 .card-outline {
+	border-color: var(--border-card);
 	background: transparent;
 	box-shadow: none;
 }

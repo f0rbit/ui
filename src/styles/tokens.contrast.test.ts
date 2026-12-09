@@ -190,6 +190,12 @@ export const documentedPairs: Pair[] = [
 	{ name: "primary label active (--fg on 14% wash)", fg: v("--fg"), on: ["--bg", "--primary-tint-active"], min: TEXT },
 	{ name: "--accent on 8% wash", fg: v("--accent"), on: ["--bg", "--primary-tint-hover"], min: TEXT },
 	{ name: "--accent on 14% wash", fg: v("--accent"), on: ["--bg", "--primary-tint-active"], min: TEXT },
+	{
+		name: "accent badge label (--accent on --bg + 10% accent tint)",
+		fg: v("--accent"),
+		on: ["--bg", "color-mix(in oklch, var(--accent) 10%, transparent)"],
+		min: TEXT,
+	},
 	{ name: "--code-fg on --code-bg", fg: v("--code-fg"), on: ["--code-bg"], min: TEXT },
 	{ name: "primary edge --accent vs --bg", fg: v("--accent"), on: ["--bg"], min: UI },
 	{ name: "primary edge --accent vs --bg-alt", fg: v("--accent"), on: ["--bg-alt"], min: UI },
@@ -250,6 +256,20 @@ describe("token contrast", () => {
 		expect(faint?.ratio).toBeCloseTo(3.8, 1);
 		expect(faint?.pass).toBe(false);
 		expect(regressedFindings.some((f) => !f.pass)).toBe(true);
+	});
+
+	// The outline card edge is decorative (the card's content carries the meaning), so it isn't held
+	// to the 3:1 UI bar. It must still visibly separate a card from the page in light mode, where
+	// --border alone (~1.19:1) faded into --bg: at least 1.4:1, and clearly above --border.
+	test("light outline card border separates from --bg (decorative, ≥ 1.4:1, above --border)", () => {
+		const card = contrastRatio(v("--border-card"), [v("--bg")], palettes.light);
+		const border = contrastRatio(v("--border"), [v("--bg")], palettes.light);
+		expect(card).toBeGreaterThanOrEqual(1.4);
+		expect(card - border).toBeGreaterThanOrEqual(0.2);
+	});
+
+	test("dark outline card border stays --border", () => {
+		expect(palettes.dark["--border-card"]).toBe("var(--border)");
 	});
 
 	test("reads tokens.ts, not a stale copy: the shipped dark --fg-faint is the fixed value", () => {

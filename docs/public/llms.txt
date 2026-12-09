@@ -1,4 +1,4 @@
-# @f0rbit/ui v0.2.1
+# @f0rbit/ui v0.2.2
 
 > A minimal, composable UI component library for SolidJS
 

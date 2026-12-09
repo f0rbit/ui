@@ -293,8 +293,9 @@
 	gap: var(--space-sm);
 }
 
+/* A <table>'s height is only a minimum, so the visually-hidden box is a wrapper div the table can overflow. */
 .mini-chart-live,
-.mini-chart-table {
+.mini-chart-table-wrap {
 	position: absolute;
 	width: 1px;
 	height: 1px;

@@ -41,10 +41,11 @@
 	--badge-border: var(--info-border);
 }
 
+/* Tinted like the status tones, not a solid fill. */
 .badge-accent {
-	--badge-bg: var(--accent);
-	--badge-fg: var(--accent-fg);
-	--badge-border: transparent;
+	--badge-bg: color-mix(in oklch, var(--accent) 10%, transparent);
+	--badge-fg: var(--accent);
+	--badge-border: color-mix(in oklch, var(--accent) 35%, transparent);
 }
 
 .badge-sm {

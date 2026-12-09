@@ -12,6 +12,12 @@ const definitions = {
 	"--bg": { light: "oklch(97% 0.02 290)", dark: "oklch(21% 0.015 280)" },
 	"--bg-alt": { light: "oklch(96% 0.01 290)", dark: "oklch(27% 0.02 290)" },
 	"--border": { light: "oklch(91% 0.01 290)", dark: "oklch(32% 0.02 290)" },
+	// Outline card edge: a step above --border in light so cards don't fade into the page (1.44:1 vs 1.19:1).
+	"--border-card": { light: "oklch(85% 0.01 290)", dark: "var(--border)" },
+	"--skeleton": {
+		light: "color-mix(in oklch, var(--fg) 9%, var(--bg))",
+		dark: "color-mix(in oklch, var(--bg-alt) 60%, var(--border))",
+	},
 
 	// Text
 	"--fg": { light: "oklch(1% 0.02 290)", dark: "oklch(100% 0 0)" },
