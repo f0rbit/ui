@@ -606,6 +606,31 @@ const CHECKS: Check[] = [
 			...expectEqual("default: actions on the bottom line, beside the description", seen.defaultBelowTitleRow, true),
 		],
 	},
+	{
+		// Browsers ignore a `value` attribute on <textarea>/<select>, and Solid skips property writes
+		// while hydrating: the bound value must show in the served HTML (parsed by the browser, before
+		// any JS) AND in the hydrated island.
+		name: "form-values",
+		route: `${BASE}/components/input/`,
+		viewport: DESKTOP,
+		measure: (page) =>
+			page.evaluate(async () => {
+				const served = new DOMParser().parseFromString(await (await fetch(location.href)).text(), "text/html");
+				const [inServed, inPage] = [served, document].map((root) => {
+					const textarea = root.querySelector<HTMLTextAreaElement>('.demo-preview textarea[data-demo="bound"]');
+					const select = root.querySelector<HTMLSelectElement>('.demo-preview select[data-demo="bound"]');
+					return { textarea: textarea?.value ?? null, select: select?.value ?? null };
+				});
+				return { served: inServed, hydrated: inPage };
+			}),
+		failures: (seen) => {
+			const expected = { textarea: "Ship the release notes.\nThen tag v0.2.4.", select: "2" };
+			return [
+				...expectEqual("served HTML values", seen.served, expected),
+				...expectEqual("hydrated values", seen.hydrated, expected),
+			];
+		},
+	},
 ];
 
 const wanted = (slug: string) => !only || only.includes(slug);

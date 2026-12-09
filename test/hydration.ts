@@ -12,6 +12,10 @@
  * the caller's JSX twice. The server emits only the second copy's hydration key while the client
  * claims the first, so hydration throws "Hydration Mismatch" — or, where the read is outside a
  * claim, Solid builds fresh nodes next to the server ones and the element count grows.
+ *
+ * `checks` (same file) assert on the hydrated DOM. Form values are the reason: browsers ignore a
+ * `value` attribute on <textarea>/<select> and Solid skips property writes while hydrating, so a
+ * bound value only shows if the component puts it in the markup AND syncs `.value` afterwards.
  */
 import { transformAsync } from "@babel/core";
 import { plugin } from "bun";
@@ -19,6 +23,8 @@ import { dirname, join } from "node:path";
 import type { JSX } from "solid-js";
 
 type Cases = Record<string, () => JSX.Element>;
+/** Runs on the server markup as parsed (first paint, before any JS) and again after hydrating. */
+type Checks = Partial<Record<string, (root: Element, phase: "server" | "hydrated") => string[]>>;
 type Generate = "ssr" | "dom";
 
 const solidJsx = (generate: Generate) => {
@@ -99,7 +105,13 @@ const hydrateOnClient = async () => {
 	solidJsx("dom");
 	const web = await import("solid-js/web");
 	const { sharedConfig } = await import("solid-js");
-	const { cases }: { cases: Cases } = await import("./hydration-cases");
+	const { cases, checks }: { cases: Cases; checks: Checks } = await import("./hydration-cases");
+	for (const name of Object.keys(checks)) {
+		if (!(name in cases)) {
+			process.stderr.write(`hydration: check "${name}" has no case\n`);
+			process.exit(1);
+		}
+	}
 
 	const failures: string[] = [];
 	// Solid's dev build reports some hydration problems through the console rather than throwing.
@@ -121,6 +133,10 @@ const hydrateOnClient = async () => {
 		// A failed hydration leaves `done` set (later cases would skip hydrating); start each case clean.
 		Object.assign(sharedConfig, { done: false, context: undefined, registry: undefined, effects: undefined });
 		Reflect.set(globalThis, "_$HY", { events: [], completed: new WeakSet(), r: {}, done: false });
+		const firstPaint = document.createElement("div");
+		firstPaint.innerHTML = markup;
+		for (const problem of checks[name]?.(firstPaint, "server") ?? [])
+			failures.push(`${name} (server markup): ${problem}`);
 		const root = document.createElement("div");
 		root.innerHTML = markup;
 		document.body.append(root);
@@ -137,6 +153,9 @@ const hydrateOnClient = async () => {
 		if (outcome.error === null && after !== before) {
 			failures.push(`${name}: DOM changed while hydrating (server ${before} → client ${after})`);
 		}
+		// Effects queued during hydration run once it completes; let any microtask-scheduled work settle.
+		await Promise.resolve();
+		for (const problem of checks[name]?.(root, "hydrated") ?? []) failures.push(`${name} (hydrated): ${problem}`);
 		outcome.dispose?.();
 		root.remove();
 	}

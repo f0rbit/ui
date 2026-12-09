@@ -55,6 +55,16 @@ Multi-line text input for longer content:
 <Textarea placeholder="Invalid content" error />
 ```
 
+### Bound value
+
+`value` works the same in server-rendered and hydrated islands. The server renders it as the textarea's text (a `value` attribute does nothing on `<textarea>`), and the client keeps the `.value` property in sync after hydration and on every change. Pair it with `onInput` for a controlled field; leave `value` off for an uncontrolled one.
+
+```tsx
+const [notes, setNotes] = createSignal("");
+
+<Textarea value={notes()} onInput={(e) => setNotes(e.currentTarget.value)} />
+```
+
 ## Select
 
 Dropdown for selecting from predefined options:
@@ -65,6 +75,23 @@ Dropdown for selecting from predefined options:
   <option value="1">Option 1</option>
   <option value="2">Option 2</option>
   <option value="3">Option 3</option>
+</Select>
+```
+
+### Bound value
+
+`value` selects the matching option, children included (static `<option>`s, `<For>`, `<optgroup>`):
+
+- **Server:** the `<option>` whose `value` attribute matches gets `selected`, so the first paint and a page that never hydrates show the bound value. Browsers ignore a `value` attribute on `<select>`.
+- **Client:** after hydration, and whenever `value` or the options change, the component sets the select's `.value`. This is the guarantee: an option without an explicit `value` attribute (its text is its value) is only selected here, not in the server markup.
+- `multiple` takes a `string[]` and selects every match.
+
+```tsx
+const [plan, setPlan] = createSignal("2");
+
+<Select value={plan()} onChange={(e) => setPlan(e.currentTarget.value)}>
+  <option value="1">Option 1</option>
+  <option value="2">Option 2</option>
 </Select>
 ```
 

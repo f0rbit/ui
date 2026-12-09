@@ -1,4 +1,4 @@
-# @f0rbit/ui v0.2.3
+# @f0rbit/ui v0.2.4
 
 > A minimal, composable UI component library for SolidJS
 
@@ -244,11 +244,26 @@ import { Input, Textarea, Select } from "@f0rbit/ui";
 ```
 
 ```tsx
+const [notes, setNotes] = createSignal("");
+
+<Textarea value={notes()} onInput={(e) => setNotes(e.currentTarget.value)} />
+```
+
+```tsx
 <Select>
   <option value="">Select an option</option>
   <option value="1">Option 1</option>
   <option value="2">Option 2</option>
   <option value="3">Option 3</option>
+</Select>
+```
+
+```tsx
+const [plan, setPlan] = createSignal("2");
+
+<Select value={plan()} onChange={(e) => setPlan(e.currentTarget.value)}>
+  <option value="1">Option 1</option>
+  <option value="2">Option 2</option>
 </Select>
 ```
 

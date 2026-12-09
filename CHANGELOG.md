@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.4
+
+Fix found in devpad production: a bound `value` on `Textarea` and `Select` didn't show after hydration. The task editor's description was empty, its selects showed their first option, and the blog post editor's body was empty.
+
+### Fixes
+
+- **`Textarea` and `Select` show their bound `value` in server-rendered and hydrated islands.** Both rendered `value` as an attribute. Browsers ignore a `value` attribute on `<textarea>` and `<select>`, and Solid skips property writes while hydrating, so the bound value never reached the element.
+  - `Textarea`: the server renders `value` as the element's text (escaped by Solid). The client sets the `.value` property after hydration and whenever `value` changes.
+  - `Select`: the server adds `selected` to the `<option>` whose `value` attribute matches, so the first paint and a page that never hydrates are right. This works for static options, `<For>` and `<optgroup>`. The client sets `.value` after hydration and whenever `value` or the options change, so an option added later still gets selected. An option without an explicit `value` attribute is only selected on the client. `multiple` takes a `string[]`.
+  - Controlled use (`value` with `onInput`/`onChange`) and uncontrolled use (no `value`) behave as before. `null`/`undefined` leaves the element alone.
+  - Audited the other value-bearing components. `Input`, `ChipInput`'s and `MultiSelect`'s inputs, `Checkbox` and `Toggle` render `<input value>`/`<input checked>`, which browsers honour as the default, so they were already right after hydration.
+
+### Tests
+
+- Hydration harness: cases can now assert on the DOM, on the parsed server markup (first paint) and after hydrating. New cases: `Textarea` (escaped and multi-line values, uncontrolled), `Select` (static options, options from `For`, an escaped value in an `optgroup`, uncontrolled), `Input`, `Checkbox`, `Toggle` and `ChipInput`. On 0.2.3 the Textarea and Select cases fail in both phases (empty textarea; first option selected).
+- DOM tests: Textarea and Select follow value changes, controlled `onInput`/`onChange` round-trips, uncontrolled typing is left alone, a value set before its option exists is selected once the option arrives, and `multiple` selects every match.
+- New `docs:shots` check: the Input page's bound Textarea and Select show their values in the served HTML, parsed by Chromium before any JS, and in the hydrated island.
+
 ## 0.2.3
 
 Fixes found while devpad adopted 0.2.2: slots that were built for a branch that never renders (which broke hydration), empty cells in StatStrip, long Tree rows on narrow screens, a Popover that can open without taking focus, and a page-level `ErrorState`.
