@@ -1,0 +1,89 @@
+---
+title: CommandPalette
+description: A searchable command menu in a modal — combobox filtering, grouped commands, keyboard-first running
+---
+
+import { CommandPaletteDemo } from '../../../components/demos/CommandPaletteDemo';
+
+<CommandPaletteDemo client:load />
+
+## Usage
+
+The palette composes Modal, so it takes `open`/`onClose` like a Modal. `onRun` is required: a palette that runs nothing is a bug.
+
+```tsx
+import { CommandPalette, Kbd, type CommandPaletteCommand } from "@f0rbit/ui";
+
+const [open, setOpen] = createSignal(false);
+
+<CommandPalette
+  open={open()}
+  onClose={() => setOpen(false)}
+  onRun={(command) => runCommand(command)}
+  commands={commands}
+/>
+```
+
+Each command is `{ id, label, group?, shortcut?, keywords?, disabled? }`:
+
+```tsx
+const commands: CommandPaletteCommand[] = [
+  { id: "search", label: "Search items…", shortcut: <Kbd>/</Kbd> },
+  { id: "mark-read", label: "Mark all read", group: "Feed", shortcut: <Kbd>⇧A</Kbd>, keywords: "read feed" },
+  { id: "refresh", label: "Refresh all sources", group: "Feed", shortcut: <Kbd>R</Kbd> },
+  { id: "unsubscribe", label: "Unsubscribe current source", group: "Source", disabled: true },
+];
+```
+
+## ⌘K wiring
+
+The global shortcut belongs to the app — the palette only renders when `open`:
+
+```tsx
+onMount(() => {
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      setOpen((value) => !value);
+    }
+  };
+  document.addEventListener("keydown", handleKeyDown);
+  onCleanup(() => document.removeEventListener("keydown", handleKeyDown));
+});
+```
+
+## Filtering
+
+The default filter is a case-insensitive substring match over `label` and `keywords` (an empty query matches everything), and it preserves your array order — pass recent-first for a recents feel. Override it with `filter` when you need another policy:
+
+```tsx
+<CommandPalette
+  filter={(query, command) => command.label.toLowerCase().startsWith(query.toLowerCase())}
+  …
+/>
+```
+
+## Grouping and order
+
+Commands with the same `group` render together under a group title; commands without one are listed first. Groups appear in first-appearance order of your array, and a group with no matches for the current query is not rendered at all. The highlighted row is the first enabled match whenever the query changes.
+
+## Keyboard
+
+| Key | Behaviour |
+| --- | --- |
+| ↑ / ↓ | Move the highlight; wraps at the ends and skips disabled rows |
+| ↵ | Run the highlighted command, then close |
+| Escape | Close (owned by the Modal, exactly once) |
+| Pointer | Moving over a row highlights it; clicking runs it |
+
+Disabled rows are rendered with `aria-disabled`, are skipped by the arrows and ignore both the pointer and Enter.
+
+## Accessibility
+
+- The input is a `combobox` (`aria-expanded`, `aria-autocomplete="list"`) whose `aria-controls` points at the `listbox`; the highlight is expressed with `aria-activedescendant`, so focus never leaves the input.
+- The query resets and the input receives focus each time the palette opens; on close, focus returns to the opener (Modal's behaviour).
+- Escape is Modal's: the palette adds no Escape handling, so `onClose` fires exactly once.
+
+## Narrow screens
+
+Under 640px the palette stays top-anchored and goes full width — it does not become a bottom sheet, so the text input never sits under the on-screen keyboard.

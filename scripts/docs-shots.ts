@@ -717,6 +717,105 @@ const CHECKS: Check[] = [
 			return expectEqual("clamped titles taller than two lines", tooTall, 0);
 		},
 	},
+	{
+		// The long label truncates inside its row, the row stays inside the nav, and the page never widens.
+		name: "nav-list-390",
+		route: `${BASE}/components/nav-list/`,
+		viewport: MOBILE,
+		measure: (page) =>
+			page.evaluate(() => {
+				const labels = [...document.querySelectorAll<HTMLElement>("#nav-list-demo .nav-item-label")];
+				const nav = document.querySelector<HTMLElement>("#nav-list-demo .nav-list");
+				return {
+					scrollWidth: document.documentElement.scrollWidth,
+					truncating: labels.filter((label) => label.scrollWidth > label.clientWidth).length,
+					inside:
+						nav !== null &&
+						labels.every((label) => {
+							const item = label.closest(".nav-item");
+							return item !== null && item.getBoundingClientRect().right <= nav.getBoundingClientRect().right + 0.5;
+						}),
+				};
+			}),
+		failures: (seen) => [
+			...(Number(seen.scrollWidth) <= 390 ? [] : [`page is ${String(seen.scrollWidth)}px wide at a 390px viewport`]),
+			...(Number(seen.truncating) > 0 ? [] : ["no #nav-list-demo .nav-item-label truncates"]),
+			...expectEqual("every .nav-item stays inside the nav", seen.inside, true),
+		],
+	},
+	{
+		// Opened from the demo button, the palette is top-anchored with focus on its combobox.
+		name: "command-palette-open",
+		route: `${BASE}/components/command-palette/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await page.locator("#command-palette-demo").getByRole("button", { name: "open command palette" }).click();
+			await page.getByRole("listbox").waitFor({ state: "visible" });
+			return page.evaluate(() => ({
+				listboxTop: document.querySelector('[role="listbox"]')?.getBoundingClientRect().top ?? null,
+				innerHeight: window.innerHeight,
+				activeRole: document.activeElement?.getAttribute("role") ?? null,
+			}));
+		},
+		failures: (seen) => [
+			...(Number(seen.listboxTop) < Number(seen.innerHeight) / 3
+				? []
+				: [`listbox top ${String(seen.listboxTop)} is not in the upper third of the viewport`]),
+			...expectEqual("focus is on the combobox", seen.activeRole, "combobox"),
+		],
+	},
+	{
+		// Prose lists keep their markers and the five-column table scrolls in its own block at 390px.
+		name: "prose-390",
+		route: `${BASE}/css/prose/`,
+		viewport: MOBILE,
+		measure: (page) =>
+			page.evaluate(() => {
+				const firstLi = document.querySelector<HTMLElement>("#prose-demo ul > li");
+				const table = document.querySelector<HTMLElement>("#prose-demo table");
+				return {
+					marker: firstLi ? getComputedStyle(firstLi).listStyleType : null,
+					tableScrollWidth: table ? table.scrollWidth : null,
+					tableClientWidth: table ? table.clientWidth : null,
+					scrollWidth: document.documentElement.scrollWidth,
+				};
+			}),
+		failures: (seen) => [
+			...(seen.marker !== null && seen.marker !== "none"
+				? []
+				: [`first prose li listStyleType is ${String(seen.marker)}, expected a visible marker`]),
+			...(Number(seen.tableScrollWidth) > Number(seen.tableClientWidth)
+				? []
+				: [`prose table does not scroll (${String(seen.tableScrollWidth)} vs ${String(seen.tableClientWidth)})`]),
+			...(Number(seen.scrollWidth) <= 390 ? [] : [`page is ${String(seen.scrollWidth)}px wide at a 390px viewport`]),
+		],
+	},
+	{
+		// The sheet anchors to the bottom edge and spans the viewport at 390px; Phase 1 never shot an open sheet.
+		name: "modal-sheet-390",
+		route: `${BASE}/components/modal/`,
+		viewport: MOBILE,
+		measure: async (page) => {
+			await page.getByRole("button", { name: "open sheet" }).click();
+			await page.getByRole("dialog").filter({ hasText: "sources" }).waitFor({ state: "visible" });
+			return page.evaluate(() => {
+				const box = document.querySelector<HTMLElement>(".modal.modal-sheet")?.getBoundingClientRect();
+				return {
+					bottomGap: box ? Math.round(window.innerHeight - box.bottom) : null,
+					width: box ? Math.round(box.width) : null,
+					innerWidth: window.innerWidth,
+				};
+			});
+		},
+		failures: (seen) => [
+			...(seen.bottomGap !== null && Math.abs(Number(seen.bottomGap)) <= 2
+				? []
+				: [`sheet bottom is ${String(seen.bottomGap)}px off the viewport bottom`]),
+			...(seen.width !== null && Math.abs(Number(seen.width) - Number(seen.innerWidth)) <= 2
+				? []
+				: [`sheet is ${String(seen.width)}px wide at a ${String(seen.innerWidth)}px viewport`]),
+		],
+	},
 ];
 
 const wanted = (slug: string) => !only || only.includes(slug);

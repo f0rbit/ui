@@ -1,4 +1,4 @@
-# @f0rbit/ui v0.2.4
+# @f0rbit/ui v0.3.0
 
 > A minimal, composable UI component library for SolidJS
 
@@ -1768,6 +1768,79 @@ const options: MultiSelectOption[] = [
   onChange={setActiveFilters}
   searchable
   placeholder="Filter by category..."
+/>
+```
+
+---
+
+### nav-list
+A vertical navigation list with groups, collapsible sections and one current row
+
+**Exports:** NavList, NavGroup, NavItem
+
+**Examples:**
+
+```tsx
+import { NavList, NavGroup, NavItem } from "@f0rbit/ui";
+
+<NavList label="Sections" value={page()} onValueChange={setPage}>
+  <ul class="nav-items">
+    <NavItem value="inbox" leading={<Icon />} count={12}>Inbox</NavItem>
+  </ul>
+  <NavGroup title="Projects" collapsible>
+    <NavItem value="atlas" count={4}>Atlas</NavItem>
+  </NavGroup>
+</NavList>
+```
+
+---
+
+### command-palette
+A searchable command menu in a modal — combobox filtering, grouped commands, keyboard-first running
+
+**Exports:** CommandPalette
+
+**Examples:**
+
+```tsx
+import { CommandPalette, Kbd, type CommandPaletteCommand } from "@f0rbit/ui";
+
+const [open, setOpen] = createSignal(false);
+
+<CommandPalette
+  open={open()}
+  onClose={() => setOpen(false)}
+  onRun={(command) => runCommand(command)}
+  commands={commands}
+/>
+```
+
+```tsx
+const commands: CommandPaletteCommand[] = [
+  { id: "search", label: "Search items…", shortcut: <Kbd>/</Kbd> },
+  { id: "mark-read", label: "Mark all read", group: "Feed", shortcut: <Kbd>⇧A</Kbd>, keywords: "read feed" },
+  { id: "refresh", label: "Refresh all sources", group: "Feed", shortcut: <Kbd>R</Kbd> },
+  { id: "unsubscribe", label: "Unsubscribe current source", group: "Source", disabled: true },
+];
+```
+
+```tsx
+onMount(() => {
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      setOpen((value) => !value);
+    }
+  };
+  document.addEventListener("keydown", handleKeyDown);
+  onCleanup(() => document.removeEventListener("keydown", handleKeyDown));
+});
+```
+
+```tsx
+<CommandPalette
+  filter={(query, command) => command.label.toLowerCase().startsWith(query.toLowerCase())}
+  …
 />
 ```
 

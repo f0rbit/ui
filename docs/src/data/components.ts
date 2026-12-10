@@ -1125,6 +1125,77 @@ export const components: ComponentMeta[] = [
 			{ title: "Basic", code: "import { MiniChart } from \"@f0rbit/ui\";\n\n<MiniChart\n  ariaLabel=\"requests and errors\"\n  series={[\n    { id: \"requests\", label: \"requests\", points: requests },\n    { id: \"errors\", label: \"errors\", points: errors, tone: \"error\", band: \"sub\" },\n  ]}\n/>" },
 		],
 	},
+	{
+		name: "NavList",
+		description: "A sidebar navigation list with collapsible groups, counts and a current item.",
+		importStatement: 'import { NavList, NavGroup, NavItem } from "@f0rbit/ui";',
+		props: [
+			{ name: "label", type: "string", description: "Accessible name of the nav landmark (required)" },
+			{ name: "value", type: "string", description: "Controlled current value; when set, NavList defers to it instead of internal state" },
+			{ name: "onValueChange", type: "(value: string) => void", description: "Called with the selected item's value on user selection only" },
+			{ name: "NavGroup title", type: "string", description: "Group heading text" },
+			{ name: "NavGroup collapsible", type: "boolean", default: "false", description: "Renders the title as a toggle button; default is a static label" },
+			{ name: "NavGroup defaultOpen", type: "boolean", default: "true", description: "Initial open state for collapsible groups" },
+			{ name: "NavItem value", type: "string", description: "The selection value this row represents" },
+			{ name: "NavItem href", type: "string", description: "Renders an <a href> instead of a button; the link still navigates on click" },
+			{ name: "NavItem leading", type: "JSX.Element", description: "Leading mark (an icon), rendered in .nav-item-leading" },
+			{ name: "NavItem count", type: "number | string", description: "Right-aligned count, rendered as a plain Badge" },
+			{ name: "NavItem trailing", type: "JSX.Element", description: "Additional trailing content, rendered before the count" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { NavList, NavGroup, NavItem } from \"@f0rbit/ui\";\n\n<NavList label=\"Sections\" value=\"inbox\" onValueChange={setCurrent}>\n  <NavItem value=\"inbox\" leading={<InboxIcon />} count={12}>Inbox</NavItem>\n  <NavGroup title=\"Projects\" collapsible>\n    <NavItem value=\"atlas\" count={4}>Atlas</NavItem>\n  </NavGroup>\n  <NavGroup title=\"Feeds\">\n    <NavItem value=\"hacker-news\" href=\"#hacker-news\" leading={<RssIcon />}>Hacker News</NavItem>\n  </NavGroup>\n</NavList>" },
+		],
+		accessibilityNotes: [
+			"Renders a <nav> landmark named by label; label is required because an unnamed second nav is an a11y bug",
+			"One roving tab stop across items and group headers: arrow keys move it, Home/End jump to the ends",
+			"ArrowLeft/ArrowRight on a collapsible group header collapses/expands it",
+			"The current item gets aria-current=\"page\" (href items) or aria-current=\"true\"",
+			"Collapsed groups keep their items rendered under hidden, so counts and find-in-page still work",
+		],
+		compositionPatterns: [
+			"Sidebar with counts: the count prop renders a Badge size=\"sm\" shape=\"plain\" — the one count look",
+			"Section with a static label: <NavGroup title=\"Feeds\"> (no collapsible) renders a plain eyebrow",
+			"Link nav: href NavItems navigate normally; pair value with the route and control via value/onValueChange",
+		],
+		commonMistakes: [
+			"Forgetting label — the nav landmark is unnamed",
+			"NavItem outside NavList has no selection context; always render items inside a NavList",
+			"Reusing one NavItem value for two rows — selection matches the first",
+		],
+	},
+	{
+		name: "CommandPalette",
+		description: "A ⌘K-style command palette over a Modal: a combobox filters a flat list of commands.",
+		importStatement: 'import { CommandPalette } from "@f0rbit/ui";',
+		props: [
+			{ name: "open", type: "boolean", description: "Controls visibility; the query resets every time it opens" },
+			{ name: "onClose", type: "() => void", description: "Escape and backdrop click call this" },
+			{ name: "commands", type: "readonly CommandPaletteCommand[]", description: "{ id, label, group?, shortcut?, keywords?, disabled? }; shortcut is JSX (a Kbd), keywords feed the filter" },
+			{ name: "onRun", type: "(command: CommandPaletteCommand) => void", description: "Enter or a click on a command; the palette closes afterwards" },
+			{ name: "filter", type: "(query: string, command: CommandPaletteCommand) => boolean", description: "Overrides the default case-insensitive substring match over label + keywords" },
+			{ name: "placeholder", type: "string", default: '"Type a command…"', description: "Input placeholder" },
+			{ name: "emptyState", type: "JSX.Element", default: '"No matches"', description: "Shown when nothing matches" },
+			{ name: "label", type: "string", default: '"Command palette"', description: "Accessible name of the dialog and listbox" },
+		],
+		examples: [
+			{ title: "Basic", code: "import { createSignal } from \"solid-js\";\nimport { CommandPalette, Kbd } from \"@f0rbit/ui\";\n\nconst [open, setOpen] = createSignal(false);\n\n<CommandPalette\n  open={open()}\n  onClose={() => setOpen(false)}\n  commands={[\n    { id: \"search\", label: \"Search items…\", shortcut: <Kbd>/</Kbd> },\n    { id: \"refresh\", label: \"Refresh all sources\", group: \"Feed\", shortcut: <Kbd>R</Kbd> },\n  ]}\n  onRun={(command) => run(command)}\n/>" },
+		],
+		accessibilityNotes: [
+			"The input is role=\"combobox\" with aria-activedescendant pointing at the highlighted option in the listbox",
+			"ArrowUp/ArrowDown move the highlight, wrapping and skipping disabled commands; Enter runs it",
+			"The ⌘K/Ctrl+K wiring belongs to the app, not the component",
+			"Escape, the focus trap and focus restore belong to the underlying Modal",
+		],
+		compositionPatterns: [
+			"Grouped commands: set group; ungrouped commands list first, then groups in first-appearance order",
+			"Shortcut hints: shortcut={<Kbd>⌘K</Kbd>} renders right-aligned in .command-palette-hint",
+		],
+		commonMistakes: [
+			"Forgetting onClose — Escape and backdrop click can't close the palette",
+			"Changing commands without stable ids — the highlight points at ids",
+			"Relying on the palette to wire ⌘K itself — listen for the key in your app",
+		],
+	},
 ];
 
 export const componentsByName = new Map(components.map(c => [c.name, c]));

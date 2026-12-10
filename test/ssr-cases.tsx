@@ -23,6 +23,7 @@ import {
 	Clamp,
 	CodeBlock,
 	Collapsible,
+	CommandPalette,
 	DataTable,
 	Dropdown,
 	DropdownDivider,
@@ -45,6 +46,9 @@ import {
 	ModalHeader,
 	ModalTitle,
 	MultiSelect,
+	NavGroup,
+	NavItem,
+	NavList,
 	PageHeader,
 	Pagination,
 	Popover,
@@ -102,6 +106,17 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	Clamp: () => <Clamp>long text</Clamp>,
 	CodeBlock: () => <CodeBlock code="bun run gate" />,
 	Collapsible: () => <Collapsible trigger="more">hidden</Collapsible>,
+	CommandPalette: () => (
+		<CommandPalette
+			open={false}
+			onClose={noop}
+			onRun={noop}
+			commands={[
+				{ id: "search", label: "Search items…" },
+				{ id: "refresh", label: "Refresh", group: "Feed" },
+			]}
+		/>
+	),
 	DataTable: () => (
 		<DataTable columns={[{ key: "name", header: "name" }]} rows={[{ name: "row" }]} rowKey={(row) => row.name} />
 	),
@@ -182,6 +197,37 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	ModalHeader: () => <ModalHeader>header</ModalHeader>,
 	ModalTitle: () => <ModalTitle>title</ModalTitle>,
 	MultiSelect: () => <MultiSelect options={[{ value: "a", label: "A" }]} value={["a"]} onChange={noop} />,
+	NavList: () => (
+		<NavList label="docs" value="hacker-news">
+			<NavItem value="inbox" count={12}>
+				Inbox
+			</NavItem>
+			<NavGroup title="Projects" collapsible defaultOpen={false}>
+				<NavItem value="atlas" count={4}>
+					Atlas
+				</NavItem>
+			</NavGroup>
+			<NavGroup title="Feeds">
+				<NavItem value="hacker-news" href="#hacker-news">
+					Hacker News
+				</NavItem>
+			</NavGroup>
+		</NavList>
+	),
+	NavGroup: () => (
+		<NavList label="groups">
+			<NavGroup title="Projects" collapsible>
+				<NavItem value="atlas">Atlas</NavItem>
+			</NavGroup>
+		</NavList>
+	),
+	NavItem: () => (
+		<NavList label="items" value="inbox">
+			<NavItem value="inbox" href="#inbox" count={12} leading={<span>▣</span>}>
+				Inbox
+			</NavItem>
+		</NavList>
+	),
 	PageHeader: () => <PageHeader title="pipelines" />,
 	Pagination: () => <Pagination page={2} pageCount={9} />,
 	Popover: () => (

@@ -1,0 +1,93 @@
+---
+title: Prose Stylesheet
+description: Opt-in typographic styles for long-form content, scoped to .prose
+---
+
+An opt-in stylesheet for articles, blog posts and documentation bodies. It is **not** part of `styles.css` — import it separately so existing pages get zero change:
+
+```css
+@import "@f0rbit/ui/styles/prose";
+```
+
+or in an app entry:
+
+```ts
+import "@f0rbit/ui/styles/prose";
+```
+
+The file opens with the same layer-order statement as `styles.css` (`@layer reset, tokens, components, utilities;`), so import order can't reorder the layers, and every rule sits in the `components` layer — utilities and your overrides still win.
+
+## Hooks
+
+Two custom-property hooks style a given article in place; no new global tokens:
+
+| Hook | Default | Effect |
+|------|---------|--------|
+| `--prose-font` | `inherit` (sans) | Font family of the article. Set a serif stack for long-form reading. |
+| `--prose-measure` | `none` (full column) | Max-width of the article, typically `68ch`. |
+
+```html
+<article class="prose" style="--prose-measure: 68ch">…</article>
+```
+
+## Escape hatch
+
+Every rule excludes `.not-prose` subtrees (Tailwind Typography's convention). Wrap a component inside the article — a `CodeBlock`, `Card`, `Kbd`, a chart, whatever — in `<div class="not-prose">` and prose leaves it untouched. A bare `CodeBlock` inside `.prose` needs no wrapper either: its `pre` is `.code-block-pre` and its code sits under `.code-block`, both excluded, so no double border.
+
+## Tables
+
+Markdown renderers emit bare tables, so there is no wrapper element: the `table` itself becomes a block that scrolls horizontally when it is wider than the column (GitHub's approach), with `overflow-wrap: normal` so numbers don't break apart mid-cell.
+
+## Sample
+
+Default sans (inherits the page font), measure capped at 68ch:
+
+<div id="prose-demo" class="not-content">
+  <article class="prose" style="--prose-measure: 68ch">
+    <h2>Integer division without surprises</h2>
+    <p>Rust's <code>/</code> on integers truncates toward zero. When you need the mathematically correct answer for negative operands, reach for <code>div_euclid</code>, or <a href="#prose-demo">read the RFC</a> that added <code>strict_div</code> on <code>usize</code>.</p>
+    <ul>
+      <li>Truncating: <code>-7 / 2 == -3</code></li>
+      <li>Euclidean: <code>(-7).div_euclid(2) == -4</code><ul><li>Remainder is always non-negative</li></ul></li>
+      <li>Checked: returns <code>None</code> on overflow</li>
+    </ul>
+    <ol>
+      <li>Pick the rounding mode.</li>
+      <li>Pick the overflow behaviour.<ol><li>wrap</li><li>saturate</li></ol></li>
+    </ol>
+    <blockquote><p>Overflow in debug is a panic; in release it wraps. Don't rely on either.</p></blockquote>
+    <pre><code>{`fn mean(xs: &[i64]) -> Option<i64> {
+    let sum: i64 = xs.iter().sum();
+    sum.checked_div(xs.len() as i64)
+}`}</code></pre>
+    <h3>Register widths</h3>
+    <table>
+      <thead><tr><th>Register</th><th>Width</th><th>Purpose</th><th>Callee-saved</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><code>rax</code></td><td>64</td><td>Return value</td><td>no</td><td>Also the implicit dividend for <code>idiv</code></td></tr>
+        <tr><td><code>rdx</code></td><td>64</td><td>High half / remainder</td><td>no</td><td>Clobbered by <code>idiv</code>, set up with <code>cqo_sign_extend_rax_into_rdx</code></td></tr>
+        <tr><td><code>rbx</code></td><td>64</td><td>General</td><td>yes</td><td>—</td></tr>
+      </tbody>
+    </table>
+    <figure>
+      <img alt="A placeholder diagram" width="640" height="200" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='200'%3E%3Crect width='640' height='200' fill='%23a99fc4' opacity='.35'/%3E%3Cpath d='M40 160 L200 60 L360 120 L600 40' stroke='%236b5fa0' stroke-width='4' fill='none'/%3E%3C/svg%3E" />
+      <figcaption>Figure 1 — cycles per division by operand width.</figcaption>
+    </figure>
+    <hr />
+    <p>That's the whole trick. <strong>Measure before you optimise.</strong></p>
+  </article>
+</div>
+
+The table above is five columns wide: narrower than the page here it fits, but at a phone width (390px) it scrolls inside its own block instead of stretching the page.
+
+## Serif via the font hook
+
+The same article with `--prose-font` set to a serif stack:
+
+<div id="prose-demo-serif" class="not-content">
+  <article class="prose" style="--prose-measure: 68ch; --prose-font: ui-serif, 'Iowan Old Style', Charter, Georgia, serif">
+    <h2>Integer division without surprises</h2>
+    <p>Long-form text reads better in a serif face; inline <code>code</code> and <a href="#prose-demo">links</a> keep their own treatment.</p>
+    <blockquote><p>Overflow in debug is a panic; in release it wraps. Don't rely on either.</p></blockquote>
+  </article>
+</div>

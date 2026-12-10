@@ -67,6 +67,7 @@ export default defineConfig({
 				items: [
 					{ label: "Design Tokens", slug: "css/tokens" },
 					{ label: "Utilities", slug: "css/utilities" },
+					{ label: "Prose", slug: "css/prose" },
 				],
 			},
 			{

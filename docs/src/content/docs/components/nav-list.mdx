@@ -1,0 +1,65 @@
+---
+title: NavList
+description: A vertical navigation list with groups, collapsible sections and one current row
+---
+
+import { NavListDemo } from '../../../components/demos/NavListDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<NavListDemo client:load />
+
+## Anatomy
+
+`NavList` renders the `<nav>` landmark; `NavGroup` renders one optional group (static or collapsible); `NavItem` renders one row — a `<button>`, or an `<a>` when `href` is set. Items always sit in a `<ul class="nav-items">`: one before the groups for ungrouped rows, and NavGroup renders its own.
+
+```tsx
+import { NavList, NavGroup, NavItem } from "@f0rbit/ui";
+
+<NavList label="Sections" value={page()} onValueChange={setPage}>
+  <ul class="nav-items">
+    <NavItem value="inbox" leading={<Icon />} count={12}>Inbox</NavItem>
+  </ul>
+  <NavGroup title="Projects" collapsible>
+    <NavItem value="atlas" count={4}>Atlas</NavItem>
+  </NavGroup>
+</NavList>
+```
+
+## Props
+
+<PropsTable props={getComponent("NavList").props} client:load />
+
+## Controlled selection
+
+`value` + `onValueChange` follow the library's controlled pattern: user selection emits `onValueChange`, and internal state updates only when `value` is unset. Programmatic changes never emit, and a `value` without `onValueChange` freezes the selection. The current row gets `aria-current="page"` (links) or `aria-current="true"` (buttons).
+
+## Count and trailing
+
+`count` is a primitive (`number | string`) rendered as a plain `Badge` — the one count look; tones compose because it is a Badge. `trailing` takes any extra content before the count, e.g. a `<Status variant="dot" />`. The label truncates with an ellipsis; long labels never push the trailing content out.
+
+## Height hook
+
+Row height is a hook, not a token: `--nav-row-h` defaults to `2rem`.
+
+```css
+.nav-list { --nav-row-h: 2.5rem; }
+```
+
+## Keyboard
+
+Exactly one row is in the tab order at a time (the current row, else the first visible one). Group headers participate in the roving order, so groups are reachable without a second tab stop.
+
+| Key | Action |
+| --- | --- |
+| Tab | Moves into the list, landing on the single tab stop |
+| ArrowDown / ArrowUp | Next / previous visible row (items and group headers); clamps at the ends, no wrap |
+| Home / End | First / last visible row |
+| ArrowRight | Expands a collapsed group header |
+| ArrowLeft | Collapses an expanded group header |
+
+## Accessibility
+
+- `label` is required: an unnamed second `<nav>` landmark is an accessibility bug.
+- Collapsible headers are real `<button aria-expanded aria-controls>` elements; the body is `aria-labelledby` the header and stays rendered while collapsed (`hidden`), so counts and find-in-page still see it.
+- A current value pointing into a collapsed group leaves the group collapsed and the tab stop falls back to the first visible row.
