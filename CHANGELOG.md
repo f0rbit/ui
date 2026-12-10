@@ -41,7 +41,7 @@ A breaking release for `Dropdown`'s trigger and `Tabs`' controlled API, plus key
 ### Tests
 
 - Harness: SSR and hydration cases for `NavList` (a current link item, a count, a collapsed group, an item with leading + trailing) and an SSR case for `CommandPalette` (a closed palette renders no server markup, so it has no hydration case), plus a `NavItem` slot-read case in `slots.test.tsx`.
-- New `docs:shots` checks: `tabs-overflow-390`, `dropdown-width`, `list-row-clamp-390`, `nav-list-390`, `command-palette-open`, `prose-390` and `modal-sheet-390`.
+- New `docs:shots` checks: `tabs-overflow-390`, `dropdown-width`, `dropdown-keyboard-focus`, `tabs-focus`, `list-row-clamp-390`, `nav-list-390`, `command-palette-open`, `command-palette-390`, `prose-390` and `modal-sheet-390`.
 
 ## 0.2.5
 

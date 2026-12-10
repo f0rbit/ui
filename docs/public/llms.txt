@@ -326,16 +326,16 @@ import { Status } from "@f0rbit/ui";
 
 ```tsx
 <div>
-  <span>API Server</span>
-  <Status state="active" label="Healthy" />
+  <span>api server</span>
+  <Status state="active" label="healthy" />
 </div>
 <div>
-  <span>Database</span>
-  <Status state="pending" label="Connecting" />
+  <span>database</span>
+  <Status state="pending" label="connecting" />
 </div>
 <div>
-  <span>Cache</span>
-  <Status state="error" label="Down" />
+  <span>cache</span>
+  <Status state="error" label="down" />
 </div>
 ```
 
