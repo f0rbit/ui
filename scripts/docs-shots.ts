@@ -631,6 +631,92 @@ const CHECKS: Check[] = [
 			];
 		},
 	},
+	{
+		// The 20-tab demo must overflow inside the viewport (hidden tabs + fade edges), never widen
+		// the page, and must not scroll the window on load (Tabs never calls scrollIntoView).
+		name: "tabs-overflow-390",
+		route: `${BASE}/components/tabs/`,
+		viewport: MOBILE,
+		measure: (page) =>
+			page.evaluate(() => {
+				const list = document.querySelector("#tabs-overflow-demo .tab-list");
+				return {
+					scrollWidth: document.documentElement.scrollWidth,
+					overflow: list ? list.hasAttribute("data-overflow") : null,
+					scrollY: window.scrollY,
+				};
+			}),
+		failures: (seen) => [
+			...(Number(seen.scrollWidth) <= 390 ? [] : [`page is ${String(seen.scrollWidth)}px wide at a 390px viewport`]),
+			...expectEqual("20-tab list marks overflow", seen.overflow, true),
+			...expectEqual("page loads without scrolling", seen.scrollY, 0),
+		],
+	},
+	{
+		// Opened by click, the shortcuts menu must keep its min width and one-line items even at the
+		// narrow demo column.
+		name: "dropdown-width",
+		route: `${BASE}/components/dropdown/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const section = page.locator("#dropdown-shortcuts-demo");
+			await section.scrollIntoViewIfNeeded();
+			await section.getByRole("button", { name: "commands" }).click();
+			await section.locator(".dropdown-menu").waitFor({ state: "visible" });
+			return page.evaluate(() => {
+				const menu = document.querySelector<HTMLElement>("#dropdown-shortcuts-demo .dropdown-menu");
+				const items = [...document.querySelectorAll<HTMLElement>("#dropdown-shortcuts-demo .dropdown-item")];
+				return {
+					menuWidth: menu ? menu.getBoundingClientRect().width : null,
+					items: items.map((item) => {
+						const style = getComputedStyle(item);
+						return {
+							height: item.getBoundingClientRect().height,
+							lineHeight: Number.parseFloat(style.lineHeight),
+							paddingTop: Number.parseFloat(style.paddingTop),
+							paddingBottom: Number.parseFloat(style.paddingBottom),
+						};
+					}),
+				};
+			});
+		},
+		failures: (seen) => {
+			const items = Array.isArray(seen.items) ? seen.items : [];
+			const oneLine = items.every((item) => {
+				if (typeof item !== "object" || item === null) return false;
+				const box = item as { height: number; lineHeight: number; paddingTop: number; paddingBottom: number };
+				return box.height <= box.lineHeight + box.paddingTop + box.paddingBottom + 1;
+			});
+			return [
+				...(Number(seen.menuWidth) >= 192 ? [] : [`menu is ${String(seen.menuWidth)}px wide, expected >= 192`]),
+				...expectEqual("every item is one line tall", oneLine, true),
+			];
+		},
+	},
+	{
+		// titleLines={2} clamps the title: neither the action (link/button) nor the plain label may
+		// exceed two line boxes, whichever branch the row rendered.
+		name: "list-row-clamp-390",
+		route: `${BASE}/components/list-row/`,
+		viewport: MOBILE,
+		measure: (page) =>
+			page.evaluate(() => {
+				const boxes = [
+					...document.querySelectorAll<HTMLElement>(
+						"#list-row-clamp-demo .list-row-action, #list-row-clamp-demo .list-row-label",
+					),
+				].map((el) => ({
+					height: el.getBoundingClientRect().height,
+					lineHeight: Number.parseFloat(getComputedStyle(el).lineHeight),
+				}));
+				return { boxes };
+			}),
+		failures: (seen) => {
+			const boxes = (Array.isArray(seen.boxes) ? seen.boxes : []) as Array<{ height: number; lineHeight: number }>;
+			const tooTall = boxes.filter((box) => box.height > 2 * box.lineHeight + 1).length;
+			return expectEqual("clamped titles taller than two lines", tooTall, 0);
+		},
+	},
 ];
 
 const wanted = (slug: string) => !only || only.includes(slug);

@@ -13,6 +13,8 @@
 	position: relative;
 	z-index: var(--z-modal);
 	margin: 0;
+	/* The <dialog> UA default is 1em; the Header/Body/Footer pad themselves. */
+	padding: 0;
 	background: var(--bg);
 	/* A <dialog>: without this its text is the browser default (black), unreadable in dark mode. */
 	color: var(--fg);
@@ -30,6 +32,20 @@
 /* Focused only as a fallback when it holds nothing focusable. */
 .modal:focus {
 	outline: none;
+}
+
+/* ── Sheet (#25): bottom-anchored; the 40rem cap keeps it centred on wide screens. ── */
+.overlay[data-placement="sheet"] {
+	align-items: flex-end;
+	padding: 0;
+}
+
+.modal.modal-sheet {
+	max-width: min(100%, 40rem);
+	max-height: calc(100dvh - var(--space-xl));
+	border-bottom: none;
+	border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+	padding-bottom: env(safe-area-inset-bottom);
 }
 
 .modal-header {

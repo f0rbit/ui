@@ -91,6 +91,8 @@
 		"lint": "oxlint . && eslint .",
 		"lint:fix": "oxlint --fix . && eslint --fix .",
 		"lint:files": "bash scripts/lint-files.sh",
+		"test:files": "bash scripts/test-files.sh",
+		"fmt:files": "bash scripts/fmt-files.sh",
 		"fmt": "oxfmt .",
 		"fmt:check": "oxfmt --check .",
 		"lint:sh": "shellcheck $(git ls-files \"*.sh\")"

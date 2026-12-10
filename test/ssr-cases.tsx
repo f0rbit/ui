@@ -28,7 +28,6 @@ import {
 	DropdownDivider,
 	DropdownItem,
 	DropdownMenu,
-	DropdownTrigger,
 	Empty,
 	ErrorState,
 	Fieldset,
@@ -38,6 +37,7 @@ import {
 	KeyValue,
 	KeyValueRow,
 	ListRow,
+	ListRowGroup,
 	MiniChart,
 	Modal,
 	ModalBody,
@@ -77,7 +77,12 @@ const DAY = 86_400_000;
 export const cases: Partial<Record<string, () => JSX.Element>> = {
 	Avatar: () => <Avatar name="Ada Lovelace" />,
 	AvatarGroup: () => <AvatarGroup items={[{ name: "Ada" }, { name: "Grace" }]} />,
-	Badge: () => <Badge variant="success">ok</Badge>,
+	Badge: () => (
+		<>
+			<Badge variant="success">ok</Badge>
+			<Badge shape="plain">12</Badge>
+		</>
+	),
 	Banner: () => (
 		<Banner tone="warning" title="CI never reported back">
 			Check the workflow run.
@@ -101,8 +106,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 		<DataTable columns={[{ key: "name", header: "name" }]} rows={[{ name: "row" }]} rowKey={(row) => row.name} />
 	),
 	Dropdown: () => (
-		<Dropdown>
-			<DropdownTrigger>open</DropdownTrigger>
+		<Dropdown trigger={(p) => <button {...p}>open</button>}>
 			<DropdownMenu>
 				<DropdownItem>one</DropdownItem>
 				<DropdownDivider />
@@ -112,15 +116,10 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	DropdownDivider: () => <DropdownDivider />,
 	DropdownItem: () => <DropdownItem>item</DropdownItem>,
 	DropdownMenu: () => (
-		<Dropdown>
+		<Dropdown trigger={(p) => <button {...p}>open</button>}>
 			<DropdownMenu>
 				<DropdownItem>item</DropdownItem>
 			</DropdownMenu>
-		</Dropdown>
-	),
-	DropdownTrigger: () => (
-		<Dropdown>
-			<DropdownTrigger>open</DropdownTrigger>
 		</Dropdown>
 	),
 	Empty: () => <Empty title="nothing here" />,
@@ -135,7 +134,29 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	Kbd: () => <Kbd>⌘K</Kbd>,
 	KeyValue: () => <KeyValue items={[{ label: "status", value: "ok" }]} />,
 	KeyValueRow: () => <KeyValueRow label="status" value="ok" />,
-	ListRow: () => <ListRow title="row" />,
+	ListRow: () => (
+		<>
+			<ListRow title="row" />
+			<ListRow
+				title="A long title that will not fit on one line and clamps instead"
+				subtitle="example.com · 2h"
+				titleLines={2}
+				leadingAlign="first-line"
+				trailingAlign="start"
+				trailing={
+					<Badge size="sm" shape="plain">
+						12
+					</Badge>
+				}
+			/>
+		</>
+	),
+	ListRowGroup: () => (
+		<ListRowGroup>
+			<ListRow title="one" />
+			<ListRow title="two" />
+		</ListRowGroup>
+	),
 	MiniChart: () => (
 		<MiniChart
 			ariaLabel="requests"
@@ -143,13 +164,18 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 		/>
 	),
 	Modal: () => (
-		<Modal open onClose={noop}>
-			<ModalHeader>
-				<ModalTitle>title</ModalTitle>
-			</ModalHeader>
-			<ModalBody>body</ModalBody>
-			<ModalFooter>footer</ModalFooter>
-		</Modal>
+		<>
+			<Modal open onClose={noop}>
+				<ModalHeader>
+					<ModalTitle>title</ModalTitle>
+				</ModalHeader>
+				<ModalBody>body</ModalBody>
+				<ModalFooter>footer</ModalFooter>
+			</Modal>
+			<Modal open={false} placement="sheet" onClose={noop}>
+				<ModalBody>sheet body</ModalBody>
+			</Modal>
+		</>
 	),
 	ModalBody: () => <ModalBody>body</ModalBody>,
 	ModalFooter: () => <ModalFooter>footer</ModalFooter>,
@@ -185,7 +211,12 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			]}
 		/>
 	),
-	Status: () => <Status state="active" />,
+	Status: () => (
+		<>
+			<Status state="active" />
+			<Status state="pending" variant="dot" />
+		</>
+	),
 	Step: () => (
 		<Stepper>
 			<Step title="one" />

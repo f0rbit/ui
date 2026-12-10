@@ -49,7 +49,7 @@ Modals are composed of several sub-components:
 
 ## Theming
 
-The modal is a `<dialog>`, whose browser-default text colour is black. `.modal` sets `color: var(--fg)`, so body text follows the theme in both light and dark mode.
+The modal is a `<dialog>`, whose browser-default text colour is black. `.modal` sets `color: var(--fg)`, so body text follows the theme in both light and dark mode. `.modal` also resets the browser's default `1em` dialog padding to `0` — spacing comes from `ModalHeader`, `ModalBody` and `ModalFooter`, which pad themselves.
 
 ## Closing the Modal
 
@@ -114,6 +114,26 @@ The modal can be closed by:
   </ModalFooter>
 </Modal>
 ```
+
+### Bottom Sheet
+
+Pass `placement="sheet"` to anchor the modal to the bottom edge of the viewport with rounded top corners. Sheets are capped at `40rem` and stay centred on wide screens, so one left on at desktop width doesn't become a full-width slab.
+
+```tsx
+<Modal open={sheetOpen()} onClose={() => setSheetOpen(false)} placement="sheet">
+  <ModalHeader>
+    <ModalTitle>Sources</ModalTitle>
+  </ModalHeader>
+  <ModalBody>
+    <p>Pick the sources you want to follow.</p>
+  </ModalBody>
+  <ModalFooter>
+    <Button variant="primary" onClick={() => setSheetOpen(false)}>Done</Button>
+  </ModalFooter>
+</Modal>
+```
+
+The default placement is `"center"`.
 
 ## Accessibility
 

@@ -57,6 +57,26 @@ export function TabsDemo() {
 					</TabPanel>
 				</Tabs>
 			</div>
+
+			<div class="demo-section" id="tabs-overflow-demo">
+				<h4>overflow (20 tabs)</h4>
+				<Tabs defaultValue="tab-01">
+					<TabList>
+						{Array.from({ length: 20 }, (_, i) => {
+							const value = `tab-${String(i + 1).padStart(2, "0")}`;
+							return <Tab value={value}>{value}</Tab>;
+						})}
+					</TabList>
+					{Array.from({ length: 20 }, (_, i) => {
+						const value = `tab-${String(i + 1).padStart(2, "0")}`;
+						return (
+							<TabPanel value={value}>
+								<p>{value} content. The list scrolls horizontally; edges with hidden tabs fade.</p>
+							</TabPanel>
+						);
+					})}
+				</Tabs>
+			</div>
 		</DemoContainer>
 	);
 }

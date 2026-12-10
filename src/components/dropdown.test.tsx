@@ -1,0 +1,175 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { cleanup, fireEvent, render, within } from "@solidjs/testing-library";
+import { createComponent } from "solid-js";
+import { Dropdown, DropdownDivider, DropdownItem, DropdownMenu, type DropdownItemProps } from "./dropdown";
+import { Kbd } from "./kbd";
+
+afterEach(cleanup);
+
+const menuOf = (screen: ReturnType<typeof render>) => within(screen.baseElement).queryByRole("menu");
+
+const itemOf = (screen: ReturnType<typeof render>, name: string) =>
+	within(screen.baseElement).getByRole("menuitem", { name });
+
+const itemsOf = (screen: ReturnType<typeof render>) => within(screen.baseElement).queryAllByRole("menuitem");
+
+/** One disabled item in the middle: the roving set is one / three. */
+const dropdownWithDisabled = () => {
+	const clicked: string[] = [];
+	const screen = render(() => (
+		<Dropdown trigger={(p) => <button {...p}>open</button>}>
+			<DropdownMenu>
+				<DropdownItem onClick={() => clicked.push("one")}>one</DropdownItem>
+				<DropdownDivider />
+				<DropdownItem disabled>two</DropdownItem>
+				<DropdownItem onClick={() => clicked.push("three")}>three</DropdownItem>
+			</DropdownMenu>
+		</Dropdown>
+	));
+	return { screen, trigger: screen.getByRole("button", { name: "open" }), clicked };
+};
+
+describe("Dropdown", () => {
+	test("the trigger fn receives the props, and aria-expanded toggles", () => {
+		const { screen, trigger } = dropdownWithDisabled();
+		expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
+		expect(trigger.getAttribute("aria-expanded")).toBe("false");
+
+		fireEvent.click(trigger);
+		const menu = menuOf(screen);
+		expect(menu).not.toBeNull();
+		expect(trigger.getAttribute("aria-expanded")).toBe("true");
+		expect(trigger.getAttribute("aria-controls")).toBe(menu?.id ?? null);
+	});
+
+	test("keyboard open (click with detail 0) focuses the first enabled item", () => {
+		const { screen, trigger } = dropdownWithDisabled();
+		fireEvent.click(trigger);
+		expect(document.activeElement).toBe(itemOf(screen, "one"));
+	});
+
+	test("pointer open (click with detail 1) focuses the menu container", () => {
+		const { screen, trigger } = dropdownWithDisabled();
+		fireEvent.click(trigger, { detail: 1 });
+		expect(document.activeElement).toBe(menuOf(screen));
+	});
+
+	test("ArrowDown opens and focuses the first item, ArrowUp the last", () => {
+		const { screen, trigger } = dropdownWithDisabled();
+		fireEvent.keyDown(trigger, { key: "ArrowDown" });
+		expect(document.activeElement?.textContent).toBe("one");
+		fireEvent.keyDown(trigger, { key: "Escape" });
+
+		fireEvent.keyDown(trigger, { key: "ArrowUp" });
+		expect(menuOf(screen)).not.toBeNull();
+		expect(document.activeElement?.textContent).toBe("three");
+	});
+
+	test("ArrowDown/ArrowUp/Home/End skip the disabled item and wrap", () => {
+		const { screen, trigger } = dropdownWithDisabled();
+		const one = () => itemOf(screen, "one");
+		const three = () => itemOf(screen, "three");
+		fireEvent.click(trigger);
+		expect(document.activeElement).toBe(one());
+
+		fireEvent.keyDown(one(), { key: "ArrowDown" });
+		expect(document.activeElement).toBe(three());
+		fireEvent.keyDown(three(), { key: "ArrowDown" });
+		expect(document.activeElement).toBe(one());
+		fireEvent.keyDown(one(), { key: "ArrowUp" });
+		expect(document.activeElement).toBe(three());
+		fireEvent.keyDown(three(), { key: "ArrowUp" });
+		expect(document.activeElement).toBe(one());
+		fireEvent.keyDown(one(), { key: "End" });
+		expect(document.activeElement).toBe(three());
+		fireEvent.keyDown(three(), { key: "Home" });
+		expect(document.activeElement).toBe(one());
+	});
+
+	test("Escape closes, refocuses the trigger and does not reach the document", () => {
+		const { screen, trigger } = dropdownWithDisabled();
+		const seen: string[] = [];
+		document.addEventListener("keydown", (e) => seen.push(e.key));
+		fireEvent.click(trigger);
+		fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+
+		expect(menuOf(screen)).toBeNull();
+		expect(document.activeElement).toBe(trigger);
+		expect(seen).toEqual([]);
+	});
+
+	test("Tab closes without preventDefault and without refocusing", () => {
+		const { screen, trigger } = dropdownWithDisabled();
+		fireEvent.click(trigger);
+		const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+		(document.activeElement as HTMLElement).dispatchEvent(tab);
+
+		expect(tab.defaultPrevented).toBe(false);
+		expect(menuOf(screen)).toBeNull();
+		expect(document.activeElement).not.toBe(trigger);
+	});
+
+	test("item activation runs onClick, closes and refocuses the trigger", () => {
+		const { screen, trigger, clicked } = dropdownWithDisabled();
+		fireEvent.click(trigger);
+		fireEvent.click(itemOf(screen, "one"));
+
+		expect(clicked).toEqual(["one"]);
+		expect(menuOf(screen)).toBeNull();
+		expect(document.activeElement).toBe(trigger);
+	});
+
+	test("align=start adds dropdown-menu-start, the default does not", () => {
+		const screen = render(() => (
+			<Dropdown trigger={(p) => <button {...p}>open</button>}>
+				<DropdownMenu align="start">
+					<DropdownItem>one</DropdownItem>
+				</DropdownMenu>
+			</Dropdown>
+		));
+		const trigger = screen.getByRole("button", { name: "open" });
+		fireEvent.click(trigger);
+		expect(menuOf(screen)?.classList.contains("dropdown-menu-start")).toBe(true);
+	});
+
+	test("roles are menu/menuitem/separator", () => {
+		const { screen, trigger } = dropdownWithDisabled();
+		fireEvent.click(trigger);
+		expect(menuOf(screen)?.getAttribute("role")).toBe("menu");
+		expect(within(screen.baseElement).getByRole("separator")).not.toBeNull();
+		expect(itemsOf(screen).length).toBe(3);
+	});
+
+	test("the shortcut slot renders inside .dropdown-shortcut", () => {
+		const screen = render(() => (
+			<Dropdown trigger={(p) => <button {...p}>open</button>}>
+				<DropdownMenu>
+					<DropdownItem shortcut={<Kbd>⌘K</Kbd>}>command</DropdownItem>
+				</DropdownMenu>
+			</Dropdown>
+		));
+		fireEvent.click(screen.getByRole("button", { name: "open" }));
+		const shortcut = screen.getByRole("menuitem", { name: /^command/ }).querySelector(".dropdown-shortcut");
+		expect(shortcut?.textContent).toBe("⌘K");
+	});
+
+	test("the shortcut slot is read exactly once", () => {
+		let shortcut_reads = 0;
+		let children_reads = 0;
+		const itemProps = {
+			onClick: () => {},
+			get shortcut() {
+				shortcut_reads += 1;
+				return <Kbd>⌘K</Kbd>;
+			},
+			get children() {
+				children_reads += 1;
+				return "command";
+			},
+		} satisfies DropdownItemProps;
+		render(() => createComponent(DropdownItem, itemProps));
+
+		expect(shortcut_reads).toBe(1);
+		expect(children_reads).toBe(1);
+	});
+});

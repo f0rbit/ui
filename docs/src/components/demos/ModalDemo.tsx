@@ -5,6 +5,7 @@ import { DemoContainer } from "../shared/DemoContainer";
 export function ModalDemo() {
 	const [basicOpen, setBasicOpen] = createSignal(false);
 	const [confirmOpen, setConfirmOpen] = createSignal(false);
+	const [sheetOpen, setSheetOpen] = createSignal(false);
 
 	return (
 		<DemoContainer title="Modal">
@@ -52,6 +53,30 @@ export function ModalDemo() {
 						</Button>
 						<Button variant="secondary" tone="error" onClick={() => setConfirmOpen(false)}>
 							delete
+						</Button>
+					</ModalFooter>
+				</Modal>
+			</div>
+
+			<div class="demo-section">
+				<h4>bottom sheet</h4>
+				<div class="cluster">
+					<Button variant="secondary" onClick={() => setSheetOpen(true)}>open sheet</Button>
+				</div>
+
+				<Modal open={sheetOpen()} onClose={() => setSheetOpen(false)} placement="sheet">
+					<ModalHeader>
+						<ModalTitle>sources</ModalTitle>
+					</ModalHeader>
+					<ModalBody>
+						<p>
+							Sheet placement anchors the modal to the bottom edge of the viewport with
+							rounded top corners. On wide screens it stays capped at 40rem and centred.
+						</p>
+					</ModalBody>
+					<ModalFooter>
+						<Button variant="secondary" onClick={() => setSheetOpen(false)}>
+							close
 						</Button>
 					</ModalFooter>
 				</Modal>

@@ -60,6 +60,10 @@ const [activeTab, setActiveTab] = createSignal("tab1");
 </Tabs>
 ```
 
+Controlled usage needs no workaround: `Tabs` reads `value` reactively, so external state changes
+(and Astro island hydration) update the selection directly. `onValueChange` fires on user
+selection only, never for programmatic value changes.
+
 ## Keyboard Navigation
 
 The Tabs component supports keyboard interaction following WAI-ARIA patterns:

@@ -10,6 +10,7 @@ import { type Component, createComponent, createSignal } from "solid-js";
 import { Banner } from "./banner";
 import { Breadcrumb } from "./breadcrumb";
 import { DataTable } from "./data-table";
+import { DropdownItem } from "./dropdown";
 import { Empty } from "./empty";
 import { ErrorState } from "./error-state";
 import { Fieldset } from "./fieldset";
@@ -78,6 +79,28 @@ describe("slot props are read once", () => {
 		renderOnce(ListRow, c);
 		setSelected(true);
 		expect(c.counts).toEqual(once(c.counts));
+	});
+
+	test("ListRow, plain title (no href/onClick)", () => {
+		renderOnce(
+			ListRow,
+			counted(
+				ListRow,
+				{ title: "" },
+				{ title: () => <span>plain</span>, subtitle: () => <em>sub</em>, trailing: () => <b>t</b> },
+			),
+		);
+	});
+
+	test("DropdownItem shortcut", () => {
+		renderOnce(
+			DropdownItem,
+			counted(
+				DropdownItem,
+				{ children: <span>palette</span> },
+				{ shortcut: () => <kbd>⌘K</kbd>, children: () => <span>palette</span> },
+			),
+		);
 	});
 
 	test("Banner", () => {

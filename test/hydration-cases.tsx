@@ -9,12 +9,16 @@ import {
 	Banner,
 	Button,
 	DataTable,
+	Dropdown,
+	DropdownItem,
+	DropdownMenu,
 	Empty,
 	ErrorState,
 	Checkbox,
 	ChipInput,
 	Fieldset,
 	Input,
+	Kbd,
 	KeyValue,
 	KeyValueRow,
 	ListRow,
@@ -23,6 +27,7 @@ import {
 	Section,
 	SegmentedControl,
 	Select,
+	Status,
 	Step,
 	Stepper,
 	Textarea,
@@ -87,6 +92,14 @@ export const cases: Record<string, () => JSX.Element> = {
 		</Banner>
 	),
 	"Banner (no slots)": () => <Banner tone="info" />,
+	// The menu opens by interaction only, so this proves the closed markup (trigger + item slot) hydrates.
+	"Dropdown (closed, trigger + shortcut)": () => (
+		<Dropdown trigger={(trigger) => <button {...trigger}>menu</button>}>
+			<DropdownMenu>
+				<DropdownItem shortcut={<Kbd>⌘K</Kbd>}>palette</DropdownItem>
+			</DropdownMenu>
+		</Dropdown>
+	),
 	ListRow: () => (
 		<ListRow
 			leading={<span class="dot" />}
@@ -97,6 +110,20 @@ export const cases: Record<string, () => JSX.Element> = {
 		/>
 	),
 	"ListRow (button)": () => <ListRow leading={<i>x</i>} title={<span>row</span>} onClick={noop} />,
+	"ListRow (clamp, plain title)": () => (
+		<ListRow
+			title="A long title that will not fit on one line and clamps to two instead"
+			subtitle="example.com · 2h"
+			titleLines={2}
+			leadingAlign="first-line"
+			trailingAlign="start"
+			trailing={
+				<Badge size="sm" shape="plain">
+					12
+				</Badge>
+			}
+		/>
+	),
 	"ListRow (in For, components + Show in slots)": () => (
 		<For each={rows}>
 			{(row) => (
@@ -227,6 +254,7 @@ export const cases: Record<string, () => JSX.Element> = {
 			]}
 		/>
 	),
+	"Status (dot)": () => <Status state="pending" variant="dot" />,
 };
 
 const field = (root: Element, selector: string) => {

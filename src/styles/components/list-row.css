@@ -97,3 +97,57 @@
 .list-row-selected.list-row-interactive:hover {
 	background: var(--primary-tint-active);
 }
+
+/* ── #18: title clamp — applies to the link/button title AND the plain-title label span ── */
+.list-row[data-title-lines] :is(.list-row-action, .list-row-label) {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.list-row[data-title-lines="1"] :is(.list-row-action, .list-row-label) {
+	-webkit-line-clamp: 1;
+	line-clamp: 1;
+}
+
+.list-row[data-title-lines="2"] :is(.list-row-action, .list-row-label) {
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
+.list-row[data-title-lines="3"] :is(.list-row-action, .list-row-label) {
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+}
+
+/* leadingAlign="first-line": the cell is one title line tall, so a small mark centres on line 1 */
+.list-row[data-leading="first-line"] .list-row-leading {
+	align-self: start;
+	min-height: var(--text-sm-lh);
+}
+
+/* trailingAlign="start": trailing sits on row 1 only, and the subtitle takes the full width under it */
+.list-row[data-trailing="start"] .list-row-trailing {
+	grid-row: 1;
+	align-self: start;
+	min-height: var(--text-sm-lh);
+}
+
+.list-row[data-trailing="start"] .list-row-subtitle {
+	grid-column: 1 / -1;
+}
+
+.list-row-has-leading[data-trailing="start"] .list-row-subtitle {
+	grid-column: 2 / -1;
+}
+
+/* ListRowGroup: draws dividers between its children, whatever wraps each row */
+.list-row-group > * + * {
+	border-top: 1px solid var(--border);
+}
+
+.list-row-group .list-row {
+	border-bottom: none;
+}

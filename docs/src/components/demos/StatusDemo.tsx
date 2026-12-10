@@ -25,6 +25,18 @@ export function StatusDemo() {
 			</div>
 
 			<div class="demo-section">
+				<h4>dot variant</h4>
+				<div class="cluster">
+					<Status state="active" variant="dot" />
+					<Status state="inactive" variant="dot" />
+					<Status state="error" variant="dot" />
+					<Status state="pending" variant="dot" />
+					<Status state="error" variant="dot" label="feed failing" />
+					<Status state="pending" variant="dot" style={{ "--status-dot-size": "8px" }} />
+				</div>
+			</div>
+
+			<div class="demo-section">
 				<h4>in context</h4>
 				<div class="stack stack-sm" style="max-width: 320px">
 					<div class="row row-between">
