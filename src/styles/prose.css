@@ -1,0 +1,167 @@
+@layer reset, tokens, components, utilities;
+
+/*
+ * Opt-in prose stylesheet. Import standalone: `import "@f0rbit/ui/styles/prose";`
+ * (dist/prose.css). Never part of styles.css.
+ *
+ * The layer-order statement above means import order can't reorder the layers,
+ * and every rule below sits in the `components` layer — utilities and your
+ * overrides still win.
+ *
+ * Hooks (no new tokens):
+ *   --prose-font     font-family of the article, default `inherit` (sans)
+ *   --prose-measure  max-width of the article, default `none` (full column)
+ *
+ * Escape hatch: every rule excludes `.not-prose` subtrees (Tailwind Typography's
+ * convention), so a CodeBlock/Card/Kbd inside an article is left alone. A bare
+ * CodeBlock is skipped too: its `pre` is `.code-block-pre` and its code sits
+ * under `.code-block`, both excluded, so no double border.
+ *
+ * Lists mirror the `.list` utility's values; `pre` mirrors CodeBlock's size,
+ * line-height and surface; tables scroll themselves, GitHub's markdown style.
+ */
+@layer components {
+	.prose {
+		max-width: var(--prose-measure, none);
+		font-family: var(--prose-font, inherit);
+		font-size: var(--text-base);
+		line-height: 1.65;
+		color: var(--fg-muted);
+		overflow-wrap: anywhere;
+	}
+	.prose > :not(:where(.not-prose)) + * {
+		margin-top: 1em;
+	}
+	.prose :where(h1, h2, h3, h4):not(:where(.not-prose, .not-prose *)) {
+		color: var(--fg);
+		line-height: 1.25;
+		text-wrap: balance;
+	}
+	.prose :where(h1):not(:where(.not-prose, .not-prose *)) {
+		font-size: 1.75em;
+	}
+	.prose > :where(h2):not(:where(.not-prose)) {
+		font-size: 1.375em;
+		margin-top: 1.8em;
+	}
+	.prose > :where(h3):not(:where(.not-prose)) {
+		font-size: 1.125em;
+		margin-top: 1.5em;
+	}
+	.prose > :where(h1, h2, h3, h4):not(:where(.not-prose)) + * {
+		margin-top: 0.5em;
+	}
+	.prose > :not(:where(.not-prose)):first-child {
+		margin-top: 0;
+	}
+	.prose :where(ul, ol):not(:where(.not-prose, .not-prose *)) {
+		padding-left: var(--space-lg);
+	}
+	.prose :where(ul):not(:where(.not-prose, .not-prose *)) {
+		list-style-type: disc;
+	}
+	.prose :where(ul ul):not(:where(.not-prose, .not-prose *)) {
+		list-style-type: circle;
+	}
+	.prose :where(ol):not(:where(.not-prose, .not-prose *)) {
+		list-style-type: decimal;
+	}
+	.prose :where(ol ol):not(:where(.not-prose, .not-prose *)) {
+		list-style-type: lower-alpha;
+	}
+	.prose :where(li):not(:where(.not-prose, .not-prose *)) {
+		padding-left: var(--space-sm);
+	}
+	.prose :where(li + li, li > ul, li > ol):not(:where(.not-prose, .not-prose *)) {
+		margin-top: var(--space-xs);
+	}
+	.prose :where(li):not(:where(.not-prose, .not-prose *))::marker {
+		color: var(--fg-faint);
+	}
+	.prose :where(a):not(:where(.not-prose, .not-prose *)) {
+		color: var(--accent);
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.2em;
+	}
+	.prose :where(strong):not(:where(.not-prose, .not-prose *)) {
+		color: var(--fg);
+		font-weight: 600;
+	}
+	.prose :where(:not(pre) > code):not(:where(.code-block code, .not-prose, .not-prose *)) {
+		padding: 0 var(--space-xs);
+		font-family: var(--font-mono);
+		font-size: 0.875em;
+		color: var(--code-fg);
+		background: var(--code-bg);
+		border: 1px solid var(--code-border);
+		border-radius: var(--radius-sm);
+		overflow-wrap: anywhere;
+	}
+	.prose :where(pre):not(:where(.code-block-pre, .not-prose, .not-prose *)) {
+		padding: var(--space-md);
+		overflow-x: auto;
+		font-family: var(--font-mono);
+		font-size: var(--text-xs);
+		line-height: 1.6;
+		color: var(--code-fg);
+		background: var(--code-bg);
+		border: 1px solid var(--code-border);
+		border-radius: var(--radius-lg);
+		overflow-wrap: normal;
+		tab-size: 4;
+	}
+	.prose :where(pre code):not(:where(.code-block code, .not-prose, .not-prose *)) {
+		font: inherit;
+	}
+	.prose :where(blockquote):not(:where(.not-prose, .not-prose *)) {
+		padding-left: var(--space-md);
+		color: var(--fg-subtle);
+		border-left: 3px solid var(--border-card);
+	}
+	.prose :where(table):not(:where(.not-prose, .not-prose *)) {
+		display: block;
+		width: max-content;
+		max-width: 100%;
+		overflow-x: auto;
+		font-size: var(--text-sm);
+		font-variant-numeric: tabular-nums;
+		overflow-wrap: normal;
+	}
+	.prose :where(table code):not(:where(.code-block code, .not-prose, .not-prose *)) {
+		overflow-wrap: normal;
+	}
+	.prose :where(th, td):not(:where(.not-prose, .not-prose *)) {
+		padding: var(--space-xs) var(--space-md) var(--space-xs) 0;
+		text-align: left;
+		vertical-align: top;
+	}
+	.prose :where(th):not(:where(.not-prose, .not-prose *)) {
+		color: var(--fg);
+		font-weight: 600;
+		border-bottom: 1px solid var(--border-card);
+	}
+	.prose :where(td):not(:where(.not-prose, .not-prose *)) {
+		border-bottom: 1px solid var(--border);
+	}
+	.prose :where(img):not(:where(.not-prose, .not-prose *)) {
+		max-width: 100%;
+		height: auto;
+		border-radius: var(--radius);
+	}
+	.prose :where(figure):not(:where(.not-prose, .not-prose *)) {
+		margin-top: 1.5em;
+	}
+	.prose :where(figcaption):not(:where(.not-prose, .not-prose *)) {
+		margin-top: var(--space-xs);
+		font-size: var(--text-sm);
+		color: var(--fg-faint);
+		text-align: center;
+	}
+	.prose :where(hr):not(:where(.not-prose, .not-prose *)) {
+		width: 3rem;
+		margin: 2em auto;
+		border: none;
+		border-top: 1px solid var(--border-card);
+	}
+}

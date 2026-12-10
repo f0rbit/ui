@@ -1,5 +1,6 @@
 @import "../../../dist/styles.css";
 @import "../../../dist/starlight.css";
+@import "../../../dist/prose.css";
 @import "./landing.css";
 
 /* Fix text alignment in row layouts (not spinners: a fixed height made them ovals) */

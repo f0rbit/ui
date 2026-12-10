@@ -39,7 +39,7 @@ if (!web.isServer) {
 }
 
 /** Portalled or closed-by-default components may legitimately render no markup on the server. */
-const EMPTY_OK = new Set(["Modal", "Toaster"]);
+const EMPTY_OK = new Set(["Modal", "Toaster", "CommandPalette"]);
 
 /** Exported components: PascalCase function exports. */
 const components = Object.entries(library)

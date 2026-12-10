@@ -103,6 +103,8 @@ Harness gotchas:
 - **Polymorphic href/button components** (e.g. `Tab`) render through `<Dynamic component={href ? "a" : "button"}>` with props typed `Omit<JSX.HTMLAttributes<HTMLElement>, "ref">` — a `ref` typed for one element doesn't fit both.
 - **SSR is a separate runner.** The preload forces `generate: "dom"` and Solid's browser build for every `bun test` file, so `test/ssr.ts` is a plain `bun` script that registers its own `generate: "ssr"` babel plugin and keeps Solid's server build.
 - **zsh**: pass file lists as arrays (`files=(a.tsx b.tsx); bun run lint:files "${files[@]}"`) — an unquoted `$files` string is not word-split in zsh.
+- **testing-library role queries exclude `[hidden]` subtrees** (collapsed NavGroup bodies) — query collapsed content via `[data-*]` attributes instead.
+- **`createUniqueId()` returns dash-containing ids like `cl-3`** — derive id bases from a rendered attribute in tests instead of parsing the id.
 
 Writing a component test: `import { render, cleanup, fireEvent } from "@solidjs/testing-library"`, `afterEach(cleanup)`, `const screen = render(() => <Comp ... />)` then `screen.getByRole(...)` — don't destructure query methods off the render result (`@typescript-eslint/unbound-method`). No mocks (`no-test-mocks` is error-tier): inject fakes through props. Verified on bun 1.4.4 and CI's 1.3.13.
 

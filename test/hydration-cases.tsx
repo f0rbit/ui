@@ -22,6 +22,9 @@ import {
 	KeyValue,
 	KeyValueRow,
 	ListRow,
+	NavGroup,
+	NavItem,
+	NavList,
 	PageHeader,
 	ProgressRing,
 	Section,
@@ -145,6 +148,23 @@ export const cases: Record<string, () => JSX.Element> = {
 				/>
 			)}
 		</For>
+	),
+	NavList: () => (
+		<NavList label="docs" value="hacker-news">
+			<NavItem value="inbox" count={12} leading={<i>▣</i>} trailing={<Badge>new</Badge>}>
+				Inbox
+			</NavItem>
+			<NavGroup title="Projects" collapsible defaultOpen={false}>
+				<NavItem value="atlas" count={4}>
+					Atlas
+				</NavItem>
+			</NavGroup>
+			<NavGroup title="Feeds">
+				<NavItem value="hacker-news" href="#hacker-news">
+					Hacker News
+				</NavItem>
+			</NavGroup>
+		</NavList>
 	),
 	Section: () => (
 		<Section

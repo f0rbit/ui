@@ -190,6 +190,15 @@ export const documentedPairs: Pair[] = [
 	{ name: "primary label active (--fg on 14% wash)", fg: v("--fg"), on: ["--bg", "--primary-tint-active"], min: TEXT },
 	{ name: "--accent on 8% wash", fg: v("--accent"), on: ["--bg", "--primary-tint-hover"], min: TEXT },
 	{ name: "--accent on 14% wash", fg: v("--accent"), on: ["--bg", "--primary-tint-active"], min: TEXT },
+	// NavList's count on the current row: --fg-faint computes to ~4.51:1 on --bg + 14% wash in light —
+	// too marginal to document — so nav-list.css moves the count to --fg-subtle on the current row.
+	{
+		name: "nav count (--fg-subtle) on current row (--bg + 14% wash)",
+		fg: v("--fg-subtle"),
+		on: ["--bg", "--primary-tint-active"],
+		min: TEXT,
+	},
+	{ name: "nav count (--fg-subtle) on hovered row (--bg-alt)", fg: v("--fg-subtle"), on: ["--bg-alt"], min: TEXT },
 	{
 		name: "accent badge label (--accent on --bg + 10% accent tint)",
 		fg: v("--accent"),

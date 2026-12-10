@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.3.0
+
+A breaking release for `Dropdown`'s trigger and `Tabs`' controlled API, plus keyboard menus, overflow tab lists, `NavList`, `CommandPalette`, an opt-in prose stylesheet and a bottom-sheet `Modal` (issues #14–#25).
+
+### Breaking
+
+- **Dropdown is opened by a render-prop trigger.** `<DropdownTrigger><Button …>Menu</Button></DropdownTrigger>` becomes `<Dropdown trigger={(p) => <Button … {...p}>Menu</Button>}>`. `DropdownTrigger` is deleted with no deprecated path; `DropdownTriggerProps` is now the type of the props `trigger` hands you — spread them onto your element. The menu gains `menu`/`menuitem`/`separator` roles and a full keyboard model, a bounded width, a `shortcut` slot and an `align` prop.
+- **Tabs `value` now controls the selection.** With `value` set, Tabs defers to it and only a user action calls `onValueChange`; click-dispatch workarounds from 0.2.x can be deleted. With no `onValueChange` the selection is frozen — use `defaultValue` for uncontrolled use.
+- **TabList restyled for overflow.** The hairline is an inset shadow instead of a `border-bottom` (the `-1px` margin seam is gone), focus is an inset outline, tabs are `nowrap` and non-shrinking, and a list wider than its box scrolls horizontally with edge fades and a `data-overflow` attribute.
+- **Modal drops the browser dialog padding** (`.modal { padding: 0 }`), so the header and footer hairlines run edge to edge. New `placement="sheet"` anchors the dialog to the bottom edge of the viewport.
+- **Badge `shape="plain"`** is the bare count/label text with no chrome, for counts beside a label.
+- **ListRow plain titles render as `span.list-row-label`**, so `titleLines` clamping works for every branch; `ListRow` gains `titleLines`/`leadingAlign`/`trailingAlign` and a bordered `ListRowGroup`.
+- **Status `variant="dot"`** is the bare status dot, and the new `--space-ml` token sits between `--space-md` and `--space-lg`.
+
+### Migration
+
+| Area                               | 0.2.x                                                                                                                          | 0.3.0                                                                                                                                                                                            | What to do                                                                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Dropdown trigger                   | `<DropdownTrigger><Button …>Menu</Button></DropdownTrigger>`                                                                   | `<Dropdown trigger={(p) => <Button … {...p}>Menu</Button>}>`; `DropdownTrigger` removed, no alias; `DropdownTriggerProps` is now the spread-props type                                           | Rewrite every trigger as a render prop and spread `{...p}` onto your element (#15)                                |
+| Dropdown menu                      | No menu roles or keyboard model; unbounded width; no shortcut slot or alignment                                                | `width: max-content` within `min-width: 12rem` / `max-width: 20rem`; `menu`/`menuitem`/`separator` roles; keyboard model (arrows wrap, Home/End, Escape returns focus); `shortcut` slot; `align` | Nothing unless you styled `.dropdown-menu` widths or scripted the open menu with clicks (#14 #15)                 |
+| Tabs `value`                       | `defaultValue` only; switching a controlled tab meant dispatching a click on the tab button                                    | `value` controls the selection; user actions call `onValueChange`                                                                                                                                | Pair `value` with `onValueChange`; delete the click-dispatch workarounds (#16)                                    |
+| TabList                            | `border-bottom` hairline with a `-1px` margin seam; box-shadow focus ring; shrinkable tabs                                     | Inset-shadow hairline; inset focus outline; `nowrap`, non-shrinking tabs; `overflow-x` scroll with edge fades; `data-overflow`                                                                   | Re-check seams that relied on the border and any `.tab-list` width overrides (#17)                                |
+| Modal                              | Browser dialog padding inset the header/footer hairlines from the dialog edge; one centred placement                           | `.modal { padding: 0 }`; `placement="sheet"` anchors to the bottom edge (capped at `min(100%, 40rem)` and centred on wide screens)                                                               | Move any custom `.modal` padding into `ModalHeader`/`ModalBody`/`ModalFooter` (#25)                               |
+| Badge / ListRow / Status / spacing | Badge `pill`/`square` only; ListRow plain titles unclamped with no layout props or grouping; Status pill only; no `--space-ml` | Badge `shape="plain"`; ListRow `titleLines`/`leadingAlign`/`trailingAlign` + `ListRowGroup` (plain titles render as `span.list-row-label`); Status `variant="dot"`; `--space-ml: 1rem`           | Use `shape="plain"` for quiet counts; adopt the ListRow props instead of hand-rolled flex hacks (#18 #19 #23 #24) |
+
+### Added
+
+- `NavList`, `NavGroup`, `NavItem` (#20): a sidebar `<nav>` with a roving single tab stop over items and group headers (Up/Down move and stop at the ends, Home/End jump, Right/Left expand/collapse a collapsible group), collapsible groups (collapsed bodies stay rendered under `hidden`, so filtering, counts and find-in-page still work), `count` rendered as a plain Badge and `aria-current` on the current item. Types: `NavListProps`, `NavGroupProps`, `NavItemProps`.
+- `CommandPalette` (#22): a ⌘K-style palette over a Modal. A combobox filters `commands` by case-insensitive substring over `label` + `keywords` (a `filter` prop overrides it), ungrouped commands first, then groups in first-appearance order; arrows move the highlight (wrapping, skipping disabled), Enter or a click runs the command and closes. Types: `CommandPaletteProps`, `CommandPaletteCommand`.
+- `@f0rbit/ui/styles/prose` (#21): a standalone, opt-in stylesheet for long-form content — not part of `styles.css`. Hooks `--prose-font` (article font) and `--prose-measure` (article max-width, typically `68ch`); every rule excludes `.not-prose` subtrees; tables scroll inside their own block instead of stretching the page.
+- Phase 1 additions: `DropdownMenu align` and the `DropdownItem shortcut` slot (#15), `Modal placement="sheet"` (#25), `Badge shape="plain"` (#23), `Status variant="dot"` (#19), `ListRow titleLines`/`leadingAlign`/`trailingAlign` and `ListRowGroup` (#18), and the `--space-ml` token (#24).
+
+### Fixes
+
+- Tabs' controlled API works: `value` selects and `onValueChange` reports user selection only (#16).
+- Dropdown menus keep a readable width — `max-content` capped between 12rem and 20rem — with one-line items even in a narrow column (#14).
+- ListRow layout: `titleLines` clamps whichever branch the title rendered — link, button or plain label (#18).
+
+### Tests
+
+- Harness: SSR and hydration cases for `NavList` (a current link item, a count, a collapsed group, an item with leading + trailing) and an SSR case for `CommandPalette` (a closed palette renders no server markup, so it has no hydration case), plus a `NavItem` slot-read case in `slots.test.tsx`.
+- New `docs:shots` checks: `tabs-overflow-390`, `dropdown-width`, `list-row-clamp-390`, `nav-list-390`, `command-palette-open`, `prose-390` and `modal-sheet-390`.
+
 ## 0.2.5
 
 Two look changes: a brighter accent in dark mode, and transparent fields with a clear edge in light mode. Light accent and dark fields are unchanged.
@@ -21,6 +64,8 @@ Two look changes: a brighter accent in dark mode, and transparent fields with a 
 ### Tests
 
 - Contrast: field text and placeholder on `--field-bg` over `--bg`/`--bg-alt`, the focused field edge, a 3:1 floor for the light field edge on `--bg` and `--bg-alt` (hover stronger than rest), dark fields keep `--bg-alt`/`--border`, and the dark accent is pinned at 9.44:1.
+
+||||||| parent of 79ffe81 (feat: nav list, command palette and standalone prose stylesheet; release 0.3.0)
 
 ## 0.2.4
 

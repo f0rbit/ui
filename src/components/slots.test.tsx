@@ -15,6 +15,7 @@ import { Empty } from "./empty";
 import { ErrorState } from "./error-state";
 import { Fieldset } from "./fieldset";
 import { ListRow } from "./list-row";
+import { NavItem } from "./nav-list";
 import { PageHeader } from "./page-header";
 import { ProgressRing } from "./progress-ring";
 import { Section } from "./section";
@@ -99,6 +100,17 @@ describe("slot props are read once", () => {
 				DropdownItem,
 				{ children: <span>palette</span> },
 				{ shortcut: () => <kbd>⌘K</kbd>, children: () => <span>palette</span> },
+			),
+		);
+	});
+
+	test("NavItem", () => {
+		renderOnce(
+			NavItem,
+			counted(
+				NavItem,
+				{ value: "a", children: <span>x</span> },
+				{ leading: () => <i>l</i>, trailing: () => <b>t</b>, children: () => <span>x</span> },
 			),
 		);
 	});

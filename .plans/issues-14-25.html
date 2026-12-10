@@ -535,7 +535,7 @@
         <section class="phase" id="phase-1">
           <header>
             <h3>Phase 1: Fix and extend existing components (#14 #15 #16 #17 #18 #19 #23 #24 #25)</h3>
-            <span class="badge todo">todo</span>
+            <span class="badge done">done</span>
           </header>
           <p>Every change to an existing component lands here, including the one breaking API change (Dropdown trigger). Tasks 1.1–1.5 have disjoint file sets and run in parallel in the main checkout. Task 1.6 runs after them.</p>
           <dl class="meta">
@@ -790,7 +790,15 @@ bun run docs:build &amp;&amp; bun run docs:shots</pre>
 
           <section data-kind="proof">
             <h4>Proof</h4>
-            <div class="empty-proof">To be filled by the reviewer at unit close: commit SHA(s), gate output excerpt, docs:shots summary.</div>
+            <div class="proof">Committed <code>c4c9738</code> on <code>feat/0.3.0-menus-nav-palette-prose</code>. <code>bun run gate</code> and <code>docs:build &amp;&amp; docs:shots</code> are green, including the new <code>tabs-overflow-390</code>, <code>dropdown-width</code> and <code>list-row-clamp-390</code> checks. Execution learnings are folded into Phase 2:
+              <ul>
+                <li>The coder shell denies <code>bun test</code>/<code>test:*</code>/<code>check:docs</code>/<code>build:llm</code>, so the reviewer runs those.</li>
+                <li>Use <code>fmt:files</code>, never repo-wide <code>fmt</code>.</li>
+                <li><code>counted()</code> needs the required props in <code>base</code>.</li>
+                <li>Accessible names include Kbd text, so match with a regex.</li>
+                <li>Dropdown's Escape uses a native listener plus <code>stopPropagation</code> to beat Modal's document listener.</li>
+              </ul>
+            </div>
           </section>
         </section>
 
@@ -805,6 +813,8 @@ bun run docs:build &amp;&amp; bun run docs:shots</pre>
             <dd><code>task_557844cb-8168-44d0-87fd-5bbbca799a77</code></dd>
             <dt>Mode</dt>
             <dd>2.1–2.3: three background coders in parallel, shared checkout. <code>.group-label</code> in <code>_base.css</code> is owned by 2.1, and 2.2 only references the class name (contract: <code>.group-label</code> as in the mockup). 2.4 runs sequentially after them.</dd>
+            <dt>Coder self-checks</dt>
+            <dd>Only <code>bun run typecheck</code>, <code>bun run lint:files &lt;paths&gt;</code>, <code>bun run fmt:files &lt;paths&gt;</code> and <code>bun run fmt:check</code>. The coder shell denies every <code>bun test</code>, <code>test:*</code>, <code>check:docs</code> and <code>build:llm</code>. The "Reviewer runs" commands below belong to the reviewer, or to the orchestrator after a coder returns. Never run repo-wide <code>bun run fmt</code>: parallel coders clobber each other.</dd>
           </dl>
 
           <article class="task" id="task-2-1">
@@ -833,7 +843,11 @@ bun run docs:build &amp;&amp; bun run docs:shots</pre>
             </section>
             <section data-kind="acceptance">
               <h4>Acceptance</h4>
-              <pre>bun test src/components/nav-list.test.tsx src/styles/tokens.contrast.test.ts</pre>
+              <pre># coder
+bun run typecheck
+bun run lint:files src/components/nav-list.tsx src/components/nav-list.test.tsx src/styles/tokens.contrast.test.ts
+# reviewer runs
+bun run test:files src/components/nav-list.test.tsx src/styles/tokens.contrast.test.ts</pre>
               <p>Expected:</p>
               <ul>
                 <li><code>aria-current</code> follows controlled and uncontrolled value.</li>
@@ -867,13 +881,18 @@ bun run docs:build &amp;&amp; bun run docs:shots</pre>
                 <li><strong>Composition:</strong> render <code>&lt;Modal class="command-palette" aria-label&gt;</code>. Ungrouped commands come first, then groups in first-appearance order.</li>
                 <li><strong>Highlight:</strong> the index resets to the first enabled match when the query changes.</li>
                 <li><strong>Keys:</strong> Enter runs <code>onRun(cmd)</code>, then <code>onClose()</code>. Option ids come from <code>createUniqueId</code>.</li>
+                <li><strong>Escape:</strong> Modal owns Escape through its <code>document</code> keydown listener, and the palette does NOT handle Escape itself. Otherwise <code>onClose</code> fires twice. If the palette ever needs to intercept a key before Modal, it must use a native <code>addEventListener</code> on the input and <code>stopPropagation</code>, as Dropdown's menu does: Solid's delegated <code>onKeyDown</code> runs at <code>document</code> and can't stop Modal's listener.</li>
                 <li><strong>Mouse:</strong> <code>pointermove</code> moves the highlight, and a click runs the command.</li>
                 <li><strong>CSS:</strong> the mockup's #22 block, including the footer hint bar and the 640px media query.</li>
               </ul>
             </section>
             <section data-kind="acceptance">
               <h4>Acceptance</h4>
-              <pre>bun test src/components/command-palette.test.tsx</pre>
+              <pre># coder
+bun run typecheck
+bun run lint:files src/components/command-palette.tsx src/components/command-palette.test.tsx
+# reviewer runs
+bun run test:files src/components/command-palette.test.tsx src/components/modal.test.tsx</pre>
               <p>Expected:</p>
               <ul>
                 <li>The input has <code>role=combobox</code> with <code>aria-controls</code> pointing at the listbox, and <code>aria-activedescendant</code> tracks ArrowUp/ArrowDown with wrap and disabled-skip.</li>
@@ -894,7 +913,7 @@ bun run docs:build &amp;&amp; bun run docs:shots</pre>
             </header>
             <dl class="meta">
               <dt>Files</dt>
-              <dd><code>src/styles/prose.css</code> (new), <code>scripts/build-css.js</code>, <code>package.json</code> (<code>exports["./styles/prose"]</code> only), <code>docs/src/content/docs/css/prose.mdx</code> (new), the docs global style import for the demo (wherever <code>starlight.css</code>/<code>dist/*.css</code> is wired into <code>docs/</code>), <code>scripts/generate-llm-docs.js</code> only if css pages are enumerated there</dd>
+              <dd><code>src/styles/prose.css</code> (new), <code>scripts/build-css.js</code>, <code>package.json</code> (<code>exports["./styles/prose"]</code> only), <code>docs/src/content/docs/css/prose.mdx</code> (new), <code>docs/src/styles/custom.css</code> (add <code>@import "../../../dist/prose.css";</code> after the <code>starlight.css</code> import), <code>scripts/generate-llm-docs.js</code> (optional: a standalone prose section in llms-full. NEVER add prose to <code>css-sources.js</code> <code>allCssSources</code>, which feeds <code>styles.css</code>).</dd>
               <dt>Closes</dt>
               <dd>#21</dd>
               <dt>Dependencies</dt>
@@ -910,8 +929,12 @@ bun run docs:build &amp;&amp; bun run docs:shots</pre>
             </section>
             <section data-kind="acceptance">
               <h4>Acceptance</h4>
-              <pre>bun run build:css &amp;&amp; test -f dist/prose.css &amp;&amp; ! grep -q "\.prose" dist/styles.css
-bun test test/docs-tokens.test.ts</pre>
+              <pre># coder
+bun run typecheck
+bun run fmt:files src/styles/prose.css docs/src/content/docs/css/prose.mdx
+# reviewer runs
+bun run build:css &amp;&amp; test -f dist/prose.css &amp;&amp; ! grep -q "\.prose" dist/styles.css
+bun run test:files test/docs-tokens.test.ts</pre>
               <p>Expected:</p>
               <ul>
                 <li><code>dist/prose.css</code> exists and starts with the layer-order statement.</li>
@@ -928,7 +951,7 @@ bun test test/docs-tokens.test.ts</pre>
             </header>
             <dl class="meta">
               <dt>Files</dt>
-              <dd><code>src/index.tsx</code>, <code>docs/src/data/components.ts</code>, <code>test/ssr-cases.tsx</code>, <code>test/hydration-cases.tsx</code>, <code>scripts/docs-shots.ts</code>, <code>CHANGELOG.md</code>, <code>package.json</code> (<code>version</code>), generated llms/README</dd>
+              <dd><code>src/index.tsx</code>, <code>docs/src/data/components.ts</code>, <code>test/ssr-cases.tsx</code>, <code>test/hydration-cases.tsx</code>, <code>src/components/slots.test.tsx</code>, <code>scripts/docs-shots.ts</code>, <code>CHANGELOG.md</code>, <code>package.json</code> (<code>version</code>). The generated llms/README files are the <strong>reviewer's</strong> job (<code>bun run build:llm</code>), because coders can't run it.</dd>
               <dt>Dependencies</dt>
               <dd>2.1–2.3 landed (sequential)</dd>
             </dl>
@@ -938,6 +961,7 @@ bun test test/docs-tokens.test.ts</pre>
                 <li><strong>Exports:</strong> NavList, NavGroup, NavItem, CommandPalette + all their prop types.</li>
                 <li><strong>PropsTable:</strong> entries for each.</li>
                 <li><strong>Harness cases:</strong> ssr and hydration cases for NavList (with a collapsed group and a count) and for a closed CommandPalette.</li>
+                <li><strong>Slot reads:</strong> read-once cases in <code>slots.test.tsx</code> for NavItem <code>leading</code>/<code>trailing</code>/<code>children</code>. <code>counted()</code> needs the required props (<code>value</code>, <code>children</code>) in <code>base</code>.</li>
                 <li><strong>docs-shots CHECKS:</strong>
                   <ul>
                     <li>NavList at 390px: no horizontal overflow, and the long label truncates.</li>
@@ -945,9 +969,9 @@ bun test test/docs-tokens.test.ts</pre>
                     <li>Prose page: the <code>ul</code> has a visible marker (<code>getComputedStyle(li).listStyleType !== "none"</code>), and the wide table scrolls (<code>scrollWidth &gt; clientWidth</code>) without page overflow.</li>
                   </ul>
                 </li>
-                <li><strong>CHANGELOG:</strong> a 0.3.0 section (Breaking / Added / Fixes / Tests) and a Migration table with rows for:
+                <li><strong>CHANGELOG:</strong> a 0.3.0 section covering BOTH phases (Breaking / Added / Fixes / Tests). Phase 1 added no CHANGELOG entry. It needs a Migration table with rows for:
                   <ul>
-                    <li>Dropdown trigger</li>
+                    <li>Dropdown trigger (<code>DropdownTrigger</code> removed, <code>trigger</code> render prop)</li>
                     <li>Dropdown width</li>
                     <li>Tabs <code>value</code> semantics</li>
                     <li>TabList hairline/focus/nowrap/overflow clipping</li>
@@ -957,15 +981,19 @@ bun test test/docs-tokens.test.ts</pre>
                   </ul>
                 </li>
                 <li><strong>Version:</strong> <code>"version": "0.3.0"</code>.</li>
-                <li>Then <code>bun run build:llm</code>.</li>
+                <li><strong>Reviewer, not the coder:</strong> <code>bun run build:llm</code> to regenerate llms.txt, llms-full.txt, llms.mdx and the README list.</li>
               </ul>
             </section>
             <section data-kind="acceptance">
               <h4>Acceptance</h4>
-              <pre>bun run typecheck
-bun test test/catalog.test.ts
-bun run test:ssr
-bun run check:docs</pre>
+              <pre># coder
+bun run typecheck
+bun run lint:files src/index.tsx test/ssr-cases.tsx test/hydration-cases.tsx src/components/slots.test.tsx scripts/docs-shots.ts
+bun run fmt:files CHANGELOG.md docs/src/data/components.ts
+# reviewer runs
+bun run build:llm
+bun run test:files test/catalog.test.ts src/components/slots.test.tsx
+bun run test:ssr &amp;&amp; bun run test:hydration &amp;&amp; bun run check:docs</pre>
               <p>Expected: all exit 0.</p>
             </section>
           </article>
@@ -989,7 +1017,7 @@ bun run docs:build &amp;&amp; bun run docs:shots
             <h4>Adversary checklist (whole phase)</h4>
             <div class="adversary">
               <ul>
-                <li>The palette's Escape closes only the palette. A Dropdown inside a page behind the palette doesn't also react, because Modal's document keydown and Dropdown's both listen: check ordering and <code>stopPropagation</code>.</li>
+                <li>The palette's Escape calls <code>onClose</code> exactly once (Modal owns it, and the palette adds no Escape handler). Any key the palette must keep from Modal uses a native listener plus <code>stopPropagation</code>, because Solid's delegated handlers run at <code>document</code>.</li>
                 <li>NavList's roving tabindex stays consistent when <code>value</code> changes to an item inside a collapsed group. Expected: the group stays collapsed and the tab stop falls back to the first visible item. Test it.</li>
                 <li>Prose doesn't restyle library components nested in an article (CodeBlock, Kbd, Badge) when they are wrapped in <code>.not-prose</code>. A bare <code>CodeBlock</code> inside <code>.prose</code> doesn't get a double border: the <code>pre</code> rule must not hit <code>.code-block-pre</code>.</li>
                 <li><code>.group-label</code> is defined once (<code>_base.css</code>), and neither NavList nor CommandPalette re-declares its type ramp.</li>
