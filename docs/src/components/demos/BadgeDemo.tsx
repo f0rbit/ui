@@ -61,19 +61,19 @@ export function BadgeDemo() {
 				<h4>plain counts</h4>
 				<p class="demo-hint">The quiet count: no chrome, faint text, tones still colour the number.</p>
 				<div class="stack stack-sm" style="max-width: 320px">
-					<div class="row row-between">
+					<div class="row row-between" style={{ "align-items": "baseline" }}>
 						<span>hacker news</span>
 						<Badge shape="plain" size="sm">251</Badge>
 					</div>
-					<div class="row row-between">
+					<div class="row row-between" style={{ "align-items": "baseline" }}>
 						<span>lobsters</span>
 						<Badge shape="plain" size="sm">34</Badge>
 					</div>
-					<div class="row row-between">
+					<div class="row row-between" style={{ "align-items": "baseline" }}>
 						<span>failing feeds</span>
 						<Badge shape="plain" size="sm" variant="error">3</Badge>
 					</div>
-					<div class="row row-between">
+					<div class="row row-between" style={{ "align-items": "baseline" }}>
 						<span>retrying</span>
 						<Badge shape="plain" size="sm" variant="warning">1</Badge>
 					</div>

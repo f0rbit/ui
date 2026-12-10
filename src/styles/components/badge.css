@@ -23,11 +23,17 @@
 	--badge-fg: var(--fg-faint);
 }
 
-/* Raised specificity: beats .badge-sm padding later in the file. */
+/* Raised specificity: beats .badge-sm padding later in the file. The count aligns by its text
+   baseline with neighbouring label text (a fixed 1.125rem line box centred against 1rem/1.25rem
+   label line boxes sat the digits a few px high); in NavList the badge sits inside
+   .nav-item-trailing, whose single-item line derives its baseline from the badge itself, so the
+   row's centre alignment there is untouched. */
 .badge.badge-plain {
 	padding: 0;
 	font-weight: 400;
 	font-variant-numeric: tabular-nums;
+	line-height: inherit;
+	align-self: baseline;
 	background: transparent;
 	border-color: transparent;
 }

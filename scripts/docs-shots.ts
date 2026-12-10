@@ -769,8 +769,12 @@ const CHECKS: Check[] = [
 		name: "prose-390",
 		route: `${BASE}/css/prose/`,
 		viewport: MOBILE,
-		measure: (page) =>
-			page.evaluate(() => {
+		measure: async (page) => {
+			// The shot must show the prose sample, not whatever the page loads scrolled to.
+			await page.evaluate(() => {
+				document.querySelector<HTMLElement>("#prose-demo table")?.scrollIntoView({ block: "center" });
+			});
+			return page.evaluate(() => {
 				const firstLi = document.querySelector<HTMLElement>("#prose-demo ul > li");
 				const table = document.querySelector<HTMLElement>("#prose-demo table");
 				return {
@@ -779,7 +783,8 @@ const CHECKS: Check[] = [
 					tableClientWidth: table ? table.clientWidth : null,
 					scrollWidth: document.documentElement.scrollWidth,
 				};
-			}),
+			});
+		},
 		failures: (seen) => [
 			...(seen.marker !== null && seen.marker !== "none"
 				? []
@@ -814,6 +819,83 @@ const CHECKS: Check[] = [
 			...(seen.width !== null && Math.abs(Number(seen.width) - Number(seen.innerWidth)) <= 2
 				? []
 				: [`sheet is ${String(seen.width)}px wide at a ${String(seen.innerWidth)}px viewport`]),
+		],
+	},
+	{
+		// ArrowDown on the trigger opens the menu and moves focus to its first enabled item.
+		name: "dropdown-keyboard-focus",
+		route: `${BASE}/components/dropdown/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const section = page.locator("#dropdown-shortcuts-demo");
+			await section.scrollIntoViewIfNeeded();
+			await section.getByRole("button", { name: "commands" }).focus();
+			await page.keyboard.press("ArrowDown");
+			await section.locator(".dropdown-menu").waitFor({ state: "visible" });
+			return page.evaluate(() => ({
+				activeRole: document.activeElement?.getAttribute("role") ?? null,
+				activeText: document.activeElement?.textContent ?? null,
+			}));
+		},
+		failures: (seen) => [
+			...expectEqual("ArrowDown focuses a menu item", seen.activeRole, "menuitem"),
+			...expectEqual("the focused item is the first enabled one", seen.activeText, "new file⌘N"),
+		],
+	},
+	{
+		// Arrow-right from the active tab moves roving focus, and the focused tab shows its outline.
+		name: "tabs-focus",
+		route: `${BASE}/components/tabs/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await page.getByRole("tab", { name: "overview" }).focus();
+			await page.keyboard.press("ArrowRight");
+			return page.evaluate(() => {
+				const active = document.activeElement;
+				return {
+					role: active?.getAttribute("role") ?? null,
+					text: active?.textContent ?? null,
+					outlineStyle: active ? getComputedStyle(active).outlineStyle : null,
+				};
+			});
+		},
+		failures: (seen) => [
+			...expectEqual("ArrowRight moves focus to the next tab", seen.role, "tab"),
+			...expectEqual("the next tab is features", seen.text, "features"),
+			...(seen.outlineStyle !== null && seen.outlineStyle !== "none"
+				? []
+				: [`focused tab outline-style is ${String(seen.outlineStyle)}, expected a visible outline`]),
+		],
+	},
+	{
+		// At 390px the palette's dialog is an edge-to-edge sheet anchored in the upper third.
+		name: "command-palette-390",
+		route: `${BASE}/components/command-palette/`,
+		viewport: MOBILE,
+		measure: async (page) => {
+			await page.locator("#command-palette-demo").getByRole("button", { name: "open command palette" }).click();
+			await page.getByRole("listbox").waitFor({ state: "visible" });
+			return page.evaluate(() => {
+				const box = document.querySelector<HTMLElement>(".modal")?.getBoundingClientRect();
+				return {
+					left: box ? Math.round(box.left) : null,
+					width: box ? Math.round(box.width) : null,
+					top: box ? Math.round(box.top) : null,
+					innerWidth: window.innerWidth,
+					innerHeight: window.innerHeight,
+				};
+			});
+		},
+		failures: (seen) => [
+			...(seen.left !== null && Number(seen.left) >= 0 && Number(seen.left) <= 16
+				? []
+				: [`palette dialog left is ${String(seen.left)}px, expected 0..16`]),
+			...(seen.width !== null && Number(seen.width) >= Number(seen.innerWidth) - 32
+				? []
+				: [`palette dialog is ${String(seen.width)}px wide at a ${String(seen.innerWidth)}px viewport`]),
+			...(seen.top !== null && Number(seen.top) < Number(seen.innerHeight) / 3
+				? []
+				: [`palette dialog top ${String(seen.top)} is not in the upper third of the viewport`]),
 		],
 	},
 ];

@@ -29,7 +29,7 @@ export function ListRowDemo() {
 					<ListRow
 						leading={<Status state="pending" variant="dot" />}
 						title="A genuinely long article title that will not fit on one line of a 480px column — and keeps going so the clamp shows"
-						subtitle="news.ycombinator.com · 2h · 251 points · 86 comments"
+						subtitle="news.ycombinator.com · 2h"
 						titleLines={2}
 						leadingAlign="first-line"
 						trailingAlign="start"
@@ -72,19 +72,17 @@ export function ListRowDemo() {
 
 			<div class="demo-section">
 				<h4>grouped rows</h4>
-				<div style={{ "max-width": "480px" }}>
-					<ListRowGroup>
-						<div>
-							<ListRow title="Row one" subtitle="each row is wrapped in a plain div" />
-						</div>
-						<div>
-							<ListRow title="Row two" />
-						</div>
-						<div>
-							<ListRow title="Row three: dividers only between rows" />
-						</div>
-					</ListRowGroup>
-				</div>
+				<ListRowGroup>
+					<div>
+						<ListRow title="Row one" subtitle="each row is wrapped in a plain div" />
+					</div>
+					<div>
+						<ListRow title="Row two" />
+					</div>
+					<div>
+						<ListRow title="Row three: dividers only between rows" />
+					</div>
+				</ListRowGroup>
 			</div>
 		</DemoContainer>
 	);
