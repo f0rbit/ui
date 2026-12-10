@@ -14,6 +14,11 @@ const definitions = {
 	"--border": { light: "oklch(91% 0.01 290)", dark: "oklch(32% 0.02 290)" },
 	// Outline card edge: a step above --border in light so cards don't fade into the page (1.44:1 vs 1.19:1).
 	"--border-card": { light: "oklch(85% 0.01 290)", dark: "var(--border)" },
+	// Form fields (Input, Textarea, Select, ChipInput, MultiSelect). Light: transparent with a 3:1 edge
+	// (3.34:1 on --bg); dark: the --bg-alt fill and --border edge.
+	"--field-bg": { light: "transparent", dark: "var(--bg-alt)" },
+	"--field-border": { light: "oklch(62% 0.02 290)", dark: "var(--border)" },
+	"--field-border-hover": { light: "var(--fg-faint)", dark: "var(--border)" },
 	"--skeleton": {
 		light: "color-mix(in oklch, var(--fg) 9%, var(--bg))",
 		dark: "color-mix(in oklch, var(--bg-alt) 60%, var(--border))",
@@ -26,7 +31,7 @@ const definitions = {
 	"--fg-faint": { light: "oklch(50% 0.03 290)", dark: "oklch(68% 0.03 290)" },
 
 	// Accent + primary
-	"--accent": { light: "oklch(46% 0.015 300)", dark: "oklch(70% 0.035 280)" },
+	"--accent": { light: "oklch(46% 0.015 300)", dark: "oklch(80% 0.04 280)" },
 	"--accent-fg": "var(--bg)",
 	"--primary-tint-hover": "color-mix(in oklch, var(--accent) 8%, transparent)",
 	"--primary-tint-active": "color-mix(in oklch, var(--accent) 14%, transparent)",
@@ -50,7 +55,8 @@ const definitions = {
 
 	// Overlays + focus
 	"--scrim": { light: "oklch(20% 0.02 290 / 0.45)", dark: "oklch(10% 0.01 280 / 0.6)" },
-	"--focus": { light: "oklch(55% 0.12 280)", dark: "oklch(72% 0.1 280)" },
+	// Dark focus sits at the accent's lightness (80%) so a focused field's accent edge and the ring match.
+	"--focus": { light: "oklch(55% 0.12 280)", dark: "oklch(80% 0.09 280)" },
 	"--focus-ring": "0 0 0 2px var(--bg), 0 0 0 4px var(--focus)",
 	"--opacity-disabled": "0.5",
 

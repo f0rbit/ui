@@ -1,4 +1,4 @@
-# @f0rbit/ui v0.2.4 - Full Documentation
+# @f0rbit/ui v0.2.5 - Full Documentation
 
 > A minimal, composable UI component library for SolidJS
 
@@ -5222,6 +5222,9 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	--bg-alt: oklch(96% 0.01 290);
 	--border: oklch(91% 0.01 290);
 	--border-card: oklch(85% 0.01 290);
+	--field-bg: transparent;
+	--field-border: oklch(62% 0.02 290);
+	--field-border-hover: var(--fg-faint);
 	--skeleton: color-mix(in oklch, var(--fg) 9%, var(--bg));
 	--fg: oklch(1% 0.02 290);
 	--fg-muted: oklch(25% 0.02 290);
@@ -5313,12 +5316,15 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	--bg-alt: oklch(27% 0.02 290);
 	--border: oklch(32% 0.02 290);
 	--border-card: var(--border);
+	--field-bg: var(--bg-alt);
+	--field-border: var(--border);
+	--field-border-hover: var(--border);
 	--skeleton: color-mix(in oklch, var(--bg-alt) 60%, var(--border));
 	--fg: oklch(100% 0 0);
 	--fg-muted: oklch(85% 0.02 290);
 	--fg-subtle: oklch(75% 0.02 290);
 	--fg-faint: oklch(68% 0.03 290);
-	--accent: oklch(70% 0.035 280);
+	--accent: oklch(80% 0.04 280);
 	--success-bg: oklch(0.35 0.05 150);
 	--success-fg: oklch(0.85 0.1 150);
 	--success-border: oklch(0.45 0.07 150);
@@ -5332,7 +5338,7 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	--info-fg: oklch(0.85 0.1 240);
 	--info-border: oklch(0.46 0.07 240);
 	--scrim: oklch(10% 0.01 280 / 0.6);
-	--focus: oklch(72% 0.1 280);
+	--focus: oklch(80% 0.09 280);
 	--code-bg: oklch(17% 0.015 280);
 	--chart-1: oklch(72% 0.12 275);
 	--chart-2: oklch(74% 0.1 190);
@@ -5353,12 +5359,15 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	--bg-alt: oklch(27% 0.02 290);
 	--border: oklch(32% 0.02 290);
 	--border-card: var(--border);
+	--field-bg: var(--bg-alt);
+	--field-border: var(--border);
+	--field-border-hover: var(--border);
 	--skeleton: color-mix(in oklch, var(--bg-alt) 60%, var(--border));
 	--fg: oklch(100% 0 0);
 	--fg-muted: oklch(85% 0.02 290);
 	--fg-subtle: oklch(75% 0.02 290);
 	--fg-faint: oklch(68% 0.03 290);
-	--accent: oklch(70% 0.035 280);
+	--accent: oklch(80% 0.04 280);
 	--success-bg: oklch(0.35 0.05 150);
 	--success-fg: oklch(0.85 0.1 150);
 	--success-border: oklch(0.45 0.07 150);
@@ -5372,7 +5381,7 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	--info-fg: oklch(0.85 0.1 240);
 	--info-border: oklch(0.46 0.07 240);
 	--scrim: oklch(10% 0.01 280 / 0.6);
-	--focus: oklch(72% 0.1 280);
+	--focus: oklch(80% 0.09 280);
 	--code-bg: oklch(17% 0.015 280);
 	--chart-1: oklch(72% 0.12 275);
 	--chart-2: oklch(74% 0.1 190);
@@ -7135,8 +7144,8 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		padding: var(--space-sm);
 		font-size: var(--text-sm);
 		color: var(--fg);
-		background: var(--bg-alt);
-		border: 1px solid var(--border);
+		background: var(--field-bg);
+		border: 1px solid var(--field-border);
 		border-radius: var(--radius);
 		transition: border-color var(--transition);
 	}
@@ -7144,6 +7153,13 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	.input::placeholder,
 	.textarea::placeholder {
 		color: var(--fg-faint);
+	}
+
+	/* Hover darkens the edge (light only); focus, disabled and the error states keep their own edge. */
+	.input:hover:not(:disabled, :focus, .input-error, .form-field-has-error *),
+	.textarea:hover:not(:disabled, :focus, .input-error, .form-field-has-error *),
+	.select:hover:not(:disabled, :focus, .input-error, .form-field-has-error *) {
+		border-color: var(--field-border-hover);
 	}
 
 	.input:focus,

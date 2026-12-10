@@ -8,7 +8,7 @@ const names = Object.keys(tokens.light) as TokenName[];
 
 const isTone = (name: string) => TONES.some((tone) => name.startsWith(`--${tone}-`));
 const isChart = (name: string) => name.startsWith("--chart-");
-const isColour = (value: string) => /^(oklch|rgb|hsl|#|color-mix)|^var\(--/.test(value);
+const isColour = (value: string) => /^(oklch|rgb|hsl|#|color-mix)|^var\(--|^transparent$/.test(value);
 
 const colourNames = names.filter((name) => !isTone(name) && !isChart(name) && isColour(tokens.light[name]));
 const chartNames = names.filter(isChart);

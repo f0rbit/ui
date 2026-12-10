@@ -15,6 +15,10 @@ import { getComponent } from '../../../data/components';
 import { Input, Textarea, Select } from "@f0rbit/ui";
 ```
 
+## Appearance
+
+In light mode fields are transparent with a clear edge (`--field-border`, 3:1 against the page), so they sit on any surface; the edge darkens on hover. In dark mode they keep the `--bg-alt` fill. Focus turns the edge `--accent`, `error` turns it `--error-fg`. Restyle every field at once through the `--field-bg`, `--field-border` and `--field-border-hover` tokens; see [Design Tokens](/ui/css/tokens/#form-fields).
+
 ## Input
 
 Basic text input for single-line content:

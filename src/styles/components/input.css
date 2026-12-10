@@ -6,8 +6,8 @@
 	padding: var(--space-sm);
 	font-size: var(--text-sm);
 	color: var(--fg);
-	background: var(--bg-alt);
-	border: 1px solid var(--border);
+	background: var(--field-bg);
+	border: 1px solid var(--field-border);
 	border-radius: var(--radius);
 	transition: border-color var(--transition);
 }
@@ -15,6 +15,13 @@
 .input::placeholder,
 .textarea::placeholder {
 	color: var(--fg-faint);
+}
+
+/* Hover darkens the edge (light only); focus, disabled and the error states keep their own edge. */
+.input:hover:not(:disabled, :focus, .input-error, .form-field-has-error *),
+.textarea:hover:not(:disabled, :focus, .input-error, .form-field-has-error *),
+.select:hover:not(:disabled, :focus, .input-error, .form-field-has-error *) {
+	border-color: var(--field-border-hover);
 }
 
 .input:focus,
