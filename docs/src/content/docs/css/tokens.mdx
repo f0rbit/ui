@@ -20,6 +20,17 @@ Every swatch below is rendered from the exported `tokens` object (the same data 
 | `--border-card` | Outline card edge; a step stronger than `--border` in light so cards stand off the page, equal to `--border` in dark |
 | `--skeleton` | Skeleton placeholder fill |
 
+### Form fields
+Input, Textarea, Select and the inputs inside ChipInput and MultiSelect. In light mode a field is transparent and its edge marks it (3.34:1 against `--bg`, a 3:1 UI boundary); in dark mode it keeps the `--bg-alt` fill and `--border` edge.
+
+| Token | Description |
+|-------|-------------|
+| `--field-bg` | Field fill: `transparent` in light, `--bg-alt` in dark |
+| `--field-border` | Field edge: `oklch(62% 0.02 290)` in light, `--border` in dark |
+| `--field-border-hover` | Field edge on hover: `--fg-faint` in light, `--border` in dark (no hover change) |
+
+Focus turns the edge `--accent`, an error turns it `--error-fg`, and disabled fields drop to `--opacity-disabled`.
+
 ### Text
 | Token | Description |
 |-------|-------------|
@@ -31,7 +42,7 @@ Every swatch below is rendered from the exported `tokens` object (the same data 
 ### Accent
 | Token | Description |
 |-------|-------------|
-| `--accent` | Primary accent color |
+| `--accent` | Primary accent color: links, primary labels and edges, the focused field edge. Dark is `oklch(80% 0.04 280)` (9.44:1 on `--bg`) |
 | `--accent-fg` | Text on accent background |
 | `--primary-tint-hover` | 8% accent wash for primary hover |
 | `--primary-tint-active` | 14% accent wash for primary pressed |
@@ -52,7 +63,7 @@ Every tone is a triplet: `-bg` is a surface, `-fg` is readable text (on its `-bg
 ### Interaction & surfaces
 | Token | Description |
 |-------|-------------|
-| `--focus` | Focus colour |
+| `--focus` | Focus colour. Dark sits at the accent's lightness, `oklch(80% 0.09 280)` |
 | `--focus-ring` | Focus ring box-shadow |
 | `--scrim` | Backdrop behind modals and overlays |
 | `--opacity-disabled` | Opacity for disabled controls |

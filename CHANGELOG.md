@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.5
+
+Two look changes: a brighter accent in dark mode, and transparent fields with a clear edge in light mode. Light accent and dark fields are unchanged.
+
+### Changes
+
+- **Dark `--accent` is brighter.** `oklch(70% 0.035 280)` → `oklch(80% 0.04 280)`. Links, primary labels and edges, the accent Badge, the checked Checkbox and the focused field edge all follow. Contrast on `--bg` goes 6.61:1 → 9.44:1, on `--bg-alt` 5.63:1 → 8.05:1; the accent on the primary hover/active washes is 8.13:1 / 7.11:1 and the accent Badge label 7.79:1. The primary hover label (`--fg` on the 8% wash) is 15.28:1.
+- **Dark `--focus` matches the accent's lightness.** `oklch(72% 0.1 280)` → `oklch(80% 0.09 280)` (9.36:1 on `--bg`, 7.98:1 on `--bg-alt`), so the ring isn't dimmer than the accent edge it surrounds.
+- **Light fields are transparent with a clear edge.** Input, Textarea, Select and the inputs inside ChipInput and MultiSelect no longer have a grey fill in light mode. New tokens, read by `.input`/`.textarea`/`.select`:
+
+  | Token                  | Light                                                         | Dark                              |
+  | ---------------------- | ------------------------------------------------------------- | --------------------------------- |
+  | `--field-bg`           | `transparent`                                                 | `var(--bg-alt)` (as before)       |
+  | `--field-border`       | `oklch(62% 0.02 290)`: 3.34:1 on `--bg`, 3.25:1 on `--bg-alt` | `var(--border)` (as before)       |
+  | `--field-border-hover` | `var(--fg-faint)` (5.51:1)                                    | `var(--border)` (no hover change) |
+
+  Hover darkens the edge, except on a focused, disabled or errored field (`error`, or inside an errored `FormField`). Focus (`--accent`), error (`--error-fg`) and disabled (`--opacity-disabled`) are unchanged. Override the three tokens to restyle every field.
+
+### Tests
+
+- Contrast: field text and placeholder on `--field-bg` over `--bg`/`--bg-alt`, the focused field edge, a 3:1 floor for the light field edge on `--bg` and `--bg-alt` (hover stronger than rest), dark fields keep `--bg-alt`/`--border`, and the dark accent is pinned at 9.44:1.
+
 ## 0.2.4
 
 Fix found in devpad production: a bound `value` on `Textarea` and `Select` didn't show after hydration. The task editor's description was empty, its selects showed their first option, and the blog post editor's body was empty.

@@ -201,6 +201,15 @@ export const documentedPairs: Pair[] = [
 	{ name: "primary edge --accent vs --bg-alt", fg: v("--accent"), on: ["--bg-alt"], min: UI },
 	{ name: "checkbox border (--fg-faint) vs --bg", fg: v("--fg-faint"), on: ["--bg"], min: UI },
 	{ name: "checkbox border (--fg-faint) vs its --bg-alt fill", fg: v("--fg-faint"), on: ["--bg-alt"], min: UI },
+	{ name: "field text --fg on --field-bg over --bg", fg: v("--fg"), on: ["--bg", "--field-bg"], min: TEXT },
+	{ name: "field text --fg on --field-bg over --bg-alt", fg: v("--fg"), on: ["--bg-alt", "--field-bg"], min: TEXT },
+	{
+		name: "field placeholder --fg-faint on --field-bg over --bg",
+		fg: v("--fg-faint"),
+		on: ["--bg", "--field-bg"],
+		min: TEXT,
+	},
+	{ name: "field focus edge --accent vs --field-bg over --bg", fg: v("--accent"), on: ["--bg", "--field-bg"], min: UI },
 	{ name: "--focus vs --bg", fg: v("--focus"), on: ["--bg"], min: UI },
 	{ name: "--focus vs --bg-alt", fg: v("--focus"), on: ["--bg-alt"], min: UI },
 ];
@@ -266,6 +275,27 @@ describe("token contrast", () => {
 		const border = contrastRatio(v("--border"), [v("--bg")], palettes.light);
 		expect(card).toBeGreaterThanOrEqual(1.4);
 		expect(card - border).toBeGreaterThanOrEqual(0.2);
+	});
+
+	// Light fields are transparent, so the edge alone marks the control: a UI boundary at 3:1 on the
+	// surfaces a field sits on. Dark keeps its --bg-alt fill and --border edge (unchanged in 0.2.5).
+	test("light field edge is a 3:1 boundary on --bg and --bg-alt, and hover is stronger", () => {
+		const edge = (token: string, on: string) => contrastRatio(v(token), [v(on)], palettes.light);
+		expect(palettes.light["--field-bg"]).toBe("transparent");
+		expect(edge("--field-border", "--bg")).toBeGreaterThanOrEqual(UI);
+		expect(edge("--field-border", "--bg-alt")).toBeGreaterThanOrEqual(UI);
+		expect(edge("--field-border-hover", "--bg")).toBeGreaterThan(edge("--field-border", "--bg"));
+	});
+
+	test("dark fields keep the --bg-alt fill and --border edge", () => {
+		expect(palettes.dark["--field-bg"]).toBe("var(--bg-alt)");
+		expect(palettes.dark["--field-border"]).toBe("var(--border)");
+		expect(palettes.dark["--field-border-hover"]).toBe("var(--border)");
+	});
+
+	test("dark accent is the brighter 0.2.5 value", () => {
+		expect(palettes.dark["--accent"]).toBe("oklch(80% 0.04 280)");
+		expect(contrastRatio(v("--accent"), [v("--bg")], palettes.dark)).toBeCloseTo(9.44, 1);
 	});
 
 	test("dark outline card border stays --border", () => {
