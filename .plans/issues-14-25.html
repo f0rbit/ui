@@ -1,0 +1,1073 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Plan: issues #14–#25 → @f0rbit/ui 0.3.0</title>
+    <style>
+      :root {
+        --bg: #0d1117;
+        --panel: #161b22;
+        --border: #30363d;
+        --text: #c9d1d9;
+        --muted: #8b949e;
+        --accent: #58a6ff;
+        --todo: #6e7681;
+        --doing: #d29922;
+        --done: #2ea043;
+        --blocked: #f85149;
+        --decision: #db61a2;
+      }
+      html, body {
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        margin: 0;
+        padding: 2rem;
+      }
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+      }
+      h1, h2, h3 {
+        color: var(--text);
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 0.3em;
+      }
+      h1 { font-size: 1.8rem; }
+      h2 { font-size: 1.4rem; margin-top: 2.5rem; }
+      h3 { font-size: 1.1rem; border: none; padding: 0; margin-top: 1.5rem; }
+      h4 {
+        font-size: 0.8em;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+        margin: 0 0 0.3em 0;
+      }
+      code, pre {
+        font-family: "SF Mono", Menlo, monospace;
+        font-size: 0.9em;
+      }
+      code {
+        background: var(--panel);
+        padding: 1px 6px;
+        border-radius: 4px;
+      }
+      pre {
+        background: var(--panel);
+        padding: 12px;
+        border-radius: 6px;
+        overflow-x: auto;
+        border: 1px solid var(--border);
+      }
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.75em;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .badge.todo { background: var(--todo); color: #fff; }
+      .badge.doing { background: var(--doing); color: #000; }
+      .badge.done { background: var(--done); color: #fff; }
+      .badge.blocked { background: var(--blocked); color: #fff; }
+      .badge.decision { background: var(--decision); color: #fff; }
+      .badge.recommended { background: var(--accent); color: #000; }
+      .root-cause {
+        background: var(--panel);
+        border-left: 3px solid var(--accent);
+        padding: 0.75rem 1rem;
+        border-radius: 0 6px 6px 0;
+        margin: 1rem 0;
+      }
+      .root-cause p {
+        margin: 0.4em 0;
+      }
+      .option {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 1rem 1.25rem;
+        margin: 1rem 0;
+        opacity: 0.85;
+      }
+      .option.recommended {
+        opacity: 1;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent) inset;
+      }
+      .option > header {
+        display: flex;
+        gap: 0.75rem;
+        align-items: center;
+        margin-bottom: 0.5rem;
+      }
+      .option h3 {
+        margin: 0;
+        flex: 1;
+      }
+      .option h4 {
+        margin-top: 0.9rem;
+      }
+      .philosophy-score th:first-child,
+      .philosophy-score td:first-child {
+        width: 35%;
+      }
+      .philosophy-score td:nth-child(2) {
+        font-family: "SF Mono", Menlo, monospace;
+        font-weight: 600;
+        width: 60px;
+        text-align: center;
+      }
+      .recommendation {
+        background: rgba(88, 166, 255, 0.08);
+        border-left: 3px solid var(--accent);
+        padding: 0.75rem 1rem;
+        border-radius: 0 6px 6px 0;
+        margin: 1.5rem 0;
+      }
+      .recommendation h3 {
+        margin-top: 0;
+        border: none;
+        padding: 0;
+      }
+      .task {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 1rem 1.25rem;
+        margin: 1rem 0;
+      }
+      .task > header {
+        display: flex;
+        gap: 0.75rem;
+        align-items: center;
+        margin-bottom: 0.75rem;
+      }
+      .task h3 {
+        margin: 0;
+        flex: 1;
+      }
+      .meta {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 0.4em 1em;
+        font-size: 0.85em;
+        color: var(--muted);
+        margin: 0 0 0.75rem 0;
+      }
+      .meta dt {
+        font-weight: 600;
+        color: var(--text);
+      }
+      .meta dd {
+        margin: 0;
+      }
+      .task section {
+        margin-top: 0.75rem;
+      }
+      .proof {
+        background: rgba(46, 160, 67, 0.08);
+        border-left: 3px solid var(--done);
+        padding: 0.5rem 0.75rem;
+        border-radius: 0 6px 6px 0;
+      }
+      .empty-proof {
+        background: rgba(110, 118, 129, 0.08);
+        border-left: 3px solid var(--todo);
+        padding: 0.5rem 0.75rem;
+        color: var(--muted);
+        font-style: italic;
+        border-radius: 0 6px 6px 0;
+      }
+      .adversary {
+        background: rgba(219, 97, 162, 0.08);
+        border-left: 3px solid var(--decision);
+        padding: 0.5rem 0.75rem;
+        border-radius: 0 6px 6px 0;
+      }
+      .adversary ul {
+        margin: 0.3em 0;
+        padding-left: 1.5em;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1em 0;
+      }
+      th, td {
+        padding: 0.5em 0.75em;
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      th {
+        font-weight: 600;
+        color: var(--muted);
+        font-size: 0.8em;
+        text-transform: uppercase;
+      }
+      a { color: var(--accent); }
+      .phase {
+        margin: 2rem 0;
+        padding-left: 1rem;
+        border-left: 3px solid var(--accent);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Plan: issues #14–#25 → @f0rbit/ui 0.3.0</h1>
+        <span class="badge todo">todo</span>
+        <span class="badge recommended">approved 2026-12-10</span>
+        <p><strong>Approved with every recommendation (Q1–Q10). See <a href="#open-questions">Resolved decisions</a>.</strong> Branch: <code>feat/0.3.0-menus-nav-palette-prose</code>. Devpad tasks: phase 1 <code>task_a3c58285-9c01-40ac-a795-4df584664fa0</code>, phase 2 <code>task_557844cb-8168-44d0-87fd-5bbbca799a77</code>.</p>
+        <p>Close all 12 open issues in one thematic release. Nine change existing components: Dropdown width and keyboard a11y, Tabs controlled API and overflow, ListRow layout props and ListRowGroup, Status dot, quiet Badge count, <code>--space-ml</code>, Modal sheet. Three are new surfaces: NavList, CommandPalette and an opt-in prose stylesheet. There are two sequential phases and ONE PR (<code>Closes #14</code> … <code>#25</code>), shipped with <code>~/.config/opencode/tools/ship &lt;pr#&gt; --release v0.3.0</code>. The visual proposal is <a href="issues-14-25-mockup.html">issues-14-25-mockup.html</a>: real <code>dist/styles.css</code> plus the proposed CSS inline, light/dark toggle, before/after and A/B panes.</p>
+      </header>
+
+      <section id="root-cause">
+        <h2>Root cause</h2>
+        <div class="root-cause">
+          <p><strong>Stated goal:</strong> fix the 12 open GitHub issues, and approve the design choices through a mockup.</p>
+          <p><strong>Underlying need:</strong> the consuming reader app (and devpad) keep about 400 lines of app-side stopgap CSS/TS: a menu width override, disabled-item CSS, a tab overflow rule, the ListRow "U5/U6" block, hand-rolled dots and counts, a portal-fighting sheet, a 150-line SourceNav and a reader.css. They also keep a click-dispatch hack for Tabs. Each one is a gap where the library either doesn't own a common pattern or documents an API it doesn't implement (#16). Success means the apps can <em>delete</em> those overrides, not just that the issues close.</p>
+          <p><strong>Why this matters:</strong> taking each issue's suggested patch verbatim would ship several latent bugs found while planning:</p>
+          <ul>
+            <li><code>overflow-x: auto</code> on <code>.tab-list</code> clips the active tab's −1px overhang (the folder look breaks) and the outer <code>--focus-ring</code>.</li>
+            <li><code>scrollIntoView</code> scrolls the <em>page</em> on mount.</li>
+            <li>A full-width fade suggests hidden tabs to the left when scrolled to the start.</li>
+            <li><code>trailingAlign="start"</code> without re-spanning the subtitle doesn't give it any width back.</li>
+            <li><code>role="status"</code> on every dot makes N live regions.</li>
+            <li><code>.prose table-wrap</code> is not a selector.</li>
+            <li><code>.command-palette</code> loses to <code>.modal</code> on cascade order.</li>
+            <li>A <code>&lt;button&gt;</code> trigger nests the consumers' existing <code>&lt;Button&gt;</code> inside itself.</li>
+          </ul>
+          <p>Each one is addressed below.</p>
+        </div>
+      </section>
+
+      <section id="alternatives">
+        <h2>Alternatives considered — #15 Dropdown trigger semantics (the one architectural, API-shaping call)</h2>
+        <p>The other design choices are smaller and scored compactly in <a href="#architecture-decisions">Architecture decisions</a>. Context for this one: <code>Dropdown</code> is context-based, so it already works only inside a single Solid tree. A <code>DropdownTrigger</code> in its own Astro island has no context today. Astro island hydration therefore doesn't constrain the trigger API. The real constraint is the slot rule from 0.2.3: read a JSX prop exactly once. Every option below respects it. The repo already has a precedent: <code>Popover</code>'s typed render-prop trigger, <code>trigger={(p) =&gt; &lt;Button {...p}&gt;}</code>.</p>
+
+        <article class="option" id="option-1">
+          <header>
+            <h3>Option A: DropdownTrigger becomes a real <code>&lt;button&gt;</code> (the issue's proposal)</h3>
+          </header>
+          <p><code>DropdownTrigger</code> renders <code>&lt;button type="button" aria-haspopup="menu" aria-expanded aria-controls&gt;</code> and takes <code>class</code> plus button attributes. Consumers move their Button's look onto it.</p>
+          <h4>Real-world examples</h4>
+          <ul>
+            <li><strong>Headless UI <code>Menu.Button</code></strong> renders a <code>&lt;button&gt;</code> by default (with an <code>as</code> escape hatch), so the component owns the semantics. <a href="https://headlessui.com/react/menu">source</a></li>
+            <li><strong>WAI-ARIA APG Menu Button pattern</strong>: its reference implementation makes the trigger a native <code>&lt;button aria-haspopup="menu"&gt;</code> owned by the widget. <a href="https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/">source</a></li>
+          </ul>
+          <h4>Pros</h4>
+          <ul>
+            <li>The component owns the ARIA, and SSR markup is correct before hydration.</li>
+            <li>Small implementation.</li>
+          </ul>
+          <h4>Cons</h4>
+          <ul>
+            <li>Every existing usage compiles but breaks at runtime: today's idiom <code>&lt;DropdownTrigger&gt;&lt;Button …&gt;</code> becomes button-in-button, which is invalid HTML, and a nested interactive element has no type error. Those sites are the docs demo (3), ThemePlayground, devpad and the reader app.</li>
+            <li>The library's own <code>Button</code> can't be reused as the trigger. Consumers must copy <code>btn btn-ghost btn-icon</code> classes by hand, which duplicates Button's class logic.</li>
+          </ul>
+          <h4>Philosophy alignment</h4>
+          <table class="philosophy-score">
+            <thead><tr><th>Principle</th><th>Score</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>Single source of truth</td><td>3/5</td><td>Semantics are owned, but Button styling must be re-declared as raw classes.</td></tr>
+              <tr><td>Strictest types possible</td><td>3/5</td><td>Typed attrs, but <code>children</code> still accepts a nested Button.</td></tr>
+              <tr><td>Compiler catches bugs</td><td>1/5</td><td>The migration is silent: button-in-button compiles.</td></tr>
+              <tr><td>Inferred types propagate</td><td>4/5</td><td>Standard props.</td></tr>
+              <tr><td>In-memory repositories (no-mock DOM tests)</td><td>5/5</td><td>Fully testable in happy-dom.</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="option" id="option-2">
+          <header>
+            <h3>Option B: keep the wrapper; discover the first focusable descendant (non-breaking)</h3>
+          </header>
+          <p>The wrapper <code>div</code> stays. On mount (and on every <code>open()</code> change) it finds the first focusable descendant and writes <code>aria-haspopup</code>/<code>aria-expanded</code>/<code>aria-controls</code> onto it. Keydown is handled by bubbling on the wrapper. Keyboard-origin opens are detected with <code>click.detail === 0</code>. If nothing is focusable, the wrapper itself gets <code>role="button" tabindex="0"</code>. This is the same DOM-discovery style Tabs uses.</p>
+          <h4>Real-world examples</h4>
+          <ul>
+            <li><strong>Radix <code>asChild</code> / Slot</strong> merges trigger props onto the consumer's child element. Radix does it with prop cloning, not DOM writes, but the shape is "the child is the trigger". <a href="https://www.radix-ui.com/primitives/docs/guides/composition">source</a></li>
+            <li><strong>This repo's <code>Tabs</code></strong> writes <code>aria-selected</code>/<code>tabindex</code> imperatively onto discovered <code>[data-tab-value]</code> elements. <code>src/components/tabs.tsx:88</code></li>
+          </ul>
+          <h4>Pros</h4>
+          <ul>
+            <li>Zero migration: every existing <code>&lt;DropdownTrigger&gt;&lt;Button&gt;</code> becomes keyboard- and screen-reader-correct for free.</li>
+            <li>Consumers keep using the library's <code>Button</code>.</li>
+          </ul>
+          <h4>Cons</h4>
+          <ul>
+            <li>ARIA lives in imperative <code>setAttribute</code> calls outside Solid's render, and it is absent from SSR markup until mount.</li>
+            <li>The contract is "whatever is focusable first" and is untyped. Put a tooltip'd icon link before the button and the wrong element gets the ARIA, silently.</li>
+            <li>It adds a fallback branch (<code>role=button</code> on a div), so there are two semantic shapes to test.</li>
+          </ul>
+          <h4>Philosophy alignment</h4>
+          <table class="philosophy-score">
+            <thead><tr><th>Principle</th><th>Score</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>Single source of truth</td><td>3/5</td><td>Render output and imperative writes both define the trigger's attributes.</td></tr>
+              <tr><td>Strictest types possible</td><td>2/5</td><td><code>children: JSX.Element</code> accepts anything. The trigger contract isn't a type.</td></tr>
+              <tr><td>Compiler catches bugs</td><td>2/5</td><td>A wrong first-focusable is a runtime-only a11y bug.</td></tr>
+              <tr><td>Inferred types propagate</td><td>3/5</td><td>Neutral.</td></tr>
+              <tr><td>In-memory repositories (no-mock DOM tests)</td><td>4/5</td><td>Testable, with more cases (fallback branch, re-render overwrite).</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="option recommended" id="option-3">
+          <header>
+            <h3>Option C: Popover-parity render-prop trigger; delete <code>DropdownTrigger</code></h3>
+            <span class="badge recommended">recommended</span>
+            <span class="badge done">resolved</span>
+          </header>
+          <p><code>&lt;Dropdown trigger={(p) =&gt; &lt;Button variant="ghost" icon label="More" {...p}&gt;⋯&lt;/Button&gt;}&gt;&lt;DropdownMenu&gt;…</code>. <code>p: DropdownTriggerProps = { ref, onClick, onKeyDown, "aria-haspopup": "menu", "aria-expanded", "aria-controls" }</code> has the same shape as <code>PopoverTriggerProps</code>, plus <code>onKeyDown</code> for ArrowDown/ArrowUp-to-open. <code>DropdownTrigger</code> is removed, and its type name is reused for the spread props, so every old call site becomes a type error that points at itself.</p>
+          <h4>Real-world examples</h4>
+          <ul>
+            <li><strong>This repo's <code>Popover</code></strong> takes <code>trigger: (props: PopoverTriggerProps) =&gt; JSX.Element</code>, shipped in 0.2.x. <code>src/components/popover.tsx:7-16</code></li>
+            <li><strong>Downshift</strong> uses prop getters (<code>getToggleButtonProps()</code>) that the consumer spreads onto their own element, the canonical "the library owns the semantics, the consumer owns the element" split. <a href="https://www.downshift-js.com/use-select">source</a></li>
+            <li><strong>Kobalte (Solid)</strong> renders <code>DropdownMenu.Trigger</code> polymorphically via <code>as</code>, so props are spread onto the consumer's component, the Solid-native equivalent. <a href="https://kobalte.dev/docs/core/components/dropdown-menu">source</a></li>
+          </ul>
+          <h4>Pros</h4>
+          <ul>
+            <li>One trigger idiom across the library (Popover and Dropdown).</li>
+            <li>Solid renders the ARIA, so it is correct in SSR markup and needs no DOM discovery.</li>
+            <li>The library's <code>Button</code> stays the trigger, with no class copying.</li>
+            <li>Migration is mechanical and the compiler drives it: <code>&lt;DropdownTrigger&gt;&lt;Button …&gt;X&lt;/Button&gt;&lt;/DropdownTrigger&gt;</code> becomes <code>trigger={(p) =&gt; &lt;Button … {...p}&gt;X&lt;/Button&gt;}</code>.</li>
+            <li>It follows the stated default: "delete old code, call out breaking changes explicitly".</li>
+          </ul>
+          <h4>Cons</h4>
+          <ul>
+            <li>Breaking: devpad, the reader app, ThemePlayground and DropdownDemo (3 sites) must migrate. Each site is a 1-line change and a type error, never silent.</li>
+            <li>Function props can't be passed from Astro MDX to an island. That isn't a regression: Dropdown never worked across islands, and docs demos are TSX.</li>
+          </ul>
+          <h4>Philosophy alignment</h4>
+          <table class="philosophy-score">
+            <thead><tr><th>Principle</th><th>Score</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>Single source of truth</td><td>5/5</td><td>One typed trigger contract, the same shape as Popover's. Button styling stays in Button.</td></tr>
+              <tr><td>Strictest types possible</td><td>5/5</td><td><code>"aria-haspopup": "menu"</code> literal, <code>(props: DropdownTriggerProps) =&gt; JSX.Element</code>.</td></tr>
+              <tr><td>Compiler catches bugs</td><td>5/5</td><td>Every old usage fails to compile at its own call site.</td></tr>
+              <tr><td>Inferred types propagate</td><td>5/5</td><td>The spread props are inferred into the consumer's Button. Mismatches surface at the consumer.</td></tr>
+              <tr><td>In-memory repositories (no-mock DOM tests)</td><td>5/5</td><td>A test passes a plain function, with no mocks and no fallback branch.</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="option" id="option-4">
+          <header>
+            <h3>Option D: hybrid — add C's <code>trigger</code> prop, keep <code>DropdownTrigger</code> with B's discovery</h3>
+          </header>
+          <p><code>trigger</code> is the documented path. <code>DropdownTrigger</code> stays (marked <code>@deprecated</code> in JSDoc) and gets B's discovery so existing code is also fixed. It would be deleted in 0.4.</p>
+          <h4>Real-world examples</h4>
+          <ul>
+            <li><strong>MUI</strong> keeps deprecated props working, with console warnings, for a major cycle while documenting the new API. <a href="https://mui.com/material-ui/migration/migrating-from-deprecated-apis/">source</a></li>
+            <li><strong>React Router v6.4</strong> shipped data APIs alongside the old components before removing anything. <a href="https://reactrouter.com/6.30.0/upgrading/v6-data">source</a></li>
+          </ul>
+          <h4>Pros</h4>
+          <ul>
+            <li>No consumer breaks in 0.3.0, and old code becomes accessible anyway.</li>
+          </ul>
+          <h4>Cons</h4>
+          <ul>
+            <li>Two code paths to maintain and test.</li>
+            <li>The deprecated path carries all of B's untyped-discovery weaknesses.</li>
+            <li>Removal is deferred, which the stated defaults discourage. With only two known consumers (both the user's own), the compatibility window buys little.</li>
+          </ul>
+          <h4>Philosophy alignment</h4>
+          <table class="philosophy-score">
+            <thead><tr><th>Principle</th><th>Score</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>Single source of truth</td><td>3/5</td><td>Two ways to define a trigger.</td></tr>
+              <tr><td>Strictest types possible</td><td>4/5</td><td>The new path is strict. The old one is untyped.</td></tr>
+              <tr><td>Compiler catches bugs</td><td>3/5</td><td>Old usages keep compiling, with runtime discovery.</td></tr>
+              <tr><td>Inferred types propagate</td><td>4/5</td><td>Good on the new path.</td></tr>
+              <tr><td>In-memory repositories (no-mock DOM tests)</td><td>4/5</td><td>Double the test matrix.</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <section class="recommendation">
+          <h3>Recommendation: Option C <span class="badge done">resolved</span> — approved (Q1 = C)</h3>
+          <p>C scores 5.0. D scores 3.6, A 3.2 and B (your stated lean) 2.8. B's appeal is zero migration, but it gets there by making the trigger contract untyped and imperative. That is the class of runtime-only bug the principles exist to remove, and the repo already ships the typed alternative in <code>Popover</code>. The cost of C is about 7 one-line call-site edits across 2 apps and the docs, each flagged by the compiler. Bundled with the 0.3.0 minor bump and a migration-table row, that is cheap. If zero breakage in 0.3.0 matters more to you, pick D, not B: D gets the typed path and keeps old code working.</p>
+        </section>
+
+        <h3>Page-vs-integrate gate</h3>
+        <p>No app pages or nav are added. This is a component library. The analogous question for the two new components:</p>
+        <ul>
+          <li><strong>NavList: is it a distinct job, or should it be integrated into Tree?</strong> It is a distinct job. Tree is data-driven (<code>nodes</code> array), with arbitrary depth, indent guides, <code>role="tree"</code> and no <code>href</code>/<code>aria-current</code>. A nav is compound JSX of links with a current page and one optional level of group headers. Folding nav semantics into Tree would make one component carry two ARIA patterns.</li>
+          <li><strong>CommandPalette: should it be integrated into Modal?</strong> It is a composition, not a fork: it renders Modal and reuses its trap, focus restore and scrim.</li>
+          <li><strong>Docs site:</strong> it gains two component pages and one CSS page (prose), next to the existing <code>css/tokens</code> and <code>css/utilities</code>. That is in line with every other component, with no new sidebar section.</li>
+        </ul>
+      </section>
+
+      <section id="affected-areas">
+        <h2>Affected areas</h2>
+        <table>
+          <thead><tr><th>Path</th><th>Change</th><th>Issue</th></tr></thead>
+          <tbody>
+            <tr><td><code>src/components/dropdown.tsx</code>, <code>src/styles/components/dropdown.css</code></td><td>modify: <code>trigger</code> render prop, menu roles, roving focus, <code>align</code>, <code>shortcut</code> slot, width, disabled and focus styles. <code>DropdownTrigger</code> deleted.</td><td>#14 #15</td></tr>
+            <tr><td><code>src/components/tabs.tsx</code>, <code>src/styles/components/tabs.css</code>, new <code>src/components/tab-list-scroll.ts</code></td><td>modify: controlled <code>value</code>/<code>onValueChange</code>, overflow edges, list-local scroll-into-view, inset hairline and focus</td><td>#16 #17</td></tr>
+            <tr><td><code>src/components/list-row.tsx</code>, <code>src/styles/components/list-row.css</code></td><td>modify: <code>titleLines</code>/<code>leadingAlign</code>/<code>trailingAlign</code>, <code>.list-row-label</code> span for plain titles. New <code>ListRowGroup</code>.</td><td>#18</td></tr>
+            <tr><td><code>src/components/status.tsx</code>, <code>status.css</code></td><td>modify: <code>variant: "pill" | "dot"</code>, <code>--status-dot-size</code> hook</td><td>#19</td></tr>
+            <tr><td><code>src/components/badge.tsx</code>, <code>badge.css</code></td><td>modify: plain chrome (shape or variant, Q9)</td><td>#23</td></tr>
+            <tr><td><code>src/styles/tokens.ts</code></td><td>modify: <code>"--space-ml": "1rem"</code></td><td>#24</td></tr>
+            <tr><td><code>src/components/modal.tsx</code>, <code>modal.css</code></td><td>modify: <code>placement: "center" | "sheet"</code>, plus the UA dialog padding fix (Q10)</td><td>#25</td></tr>
+            <tr><td><code>src/components/nav-list.tsx</code>, <code>src/styles/components/nav-list.css</code></td><td>new: NavList / NavGroup / NavItem</td><td>#20</td></tr>
+            <tr><td><code>src/components/command-palette.tsx</code>, <code>src/styles/components/command-palette.css</code></td><td>new</td><td>#22</td></tr>
+            <tr><td><code>src/styles/components/_base.css</code></td><td>modify: shared <code>.group-label</code> eyebrow (NavGroup and palette group titles)</td><td>#20 #22</td></tr>
+            <tr><td><code>src/styles/prose.css</code>, <code>scripts/build-css.js</code>, <code>package.json</code> exports</td><td>new standalone stylesheet <code>@f0rbit/ui/styles/prose</code></td><td>#21</td></tr>
+            <tr><td><code>src/index.tsx</code></td><td>exports: <code>ListRowGroup</code>, <code>NavList</code>/<code>NavGroup</code>/<code>NavItem</code>, <code>CommandPalette</code> + types, <code>StatusVariant</code>, <code>ModalPlacement</code>, <code>DropdownMenuAlign</code>. Remove <code>DropdownTrigger</code>.</td><td>all</td></tr>
+            <tr><td><code>docs/src/data/components.ts</code>, <code>docs/src/content/docs/**</code>, <code>docs/src/components/demos/*</code>, <code>docs/src/components/landing/ThemePlayground.tsx</code>, <code>docs/src/content/docs/getting-started/typescript.mdx</code></td><td>PropsTable rows, pages, demos. Dropdown call sites migrated.</td><td>all</td></tr>
+            <tr><td><code>test/ssr-cases.tsx</code>, <code>test/hydration-cases.tsx</code>, <code>scripts/docs-shots.ts</code>, <code>src/styles/tokens.contrast.test.ts</code></td><td>new cases and checks</td><td>all</td></tr>
+            <tr><td><code>CHANGELOG.md</code>, <code>package.json</code> version, <code>llms*.txt</code>, <code>README.md</code> (generated)</td><td>0.3.0 section and migration table. Regenerated catalog.</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="architecture-decisions">
+        <h2>Architecture decisions</h2>
+        <p>Compact scoring: the five principles as SSOT / Types / Compiler / Inference / Testability, each out of 5, then the average. Every decision is <span class="badge done">resolved</span>: the user approved the recommended option for each (2026-12-10). Where a table lists several options, the row marked "rec" is the one to build.</p>
+
+        <h3>D2 — #18 hairline under wrapped rows <span class="badge done">resolved</span></h3>
+        <table>
+          <thead><tr><th>Option</th><th>Scores</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><strong>A. <code>ListRowGroup</code> component</strong> <span class="badge recommended">rec</span></td><td>5/4/4/4/5 = 4.4</td><td>A <code>&lt;div class="list-row-group"&gt;</code> draws <code>&gt; * + *</code> dividers and drops the rows' own border, whatever wraps each row. It is a durable fix that apps can adopt without touching per-row markup. Pass <code>role="list"</code> yourself if the children are <code>listitem</code>s. It doesn't force a role, because wrappers are consumer-owned.</td></tr>
+            <tr><td>B. Docs only</td><td>3/3/2/3/3 = 2.8</td><td>The consumer keeps the stopgap.</td></tr>
+            <tr><td>C. Change ListRow to <code>.list-row + .list-row</code> or <code>:has()</code></td><td>3/3/2/3/4 = 3.0</td><td>Still per-parent, so it fails for the same wrapper case. It also changes every existing list.</td></tr>
+          </tbody>
+        </table>
+
+        <h3>D3 — #21 prose packaging, tokens, tables <span class="badge done">resolved</span></h3>
+        <table>
+          <thead><tr><th>Option</th><th>Scores</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><strong>A. Standalone <code>@f0rbit/ui/styles/prose</code>, no new global tokens, <code>--prose-font</code>/<code>--prose-measure</code> hooks</strong> <span class="badge recommended">rec</span></td><td>4/4/4/4/5 = 4.2</td><td>Zero delta for existing consumers. There is no collision with other libraries' <code>.prose</code> (Tailwind Typography). The hooks follow the <code>--nav-row-h</code>/<code>--status-dot-size</code> convention, so the global token set stays "values the library itself uses". The file opens with the same <code>@layer reset, tokens, components, utilities;</code> statement, so import order can't flip the layers, then wraps its rules in <code>@layer components</code> so utilities still win. Default font is sans (mockup A).</td></tr>
+            <tr><td>B. Standalone + global <code>--font-serif</code> and <code>--measure</code> tokens (issue's optional idea)</td><td>3/4/4/4/5 = 4.0</td><td>Adds tokens nothing in the library reads by default. Mockup B shows serif via the hook, so the look is available either way.</td></tr>
+            <tr><td>C. Inside <code>styles.css</code>, sharing one rule set with the <code>.list</code> utility</td><td>5/4/4/4/4 = 4.2</td><td>Best SSOT for list styles, but every consumer gets a <code>.prose</code> class they didn't ask for, which collides with Tailwind Typography. Ties with A, but A's isolation wins for a class name this common.</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Table overflow</strong> (the issue's <code>.prose table-wrap</code> isn't a valid selector): use GitHub's markdown approach, <code>table { display: block; width: max-content; max-width: 100%; overflow-x: auto }</code>. Markdown renderers emit bare tables, so a required wrapper wouldn't work. <code>overflow-wrap: normal</code> inside tables and <code>pre</code> means they scroll instead of breaking numbers apart. <strong>Escape hatch:</strong> selectors exclude <code>.not-prose</code> subtrees (Tailwind Typography's convention), so a <code>CodeBlock</code>/<code>Card</code> inside an article isn't restyled. Prose lists mirror the <code>.list</code> utility's values (indent, marker colour, nesting styles), and <code>pre</code> mirrors CodeBlock's size, line-height and surface.</p>
+
+        <h3>D4 — #17 hairline under the overflow mask <span class="badge done">resolved</span></h3>
+        <table>
+          <thead><tr><th>Option</th><th>Scores</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td>A. One gradient mask (issue)</td><td>4/3/3/3/4 = 3.4</td><td>The hairline fades at the ends with the tabs. Visible in the mockup's Option A panes.</td></tr>
+            <tr><td><strong>B. Two mask layers: gradient over all but the bottom 1px, solid 1px strip at the bottom</strong> <span class="badge recommended">rec</span></td><td>4/3/3/3/4 = 3.4 (tie on principles)</td><td>Pure CSS, no wrapper element, crisp hairline edge to edge. The tie is broken on visual consistency: every other TabList hairline is continuous.</td></tr>
+          </tbody>
+        </table>
+        <p>Not a decision, but required whichever you pick:</p>
+        <ul>
+          <li>The hairline moves from <code>border-bottom</code> to <code>box-shadow: inset 0 -1px 0 var(--border)</code>. The scroll container clips at its padding box, so the active tab's <code>margin-bottom: -1px</code> overhang can't cover a border any more. It can still paint over an inset shadow, and the mockup confirms the folder look survives.</li>
+          <li>Tab focus becomes an inset outline, because the outer <code>--focus-ring</code> would be clipped (the AGENTS.md gotcha).</li>
+          <li><code>.tab</code> gets <code>flex-shrink: 0; white-space: nowrap</code>.</li>
+          <li><code>data-overflow</code> is <code>"start" | "end" | "both"</code> rather than a boolean, recomputed on <code>scroll</code> and ResizeObserver, so the start edge never fades at <code>scrollLeft = 0</code>.</li>
+          <li>Selection scrolls the list's own <code>scrollLeft</code> via a pure <code>nearestScrollLeft()</code> helper, not <code>scrollIntoView</code>, which would scroll the page on mount when the tabs are below the fold.</li>
+        </ul>
+
+        <h3>D5 — #22 CommandPalette filtering and narrow layout <span class="badge done">resolved</span></h3>
+        <table>
+          <thead><tr><th>Option</th><th>Scores</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><strong>A. Default case-insensitive substring over <code>label + keywords</code>; <code>filter?: (query, command) =&gt; boolean</code> override</strong> <span class="badge recommended">rec</span></td><td>4/5/4/4/5 = 4.4</td><td>Predictable, preserves the consumer's array order (recent-first) and group order. 20–60 verbs don't need ranking.</td></tr>
+            <tr><td>B. Built-in subsequence/fuzzy scorer that re-ranks results</td><td>3/4/3/4/5 = 3.8</td><td>About 40 lines and nice for "mkr → Mark all read", but re-ranking fights grouping and recency order, and it's a scoring policy the library then owns.</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Narrow screens:</strong> the palette stays top-anchored and goes full-width under 640px. It does <em>not</em> use #25's sheet: a bottom-anchored text input sits under the iOS soft keyboard. The palette uses <code>.modal.command-palette { align-self: flex-start }</code>, so no third Modal placement is needed. The raised specificity is required because <code>modal.css</code> sorts after <code>command-palette.css</code>.</p>
+        <p><strong>ARIA:</strong> the input is a <code>combobox</code> with <code>aria-activedescendant</code>, so focus stays in the input. Options are <code>role="option"</code> with <code>aria-selected</code> on the highlight, groups are <code>role="group"</code> with a labelled <code>.group-label</code>, disabled options have <code>aria-disabled</code> and are skipped, and the highlight wraps. The highlighted-row recipe is the same as the DropdownItem focus look, because the palette is the keyboard path to the same verbs.</p>
+
+        <h3>D6 — #20 NavList vs Tree; count rendering; tab stops <span class="badge done">resolved</span></h3>
+        <table>
+          <thead><tr><th>Option</th><th>Scores</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><strong>A. New NavList; <code>count?: number | string</code> rendered as a plain Badge (#23); roving single tab stop over items AND group headers</strong> <span class="badge recommended">rec</span></td><td>5/5/4/4/5 = 4.6</td><td>Follows SegmentedControl's precedent ("the count is a Badge sm, the one count look"). A primitive <code>count</code> type beats a JSX slot for consistency. Group headers must be in the roving order, otherwise a single-tab-stop list can't collapse or expand groups from the keyboard. ArrowLeft/ArrowRight on a header collapse/expand it. Collapsed items are skipped.</td></tr>
+            <tr><td>B. New NavList with <code>count?: JSX.Element</code> slot (issue)</td><td>3/3/3/4/5 = 3.6</td><td>Each app re-styles counts, so the "one count look" drifts.</td></tr>
+            <tr><td>C. Extend Tree with nav mode</td><td>2/3/3/3/4 = 3.0</td><td>Two ARIA patterns in one component (see the gate above).</td></tr>
+          </tbody>
+        </table>
+        <p>Selection uses the same controlled/uncontrolled pattern as Tabs, Popover and Collapsible: <code>value ?? internal</code>, and <code>onValueChange</code> fires on user selection only. <code>href</code> items get <code>aria-current="page"</code>. Button items get <code>aria-current="true"</code>. <code>.nav-item:hover</code> sets <code>filter: none</code> because the reset brightens every <code>a:hover</code>.</p>
+
+        <h3>D7 — #24 token name</h3>
+        <p><code>--space-ml</code> as proposed. The utilities have no <code>.ml-*</code> (margin-left) classes to confuse it with, and the name follows <code>ms</code>/<code>md</code>.</p>
+
+        <h3>D8 — Version: 0.3.0 <span class="badge done">resolved</span></h3>
+        <p>Pre-1.0, a minor bump is the breaking channel. 0.3.0 contains real breaks:</p>
+        <ul>
+          <li>Dropdown trigger (if C).</li>
+          <li>Tabs <code>value</code> now actually controls the selection.</li>
+          <li>TabList hairline and focus implementation.</li>
+          <li>Dropdown menu width.</li>
+        </ul>
+        <p>It also adds three new surfaces. A 0.2.5 patch would mislabel all of this. The CHANGELOG gets a 0.3.0 section with a <strong>Migration</strong> table in the 0.2.0 format (Area / 0.2.x / 0.3.0 / What to do).</p>
+
+        <h3>D9 — #23 plain is a shape, not a variant <span class="badge done">resolved</span></h3>
+        <table>
+          <thead><tr><th>Option</th><th>Scores</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td>A. <code>variant="plain"</code> (issue)</td><td>3/4/4/4/5 = 4.0</td><td>Mixes the tone axis with the chrome axis. A quiet count can't be red.</td></tr>
+            <tr><td><strong>B. <code>shape="plain"</code></strong> <span class="badge recommended">rec</span></td><td>5/5/4/4/5 = 4.6</td><td><code>BadgeShape</code> is already the chrome axis (<code>pill</code> = fill+edge, <code>square</code> = edge only, <code>plain</code> = neither), so tones compose: <code>&lt;Badge shape="plain" variant="error"&gt;3&lt;/Badge&gt;</code>. Default text is <code>--fg-faint</code>, and a tone sets its <code>-fg</code>. In CSS, <code>.badge-plain</code> sets <code>background</code>/<code>border-color</code> directly and <code>--badge-fg</code> before the tone rules, so tone colours win.</td></tr>
+          </tbody>
+        </table>
+
+        <h3>D10 — Modal inherits the UA <code>dialog</code> padding (found while mocking) <span class="badge done">resolved</span></h3>
+        <p><code>.modal</code> is a <code>&lt;dialog open&gt;</code>, and nothing in <code>src/styles</code> resets the UA <code>padding: 1em</code>. Header and footer hairlines are therefore inset 16px from the dialog edge (visible in the mockup's #25 frames, and the same in the real component). The sheet's <code>env(safe-area-inset-bottom)</code> padding would also be added to that 1em. Recommendation: add <code>padding: 0</code> to <code>.modal</code> in task 1.5. First confirm it on the docs Modal page shot; it's a visual change to every modal.</p>
+
+        <h3>Other non-negotiable corrections (no input needed)</h3>
+        <ul>
+          <li><strong>#14:</strong> no forced <code>white-space: nowrap</code>. <code>width: max-content</code> alone stops the mid-sentence wrap, and a label longer than 20rem then wraps inside the cap instead of overflowing it. The Kbd shortcut is <code>flex-shrink: 0</code>.</li>
+          <li><strong>#15:</strong> a keyboard open (Enter/Space/ArrowDown) focuses the first enabled item, and ArrowUp focuses the last. A pointer open focuses the menu container (<code>tabindex=-1</code>), so arrows work immediately. Escape closes and returns focus to the trigger. Tab closes without stealing focus back. Activating an item closes and returns focus. Disabled items keep native <code>disabled</code> and are skipped by roving. <code>DropdownDivider</code> gets <code>role="separator"</code>. Read the <code>shortcut</code> slot through <code>slot()</code>.</li>
+          <li><strong>#16:</strong> truly controlled, consistent with Popover, Collapsible and Tree: <code>active = () =&gt; local.value ?? internal()</code>. A click or key emits <code>onValueChange</code>, and updates internal state only when uncontrolled. One <code>createEffect(on(active, updateTabs))</code> drives the DOM writer, so the DOM discovery for Astro islands stays. The issue's version set state on click even when controlled, which lets the widget diverge from app state.</li>
+          <li><strong>#18:</strong> <code>trailingAlign="start"</code> must also re-span the subtitle (<code>grid-column: 1 / -1</code>, or <code>2 / -1</code> with leading). Otherwise the subtitle gains no width, which was the point of the prop. The <code>first-line</code> alignment gives the leading cell <code>min-height: var(--text-sm-lh)</code> and centres it in there, which works for any mark up to the line height. The issue's <code>(lh − 1em)/2</code> margin depends on the leading cell's own font size. <code>titleLines</code> also needs plain (non-link) titles wrapped in <code>span.list-row-label</code>. Without the prop, rendering is unchanged.</li>
+          <li><strong>#19:</strong> the dot variant is <code>role="img"</code> with <code>aria-label={label || defaultLabels[state]}</code>, not <code>role="status"</code>, which is a live region: forty dots would be forty live regions.</li>
+          <li><strong>#25:</strong> the sheet is capped at <code>min(100%, 40rem)</code> and centred (Material's bottom-sheet max width), so a sheet left on at desktop width isn't a 1920px slab.</li>
+        </ul>
+      </section>
+
+      <section id="phases">
+        <h2>Phases</h2>
+        <p>Executed by the build stage: background coders write diffs only, with no commits and no builds or tests. Disjoint-file tasks share the checkout, and overlapping work uses per-coder worktrees, integrated linearly by the reviewer. Sequential execution is only for true ordering dependencies. The reviewer runs the full gate per unit, fixes failures and commits. Verification, the adversary checklist and proof are captured ONCE per phase, after all of the phase's tasks land.</p>
+        <p><strong>Shared-registry rule (both phases):</strong> component tasks touch only their own component, CSS, test, docs page and demo files. The shared registries (<code>src/index.tsx</code>, <code>docs/src/data/components.ts</code>, <code>test/ssr-cases.tsx</code>, <code>test/hydration-cases.tsx</code>, <code>scripts/docs-shots.ts</code>, generated llms/README) belong to the phase's last task, so N parallel coders never edit the same file and no worktrees are needed. Component coders still self-check with <code>bun test src/components/&lt;name&gt;.test.tsx</code> and <code>bun run lint:files</code>. The typecheck of the barrel happens in the registry task.</p>
+
+        <section class="phase" id="phase-1">
+          <header>
+            <h3>Phase 1: Fix and extend existing components (#14 #15 #16 #17 #18 #19 #23 #24 #25)</h3>
+            <span class="badge todo">todo</span>
+          </header>
+          <p>Every change to an existing component lands here, including the one breaking API change (Dropdown trigger). Tasks 1.1–1.5 have disjoint file sets and run in parallel in the main checkout. Task 1.6 runs after them.</p>
+          <dl class="meta">
+            <dt>Devpad task</dt>
+            <dd><code>task_a3c58285-9c01-40ac-a795-4df584664fa0</code></dd>
+            <dt>Mode</dt>
+            <dd>1.1–1.5: five background coders in parallel, shared checkout (disjoint files). 1.6: one coder, sequential after 1.1–1.5, because it reads their final prop names and types.</dd>
+          </dl>
+
+          <article class="task" id="task-1-1">
+            <header>
+              <h3>Task 1.1: Dropdown — width, align, trigger render prop, menu roles, roving keys, disabled, shortcut</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/components/dropdown.tsx</code>, <code>src/styles/components/dropdown.css</code>, <code>src/components/dropdown.test.tsx</code> (new), <code>docs/src/content/docs/components/dropdown.mdx</code>, <code>docs/src/components/demos/DropdownDemo.tsx</code>, <code>docs/src/components/landing/ThemePlayground.tsx</code>, <code>docs/src/content/docs/getting-started/typescript.mdx</code>. In the shared registries, <em>only</em> the Dropdown lines: the Dropdown export block in <code>src/index.tsx</code>, the Dropdown cases in <code>test/ssr-cases.tsx</code>, and the Dropdown entry plus the Button entry's "Use with Dropdown" line in <code>docs/src/data/components.ts</code>. Removing <code>DropdownTrigger</code> would otherwise break typecheck until 1.6. No other parallel task edits those lines.</dd>
+              <dt>Closes</dt>
+              <dd>#14, #15</dd>
+              <dt>Dependencies</dt>
+              <dd>none. Q1 resolved: Option C (<code>trigger</code> render prop; <code>DropdownTrigger</code> deleted, no deprecated path).</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong>API:</strong> <code>Dropdown</code> takes <code>trigger: (props: DropdownTriggerProps) =&gt; JSX.Element</code>. <code>DropdownTriggerProps = { ref; onClick; onKeyDown; "aria-haspopup": "menu"; "aria-expanded": boolean; "aria-controls": string }</code>. Use getters for reactive fields, as <code>popover.tsx:101-111</code> does. Delete the <code>DropdownTrigger</code> component.</li>
+              <li><code>DropdownMenu</code> gets <code>align?: DropdownMenuAlign</code> (<code>"start" | "end"</code>, default <code>"end"</code>), <code>role="menu"</code> and the <code>id</code> from <code>createUniqueId</code>.</li>
+              <li><code>DropdownItem</code> gets <code>role="menuitem"</code>, <code>tabIndex={-1}</code> and <code>shortcut?: JSX.Element</code>, rendered in <code>span.dropdown-shortcut</code> via <code>slot()</code>.</li>
+              <li><strong>Focus behaviour:</strong> as in "Other non-negotiable corrections". Roving uses DOM order of <code>[role=menuitem]:not(:disabled)</code> inside the menu, with ArrowUp/ArrowDown wrapping and Home/End. Replace the <code>click</code> outside listener with <code>pointerdown</code>, as Popover does.</li>
+              <li><strong>CSS:</strong> exactly the mockup's <code>#14</code>/<code>#15</code> blocks, minus the <code>:where(.mk-after)</code> prefix.</li>
+              <li><strong>Docs:</strong> migrate all call sites, rewrite the mdx keyboard section, and add a demo with a disabled item, shortcuts and <code>align="start"</code>.</li>
+            </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun test src/components/dropdown.test.tsx
+bun run lint:files src/components/dropdown.tsx src/components/dropdown.test.tsx</pre>
+              <p>Expected: tests cover each of the following, all green:</p>
+              <ul>
+                <li>The trigger fn receives <code>aria-expanded</code>, which toggles.</li>
+                <li>Enter (<code>click</code> with <code>detail: 0</code>) focuses the first enabled item, and a pointer click (<code>detail: 1</code>) focuses the menu.</li>
+                <li>ArrowDown/ArrowUp/Home/End skip a disabled item and wrap.</li>
+                <li>Escape closes and focuses the trigger. Tab closes.</li>
+                <li>Item activation runs <code>onClick</code>, closes and restores focus.</li>
+                <li><code>align="start"</code> adds <code>dropdown-menu-start</code>.</li>
+                <li>The <code>shortcut</code> slot renders inside <code>.dropdown-shortcut</code> and is read once (use the counting pattern from <code>slots.test.tsx</code>).</li>
+                <li>Roles are <code>menu</code>/<code>menuitem</code>/<code>separator</code>.</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-2">
+            <header>
+              <h3>Task 1.2: Tabs — controlled API + overflow</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/components/tabs.tsx</code>, <code>src/components/tab-list-scroll.ts</code> (new, pure), <code>src/components/tab-list-scroll.test.ts</code> (new), <code>src/styles/components/tabs.css</code>, <code>src/components/tabs.test.tsx</code>, <code>docs/src/content/docs/components/tabs.mdx</code>, <code>docs/src/components/demos/TabsDemo.tsx</code></dd>
+              <dt>Closes</dt>
+              <dd>#16, #17</dd>
+              <dt>Dependencies</dt>
+              <dd>none. Q4 resolved: Option B (two-layer mask, crisp hairline).</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong>#16:</strong> <code>TabsProps</code> gets <code>value?</code> and <code>onValueChange?</code>. Use <code>active = () =&gt; local.value ?? internal()</code>. <code>select(v)</code> emits, and sets internal state only when uncontrolled. <code>createEffect(on(active, updateTabs))</code>. <code>TabsContext.active</code> = <code>active</code>. <code>initializeTabs</code> respects <code>value</code>. Remove the docs' click-dispatch workaround and say so in the mdx.</li>
+              <li><strong>#17:</strong> <code>tab-list-scroll.ts</code> exports <code>overflowEdges({ scrollLeft, scrollWidth, clientWidth }): "start" | "end" | "both" | undefined</code> (1px tolerance) and <code>nearestScrollLeft({ start, size, scrollLeft, viewport }): number</code>.</li>
+              <li><code>TabList</code> recomputes <code>data-overflow</code> on <code>scroll</code> and via a <code>ResizeObserver</code>, wired in <code>onMount</code>, guarded by <code>typeof ResizeObserver</code>, and disconnected in <code>onCleanup</code>.</li>
+              <li><code>updateTabs</code> sets the owning tablist's <code>scrollLeft</code> via <code>nearestScrollLeft</code>, never <code>scrollIntoView</code>.</li>
+              <li><strong>CSS:</strong> the mockup's #17 block, using the chosen mask option. Delete <code>margin-bottom: -1px !important</code>. Swap the <code>.tab:focus-visible</code> box-shadow for an inset outline.</li>
+            </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun test src/components/tabs.test.tsx src/components/tab-list-scroll.test.ts
+bun run lint:files src/components/tabs.tsx src/components/tab-list-scroll.ts</pre>
+              <p>Expected: tests cover each of the following, all green:</p>
+              <ul>
+                <li><strong>Controlled:</strong> an external signal change moves <code>aria-selected</code>/<code>hidden</code>. A click calls <code>onValueChange("b")</code>, and with a no-op handler the selection stays on <code>"a"</code>.</li>
+                <li><strong>Uncontrolled:</strong> behaviour is unchanged (the existing tests pass).</li>
+                <li><strong>Programmatic changes:</strong> they don't emit.</li>
+                <li><strong>Pure helpers:</strong> the start/end/both/none edges, and <code>nearestScrollLeft</code> for a tab left of, inside and right of the viewport.</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-3">
+            <header>
+              <h3>Task 1.3: ListRow layout props + ListRowGroup</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/components/list-row.tsx</code>, <code>src/styles/components/list-row.css</code>, <code>src/components/list-row.test.tsx</code> (new), <code>docs/src/content/docs/components/list-row.mdx</code>, <code>docs/src/components/demos/ListRowDemo.tsx</code></dd>
+              <dt>Closes</dt>
+              <dd>#18</dd>
+              <dt>Dependencies</dt>
+              <dd>none. Q2 resolved: ListRowGroup.</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong>New props:</strong> <code>titleLines?: 1 | 2 | 3</code>, <code>leadingAlign?: "center" | "first-line"</code> and <code>trailingAlign?: "center" | "start"</code>. They render as <code>data-title-lines</code>/<code>data-leading</code>/<code>data-trailing</code>, and only when set.</li>
+              <li><strong>Plain titles:</strong> a title without <code>href</code> or <code>onClick</code> renders inside <code>span.list-row-label</code>.</li>
+              <li><strong>ListRowGroup:</strong> new export, <code>ListRowGroupProps = { children: JSX.Element } &amp; JSX.HTMLAttributes&lt;HTMLDivElement&gt;</code>, rendering <code>div.list-row-group</code>.</li>
+              <li><strong>CSS:</strong> the mockup's #18 block.</li>
+              <li><strong>Docs:</strong> a two-line "title + meta" demo with a Status dot and plain counts, and a wrapped-rows demo inside ListRowGroup.</li>
+            </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun test src/components/list-row.test.tsx
+bun run lint:files src/components/list-row.tsx src/components/list-row.test.tsx</pre>
+              <p>Expected:</p>
+              <ul>
+                <li>The data attrs are present only when the props are passed, and the default markup is otherwise byte-identical except for the new label span on plain titles.</li>
+                <li>ListRowGroup renders its children and forwards attributes.</li>
+                <li>The slots are still read once.</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-4">
+            <header>
+              <h3>Task 1.4: Status dot, plain Badge, <code>--space-ml</code></h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/components/status.tsx</code>, <code>src/styles/components/status.css</code>, <code>src/components/status.test.tsx</code> (new), <code>src/components/badge.tsx</code>, <code>src/styles/components/badge.css</code>, <code>src/components/badge.test.tsx</code>, <code>src/styles/tokens.ts</code>, <code>src/styles/tokens.test.ts</code>, <code>docs/src/content/docs/components/{status,badge}.mdx</code>, <code>docs/src/components/demos/{StatusDemo,BadgeDemo}.tsx</code>, <code>docs/src/content/docs/css/tokens.mdx</code></dd>
+              <dt>Closes</dt>
+              <dd>#19, #23, #24</dd>
+              <dt>Dependencies</dt>
+              <dd>none. Q7 resolved: <code>--space-ml</code>. Q9 resolved: <code>shape="plain"</code>.</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong>Status:</strong> <code>StatusVariant = "pill" | "dot"</code>. The dot variant renders <code>span.status.status-variant-dot[role=img][aria-label]</code> with just the dot. The <code>--status-dot-size</code> hook defaults to 6px. The pill is byte-identical to today.</li>
+              <li><strong>Badge:</strong> <code>BadgeShape</code> gains <code>"plain"</code>, which maps to the <code>badge-plain</code> class, and the CSS ordering is as described in D9.</li>
+              <li><strong>Token:</strong> add <code>"--space-ml": "1rem"</code> between md and lg. The tokens docs page lists it.</li>
+            </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun test src/components/status.test.tsx src/components/badge.test.tsx src/styles/tokens.test.ts test/docs-tokens.test.ts</pre>
+              <p>Expected:</p>
+              <ul>
+                <li>The dot variant has the role and label, a custom label, an empty label falling back to the state name, and no text span.</li>
+                <li>The pill is unchanged.</li>
+                <li><code>shape="plain"</code> with and without a tone has the right classes.</li>
+                <li><code>--space-ml</code> appears in the rendered tokens CSS and JSON.</li>
+                <li>docs-tokens passes.</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-5">
+            <header>
+              <h3>Task 1.5: Modal <code>placement="sheet"</code> (+ UA padding fix)</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/components/modal.tsx</code>, <code>src/styles/components/modal.css</code>, <code>src/components/modal.test.tsx</code>, <code>docs/src/content/docs/components/modal.mdx</code>, <code>docs/src/components/demos/ModalDemo.tsx</code>, <code>docs/src/content/docs/patterns/modals.mdx</code></dd>
+              <dt>Closes</dt>
+              <dd>#25</dd>
+              <dt>Dependencies</dt>
+              <dd>none. Q10 resolved: the padding fix is in.</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong>Prop:</strong> <code>ModalPlacement = "center" | "sheet"</code>. <code>placement</code> is split out of <code>rest</code>.</li>
+                <li><strong>Markup:</strong> the overlay gets <code>data-placement</code>, and the dialog class gets <code>modal-sheet</code> for sheets.</li>
+                <li><strong>CSS:</strong> the mockup's #25 block, plus <code>padding: 0</code> on <code>.modal</code> (Q10 approved).</li>
+                <li><strong>Docs:</strong> a phone-pattern note in patterns/modals.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun test src/components/modal.test.tsx</pre>
+              <p>Expected:</p>
+              <ul>
+                <li><code>placement="sheet"</code> gives the overlay <code>data-placement="sheet"</code> and the dialog <code>.modal-sheet</code>.</li>
+                <li>The default is <code>"center"</code>.</li>
+                <li>The existing trap, Escape and restore tests pass unchanged for both placements (parametrise one trap test over both).</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-6">
+            <header>
+              <h3>Task 1.6: Phase-1 registries, harness cases, docs-shots checks, generated docs</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/index.tsx</code>, <code>docs/src/data/components.ts</code>, <code>test/ssr-cases.tsx</code>, <code>test/hydration-cases.tsx</code>, <code>scripts/docs-shots.ts</code>, generated <code>llms.txt</code>/<code>llms-full.txt</code>/<code>docs/…/llms.mdx</code>/<code>README.md</code></dd>
+              <dt>Dependencies</dt>
+              <dd>1.1–1.5 landed (sequential)</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong>Exports:</strong> <code>ListRowGroup</code> (+ props), <code>StatusVariant</code>, <code>ModalPlacement</code>. The Dropdown exports were already done by 1.1.</li>
+                <li><strong>PropsTable:</strong> rows for every new non-Dropdown prop. 1.1 already rewrote the Dropdown entry.</li>
+                <li><strong><code>ssr-cases</code>:</strong> ListRowGroup, Status dot, Badge plain, Modal sheet (closed). 1.1 already migrated the Dropdown cases.</li>
+                <li><strong><code>hydration-cases</code>:</strong> Dropdown with <code>trigger</code> + <code>shortcut</code> slot (open by default is not possible, so test the closed markup), ListRow with all three new props, Status dot.</li>
+                <li><strong>docs-shots CHECKS:</strong>
+                  <ul>
+                    <li>Tabs page at 390px: <code>document.documentElement.scrollWidth ≤ 390</code>, and <code>.tab-list</code> has <code>data-overflow</code> on the 20-tab demo.</li>
+                    <li>Dropdown demo opened by click: menu width ≥ 192px, and every item's height equals one line.</li>
+                    <li>ListRow two-line demo: the title's height is ≤ 2× its line-height.</li>
+                  </ul>
+                </li>
+                <li>Then <code>bun run build:llm</code>.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun run typecheck
+bun test test/catalog.test.ts
+bun run test:ssr
+bun run check:docs</pre>
+              <p>Expected: all exit 0. The catalog test confirms the README and llms lists match the exports.</p>
+            </section>
+          </article>
+
+          <section data-kind="verification">
+            <h4>Phase verification</h4>
+            <pre>bun run gate
+bun run docs:build &amp;&amp; bun run docs:shots</pre>
+            <p>Expected: gate exits 0 (lint config drift → typecheck → test → ssr → hydration → docs drift → lint → fmt → build). docs:shots reports no console errors and no failed CHECKS in either theme. The REVIEWER runs this once, after 1.1–1.6 land, and commits the phase.</p>
+          </section>
+
+          <section data-kind="adversary">
+            <h4>Adversary checklist (whole phase)</h4>
+            <div class="adversary">
+              <ul>
+                <li>No slot prop is read twice. Check Dropdown <code>shortcut</code>, the ListRow label wrapper and Status <code>label</code> against <code>slot.ts</code>'s rule, and confirm test:hydration is green.</li>
+                <li>Tabs never calls <code>scrollIntoView</code>, and loading the Tabs docs page doesn't scroll the window (<code>scrollY === 0</code> after load in docs-shots).</li>
+                <li>Controlled Tabs with <code>value</code> and no <code>onValueChange</code> is frozen by design. Confirm the docs say so, and that devpad's dispatch-a-click usage is listed in the migration table.</li>
+                <li>A disabled DropdownItem is skipped by ArrowDown <em>and</em> isn't activated by Enter. Escape inside an open menu inside an open Modal closes only the menu, not the modal: stop propagation once handled.</li>
+                <li>Default rendering is byte-identical for Status pill, Badge without <code>shape</code>, ListRow without the new props (except the plain-title label span) and Modal without <code>placement</code>. Diff the ssr output for those cases before and after.</li>
+                <li>Every new <code>var(--…)</code> is a token or a declared hook (docs-tokens test), and no CSS rule depends on beating an equal-specificity rule in another component's file.</li>
+              </ul>
+            </div>
+          </section>
+
+          <section data-kind="proof">
+            <h4>Proof</h4>
+            <div class="empty-proof">To be filled by the reviewer at unit close: commit SHA(s), gate output excerpt, docs:shots summary.</div>
+          </section>
+        </section>
+
+        <section class="phase" id="phase-2">
+          <header>
+            <h3>Phase 2: New surfaces — NavList, CommandPalette, prose — and the 0.3.0 release</h3>
+            <span class="badge todo">todo</span>
+          </header>
+          <p>NavList depends on Phase 1's <code>Badge shape="plain"</code> and <code>Status</code> dot. CommandPalette composes Modal and Kbd. Tasks 2.1–2.3 have disjoint files and run in parallel. Task 2.4 then does the registries, release notes and version. Feature end: the reviewer opens ONE PR for both phases.</p>
+          <dl class="meta">
+            <dt>Devpad task</dt>
+            <dd><code>task_557844cb-8168-44d0-87fd-5bbbca799a77</code></dd>
+            <dt>Mode</dt>
+            <dd>2.1–2.3: three background coders in parallel, shared checkout. <code>.group-label</code> in <code>_base.css</code> is owned by 2.1, and 2.2 only references the class name (contract: <code>.group-label</code> as in the mockup). 2.4 runs sequentially after them.</dd>
+          </dl>
+
+          <article class="task" id="task-2-1">
+            <header>
+              <h3>Task 2.1: NavList / NavGroup / NavItem</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/components/nav-list.tsx</code>, <code>src/components/nav-list.test.tsx</code>, <code>src/styles/components/nav-list.css</code>, <code>src/styles/components/_base.css</code> (<code>.group-label</code>), <code>src/styles/tokens.contrast.test.ts</code>, <code>docs/src/content/docs/components/nav-list.mdx</code>, <code>docs/src/components/demos/NavListDemo.tsx</code></dd>
+              <dt>Closes</dt>
+              <dd>#20</dd>
+              <dt>Dependencies</dt>
+              <dd>Phase 1 committed. Q6 resolved: new NavList, <code>count?: number | string</code> as a plain Badge, roving over items and headers.</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong>NavList:</strong> <code>NavListProps = { value?; onValueChange?; label: string; children } &amp; JSX.HTMLAttributes&lt;HTMLElement&gt;</code>. <code>label</code> is required, because an unnamed second <code>nav</code> landmark is an a11y bug. Renders <code>nav.nav-list[aria-label]</code>.</li>
+                <li><strong>NavGroup:</strong> <code>{ title: string; collapsible?: boolean; defaultOpen?: boolean; children }</code>. A collapsible header is a <code>button.nav-group-title.group-label[aria-expanded][aria-controls]</code> with <code>Chevron</code>. A static header is a <code>span</code> with an id. The body is <code>ul.nav-items.nav-group-items[aria-labelledby]</code>, plus <code>hidden</code> when closed.</li>
+                <li><strong>NavItem:</strong> <code>{ value: string; href?; leading?; count?: number | string; trailing?; children }</code>. Renders an <code>a</code> or a <code>button</code> with <code>.nav-item</code>, and <code>aria-current</code> as described in D6. The label goes in <code>span.nav-item-label</code>. Trailing renders <code>trailing</code>, then <code>&lt;Badge shape="plain" size="sm"&gt;{count}&lt;/Badge&gt;</code>.</li>
+                <li><strong>Roving:</strong> DOM discovery of visible <code>.nav-item, button.nav-group-title</code> in the nav. Exactly one tab stop after mount: the current item, else the first. ArrowUp/ArrowDown/Home/End move between them. ArrowLeft/ArrowRight on a header collapse and expand it.</li>
+                <li><strong>CSS:</strong> the mockup's #20 block.</li>
+                <li><strong>Contrast:</strong> add the documented pair "nav count (<code>--fg-faint</code>) on <code>--primary-tint-active</code> over <code>--bg</code>", which must reach 4.5:1 in both themes. If it fails, change the count colour on the current row to <code>--fg-subtle</code>; never lower the threshold.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun test src/components/nav-list.test.tsx src/styles/tokens.contrast.test.ts</pre>
+              <p>Expected:</p>
+              <ul>
+                <li><code>aria-current</code> follows controlled and uncontrolled value.</li>
+                <li>A click emits <code>onValueChange</code>.</li>
+                <li>Collapsing hides the items, and roving skips them while visiting headers.</li>
+                <li>Exactly one element has <code>tabindex="0"</code>.</li>
+                <li>The count renders as <code>.badge.badge-plain</code>.</li>
+                <li>The contrast pair passes in both themes.</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-2-2">
+            <header>
+              <h3>Task 2.2: CommandPalette</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/components/command-palette.tsx</code>, <code>src/components/command-palette.test.tsx</code>, <code>src/styles/components/command-palette.css</code>, <code>docs/src/content/docs/components/command-palette.mdx</code>, <code>docs/src/components/demos/CommandPaletteDemo.tsx</code></dd>
+              <dt>Closes</dt>
+              <dd>#22</dd>
+              <dt>Dependencies</dt>
+              <dd>Phase 1 committed. Q5 resolved: substring filter + <code>filter</code> override; top-anchored and full-width on narrow screens.</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong>Types:</strong> <code>CommandPaletteCommand = { id; label; group?; shortcut?: JSX.Element; keywords?; disabled? }</code> (readonly array in props).</li>
+                <li><strong>Props:</strong> <code>{ open; onClose; commands; onRun; filter?; placeholder?; emptyState?; label?: string /* default "Command palette" */ }</code>. <code>onRun</code> is required: a palette that runs nothing is a bug.</li>
+                <li><strong>Composition:</strong> render <code>&lt;Modal class="command-palette" aria-label&gt;</code>. Ungrouped commands come first, then groups in first-appearance order.</li>
+                <li><strong>Highlight:</strong> the index resets to the first enabled match when the query changes.</li>
+                <li><strong>Keys:</strong> Enter runs <code>onRun(cmd)</code>, then <code>onClose()</code>. Option ids come from <code>createUniqueId</code>.</li>
+                <li><strong>Mouse:</strong> <code>pointermove</code> moves the highlight, and a click runs the command.</li>
+                <li><strong>CSS:</strong> the mockup's #22 block, including the footer hint bar and the 640px media query.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun test src/components/command-palette.test.tsx</pre>
+              <p>Expected:</p>
+              <ul>
+                <li>The input has <code>role=combobox</code> with <code>aria-controls</code> pointing at the listbox, and <code>aria-activedescendant</code> tracks ArrowUp/ArrowDown with wrap and disabled-skip.</li>
+                <li>Substring filtering over label and keywords is case-insensitive.</li>
+                <li>A group with no matches is not rendered, and the empty query shows everything in order.</li>
+                <li>Enter calls <code>onRun</code> then <code>onClose</code>.</li>
+                <li>No matches renders the default "No matches" or the custom <code>emptyState</code>.</li>
+                <li>A custom <code>filter</code> is used when given.</li>
+                <li>The input has focus on open (query via <code>within(baseElement)</code>, because the Modal portals).</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-2-3">
+            <header>
+              <h3>Task 2.3: Prose stylesheet</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/styles/prose.css</code> (new), <code>scripts/build-css.js</code>, <code>package.json</code> (<code>exports["./styles/prose"]</code> only), <code>docs/src/content/docs/css/prose.mdx</code> (new), the docs global style import for the demo (wherever <code>starlight.css</code>/<code>dist/*.css</code> is wired into <code>docs/</code>), <code>scripts/generate-llm-docs.js</code> only if css pages are enumerated there</dd>
+              <dt>Closes</dt>
+              <dd>#21</dd>
+              <dt>Dependencies</dt>
+              <dd>none. Q3 resolved: standalone file, sans default, <code>--prose-font</code>/<code>--prose-measure</code> hooks, self-scrolling tables.</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong>File:</strong> write the mockup's <code>proposed-prose</code> block as <code>src/styles/prose.css</code>. Every selector also gets <code>:not(:where(.not-prose, .not-prose *))</code>.</li>
+                <li><strong>Build:</strong> add it to <code>standaloneCssFiles</code>, so it is not in <code>styles.css</code>.</li>
+                <li><strong>Docs page:</strong> import, the <code>--prose-font</code>/<code>--prose-measure</code> hooks, the <code>.not-prose</code> escape, the table behaviour, and a live sample with every element type.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun run build:css &amp;&amp; test -f dist/prose.css &amp;&amp; ! grep -q "\.prose" dist/styles.css
+bun test test/docs-tokens.test.ts</pre>
+              <p>Expected:</p>
+              <ul>
+                <li><code>dist/prose.css</code> exists and starts with the layer-order statement.</li>
+                <li><code>styles.css</code> has no <code>.prose</code>.</li>
+                <li>Every <code>var()</code> is a token or a declared hook.</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-2-4">
+            <header>
+              <h3>Task 2.4: Phase-2 registries, docs-shots, CHANGELOG 0.3.0 + migration table, version bump</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/index.tsx</code>, <code>docs/src/data/components.ts</code>, <code>test/ssr-cases.tsx</code>, <code>test/hydration-cases.tsx</code>, <code>scripts/docs-shots.ts</code>, <code>CHANGELOG.md</code>, <code>package.json</code> (<code>version</code>), generated llms/README</dd>
+              <dt>Dependencies</dt>
+              <dd>2.1–2.3 landed (sequential)</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong>Exports:</strong> NavList, NavGroup, NavItem, CommandPalette + all their prop types.</li>
+                <li><strong>PropsTable:</strong> entries for each.</li>
+                <li><strong>Harness cases:</strong> ssr and hydration cases for NavList (with a collapsed group and a count) and for a closed CommandPalette.</li>
+                <li><strong>docs-shots CHECKS:</strong>
+                  <ul>
+                    <li>NavList at 390px: no horizontal overflow, and the long label truncates.</li>
+                    <li>Palette demo opened: the listbox is visible, and its top is in the upper third of the viewport.</li>
+                    <li>Prose page: the <code>ul</code> has a visible marker (<code>getComputedStyle(li).listStyleType !== "none"</code>), and the wide table scrolls (<code>scrollWidth &gt; clientWidth</code>) without page overflow.</li>
+                  </ul>
+                </li>
+                <li><strong>CHANGELOG:</strong> a 0.3.0 section (Breaking / Added / Fixes / Tests) and a Migration table with rows for:
+                  <ul>
+                    <li>Dropdown trigger</li>
+                    <li>Dropdown width</li>
+                    <li>Tabs <code>value</code> semantics</li>
+                    <li>TabList hairline/focus/nowrap/overflow clipping</li>
+                    <li>Badge plain</li>
+                    <li>ListRow label span</li>
+                    <li>Modal padding</li>
+                  </ul>
+                </li>
+                <li><strong>Version:</strong> <code>"version": "0.3.0"</code>.</li>
+                <li>Then <code>bun run build:llm</code>.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun run typecheck
+bun test test/catalog.test.ts
+bun run test:ssr
+bun run check:docs</pre>
+              <p>Expected: all exit 0.</p>
+            </section>
+          </article>
+
+          <section data-kind="verification">
+            <h4>Phase verification + feature end</h4>
+            <pre>bun run gate
+bun run docs:build &amp;&amp; bun run docs:shots
+~/.config/opencode/tools/ship &lt;pr#&gt; --release v0.3.0</pre>
+            <p>Expected:</p>
+            <ol>
+              <li>Gate exits 0.</li>
+              <li>docs:shots is clean in both themes.</li>
+              <li>An independent taste/IA critic pass runs on the docs:shots output against <code>visual-ia-guidelines.md</code>. This is a UI phase: NavList, palette and prose are new visual surfaces.</li>
+              <li>The reviewer opens ONE PR covering both phases. Title example: "Dropdown keyboard menus, Tabs overflow, NavList, CommandPalette and prose styles". The body lists <code>Closes #14</code> … <code>Closes #25</code> and the migration table.</li>
+              <li><code>ship</code> merges on green and waits for the v0.3.0 publish.</li>
+            </ol>
+          </section>
+
+          <section data-kind="adversary">
+            <h4>Adversary checklist (whole phase)</h4>
+            <div class="adversary">
+              <ul>
+                <li>The palette's Escape closes only the palette. A Dropdown inside a page behind the palette doesn't also react, because Modal's document keydown and Dropdown's both listen: check ordering and <code>stopPropagation</code>.</li>
+                <li>NavList's roving tabindex stays consistent when <code>value</code> changes to an item inside a collapsed group. Expected: the group stays collapsed and the tab stop falls back to the first visible item. Test it.</li>
+                <li>Prose doesn't restyle library components nested in an article (CodeBlock, Kbd, Badge) when they are wrapped in <code>.not-prose</code>. A bare <code>CodeBlock</code> inside <code>.prose</code> doesn't get a double border: the <code>pre</code> rule must not hit <code>.code-block-pre</code>.</li>
+                <li><code>.group-label</code> is defined once (<code>_base.css</code>), and neither NavList nor CommandPalette re-declares its type ramp.</li>
+                <li><code>commands</code> containing JSX <code>shortcut</code>s renders each shortcut once per open. The <code>For</code> keys are stable by <code>id</code>, so filtering doesn't recreate Kbd nodes.</li>
+                <li>The CHANGELOG migration table covers every item in "Breaking changes" below. None is missing.</li>
+              </ul>
+            </div>
+          </section>
+
+          <section data-kind="proof">
+            <h4>Proof</h4>
+            <div class="empty-proof">To be filled by the reviewer at unit close: commit SHA(s), gate output excerpt, critic verdict, PR URL, release tag.</div>
+          </section>
+        </section>
+      </section>
+
+      <section id="breaking">
+        <h2>Breaking changes (0.3.0)</h2>
+        <table>
+          <thead><tr><th>Area</th><th>0.2.x</th><th>0.3.0</th><th>What to do</th></tr></thead>
+          <tbody>
+            <tr><td>Dropdown trigger</td><td><code>&lt;DropdownTrigger&gt;&lt;Button …&gt;X&lt;/Button&gt;&lt;/DropdownTrigger&gt;</code></td><td><code>DropdownTrigger</code> removed. <code>&lt;Dropdown trigger={(p) =&gt; &lt;Button … {...p}&gt;X&lt;/Button&gt;}&gt;</code>. <code>DropdownTriggerProps</code> is now the spread-props type.</td><td>Move the trigger element into the <code>trigger</code> function and spread <code>p</code>. The compiler flags every site: DropdownDemo ×3, ThemePlayground, devpad, the reader app.</td></tr>
+            <tr><td>Dropdown menu width</td><td>Collapsed to the trigger width; labels wrapped</td><td><code>max-content</code>, min 12rem, max 20rem</td><td>Delete app-side width overrides.</td></tr>
+            <tr><td>Dropdown DOM</td><td>No roles</td><td><code>role=menu/menuitem/separator</code>, items <code>tabindex=-1</code></td><td>Tests querying by role now find them.</td></tr>
+            <tr><td>Tabs <code>value</code></td><td>Ignored (spread as an attribute)</td><td>Controls the selection. Without <code>onValueChange</code>, clicks don't change tabs.</td><td>Pair <code>value</code> with <code>onValueChange</code>, or use <code>defaultValue</code>. Delete click-dispatch workarounds.</td></tr>
+            <tr><td>TabList styling</td><td><code>border-bottom</code> hairline, outer focus ring, shrinking tabs, no overflow</td><td>Inset-shadow hairline, inset focus outline, <code>nowrap</code> non-shrinking tabs, <code>overflow-x: auto</code>, which clips vertical overflow of tab content</td><td>Overrides of <code>.tab-list { border-bottom }</code> must target <code>box-shadow</code>. Absolutely-positioned badges poking out of tabs get clipped.</td></tr>
+            <tr><td>ListRow plain title</td><td>Label rendered directly in <code>.list-row-title</code></td><td>Wrapped in <code>span.list-row-label</code></td><td>Only selectors like <code>.list-row-title &gt; *</code> are affected.</td></tr>
+            <tr><td>Modal padding</td><td>UA <code>dialog</code> padding 1em around header/body/footer</td><td><code>padding: 0</code>. Section hairlines run edge to edge.</td><td>Re-check custom modal bodies that relied on the extra inset.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="out-of-scope">
+        <h2>Out of scope</h2>
+        <ul>
+          <li>Dropdown: type-ahead, submenus, collision-aware positioning and flipping.</li>
+          <li>CommandPalette: fuzzy ranking (Q5 B), recent commands, nested pages and async command sources.</li>
+          <li>Modal sheet: drag handle and drag-to-dismiss.</li>
+          <li>ListRow: <code>subtitleLines</code> clamp. Re-spanning the subtitle under <code>trailingAlign="start"</code> fixes the reported wrap, so add it later only if needed.</li>
+          <li>NavList: depth beyond one group level, drag reordering and virtualisation.</li>
+          <li>Global <code>--font-serif</code>/<code>--measure</code> tokens (Q3: hooks instead). Changing <code>reset.css</code>'s list reset: UI lists rely on it, and prose restores markers.</li>
+          <li>Migrating devpad and the reader app to 0.3.0. That is consumer work, tracked in those repos. The migration table is the brief.</li>
+        </ul>
+      </section>
+
+      <section id="agents-md-updates">
+        <h2>AGENTS.md updates</h2>
+        <p>Patterns and gotchas to capture in <code>/Users/tom/dev/ui/AGENTS.md</code>. The coder writes these into the file at phase close.</p>
+        <ul>
+          <li><strong>Overflow containers clip:</strong> a container with <code>overflow-x: auto</code> also clips vertically, at its padding box. Children can't paint over its <code>border-bottom</code> (use an inset <code>box-shadow</code> hairline, as TabList does), and outer <code>--focus-ring</code> shadows are clipped (use the inset outline).</li>
+          <li><strong>Edge fades that keep a hairline:</strong> two mask layers, a gradient sized <code>100% calc(100% - 1px)</code> at the top plus a solid <code>100% 1px</code> at the bottom. <code>data-overflow="start|end|both"</code> is computed by pure helpers in <code>tab-list-scroll.ts</code>, unit-tested without layout, because happy-dom has none.</li>
+          <li><strong>Never <code>scrollIntoView</code> inside a component:</strong> it scrolls ancestors, including the page on mount. Set the scroller's own <code>scrollLeft</code>/<code>scrollTop</code>.</li>
+          <li><strong>Controlled pattern</strong> (Tabs, Popover, Collapsible, Tree, NavList): <code>current = () =&gt; local.value ?? internal()</code>. A user action emits <code>on*Change</code> and writes internal state only when uncontrolled. Programmatic changes never emit.</li>
+          <li><strong>Trigger idiom:</strong> anchored overlays (Popover, Dropdown) take <code>trigger: (props: XTriggerProps) =&gt; JSX.Element</code> and spread typed ARIA and handlers onto the consumer's own <code>Button</code>. Don't add wrapper triggers or DOM discovery for new overlays.</li>
+          <li><strong>Shared eyebrow:</strong> <code>.group-label</code> in <code>_base.css</code> is the one uppercase group-title look (NavGroup, CommandPalette). Reuse it; don't redeclare the ramp.</li>
+          <li><strong>Overriding Modal:</strong> a component CSS file that sorts before <code>modal.css</code> must use <code>.modal.&lt;name&gt;</code> to override <code>.modal</code> (an alphabetical concatenation trap). Use <code>align-self</code> on the dialog to re-anchor it inside the overlay instead of adding Modal placements.</li>
+          <li><strong>Standalone stylesheets</strong> (<code>starlight.css</code>, <code>prose.css</code>): listed in <code>build-css.js</code> <code>standaloneCssFiles</code>, not in <code>styles.css</code>. <code>prose.css</code> repeats the <code>@layer reset, tokens, components, utilities;</code> statement so import order can't reorder the layers, scopes every rule with <code>:where()</code> and excludes <code>.not-prose</code> subtrees.</li>
+          <li><strong>Counts:</strong> the one count look is a <code>Badge size="sm"</code>. Quiet counts use <code>shape="plain"</code> (tones still apply). Components with counts (SegmentedControl, NavList) render a Badge internally and type <code>count</code> as <code>number | string</code>, not as a JSX slot.</li>
+          <li><strong><code>&lt;dialog&gt;</code> UA styles:</strong> <code>.modal</code> must reset UA <code>padding</code> as well as <code>color</code>.</li>
+        </ul>
+      </section>
+
+      <section id="open-questions">
+        <h2>Resolved decisions <span class="badge done">resolved</span></h2>
+        <p>The user approved every recommendation on 2026-12-10. There are no open questions.</p>
+        <ol>
+          <li><strong>Q1 (#15) Dropdown trigger → C.</strong> Popover-parity <code>trigger</code> render prop on <code>Dropdown</code>. <code>DropdownTrigger</code> is deleted with no deprecated path, and <code>DropdownTriggerProps</code> is reused as the spread-props type.</li>
+          <li><strong>Q2 (#18) hairlines → <code>ListRowGroup</code></strong> component.</li>
+          <li><strong>Q3 (#21) prose → all four:</strong> standalone <code>@f0rbit/ui/styles/prose</code>, sans by default, opt-in <code>--prose-font</code>/<code>--prose-measure</code> hooks (no new global tokens), and self-scrolling tables in GitHub's style.</li>
+          <li><strong>Q4 (#17) mask → B:</strong> a two-layer mask, so the hairline stays crisp.</li>
+          <li><strong>Q5 (#22) palette:</strong> substring filter over <code>label + keywords</code> with a <code>filter</code> predicate override. Top-anchored and full-width under 640px, not a sheet.</li>
+          <li><strong>Q6 (#20) NavList → all three:</strong> a new component (not Tree), <code>count?: number | string</code> rendered as <code>Badge shape="plain" size="sm"</code>, and one roving tab stop over items and group headers.</li>
+          <li><strong>Q7 (#24) token name → <code>--space-ml: 1rem</code>.</strong></li>
+          <li><strong>Q8 version → 0.3.0</strong> with a migration table.</li>
+          <li><strong>Q9 (#23) quiet count → <code>shape="plain"</code></strong>, which composes with tone variants.</li>
+          <li><strong>Q10 Modal UA padding → fixed</strong> in task 1.5: <code>.modal { padding: 0 }</code>, listed as a breaking visual change.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

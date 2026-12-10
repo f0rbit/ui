@@ -48,7 +48,7 @@ export const components: ComponentMeta[] = [
 			"Disabled buttons are focusable but not interactive",
 		],
 		compositionPatterns: [
-			"Use with Dropdown: <DropdownTrigger><Button variant=\"primary\">Menu</Button></DropdownTrigger>",
+			"Use with Dropdown: <Dropdown trigger={(p) => <Button variant=\"primary\" {...p}>Menu</Button>}>…</Dropdown>",
 			"Use in Modal footer: <ModalFooter><Button variant=\"ghost\">Cancel</Button><Button variant=\"primary\">Confirm</Button></ModalFooter>",
 			"Use in Card: <CardFooter><Button variant=\"primary\">Action</Button></CardFooter>",
 		],
@@ -65,7 +65,7 @@ export const components: ComponentMeta[] = [
 		props: [
 			{ name: "variant", type: '"default" | "success" | "error" | "warning" | "info" | "accent"', default: '"default"', description: "Tone; uses the tone's -bg/-fg/-border triplet. accent is tinted the same way (10% accent fill, --accent text, 35% accent edge)" },
 			{ name: "size", type: '"sm" | "md"', default: '"md"', description: "Size" },
-			{ name: "shape", type: '"pill" | "square"', default: '"pill"', description: "pill is the status badge; square is an outline chip for tags and counts" },
+			{ name: "shape", type: '"pill" | "square" | "plain"', default: '"pill"', description: "pill is the status badge; square is an outline chip for tags and counts; plain is the bare text with no chrome, for counts beside a label" },
 			{ name: "dot", type: "boolean", default: "false", description: "Leading status dot in the badge's colour" },
 			{ name: "onRemove", type: "(e: MouseEvent) => void", description: "Renders a remove button" },
 			{ name: "removeLabel", type: "string", description: "Accessible name of the remove button" },
@@ -125,6 +125,7 @@ export const components: ComponentMeta[] = [
 		props: [
 			{ name: "open", type: "boolean", description: "Controls modal visibility" },
 			{ name: "onClose", type: "() => void", description: "Callback when modal is closed" },
+			{ name: "placement", type: '"center" | "sheet"', default: '"center"', description: "sheet anchors the dialog to the bottom edge of the viewport (the mobile pattern)" },
 		],
 		examples: [
 			{
@@ -152,29 +153,48 @@ export const components: ComponentMeta[] = [
 	},
 	{
 		name: "Dropdown",
-		description: "A floating menu triggered by a button or element.",
-		importStatement: 'import { Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownDivider } from "@f0rbit/ui";',
-		props: [{ name: "children", type: "JSX.Element", description: "Dropdown content (trigger and menu)" }],
+		description: "A floating menu opened by a render-prop trigger element.",
+		importStatement: 'import { Dropdown, DropdownMenu, DropdownItem, DropdownDivider } from "@f0rbit/ui";',
+		props: [
+			{
+				name: "trigger",
+				type: "(props: DropdownTriggerProps) => JSX.Element",
+				description: "Render the trigger element, spreading the provided props onto it",
+			},
+			{ name: "children", type: "JSX.Element", description: "Menu content (DropdownMenu, DropdownItem, DropdownDivider)" },
+			{
+				name: "align",
+				type: '"start" | "end"',
+				description: 'DropdownMenu — which edge of the trigger the menu aligns to (default "end")',
+			},
+			{
+				name: "shortcut",
+				type: "JSX.Element",
+				description: "DropdownItem — right-aligned shortcut hint, rendered in .dropdown-shortcut",
+			},
+		],
 		examples: [
 			{
 				title: "Basic",
-				code: '<Dropdown>\n  <DropdownTrigger>\n    <Button variant="secondary">Open Menu</Button>\n  </DropdownTrigger>\n  <DropdownMenu>\n    <DropdownItem onClick={() => console.log("Item 1")}>Item 1</DropdownItem>\n    <DropdownItem onClick={() => console.log("Item 2")}>Item 2</DropdownItem>\n    <DropdownDivider />\n    <DropdownItem onClick={() => console.log("Item 3")}>Item 3</DropdownItem>\n  </DropdownMenu>\n</Dropdown>',
+				code: '<Dropdown trigger={(p) => <Button variant="secondary" {...p}>Open Menu</Button>}>\n  <DropdownMenu>\n    <DropdownItem onClick={() => console.log("Item 1")}>Item 1</DropdownItem>\n    <DropdownItem onClick={() => console.log("Item 2")}>Item 2</DropdownItem>\n    <DropdownDivider />\n    <DropdownItem onClick={() => console.log("Item 3")}>Item 3</DropdownItem>\n  </DropdownMenu>\n</Dropdown>',
 			},
 		],
 		accessibilityNotes: [
-			"Menu opens on click, closes on outside click or ESC",
-			"Arrow keys navigate between items",
-			"Enter/Space activates focused item",
+			"Menu opens on click or keyboard (Enter/Space/ArrowDown); closes on an outside pointer press, Escape or Tab",
+			"Keyboard open focuses the first enabled item; ArrowUp open focuses the last",
+			"Arrow keys navigate between enabled items and wrap; Home/End jump to the ends",
+			"Enter/Space activates the focused item and returns focus to the trigger",
 		],
 		compositionPatterns: [
 			"Actions menu: <DropdownItem><EditIcon /> Edit</DropdownItem>",
 			"Danger item: Use text-danger class for destructive actions",
-			"With Button: <DropdownTrigger><Button variant=\"primary\" icon label=\"More\"><MoreIcon /></Button></DropdownTrigger>",
+			'With Button: trigger={(p) => <Button variant="primary" icon label="More" {...p}><MoreIcon /></Button>}',
+			"Keyboard shortcuts: <DropdownItem shortcut={<Kbd>⌘K</Kbd>}>Command palette</DropdownItem>",
 		],
 		commonMistakes: [
 			"Putting complex interactive content in DropdownItem - keep items simple",
 			"Using for navigation - consider a proper nav component instead",
-			"Forgetting DropdownTrigger wrapper around the trigger element",
+			"Dropping the trigger props instead of spreading them - always {...p} onto the trigger element",
 		],
 	},
 	{
@@ -331,6 +351,7 @@ export const components: ComponentMeta[] = [
 		importStatement: 'import { Status } from "@f0rbit/ui";',
 		props: [
 			{ name: "state", type: '"active" | "inactive" | "error" | "pending"', description: "Status state determining color and default label" },
+			{ name: "variant", type: '"pill" | "dot"', default: '"pill"', description: 'pill is the default label + chrome; dot is the bare dot, role="img" with the state as its accessible name' },
 			{ name: "label", type: "string", description: "Custom label text (overrides default)" },
 		],
 		examples: [
@@ -505,8 +526,8 @@ export const components: ComponentMeta[] = [
 		importStatement: 'import { Tabs, TabList, Tab, TabPanel } from "@f0rbit/ui";',
 		props: [
 			{ name: "defaultValue", type: "string", description: "Initial active tab (uncontrolled)" },
-			{ name: "value", type: "string", description: "Controlled active tab value" },
-			{ name: "onValueChange", type: "(value: string) => void", description: "Callback when active tab changes" },
+			{ name: "value", type: "string", description: "Controlled active tab value; when set, Tabs defers to it (with no onValueChange the selection is frozen)" },
+			{ name: "onValueChange", type: "(value: string) => void", description: "Called with the selected tab's value on user selection only (clicks and arrow keys), never on a controlled value write" },
 		],
 		examples: [
 			{
@@ -951,12 +972,24 @@ export const components: ComponentMeta[] = [
 			{ name: "subtitle", type: "JSX.Element", description: "Quiet second line" },
 			{ name: "leading", type: "JSX.Element", description: "Icon or avatar" },
 			{ name: "trailing", type: "JSX.Element", description: "Sits above the row's hit area, so it may hold its own buttons" },
+			{ name: "titleLines", type: "1 | 2 | 3", description: "Clamps the title (link, button or plain) to this many lines" },
+			{ name: "leadingAlign", type: '"center" | "first-line"', default: '"center"', description: "center centres the leading mark on the row; first-line keeps it on the title's first line" },
+			{ name: "trailingAlign", type: '"center" | "start"', default: '"center"', description: "center centres the trailing on the row; start pins it to the title's first line, above the subtitle" },
 			{ name: "href", type: "string", description: "Title becomes a link whose hit area covers the row" },
 			{ name: "onClick", type: "(e: MouseEvent) => void", description: "Title becomes a button covering the row (ignored with href)" },
 			{ name: "selected", type: "boolean", default: "false", description: "Selected styling" },
 		],
 		examples: [
 			{ title: "Basic", code: "import { ListRow, Badge } from \"@f0rbit/ui\";\n\n<ListRow title=\"run_7f3a\" subtitle=\"deployed 2m ago\" href=\"/runs/7f3a\" trailing={<Badge>prod</Badge>} />" },
+		],
+	},
+	{
+		name: "ListRowGroup",
+		description: "A bordered group of ListRows with hairline dividers between them.",
+		importStatement: 'import { ListRow, ListRowGroup } from "@f0rbit/ui";',
+		props: [{ name: "children", type: "JSX.Element", description: "ListRow elements, each optionally wrapped in a plain div" }],
+		examples: [
+			{ title: "Basic", code: "import { ListRow, ListRowGroup } from \"@f0rbit/ui\";\n\n<ListRowGroup>\n  <ListRow title=\"Row one\" subtitle=\"first\" />\n  <ListRow title=\"Row two\" />\n</ListRowGroup>" },
 		],
 	},
 	{

@@ -2,13 +2,20 @@
 	position: absolute;
 	top: calc(100% + var(--space-xs));
 	right: 0;
-	min-width: 100%;
+	width: max-content;
+	min-width: max(100%, 12rem);
+	max-width: min(20rem, calc(100vw - 2 * var(--space-md)));
 	background: var(--bg);
 	border: 1px solid var(--border);
 	border-radius: var(--radius-lg);
 	box-shadow: var(--shadow-lg);
 	padding: var(--space-xs) 0;
 	z-index: var(--z-dropdown);
+}
+
+.dropdown-menu-start {
+	right: auto;
+	left: 0;
 }
 
 .dropdown-item {
@@ -35,6 +42,25 @@
 	color: var(--fg);
 }
 
+/* Keyboard highlight = the hover look plus a tint, so the roving item is unmistakable. */
+.dropdown-item:focus-visible {
+	outline: none;
+	border-left-color: var(--accent);
+	color: var(--fg);
+	background: var(--primary-tint-hover);
+}
+
+.dropdown-item:disabled,
+.dropdown-item[aria-disabled="true"] {
+	opacity: var(--opacity-disabled);
+	cursor: not-allowed;
+}
+
+.dropdown-item:disabled:hover {
+	border-left-color: transparent;
+	color: var(--fg-muted);
+}
+
 .dropdown {
 	position: relative;
 	display: inline-block;
@@ -53,4 +79,12 @@
 	height: 1px;
 	background: var(--border);
 	margin: var(--space-xs) 0;
+}
+
+.dropdown-shortcut {
+	display: inline-flex;
+	gap: var(--space-2xs);
+	flex-shrink: 0;
+	margin-left: auto;
+	padding-left: var(--space-lg);
 }

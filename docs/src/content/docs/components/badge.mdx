@@ -42,6 +42,27 @@ Badges support multiple semantic variants:
 - **Info**: Informational states
 - **Accent**: Highlighted or featured items. Tinted like the other tones (a 10% accent fill, `--accent` text, a 35% accent edge), not a solid fill
 
+## Shapes
+
+```tsx
+<Badge>Default</Badge>
+<Badge shape="square">Chip</Badge>
+<Badge shape="plain" size="sm">251</Badge>
+```
+
+- **pill**: the default status badge — tone fill, text and edge
+- **square**: the Chip — outline only, for tags and counts
+- **plain**: the quiet count — no padding, no fill, no edge, faint text. For unread
+  counts and comment numbers, especially at `size="sm"` beside a nav item
+
+A tone still colours the text on a plain badge, so error and warning counts stay
+identifiable:
+
+```tsx
+<Badge shape="plain" variant="error" size="sm">3</Badge>
+<Badge shape="plain" variant="warning" size="sm">1</Badge>
+```
+
 ## With Icons
 
 Combine badges with icons for enhanced visual communication:

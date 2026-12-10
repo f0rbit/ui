@@ -35,4 +35,11 @@ describe("tokens", () => {
 	test("dark --fg-faint is lifted to AA", () => {
 		expect(tokens.dark["--fg-faint"]).toBe("oklch(68% 0.03 290)");
 	});
+
+	test("--space-ml sits between md and lg in both the tokens object and the CSS", () => {
+		expect(tokens.light["--space-ml"]).toBe("1rem");
+		expect(tokens.dark["--space-ml"]).toBe("1rem");
+		expect(css.indexOf("--space-md: 0.75rem;")).toBeLessThan(css.indexOf("--space-ml: 1rem;"));
+		expect(css.indexOf("--space-ml: 1rem;")).toBeLessThan(css.indexOf("--space-lg: 1.5rem;"));
+	});
 });

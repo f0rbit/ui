@@ -1,5 +1,16 @@
-import { type JSX, splitProps, onMount, onCleanup, createSignal, createContext, useContext } from "solid-js";
+import {
+	type JSX,
+	splitProps,
+	onMount,
+	onCleanup,
+	createSignal,
+	createContext,
+	useContext,
+	createEffect,
+	on,
+} from "solid-js";
 import { Dynamic } from "solid-js/web";
+import { nearestScrollLeft, type TabOverflowEdges, overflowEdges } from "./tab-list-scroll";
 
 /**
  * A tab container component that manages tab selection and panel visibility.
@@ -53,8 +64,12 @@ import { Dynamic } from "solid-js/web";
  * ```
  */
 export type TabsProps = {
-	/** The value of the initially selected tab */
+	/** The value of the initially selected tab (uncontrolled mode) */
 	defaultValue?: string;
+	/** Controlled value; when set, Tabs defers to it instead of internal state */
+	value?: string;
+	/** Called with the selected tab's value on user selection only (clicks and arrow keys) */
+	onValueChange?: (value: string) => void;
 	children: JSX.Element;
 } & JSX.HTMLAttributes<HTMLDivElement>;
 
@@ -80,10 +95,25 @@ const targetIndex = (key: string, index: number, count: number): number | null =
 	return null;
 };
 
+/** Scroll the tab's owning tablist just enough to show it; never scrollIntoView, which moves the page. */
+const scrollTabIntoView = (tab: HTMLElement) => {
+	const list = tab.closest<HTMLElement>('[role="tablist"]');
+	if (!list) return;
+	list.scrollLeft = nearestScrollLeft({
+		start: tab.offsetLeft,
+		size: tab.offsetWidth,
+		scroll_left: list.scrollLeft,
+		viewport: list.clientWidth,
+	});
+};
+
 export function Tabs(props: TabsProps) {
-	const [local, rest] = splitProps(props, ["defaultValue", "children", "class"]);
+	const [local, rest] = splitProps(props, ["defaultValue", "value", "onValueChange", "children", "class"]);
 	let container_ref: HTMLDivElement | undefined;
-	const [activeTab, setActiveTab] = createSignal(local.defaultValue ?? "");
+	const [internalTab, setInternalTab] = createSignal(local.defaultValue ?? "");
+
+	/** The selection: the controlled `value` when present, otherwise internal state. */
+	const active = () => local.value ?? internalTab();
 
 	const updateTabs = (value: string) => {
 		if (!container_ref) return;
@@ -94,6 +124,7 @@ export function Tabs(props: TabsProps) {
 			tab.setAttribute("aria-selected", String(isActive));
 			tab.setAttribute("tabindex", isActive ? "0" : "-1");
 			tab.classList.toggle("active", isActive);
+			if (isActive) scrollTabIntoView(tab);
 		});
 
 		const panels = container_ref.querySelectorAll<HTMLDivElement>("[data-panel-value]");
@@ -104,18 +135,29 @@ export function Tabs(props: TabsProps) {
 	};
 
 	const select = (value: string) => {
-		setActiveTab(value);
-		updateTabs(value);
+		if (local.value === undefined) setInternalTab(value);
+		local.onValueChange?.(value);
 	};
+
+	// Drives every selection change from one source: internal updates, the controlled
+	// `value` prop and programmatic writes. User events go through `select`, so they
+	// never emit from here.
+	createEffect(on(active, updateTabs));
 
 	const initializeTabs = () => {
 		if (!container_ref) return;
 
-		let value = activeTab();
+		// Controlled: the DOM must agree with `value`, never with discovery.
+		if (local.value !== undefined) {
+			if (local.value) updateTabs(local.value);
+			return;
+		}
+
+		let value = internalTab();
 		if (!value) {
 			const firstTab = container_ref.querySelector<HTMLElement>(TAB_SELECTOR);
 			value = firstTab?.dataset.tabValue ?? "";
-			if (value) setActiveTab(value);
+			if (value) setInternalTab(value);
 		}
 
 		if (value) updateTabs(value);
@@ -175,7 +217,7 @@ export function Tabs(props: TabsProps) {
 	const classes = () => `tabs ${local.class ?? ""}`.trim();
 
 	return (
-		<TabsContext.Provider value={{ active: activeTab }}>
+		<TabsContext.Provider value={{ active }}>
 			<div ref={(el) => (container_ref = el)} class={classes()} data-default-value={local.defaultValue} {...rest}>
 				{local.children}
 			</div>
@@ -194,10 +236,37 @@ export type TabListProps = {
 
 export function TabList(props: TabListProps) {
 	const [local, rest] = splitProps(props, ["children", "class"]);
+	let list_ref: HTMLDivElement | undefined;
+	const [edges, setEdges] = createSignal<TabOverflowEdges | undefined>(undefined);
 	const classes = () => `tab-list ${local.class ?? ""}`.trim();
 
+	const measure = () => {
+		if (!list_ref) return;
+		setEdges(
+			overflowEdges({
+				scroll_left: list_ref.scrollLeft,
+				scroll_width: list_ref.scrollWidth,
+				client_width: list_ref.clientWidth,
+			}),
+		);
+	};
+
+	onMount(() => {
+		if (!list_ref) return;
+		list_ref.addEventListener("scroll", measure, { passive: true });
+		if (typeof ResizeObserver !== "undefined") {
+			const observer = new ResizeObserver(measure);
+			observer.observe(list_ref);
+			onCleanup(() => {
+				observer.disconnect();
+			});
+		}
+		onCleanup(() => list_ref?.removeEventListener("scroll", measure));
+		measure();
+	});
+
 	return (
-		<div class={classes()} role="tablist" {...rest}>
+		<div ref={(el) => (list_ref = el)} class={classes()} role="tablist" data-overflow={edges()} {...rest}>
 			{local.children}
 		</div>
 	);

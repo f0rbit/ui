@@ -122,8 +122,8 @@ import { Button } from "./button";
 
 export type BadgeVariant = "default" | "success" | "error" | "warning" | "info" | "accent";
 export type BadgeSize = "sm" | "md";
-/** `pill` is the status badge; `square` is the Chip — outline only, for tags and counts. */
-export type BadgeShape = "pill" | "square";
+/** `pill` is the status badge; `square` is the Chip — outline only, for tags and counts; `plain` is the quiet count. */
+export type BadgeShape = "pill" | "square" | "plain";
 
 export type BadgeProps = {
 	variant?: BadgeVariant;
@@ -185,6 +185,9 @@ export function Badge(props: BadgeProps) {
 		}
 		if (local.shape === "square") {
 			parts.push("badge-square");
+		}
+		if (local.shape === "plain") {
+			parts.push("badge-plain");
 		}
 		if (local.onRemove) {
 			parts.push("badge-removable");
@@ -456,12 +459,15 @@ export function Select(props: SelectProps) {
 ### status.tsx
 
 ```tsx
-import { type JSX, splitProps } from "solid-js";
+import { type JSX, splitProps, Show } from "solid-js";
 
 export type StatusState = "active" | "inactive" | "error" | "pending";
+export type StatusVariant = "pill" | "dot";
 
 export type StatusProps = {
 	state: StatusState;
+	/** `pill` is the default label + chrome; `dot` is the bare dot, `role="img"` with the state as its label. */
+	variant?: StatusVariant;
 	label?: string;
 } & JSX.HTMLAttributes<HTMLSpanElement>;
 
@@ -480,22 +486,35 @@ const defaultLabels: Record<StatusState, string> = {
 };
 
 export function Status(props: StatusProps) {
-	const [local, rest] = splitProps(props, ["state", "label", "class"]);
+	const [local, rest] = splitProps(props, ["state", "variant", "label", "class"]);
+
+	const isDot = () => local.variant === "dot";
 
 	const classes = () => {
 		const parts = ["status", stateClasses[local.state]];
+		if (isDot()) {
+			parts.push("status-variant-dot");
+		}
 		if (local.class) {
 			parts.push(local.class);
 		}
 		return parts.join(" ");
 	};
 
-	const displayLabel = () => local.label ?? defaultLabels[local.state];
+	const displayLabel = () =>
+		local.label === undefined || local.label === "" ? defaultLabels[local.state] : local.label;
 
 	return (
-		<span class={classes()} {...rest}>
+		<span
+			class={classes()}
+			role={isDot() ? "img" : undefined}
+			aria-label={isDot() ? displayLabel() : undefined}
+			{...rest}
+		>
 			<span class="status-dot" />
-			<span>{displayLabel()}</span>
+			<Show when={!isDot()}>
+				<span>{displayLabel()}</span>
+			</Show>
 		</span>
 	);
 }
@@ -829,9 +848,12 @@ type ModalContextValue = {
 };
 const ModalContext = createContext<ModalContextValue>();
 
+export type ModalPlacement = "center" | "sheet";
+
 export type ModalProps = {
 	open: boolean;
 	onClose: () => void;
+	placement?: ModalPlacement;
 } & JSX.DialogHtmlAttributes<HTMLDialogElement>;
 
 export type ModalHeaderProps = JSX.HTMLAttributes<HTMLDivElement>;
@@ -927,11 +949,13 @@ function ModalDialog(props: DialogProps) {
 /**
  * A modal dialog. While open, Tab and Shift+Tab cycle inside it, the first focusable
  * element receives focus, and focus returns to the opener on close. Escape and a click
- * on the scrim call `onClose`. The dialog is labelled by its `ModalTitle`.
+ * on the scrim call `onClose`. The dialog is labelled by its `ModalTitle`. With
+ * `placement="sheet"` it anchors to the bottom edge of the viewport.
  */
 export function Modal(props: ModalProps) {
-	const [local, rest] = splitProps(props, ["open", "onClose", "class", "children"]);
+	const [local, rest] = splitProps(props, ["open", "onClose", "placement", "class", "children"]);
 	const [titleId, setTitleId] = createSignal<string>();
+	const placement = () => local.placement ?? "center";
 
 	const handleOverlayClick = (e: MouseEvent) => {
 		if (e.target === e.currentTarget) {
@@ -939,7 +963,7 @@ export function Modal(props: ModalProps) {
 		}
 	};
 
-	const classes = () => `modal ${local.class ?? ""}`.trim();
+	const classes = () => `modal${placement() === "sheet" ? " modal-sheet" : ""} ${local.class ?? ""}`.trim();
 	const labelledBy = () => rest["aria-labelledby"] ?? titleId();
 
 	return (
@@ -953,7 +977,7 @@ export function Modal(props: ModalProps) {
 						setTitleId,
 					}}
 				>
-					<div class="overlay" onClick={handleOverlayClick} role="presentation">
+					<div class="overlay" data-placement={placement()} onClick={handleOverlayClick} role="presentation">
 						<ModalDialog
 							onClose={() => {
 								local.onClose();
@@ -1060,119 +1084,233 @@ export function ModalFooter(props: ModalFooterProps) {
 ### dropdown.tsx
 
 ```tsx
-import { type JSX, splitProps, createSignal, Show, onMount, onCleanup, createContext, useContext } from "solid-js";
+import {
+	type JSX,
+	Show,
+	createContext,
+	createEffect,
+	createSignal,
+	createUniqueId,
+	onCleanup,
+	onMount,
+	splitProps,
+	useContext,
+} from "solid-js";
 import { isServer } from "solid-js/web";
+import { slot } from "./slot";
 
-type DropdownContextValue = {
-	open: () => boolean;
-	setOpen: (value: boolean) => void;
-	close: () => void;
+export type DropdownMenuAlign = "start" | "end";
+
+/** Spread onto the trigger element, e.g. `trigger={(p) => <Button variant="secondary" {...p}>actions</Button>}`. */
+export type DropdownTriggerProps = {
+	ref: (el: HTMLElement) => void;
+	onClick: (e: MouseEvent) => void;
+	onKeyDown: (e: KeyboardEvent) => void;
+	"aria-haspopup": "menu";
+	"aria-expanded": boolean;
+	"aria-controls": string;
 };
-
-const DropdownContext = createContext<DropdownContextValue>();
 
 export type DropdownProps = {
-	children: JSX.Element;
-};
-
-export type DropdownTriggerProps = {
+	trigger: (props: DropdownTriggerProps) => JSX.Element;
 	children: JSX.Element;
 };
 
 export type DropdownMenuProps = {
 	children: JSX.Element;
+	/** Which edge of the trigger the menu aligns to (default "end", the trigger's right edge). */
+	align?: DropdownMenuAlign;
 };
 
 export type DropdownItemProps = {
 	onClick?: () => void;
 	active?: boolean;
+	/** Right-aligned shortcut hint, rendered in a .dropdown-shortcut span. */
+	shortcut?: JSX.Element;
 	children: JSX.Element;
 } & JSX.ButtonHTMLAttributes<HTMLButtonElement>;
 
+type DropdownContextValue = {
+	open: () => boolean;
+	close: (restore_focus: boolean) => void;
+	menuId: string;
+	registerMenu: (el: HTMLDivElement) => void;
+};
+
+const DropdownContext = createContext<DropdownContextValue>();
+
+type FocusMode = "first" | "last" | "menu";
+
 export function Dropdown(props: DropdownProps) {
 	const [open, setOpen] = createSignal(false);
+	const [focusMode, setFocusMode] = createSignal<FocusMode>("menu");
+	const menuId = `dropdown-${createUniqueId()}`;
 	let container_ref: HTMLDivElement | undefined;
+	let menu_ref: HTMLDivElement | undefined;
+	let trigger_ref: HTMLElement | undefined;
 
-	const close = () => setOpen(false);
+	const close = (restore_focus: boolean) => {
+		setOpen(false);
+		if (restore_focus) trigger_ref?.focus();
+	};
 
-	const handleClickOutside = (e: MouseEvent) => {
-		if (!container_ref?.contains(e.target as Node)) {
-			close();
+	const openWith = (mode: FocusMode) => {
+		setFocusMode(mode);
+		setOpen(true);
+	};
+
+	/** Enabled menu items, in DOM order: the roving set. Native disabled and aria-disabled are both skipped. */
+	const menuItems = () =>
+		Array.from(menu_ref?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []).filter(
+			(el) => !el.hasAttribute("disabled") && el.getAttribute("aria-disabled") !== "true",
+		);
+
+	const focusMenuItem = (mode: "first" | "last") => {
+		const items = menuItems();
+		(mode === "first" ? items.at(0) : items.at(-1))?.focus();
+	};
+
+	const moveFocus = (direction: 1 | -1) => {
+		const items = menuItems();
+		const active = document.activeElement;
+		const index = active instanceof HTMLElement ? items.indexOf(active) : -1;
+		const next =
+			index === -1 ? (direction === 1 ? 0 : items.length - 1) : (index + direction + items.length) % items.length;
+		items.at(next)?.focus();
+	};
+
+	// A native listener (not Solid's delegated onKeyDown) so the Escape stopPropagation below really
+	// holds the event at the menu node: Modal listens on document and must not also see it.
+	const handleMenuKeyDown = (e: KeyboardEvent) => {
+		if (e.key === "Escape") {
+			e.stopPropagation();
+			close(true);
+			return;
+		}
+		if (e.key === "Tab") {
+			close(false);
+			return;
+		}
+		if (e.key === "ArrowDown") {
+			e.preventDefault();
+			moveFocus(1);
+		} else if (e.key === "ArrowUp") {
+			e.preventDefault();
+			moveFocus(-1);
+		} else if (e.key === "Home") {
+			e.preventDefault();
+			focusMenuItem("first");
+		} else if (e.key === "End") {
+			e.preventDefault();
+			focusMenuItem("last");
 		}
 	};
 
-	const handleKeyDown = (e: KeyboardEvent) => {
-		if (e.key === "Escape" && open()) {
-			close();
+	const registerMenu = (el: HTMLDivElement) => {
+		menu_ref = el;
+		el.addEventListener("keydown", handleMenuKeyDown);
+	};
+
+	const handleTriggerKeyDown = (e: KeyboardEvent) => {
+		if (e.key === "ArrowDown") {
+			e.preventDefault();
+			if (open()) focusMenuItem("first");
+			else openWith("first");
+		} else if (e.key === "ArrowUp") {
+			e.preventDefault();
+			if (open()) focusMenuItem("last");
+			else openWith("last");
+		} else if (e.key === "Escape" && open()) {
+			e.stopPropagation();
+			close(true);
 		}
+	};
+
+	// Enter/Space on a native button already arrive as click with detail 0 — that is the keyboard path.
+	const triggerProps: DropdownTriggerProps = {
+		ref: (el) => (trigger_ref = el),
+		onClick: (e) => {
+			if (open()) close(false);
+			else openWith(e.detail >= 1 ? "menu" : "first");
+		},
+		onKeyDown: handleTriggerKeyDown,
+		get "aria-expanded"() {
+			return open();
+		},
+		"aria-controls": menuId,
+		"aria-haspopup": "menu",
+	};
+
+	const handlePointerDown = (e: PointerEvent) => {
+		if (!open()) return;
+		if (e.target instanceof Node && container_ref?.contains(e.target)) return;
+		close(false);
 	};
 
 	onMount(() => {
 		if (isServer) return;
-		document.addEventListener("click", handleClickOutside);
-		document.addEventListener("keydown", handleKeyDown);
+		document.addEventListener("pointerdown", handlePointerDown);
 	});
 
 	onCleanup(() => {
 		if (isServer) return;
-		document.removeEventListener("click", handleClickOutside);
-		document.removeEventListener("keydown", handleKeyDown);
+		document.removeEventListener("pointerdown", handlePointerDown);
+	});
+
+	createEffect(() => {
+		if (isServer || !open() || !menu_ref) return;
+		const mode = focusMode();
+		if (mode === "menu") menu_ref.focus();
+		else focusMenuItem(mode);
 	});
 
 	return (
-		<DropdownContext.Provider value={{ open, setOpen, close }}>
+		<DropdownContext.Provider value={{ open, close, menuId, registerMenu }}>
 			<div ref={(el) => (container_ref = el)} class="dropdown">
+				{props.trigger(triggerProps)}
 				{props.children}
 			</div>
 		</DropdownContext.Provider>
 	);
 }
 
-export function DropdownTrigger(props: DropdownTriggerProps) {
-	const ctx = useContext(DropdownContext);
-
-	const handleClick = (e: MouseEvent) => {
-		e.stopPropagation();
-		ctx?.setOpen(!ctx.open());
-	};
-
-	return (
-		<div class="dropdown-trigger" onClick={handleClick}>
-			{props.children}
-		</div>
-	);
-}
-
 export function DropdownMenu(props: DropdownMenuProps) {
 	const ctx = useContext(DropdownContext);
+	const classes = () => `dropdown-menu ${props.align === "start" ? "dropdown-menu-start" : ""}`.trim();
 
 	return (
 		<Show when={ctx?.open()}>
-			<div class="dropdown-menu">{props.children}</div>
+			<div ref={(el) => ctx?.registerMenu(el)} id={ctx?.menuId} role="menu" tabIndex={-1} class={classes()}>
+				{props.children}
+			</div>
 		</Show>
 	);
 }
 
 export function DropdownItem(props: DropdownItemProps) {
-	const [local, rest] = splitProps(props, ["onClick", "active", "children"]);
+	const [local, rest] = splitProps(props, ["onClick", "active", "shortcut", "children"]);
 	const ctx = useContext(DropdownContext);
+	const shortcut = slot(() => local.shortcut);
 
 	const handleClick = () => {
 		local.onClick?.();
-		ctx?.close();
+		ctx?.close(true);
 	};
 
 	const classes = () => `dropdown-item ${local.active ? "active" : ""}`.trim();
 
 	return (
-		<button type="button" class={classes()} onClick={handleClick} {...rest}>
+		<button type="button" role="menuitem" tabIndex={-1} class={classes()} onClick={handleClick} {...rest}>
 			{local.children}
+			<Show when={shortcut.filled()}>
+				<span class="dropdown-shortcut">{shortcut()}</span>
+			</Show>
 		</button>
 	);
 }
 
 export function DropdownDivider() {
-	return <div class="dropdown-divider" />;
+	return <div class="dropdown-divider" role="separator" />;
 }
 
 ```
@@ -1494,8 +1632,19 @@ export function Stepper(props: StepperProps) {
 ### tabs.tsx
 
 ```tsx
-import { type JSX, splitProps, onMount, onCleanup, createSignal, createContext, useContext } from "solid-js";
+import {
+	type JSX,
+	splitProps,
+	onMount,
+	onCleanup,
+	createSignal,
+	createContext,
+	useContext,
+	createEffect,
+	on,
+} from "solid-js";
 import { Dynamic } from "solid-js/web";
+import { nearestScrollLeft, type TabOverflowEdges, overflowEdges } from "./tab-list-scroll";
 
 /**
  * A tab container component that manages tab selection and panel visibility.
@@ -1549,8 +1698,12 @@ import { Dynamic } from "solid-js/web";
  * ```
  */
 export type TabsProps = {
-	/** The value of the initially selected tab */
+	/** The value of the initially selected tab (uncontrolled mode) */
 	defaultValue?: string;
+	/** Controlled value; when set, Tabs defers to it instead of internal state */
+	value?: string;
+	/** Called with the selected tab's value on user selection only (clicks and arrow keys) */
+	onValueChange?: (value: string) => void;
 	children: JSX.Element;
 } & JSX.HTMLAttributes<HTMLDivElement>;
 
@@ -1576,10 +1729,25 @@ const targetIndex = (key: string, index: number, count: number): number | null =
 	return null;
 };
 
+/** Scroll the tab's owning tablist just enough to show it; never scrollIntoView, which moves the page. */
+const scrollTabIntoView = (tab: HTMLElement) => {
+	const list = tab.closest<HTMLElement>('[role="tablist"]');
+	if (!list) return;
+	list.scrollLeft = nearestScrollLeft({
+		start: tab.offsetLeft,
+		size: tab.offsetWidth,
+		scroll_left: list.scrollLeft,
+		viewport: list.clientWidth,
+	});
+};
+
 export function Tabs(props: TabsProps) {
-	const [local, rest] = splitProps(props, ["defaultValue", "children", "class"]);
+	const [local, rest] = splitProps(props, ["defaultValue", "value", "onValueChange", "children", "class"]);
 	let container_ref: HTMLDivElement | undefined;
-	const [activeTab, setActiveTab] = createSignal(local.defaultValue ?? "");
+	const [internalTab, setInternalTab] = createSignal(local.defaultValue ?? "");
+
+	/** The selection: the controlled `value` when present, otherwise internal state. */
+	const active = () => local.value ?? internalTab();
 
 	const updateTabs = (value: string) => {
 		if (!container_ref) return;
@@ -1590,6 +1758,7 @@ export function Tabs(props: TabsProps) {
 			tab.setAttribute("aria-selected", String(isActive));
 			tab.setAttribute("tabindex", isActive ? "0" : "-1");
 			tab.classList.toggle("active", isActive);
+			if (isActive) scrollTabIntoView(tab);
 		});
 
 		const panels = container_ref.querySelectorAll<HTMLDivElement>("[data-panel-value]");
@@ -1600,18 +1769,29 @@ export function Tabs(props: TabsProps) {
 	};
 
 	const select = (value: string) => {
-		setActiveTab(value);
-		updateTabs(value);
+		if (local.value === undefined) setInternalTab(value);
+		local.onValueChange?.(value);
 	};
+
+	// Drives every selection change from one source: internal updates, the controlled
+	// `value` prop and programmatic writes. User events go through `select`, so they
+	// never emit from here.
+	createEffect(on(active, updateTabs));
 
 	const initializeTabs = () => {
 		if (!container_ref) return;
 
-		let value = activeTab();
+		// Controlled: the DOM must agree with `value`, never with discovery.
+		if (local.value !== undefined) {
+			if (local.value) updateTabs(local.value);
+			return;
+		}
+
+		let value = internalTab();
 		if (!value) {
 			const firstTab = container_ref.querySelector<HTMLElement>(TAB_SELECTOR);
 			value = firstTab?.dataset.tabValue ?? "";
-			if (value) setActiveTab(value);
+			if (value) setInternalTab(value);
 		}
 
 		if (value) updateTabs(value);
@@ -1671,7 +1851,7 @@ export function Tabs(props: TabsProps) {
 	const classes = () => `tabs ${local.class ?? ""}`.trim();
 
 	return (
-		<TabsContext.Provider value={{ active: activeTab }}>
+		<TabsContext.Provider value={{ active }}>
 			<div ref={(el) => (container_ref = el)} class={classes()} data-default-value={local.defaultValue} {...rest}>
 				{local.children}
 			</div>
@@ -1690,10 +1870,37 @@ export type TabListProps = {
 
 export function TabList(props: TabListProps) {
 	const [local, rest] = splitProps(props, ["children", "class"]);
+	let list_ref: HTMLDivElement | undefined;
+	const [edges, setEdges] = createSignal<TabOverflowEdges | undefined>(undefined);
 	const classes = () => `tab-list ${local.class ?? ""}`.trim();
 
+	const measure = () => {
+		if (!list_ref) return;
+		setEdges(
+			overflowEdges({
+				scroll_left: list_ref.scrollLeft,
+				scroll_width: list_ref.scrollWidth,
+				client_width: list_ref.clientWidth,
+			}),
+		);
+	};
+
+	onMount(() => {
+		if (!list_ref) return;
+		list_ref.addEventListener("scroll", measure, { passive: true });
+		if (typeof ResizeObserver !== "undefined") {
+			const observer = new ResizeObserver(measure);
+			observer.observe(list_ref);
+			onCleanup(() => {
+				observer.disconnect();
+			});
+		}
+		onCleanup(() => list_ref?.removeEventListener("scroll", measure));
+		measure();
+	});
+
 	return (
-		<div class={classes()} role="tablist" {...rest}>
+		<div ref={(el) => (list_ref = el)} class={classes()} role="tablist" data-overflow={edges()} {...rest}>
 			{local.children}
 		</div>
 	);
@@ -3634,6 +3841,12 @@ export type ListRowProps = {
 	subtitle?: JSX.Element;
 	/** Rendered above the row's click target, so it may hold its own buttons/links */
 	trailing?: JSX.Element;
+	/** Clamps the title (link, button or plain) to this many lines */
+	titleLines?: 1 | 2 | 3;
+	/** `center` (default) centres the leading mark on the row; `first-line` keeps it on the title's first line */
+	leadingAlign?: "center" | "first-line";
+	/** `center` (default) centres the trailing on the row; `start` pins it to the title's first line, above the subtitle */
+	trailingAlign?: "center" | "start";
 	/** Makes the title a link whose hit area covers the whole row */
 	href?: string;
 	/** Makes the title a button whose hit area covers the whole row (ignored when `href` is set) */
@@ -3641,12 +3854,17 @@ export type ListRowProps = {
 	selected?: boolean;
 } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "title" | "onClick">;
 
+export type ListRowGroupProps = { children: JSX.Element } & JSX.HTMLAttributes<HTMLDivElement>;
+
 export function ListRow(props: ListRowProps) {
 	const [local, rest] = splitProps(props, [
 		"leading",
 		"title",
 		"subtitle",
 		"trailing",
+		"titleLines",
+		"leadingAlign",
+		"trailingAlign",
 		"href",
 		"onClick",
 		"selected",
@@ -3690,11 +3908,18 @@ export function ListRow(props: ListRowProps) {
 				</button>
 			);
 		}
-		return label();
+		return <span class="list-row-label">{label()}</span>;
 	};
 
 	return (
-		<div class={classes()} data-selected={local.selected ? "" : undefined} {...rest}>
+		<div
+			class={classes()}
+			data-selected={local.selected ? "" : undefined}
+			data-title-lines={local.titleLines}
+			data-leading={local.leadingAlign}
+			data-trailing={local.trailingAlign}
+			{...rest}
+		>
 			<Show when={leading.filled()}>
 				<span class="list-row-leading">{leading()}</span>
 			</Show>
@@ -3705,6 +3930,18 @@ export function ListRow(props: ListRowProps) {
 			<Show when={trailing.filled()}>
 				<span class="list-row-trailing">{trailing()}</span>
 			</Show>
+		</div>
+	);
+}
+
+export function ListRowGroup(props: ListRowGroupProps) {
+	const [local, rest] = splitProps(props, ["class", "children"]);
+
+	const classes = () => `list-row-group ${local.class ?? ""}`.trim();
+
+	return (
+		<div class={classes()} {...rest}>
+			{local.children}
 		</div>
 	);
 }
@@ -5286,6 +5523,7 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	--space-sm: 0.375rem;
 	--space-ms: 0.5rem;
 	--space-md: 0.75rem;
+	--space-ml: 1rem;
 	--space-lg: 1.5rem;
 	--space-xl: 2.5rem;
 	--radius-sm: 0.125rem;
@@ -5915,6 +6153,21 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		background: var(--badge-bg);
 		color: var(--badge-fg);
 		border: 1px solid var(--badge-border);
+	}
+
+	/* Plain: the quiet count. --badge-fg sits at base specificity so a tone later in
+	   the file can still colour the text. */
+	.badge-plain {
+		--badge-fg: var(--fg-faint);
+	}
+
+	/* Raised specificity: beats .badge-sm padding later in the file. */
+	.badge.badge-plain {
+		padding: 0;
+		font-weight: 400;
+		font-variant-numeric: tabular-nums;
+		background: transparent;
+		border-color: transparent;
 	}
 
 	.badge-success {
@@ -6868,13 +7121,20 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		position: absolute;
 		top: calc(100% + var(--space-xs));
 		right: 0;
-		min-width: 100%;
+		width: max-content;
+		min-width: max(100%, 12rem);
+		max-width: min(20rem, calc(100vw - 2 * var(--space-md)));
 		background: var(--bg);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 		box-shadow: var(--shadow-lg);
 		padding: var(--space-xs) 0;
 		z-index: var(--z-dropdown);
+	}
+
+	.dropdown-menu-start {
+		right: auto;
+		left: 0;
 	}
 
 	.dropdown-item {
@@ -6901,6 +7161,25 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		color: var(--fg);
 	}
 
+	/* Keyboard highlight = the hover look plus a tint, so the roving item is unmistakable. */
+	.dropdown-item:focus-visible {
+		outline: none;
+		border-left-color: var(--accent);
+		color: var(--fg);
+		background: var(--primary-tint-hover);
+	}
+
+	.dropdown-item:disabled,
+	.dropdown-item[aria-disabled="true"] {
+		opacity: var(--opacity-disabled);
+		cursor: not-allowed;
+	}
+
+	.dropdown-item:disabled:hover {
+		border-left-color: transparent;
+		color: var(--fg-muted);
+	}
+
 	.dropdown {
 		position: relative;
 		display: inline-block;
@@ -6919,6 +7198,14 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		height: 1px;
 		background: var(--border);
 		margin: var(--space-xs) 0;
+	}
+
+	.dropdown-shortcut {
+		display: inline-flex;
+		gap: var(--space-2xs);
+		flex-shrink: 0;
+		margin-left: auto;
+		padding-left: var(--space-lg);
 	}
 
 	/* empty */
@@ -7413,6 +7700,60 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		background: var(--primary-tint-active);
 	}
 
+	/* ── #18: title clamp — applies to the link/button title AND the plain-title label span ── */
+	.list-row[data-title-lines] :is(.list-row-action, .list-row-label) {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	.list-row[data-title-lines="1"] :is(.list-row-action, .list-row-label) {
+		-webkit-line-clamp: 1;
+		line-clamp: 1;
+	}
+
+	.list-row[data-title-lines="2"] :is(.list-row-action, .list-row-label) {
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+
+	.list-row[data-title-lines="3"] :is(.list-row-action, .list-row-label) {
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+	}
+
+	/* leadingAlign="first-line": the cell is one title line tall, so a small mark centres on line 1 */
+	.list-row[data-leading="first-line"] .list-row-leading {
+		align-self: start;
+		min-height: var(--text-sm-lh);
+	}
+
+	/* trailingAlign="start": trailing sits on row 1 only, and the subtitle takes the full width under it */
+	.list-row[data-trailing="start"] .list-row-trailing {
+		grid-row: 1;
+		align-self: start;
+		min-height: var(--text-sm-lh);
+	}
+
+	.list-row[data-trailing="start"] .list-row-subtitle {
+		grid-column: 1 / -1;
+	}
+
+	.list-row-has-leading[data-trailing="start"] .list-row-subtitle {
+		grid-column: 2 / -1;
+	}
+
+	/* ListRowGroup: draws dividers between its children, whatever wraps each row */
+	.list-row-group > * + * {
+		border-top: 1px solid var(--border);
+	}
+
+	.list-row-group .list-row {
+		border-bottom: none;
+	}
+
 	/* mini-chart */
 	.mini-chart {
 		--mini-chart-h: 150px;
@@ -7739,6 +8080,8 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		position: relative;
 		z-index: var(--z-modal);
 		margin: 0;
+		/* The <dialog> UA default is 1em; the Header/Body/Footer pad themselves. */
+		padding: 0;
 		background: var(--bg);
 		/* A <dialog>: without this its text is the browser default (black), unreadable in dark mode. */
 		color: var(--fg);
@@ -7756,6 +8099,20 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	/* Focused only as a fallback when it holds nothing focusable. */
 	.modal:focus {
 		outline: none;
+	}
+
+	/* ── Sheet (#25): bottom-anchored; the 40rem cap keeps it centred on wide screens. ── */
+	.overlay[data-placement="sheet"] {
+		align-items: flex-end;
+		padding: 0;
+	}
+
+	.modal.modal-sheet {
+		max-width: min(100%, 40rem);
+		max-height: calc(100dvh - var(--space-xl));
+		border-bottom: none;
+		border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+		padding-bottom: env(safe-area-inset-bottom);
 	}
 
 	.modal-header {
@@ -8363,10 +8720,18 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	}
 
 	.status-dot {
-		width: 6px;
-		height: 6px;
+		flex-shrink: 0;
+		width: var(--status-dot-size, 6px);
+		height: var(--status-dot-size, 6px);
 		border-radius: 50%;
 		background: currentColor;
+	}
+
+	/* Dot variant: no pill chrome, just the dot (labelled via role="img"). */
+	.status.status-variant-dot {
+		padding: 0;
+		background: transparent;
+		border: none;
 	}
 
 	.status-active {
@@ -8504,11 +8869,20 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		flex-direction: column;
 	}
 
+	/* The list scrolls itself, and overflow-x clips at the padding box — so the hairline is an
+	   inset shadow the active tab's own background can paint over, not a border it can't reach. */
 	.tab-list {
 		display: flex;
 		gap: 0;
-		border-bottom: 1px solid var(--border);
 		position: relative;
+		overflow-x: auto;
+		scrollbar-width: none;
+		border-bottom: none;
+		box-shadow: inset 0 -1px 0 var(--border);
+	}
+
+	.tab-list::-webkit-scrollbar {
+		display: none;
 	}
 
 	.tab {
@@ -8520,7 +8894,8 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		font-size: var(--text-sm);
 		color: var(--fg-muted);
 		border-radius: var(--radius) var(--radius) 0 0;
-		margin-bottom: -1px !important;
+		flex-shrink: 0;
+		white-space: nowrap;
 		transition:
 			color var(--transition),
 			border-color var(--transition);
@@ -8531,9 +8906,10 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		text-decoration: none;
 	}
 
+	/* The outer --focus-ring box-shadow would be clipped by the scrolling list; inset outline instead. */
 	.tab:focus-visible {
-		outline: none;
-		box-shadow: var(--focus-ring);
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
 	}
 
 	.tab:hover {
@@ -8549,6 +8925,50 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 
 	.tab-panel {
 		padding: var(--space-md) 0;
+	}
+
+	/* data-overflow="start" | "end" | "both" — fade only the edge(s) with hidden tabs. Two mask
+	   layers: the gradient over all but the bottom 1px, plus a solid 1px strip so the hairline
+	   stays crisp edge to edge. */
+	.tab-list[data-overflow] {
+		--tab-fade-start: #000;
+		--tab-fade-end: #000;
+		-webkit-mask-image:
+			linear-gradient(
+				to right,
+				var(--tab-fade-start),
+				#000 var(--space-lg),
+				#000 calc(100% - var(--space-lg)),
+				var(--tab-fade-end)
+			),
+			linear-gradient(#000, #000);
+		mask-image:
+			linear-gradient(
+				to right,
+				var(--tab-fade-start),
+				#000 var(--space-lg),
+				#000 calc(100% - var(--space-lg)),
+				var(--tab-fade-end)
+			),
+			linear-gradient(#000, #000);
+		-webkit-mask-size:
+			100% calc(100% - 1px),
+			100% 1px;
+		mask-size:
+			100% calc(100% - 1px),
+			100% 1px;
+		-webkit-mask-position: top, bottom;
+		mask-position: top, bottom;
+		-webkit-mask-repeat: no-repeat;
+		mask-repeat: no-repeat;
+	}
+
+	.tab-list:is([data-overflow="start"], [data-overflow="both"]) {
+		--tab-fade-start: transparent;
+	}
+
+	.tab-list:is([data-overflow="end"], [data-overflow="both"]) {
+		--tab-fade-end: transparent;
 	}
 
 	/* timeline */

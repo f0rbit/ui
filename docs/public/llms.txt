@@ -106,6 +106,17 @@ import { Badge } from "@f0rbit/ui";
 ```
 
 ```tsx
+<Badge>Default</Badge>
+<Badge shape="square">Chip</Badge>
+<Badge shape="plain" size="sm">251</Badge>
+```
+
+```tsx
+<Badge shape="plain" variant="error" size="sm">3</Badge>
+<Badge shape="plain" variant="warning" size="sm">1</Badge>
+```
+
+```tsx
 <Badge variant="success">
   <span>✓</span> Completed
 </Badge>
@@ -294,6 +305,16 @@ import { Status } from "@f0rbit/ui";
 <Status state="inactive" /> {/* Gray */}
 <Status state="error" />    {/* Red */}
 <Status state="pending" />  {/* Yellow */}
+```
+
+```tsx
+<Status state="active" />                  {/* pill: dot + "Active" */}
+<Status state="error" variant="dot" />     {/* bare dot, aria-label="Error" */}
+<Status state="error" variant="dot" label="Feed failing" />
+```
+
+```tsx
+<Status state="pending" variant="dot" style={{ "--status-dot-size": "8px" }} />
 ```
 
 ```tsx
@@ -707,22 +728,33 @@ const [open, setOpen] = createSignal(false);
 </Modal>
 ```
 
+```tsx
+<Modal open={sheetOpen()} onClose={() => setSheetOpen(false)} placement="sheet">
+  <ModalHeader>
+    <ModalTitle>Sources</ModalTitle>
+  </ModalHeader>
+  <ModalBody>
+    <p>Pick the sources you want to follow.</p>
+  </ModalBody>
+  <ModalFooter>
+    <Button variant="primary" onClick={() => setSheetOpen(false)}>Done</Button>
+  </ModalFooter>
+</Modal>
+```
+
 ---
 
 ### dropdown
 A floating menu triggered by a button or element
 
-**Exports:** Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownDivider
+**Exports:** Dropdown, DropdownMenu, DropdownItem, DropdownDivider
 
 **Examples:**
 
 ```tsx
-import { Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownDivider } from "@f0rbit/ui";
+import { Dropdown, DropdownMenu, DropdownItem, DropdownDivider, Button } from "@f0rbit/ui";
 
-<Dropdown>
-  <DropdownTrigger>
-    <Button variant="secondary">Open Menu</Button>
-  </DropdownTrigger>
+<Dropdown trigger={(p) => <Button variant="secondary" {...p}>Open Menu</Button>}>
   <DropdownMenu>
     <DropdownItem onClick={() => console.log("Edit")}>Edit</DropdownItem>
     <DropdownItem onClick={() => console.log("Duplicate")}>Duplicate</DropdownItem>
@@ -753,10 +785,18 @@ import { Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownDivider 
 ```
 
 ```tsx
-<Dropdown>
-  <DropdownTrigger>
-    <Button variant="secondary">Actions</Button>
-  </DropdownTrigger>
+<Dropdown trigger={(p) => <Button variant="secondary" {...p}>Commands</Button>}>
+  <DropdownMenu align="start">
+    <DropdownItem shortcut={<Kbd>⌘N</Kbd>}>New file</DropdownItem>
+    <DropdownItem shortcut={<Kbd>⌘S</Kbd>}>Save</DropdownItem>
+    <DropdownDivider />
+    <DropdownItem disabled>Delete workspace</DropdownItem>
+  </DropdownMenu>
+</Dropdown>
+```
+
+```tsx
+<Dropdown trigger={(p) => <Button variant="secondary" {...p}>Actions</Button>}>
   <DropdownMenu>
     <DropdownItem onClick={handleEdit}>Edit</DropdownItem>
     <DropdownItem onClick={handleDuplicate}>Duplicate</DropdownItem>
@@ -770,10 +810,7 @@ import { Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownDivider 
 ```tsx
 const [sort, setSort] = createSignal("date");
 
-<Dropdown>
-  <DropdownTrigger>
-    <Button variant="secondary">Sort by: {sort()}</Button>
-  </DropdownTrigger>
+<Dropdown trigger={(p) => <Button variant="secondary" {...p}>Sort by: {sort()}</Button>}>
   <DropdownMenu>
     <DropdownItem active={sort() === "date"} onClick={() => setSort("date")}>
       Date
@@ -789,12 +826,7 @@ const [sort, setSort] = createSignal("date");
 ```
 
 ```tsx
-<Dropdown>
-  <DropdownTrigger>
-    <Button variant="ghost">
-      <Avatar src={user.avatar} />
-    </Button>
-  </DropdownTrigger>
+<Dropdown trigger={(p) => <Button variant="ghost" {...p}><Avatar src={user.avatar} /></Button>}>
   <DropdownMenu>
     <DropdownItem onClick={() => navigate("/profile")}>Profile</DropdownItem>
     <DropdownItem onClick={() => navigate("/settings")}>Settings</DropdownItem>
@@ -1938,7 +1970,7 @@ import { KeyValue } from "@f0rbit/ui";
 ### list-row
 A row with leading, title, subtitle and trailing slots, optionally a whole-row link
 
-**Exports:** ListRow
+**Exports:** ListRow, ListRowGroup
 
 **Examples:**
 
@@ -1946,6 +1978,32 @@ A row with leading, title, subtitle and trailing slots, optionally a whole-row l
 import { ListRow, Badge } from "@f0rbit/ui";
 
 <ListRow title="run_7f3a" subtitle="deployed 2m ago" href="/runs/7f3a" trailing={<Badge>prod</Badge>} />
+```
+
+```tsx
+<ListRow
+	leading={<Status state="pending" />}
+	title="A genuinely long article title that wraps and clamps"
+	subtitle="example.com · 2h · 251 points"
+	titleLines={2}
+	leadingAlign="first-line"
+	trailingAlign="start"
+	href="/article"
+	trailing={<Badge size="sm">251</Badge>}
+/>
+```
+
+```tsx
+import { ListRow, ListRowGroup } from "@f0rbit/ui";
+
+<ListRowGroup>
+	<div>
+		<ListRow title="Row one" />
+	</div>
+	<div>
+		<ListRow title="Row two" />
+	</div>
+</ListRowGroup>
 ```
 
 ---

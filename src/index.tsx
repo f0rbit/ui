@@ -12,22 +12,30 @@ export {
 	type CardVariant,
 } from "./components/card";
 export { Input, Textarea, Select, type InputProps, type TextareaProps, type SelectProps } from "./components/input";
-export { Status, type StatusProps, type StatusState } from "./components/status";
+export { Status, type StatusProps, type StatusState, type StatusVariant } from "./components/status";
 export { Stat, type StatProps, type StatDelta, type StatDeltaTone, type StatDeltaDirection } from "./components/stat";
 export { StatStrip, type StatStripProps, type StatStripItem } from "./components/stat-strip";
 export { Spinner, type SpinnerProps, type SpinnerSize } from "./components/spinner";
 export { Chevron, type ChevronProps, type ChevronFacing } from "./components/chevron";
 export { Empty, type EmptyProps } from "./components/empty";
 export { ErrorState, type ErrorStateProps } from "./components/error-state";
-export { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter, type ModalProps } from "./components/modal";
+export {
+	Modal,
+	ModalHeader,
+	ModalTitle,
+	ModalBody,
+	ModalFooter,
+	type ModalProps,
+	type ModalPlacement,
+} from "./components/modal";
 export {
 	Dropdown,
-	DropdownTrigger,
 	DropdownMenu,
 	DropdownItem,
 	DropdownDivider,
 	type DropdownProps,
 	type DropdownTriggerProps,
+	type DropdownMenuAlign,
 	type DropdownMenuProps,
 	type DropdownItemProps,
 } from "./components/dropdown";
@@ -95,7 +103,7 @@ export {
 } from "./components/key-value";
 
 // Data display
-export { ListRow, type ListRowProps } from "./components/list-row";
+export { ListRow, ListRowGroup, type ListRowProps, type ListRowGroupProps } from "./components/list-row";
 export { DataTable, type DataTableProps, type DataTableColumn, type DataTableAlign } from "./components/data-table";
 export { CodeBlock, type CodeBlockProps, type ClipboardWriter } from "./components/code-block";
 export { Skeleton, type SkeletonProps } from "./components/skeleton";

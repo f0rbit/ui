@@ -11,13 +11,12 @@ import { getComponent } from '../../../data/components';
 
 ## Usage
 
-```tsx
-import { Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownDivider } from "@f0rbit/ui";
+The trigger is a render prop: spread the provided props onto the element that opens the menu.
 
-<Dropdown>
-  <DropdownTrigger>
-    <Button variant="secondary">Open Menu</Button>
-  </DropdownTrigger>
+```tsx
+import { Dropdown, DropdownMenu, DropdownItem, DropdownDivider, Button } from "@f0rbit/ui";
+
+<Dropdown trigger={(p) => <Button variant="secondary" {...p}>Open Menu</Button>}>
   <DropdownMenu>
     <DropdownItem onClick={() => console.log("Edit")}>Edit</DropdownItem>
     <DropdownItem onClick={() => console.log("Duplicate")}>Duplicate</DropdownItem>
@@ -35,10 +34,9 @@ import { Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownDivider 
 
 Dropdowns are composed of several sub-components:
 
-- **Dropdown**: The container managing open/close state
-- **DropdownTrigger**: The element that opens the menu
-- **DropdownMenu**: The floating menu container
-- **DropdownItem**: Individual menu items
+- **Dropdown**: Manages open/close state and renders the trigger
+- **DropdownMenu**: The floating menu container; `align="start"` opens left-aligned to the trigger (default `"end"`)
+- **DropdownItem**: Individual menu item, with an optional `shortcut` slot
 - **DropdownDivider**: Visual separator between groups
 
 ## Active Items
@@ -69,15 +67,27 @@ Add icons to menu items for better visual recognition:
 </DropdownMenu>
 ```
 
+## Shortcuts and Alignment
+
+Items take an optional `shortcut` slot (right-aligned, does not shrink), and the menu can align to either edge of the trigger. Disabled items keep native `disabled` and are skipped by keyboard navigation:
+
+```tsx
+<Dropdown trigger={(p) => <Button variant="secondary" {...p}>Commands</Button>}>
+  <DropdownMenu align="start">
+    <DropdownItem shortcut={<Kbd>⌘N</Kbd>}>New file</DropdownItem>
+    <DropdownItem shortcut={<Kbd>⌘S</Kbd>}>Save</DropdownItem>
+    <DropdownDivider />
+    <DropdownItem disabled>Delete workspace</DropdownItem>
+  </DropdownMenu>
+</Dropdown>
+```
+
 ## Examples
 
 ### Actions Menu
 
 ```tsx
-<Dropdown>
-  <DropdownTrigger>
-    <Button variant="secondary">Actions</Button>
-  </DropdownTrigger>
+<Dropdown trigger={(p) => <Button variant="secondary" {...p}>Actions</Button>}>
   <DropdownMenu>
     <DropdownItem onClick={handleEdit}>Edit</DropdownItem>
     <DropdownItem onClick={handleDuplicate}>Duplicate</DropdownItem>
@@ -93,10 +103,7 @@ Add icons to menu items for better visual recognition:
 ```tsx
 const [sort, setSort] = createSignal("date");
 
-<Dropdown>
-  <DropdownTrigger>
-    <Button variant="secondary">Sort by: {sort()}</Button>
-  </DropdownTrigger>
+<Dropdown trigger={(p) => <Button variant="secondary" {...p}>Sort by: {sort()}</Button>}>
   <DropdownMenu>
     <DropdownItem active={sort() === "date"} onClick={() => setSort("date")}>
       Date
@@ -114,12 +121,7 @@ const [sort, setSort] = createSignal("date");
 ### User Menu
 
 ```tsx
-<Dropdown>
-  <DropdownTrigger>
-    <Button variant="ghost">
-      <Avatar src={user.avatar} />
-    </Button>
-  </DropdownTrigger>
+<Dropdown trigger={(p) => <Button variant="ghost" {...p}><Avatar src={user.avatar} /></Button>}>
   <DropdownMenu>
     <DropdownItem onClick={() => navigate("/profile")}>Profile</DropdownItem>
     <DropdownItem onClick={() => navigate("/settings")}>Settings</DropdownItem>
@@ -129,10 +131,19 @@ const [sort, setSort] = createSignal("date");
 </Dropdown>
 ```
 
+## Keyboard
+
+- Enter, Space or ArrowDown on the trigger opens the menu and focuses the first enabled item; ArrowUp opens and focuses the last enabled item.
+- A pointer click opens the menu with focus on the menu container, so the arrow keys work immediately.
+- ArrowDown/ArrowUp move between enabled items and wrap around; Home and End jump to the ends.
+- Disabled items keep native `disabled` and are skipped by the arrow keys and Home/End.
+- Enter or Space activates the focused item: its `onClick` runs, the menu closes and focus returns to the trigger.
+- Escape closes the menu and returns focus to the trigger — even inside an open Modal, only the menu closes.
+- Tab closes the menu without moving focus and without swallowing the event.
+
 ## Accessibility
 
-- Menu opens on click or Enter/Space key
-- Arrow keys navigate between items
-- Enter or Space selects the focused item
-- Escape closes the menu
-- Focus returns to trigger when menu closes
+- The trigger carries `aria-haspopup="menu"`, `aria-expanded` and `aria-controls` pointing at the menu.
+- The menu has `role="menu"`, items `role="menuitem"` (with `tabindex="-1"`), and dividers `role="separator"`.
+- The menu closes on an outside pointer press, on Escape or on Tab.
+- Labels longer than the menu's width cap wrap inside it; the shortcut hint never shrinks.

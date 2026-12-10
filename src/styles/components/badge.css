@@ -17,6 +17,21 @@
 	border: 1px solid var(--badge-border);
 }
 
+/* Plain: the quiet count. --badge-fg sits at base specificity so a tone later in
+   the file can still colour the text. */
+.badge-plain {
+	--badge-fg: var(--fg-faint);
+}
+
+/* Raised specificity: beats .badge-sm padding later in the file. */
+.badge.badge-plain {
+	padding: 0;
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+	background: transparent;
+	border-color: transparent;
+}
+
 .badge-success {
 	--badge-bg: var(--success-bg);
 	--badge-fg: var(--success-fg);

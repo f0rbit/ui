@@ -1,5 +1,5 @@
 import { createSignal, createEffect } from "solid-js";
-import { Button, Badge, Input, Stat, Status, Collapsible, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, Spinner } from "@f0rbit/ui";
+import { Button, Badge, Input, Stat, Status, Collapsible, Dropdown, DropdownMenu, DropdownItem, Spinner } from "@f0rbit/ui";
 
 interface ThemeSettings {
 	accentHue: number;
@@ -139,10 +139,7 @@ export function ThemePlayground() {
 				<div class="preview-card">
 					<div class="preview-card-header">
 						<span class="preview-card-title">Dashboard</span>
-						<Dropdown>
-							<DropdownTrigger>
-								<Button variant="ghost" size="sm">Options</Button>
-							</DropdownTrigger>
+						<Dropdown trigger={(p) => <Button variant="ghost" size="sm" {...p}>Options</Button>}>
 							<DropdownMenu>
 								<DropdownItem>Edit</DropdownItem>
 								<DropdownItem>Duplicate</DropdownItem>

@@ -4,11 +4,20 @@
 	flex-direction: column;
 }
 
+/* The list scrolls itself, and overflow-x clips at the padding box — so the hairline is an
+   inset shadow the active tab's own background can paint over, not a border it can't reach. */
 .tab-list {
 	display: flex;
 	gap: 0;
-	border-bottom: 1px solid var(--border);
 	position: relative;
+	overflow-x: auto;
+	scrollbar-width: none;
+	border-bottom: none;
+	box-shadow: inset 0 -1px 0 var(--border);
+}
+
+.tab-list::-webkit-scrollbar {
+	display: none;
 }
 
 .tab {
@@ -20,7 +29,8 @@
 	font-size: var(--text-sm);
 	color: var(--fg-muted);
 	border-radius: var(--radius) var(--radius) 0 0;
-	margin-bottom: -1px !important;
+	flex-shrink: 0;
+	white-space: nowrap;
 	transition:
 		color var(--transition),
 		border-color var(--transition);
@@ -31,9 +41,10 @@ a.tab {
 	text-decoration: none;
 }
 
+/* The outer --focus-ring box-shadow would be clipped by the scrolling list; inset outline instead. */
 .tab:focus-visible {
-	outline: none;
-	box-shadow: var(--focus-ring);
+	outline: 2px solid var(--focus);
+	outline-offset: -2px;
 }
 
 .tab:hover {
@@ -49,4 +60,48 @@ a.tab {
 
 .tab-panel {
 	padding: var(--space-md) 0;
+}
+
+/* data-overflow="start" | "end" | "both" — fade only the edge(s) with hidden tabs. Two mask
+   layers: the gradient over all but the bottom 1px, plus a solid 1px strip so the hairline
+   stays crisp edge to edge. */
+.tab-list[data-overflow] {
+	--tab-fade-start: #000;
+	--tab-fade-end: #000;
+	-webkit-mask-image:
+		linear-gradient(
+			to right,
+			var(--tab-fade-start),
+			#000 var(--space-lg),
+			#000 calc(100% - var(--space-lg)),
+			var(--tab-fade-end)
+		),
+		linear-gradient(#000, #000);
+	mask-image:
+		linear-gradient(
+			to right,
+			var(--tab-fade-start),
+			#000 var(--space-lg),
+			#000 calc(100% - var(--space-lg)),
+			var(--tab-fade-end)
+		),
+		linear-gradient(#000, #000);
+	-webkit-mask-size:
+		100% calc(100% - 1px),
+		100% 1px;
+	mask-size:
+		100% calc(100% - 1px),
+		100% 1px;
+	-webkit-mask-position: top, bottom;
+	mask-position: top, bottom;
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+}
+
+.tab-list:is([data-overflow="start"], [data-overflow="both"]) {
+	--tab-fade-start: transparent;
+}
+
+.tab-list:is([data-overflow="end"], [data-overflow="both"]) {
+	--tab-fade-end: transparent;
 }
