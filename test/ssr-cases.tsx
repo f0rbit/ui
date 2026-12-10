@@ -23,12 +23,12 @@ import {
 	Clamp,
 	CodeBlock,
 	Collapsible,
+	CommandPalette,
 	DataTable,
 	Dropdown,
 	DropdownDivider,
 	DropdownItem,
 	DropdownMenu,
-	DropdownTrigger,
 	Empty,
 	ErrorState,
 	Fieldset,
@@ -38,6 +38,7 @@ import {
 	KeyValue,
 	KeyValueRow,
 	ListRow,
+	ListRowGroup,
 	MiniChart,
 	Modal,
 	ModalBody,
@@ -45,6 +46,9 @@ import {
 	ModalHeader,
 	ModalTitle,
 	MultiSelect,
+	NavGroup,
+	NavItem,
+	NavList,
 	PageHeader,
 	Pagination,
 	Popover,
@@ -77,7 +81,12 @@ const DAY = 86_400_000;
 export const cases: Partial<Record<string, () => JSX.Element>> = {
 	Avatar: () => <Avatar name="Ada Lovelace" />,
 	AvatarGroup: () => <AvatarGroup items={[{ name: "Ada" }, { name: "Grace" }]} />,
-	Badge: () => <Badge variant="success">ok</Badge>,
+	Badge: () => (
+		<>
+			<Badge variant="success">ok</Badge>
+			<Badge shape="plain">12</Badge>
+		</>
+	),
 	Banner: () => (
 		<Banner tone="warning" title="CI never reported back">
 			Check the workflow run.
@@ -97,12 +106,22 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	Clamp: () => <Clamp>long text</Clamp>,
 	CodeBlock: () => <CodeBlock code="bun run gate" />,
 	Collapsible: () => <Collapsible trigger="more">hidden</Collapsible>,
+	CommandPalette: () => (
+		<CommandPalette
+			open={false}
+			onClose={noop}
+			onRun={noop}
+			commands={[
+				{ id: "search", label: "Search items…" },
+				{ id: "refresh", label: "Refresh", group: "Feed" },
+			]}
+		/>
+	),
 	DataTable: () => (
 		<DataTable columns={[{ key: "name", header: "name" }]} rows={[{ name: "row" }]} rowKey={(row) => row.name} />
 	),
 	Dropdown: () => (
-		<Dropdown>
-			<DropdownTrigger>open</DropdownTrigger>
+		<Dropdown trigger={(p) => <button {...p}>open</button>}>
 			<DropdownMenu>
 				<DropdownItem>one</DropdownItem>
 				<DropdownDivider />
@@ -112,15 +131,10 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	DropdownDivider: () => <DropdownDivider />,
 	DropdownItem: () => <DropdownItem>item</DropdownItem>,
 	DropdownMenu: () => (
-		<Dropdown>
+		<Dropdown trigger={(p) => <button {...p}>open</button>}>
 			<DropdownMenu>
 				<DropdownItem>item</DropdownItem>
 			</DropdownMenu>
-		</Dropdown>
-	),
-	DropdownTrigger: () => (
-		<Dropdown>
-			<DropdownTrigger>open</DropdownTrigger>
 		</Dropdown>
 	),
 	Empty: () => <Empty title="nothing here" />,
@@ -135,7 +149,29 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	Kbd: () => <Kbd>⌘K</Kbd>,
 	KeyValue: () => <KeyValue items={[{ label: "status", value: "ok" }]} />,
 	KeyValueRow: () => <KeyValueRow label="status" value="ok" />,
-	ListRow: () => <ListRow title="row" />,
+	ListRow: () => (
+		<>
+			<ListRow title="row" />
+			<ListRow
+				title="A long title that will not fit on one line and clamps instead"
+				subtitle="example.com · 2h"
+				titleLines={2}
+				leadingAlign="first-line"
+				trailingAlign="start"
+				trailing={
+					<Badge size="sm" shape="plain">
+						12
+					</Badge>
+				}
+			/>
+		</>
+	),
+	ListRowGroup: () => (
+		<ListRowGroup>
+			<ListRow title="one" />
+			<ListRow title="two" />
+		</ListRowGroup>
+	),
 	MiniChart: () => (
 		<MiniChart
 			ariaLabel="requests"
@@ -143,19 +179,55 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 		/>
 	),
 	Modal: () => (
-		<Modal open onClose={noop}>
-			<ModalHeader>
-				<ModalTitle>title</ModalTitle>
-			</ModalHeader>
-			<ModalBody>body</ModalBody>
-			<ModalFooter>footer</ModalFooter>
-		</Modal>
+		<>
+			<Modal open onClose={noop}>
+				<ModalHeader>
+					<ModalTitle>title</ModalTitle>
+				</ModalHeader>
+				<ModalBody>body</ModalBody>
+				<ModalFooter>footer</ModalFooter>
+			</Modal>
+			<Modal open={false} placement="sheet" onClose={noop}>
+				<ModalBody>sheet body</ModalBody>
+			</Modal>
+		</>
 	),
 	ModalBody: () => <ModalBody>body</ModalBody>,
 	ModalFooter: () => <ModalFooter>footer</ModalFooter>,
 	ModalHeader: () => <ModalHeader>header</ModalHeader>,
 	ModalTitle: () => <ModalTitle>title</ModalTitle>,
 	MultiSelect: () => <MultiSelect options={[{ value: "a", label: "A" }]} value={["a"]} onChange={noop} />,
+	NavList: () => (
+		<NavList label="docs" value="hacker-news">
+			<NavItem value="inbox" count={12}>
+				Inbox
+			</NavItem>
+			<NavGroup title="Projects" collapsible defaultOpen={false}>
+				<NavItem value="atlas" count={4}>
+					Atlas
+				</NavItem>
+			</NavGroup>
+			<NavGroup title="Feeds">
+				<NavItem value="hacker-news" href="#hacker-news">
+					Hacker News
+				</NavItem>
+			</NavGroup>
+		</NavList>
+	),
+	NavGroup: () => (
+		<NavList label="groups">
+			<NavGroup title="Projects" collapsible>
+				<NavItem value="atlas">Atlas</NavItem>
+			</NavGroup>
+		</NavList>
+	),
+	NavItem: () => (
+		<NavList label="items" value="inbox">
+			<NavItem value="inbox" href="#inbox" count={12} leading={<span>▣</span>}>
+				Inbox
+			</NavItem>
+		</NavList>
+	),
 	PageHeader: () => <PageHeader title="pipelines" />,
 	Pagination: () => <Pagination page={2} pageCount={9} />,
 	Popover: () => (
@@ -185,7 +257,12 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			]}
 		/>
 	),
-	Status: () => <Status state="active" />,
+	Status: () => (
+		<>
+			<Status state="active" />
+			<Status state="pending" variant="dot" />
+		</>
+	),
 	Step: () => (
 		<Stepper>
 			<Step title="one" />

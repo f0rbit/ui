@@ -28,6 +28,24 @@ Four built-in states with appropriate colors:
 <Status state="pending" />  {/* Yellow */}
 ```
 
+## Variants
+
+The `pill` variant is the default: dot plus label. The `dot` variant drops the pill
+chrome and label and renders a bare dot as `role="img"` with the state name as its
+`aria-label` — it is purely decorative in layout, so it should not be a live region:
+
+```tsx
+<Status state="active" />                  {/* pill: dot + "Active" */}
+<Status state="error" variant="dot" />     {/* bare dot, aria-label="Error" */}
+<Status state="error" variant="dot" label="Feed failing" />
+```
+
+Size the dot with the `--status-dot-size` hook (default `6px`):
+
+```tsx
+<Status state="pending" variant="dot" style={{ "--status-dot-size": "8px" }} />
+```
+
 ## Custom Labels
 
 Override the default label with custom text:
@@ -39,22 +57,25 @@ Override the default label with custom text:
 <Status state="pending" label="Processing" />
 ```
 
+An empty label falls back to the state name, so `label=""` never renders an
+unlabelled pill.
+
 ## In Context
 
 Status works well in lists and tables:
 
 ```tsx
 <div>
-  <span>API Server</span>
-  <Status state="active" label="Healthy" />
+  <span>api server</span>
+  <Status state="active" label="healthy" />
 </div>
 <div>
-  <span>Database</span>
-  <Status state="pending" label="Connecting" />
+  <span>database</span>
+  <Status state="pending" label="connecting" />
 </div>
 <div>
-  <span>Cache</span>
-  <Status state="error" label="Down" />
+  <span>cache</span>
+  <Status state="error" label="down" />
 </div>
 ```
 

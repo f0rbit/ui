@@ -103,6 +103,7 @@ const definitions = {
 	"--space-sm": "0.375rem",
 	"--space-ms": "0.5rem",
 	"--space-md": "0.75rem",
+	"--space-ml": "1rem",
 	"--space-lg": "1.5rem",
 	"--space-xl": "2.5rem",
 

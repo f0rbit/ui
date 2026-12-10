@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mockup: @f0rbit/ui issues #14–#25 (proposed 0.3.0)</title>
+    <!--
+      REAL library styles: dist/styles.css rebuilt from main (221754b) with `bun scripts/build-css.js`.
+      Everything in <style id="proposed"> below is the CSS the plan would ship, grouped per issue.
+      Rules that CHANGE an existing class are prefixed `:where(.mk-after)` (zero specificity) so the
+      "before" column keeps today's shipped CSS — the shipped rule is identical minus that prefix.
+      A/B decision variants are prefixed `:where(.mk-opt-a)` / `:where(.mk-opt-b)` the same way.
+      `.mk-*` classes are mockup scaffolding only (frames, labels, static :hover/:focus stand-ins).
+    -->
+    <link rel="stylesheet" href="../dist/styles.css">
+    <script>
+      // ?theme=light|dark pins the theme on load (same as the toggle buttons).
+      const theme = new URLSearchParams(location.search).get("theme");
+      if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+    </script>
+
+    <style id="proposed">
+      /* #24 — new spacing step. Ships as one line in src/styles/tokens.ts ("--space-ml": "1rem"). */
+      @layer tokens {
+        :root { --space-ml: 1rem; }
+      }
+
+      @layer components {
+        /* ───────────── shared (_base.css) — one eyebrow look for NavGroup + CommandPalette group titles ───────────── */
+        .group-label {
+          font-size: var(--text-2xs);
+          line-height: var(--text-2xs-lh);
+          font-weight: 600;
+          letter-spacing: 0.05em;
+          text-transform: uppercase;
+          color: var(--fg-faint);
+        }
+
+        /* ───────────── #14 Dropdown width ───────────── */
+        :where(.mk-after) .dropdown-menu {
+          width: max-content;
+          min-width: max(100%, 12rem);
+          max-width: min(20rem, calc(100vw - 2 * var(--space-md)));
+        }
+        /* DropdownMenu align="start" (default "end" = today's right: 0) */
+        :where(.mk-after) .dropdown-menu-start {
+          right: auto;
+          left: 0;
+        }
+
+        /* ───────────── #15 Dropdown keyboard focus, disabled, shortcut slot ───────────── */
+        /* Keyboard highlight = the hover look plus a tint, so the roving item is unmistakable. */
+        :where(.mk-after) .dropdown-item:focus-visible,
+        :where(.mk-after) .dropdown-item.mk-focus {
+          outline: none;
+          border-left-color: var(--accent);
+          color: var(--fg);
+          background: var(--primary-tint-hover);
+        }
+        :where(.mk-after) .dropdown-item:disabled,
+        :where(.mk-after) .dropdown-item[aria-disabled="true"] {
+          opacity: var(--opacity-disabled);
+          cursor: not-allowed;
+        }
+        :where(.mk-after) .dropdown-item:disabled:hover {
+          border-left-color: transparent;
+          color: var(--fg-muted);
+        }
+        .dropdown-shortcut {
+          display: inline-flex;
+          gap: var(--space-2xs);
+          flex-shrink: 0;
+          margin-left: auto;
+          padding-left: var(--space-lg);
+        }
+
+        /* ───────────── #17 TabList overflow ───────────── */
+        /* overflow-x:auto clips at the padding box, so (1) the hairline moves from border-bottom to an
+           inset shadow the active tab can still paint over, (2) the outer --focus-ring shadow would be
+           clipped -> inset outline, (3) tabs must not shrink/wrap. */
+        :where(.mk-after) .tab-list {
+          overflow-x: auto;
+          scrollbar-width: none;
+          border-bottom: none;
+          box-shadow: inset 0 -1px 0 var(--border);
+        }
+        :where(.mk-after) .tab-list::-webkit-scrollbar { display: none; }
+        :where(.mk-after) .tab {
+          flex-shrink: 0;
+          white-space: nowrap;
+          margin-bottom: 0 !important; /* shipped: the existing `-1px !important` line is deleted */
+        }
+        :where(.mk-after) .tab:focus-visible,
+        :where(.mk-after) .tab.mk-focus {
+          box-shadow: none;
+          outline: 2px solid var(--focus);
+          outline-offset: -2px;
+        }
+        /* data-overflow="start" | "end" | "both" — fades only the edge(s) with hidden tabs. */
+        :where(.mk-after) .tab-list[data-overflow] {
+          --tab-fade-start: #000;
+          --tab-fade-end: #000;
+        }
+        :where(.mk-after) .tab-list:is([data-overflow="start"], [data-overflow="both"]) { --tab-fade-start: transparent; }
+        :where(.mk-after) .tab-list:is([data-overflow="end"], [data-overflow="both"]) { --tab-fade-end: transparent; }
+
+        /* Option A (issue as written): one gradient — the hairline fades out with the tabs. */
+        :where(.mk-opt-a) .tab-list[data-overflow] {
+          -webkit-mask-image: linear-gradient(to right, var(--tab-fade-start), #000 var(--space-lg), #000 calc(100% - var(--space-lg)), var(--tab-fade-end));
+          mask-image: linear-gradient(to right, var(--tab-fade-start), #000 var(--space-lg), #000 calc(100% - var(--space-lg)), var(--tab-fade-end));
+        }
+        /* Option B: a second, solid 1px mask layer over the bottom edge — the hairline stays crisp. */
+        :where(.mk-opt-b) .tab-list[data-overflow] {
+          -webkit-mask-image:
+            linear-gradient(to right, var(--tab-fade-start), #000 var(--space-lg), #000 calc(100% - var(--space-lg)), var(--tab-fade-end)),
+            linear-gradient(#000, #000);
+          mask-image:
+            linear-gradient(to right, var(--tab-fade-start), #000 var(--space-lg), #000 calc(100% - var(--space-lg)), var(--tab-fade-end)),
+            linear-gradient(#000, #000);
+          -webkit-mask-size: 100% calc(100% - 1px), 100% 1px;
+          mask-size: 100% calc(100% - 1px), 100% 1px;
+          -webkit-mask-position: top, bottom;
+          mask-position: top, bottom;
+          -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
+        }
+
+        /* ───────────── #18 ListRow ───────────── */
+        /* titleLines: applies to the link/button title AND (new) the plain-title span .list-row-label */
+        :where(.mk-after) .list-row[data-title-lines] :is(.list-row-action, .list-row-label) {
+          display: -webkit-box;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+          white-space: normal;
+          overflow-wrap: anywhere;
+        }
+        :where(.mk-after) .list-row[data-title-lines="1"] :is(.list-row-action, .list-row-label) { -webkit-line-clamp: 1; line-clamp: 1; }
+        :where(.mk-after) .list-row[data-title-lines="2"] :is(.list-row-action, .list-row-label) { -webkit-line-clamp: 2; line-clamp: 2; }
+        :where(.mk-after) .list-row[data-title-lines="3"] :is(.list-row-action, .list-row-label) { -webkit-line-clamp: 3; line-clamp: 3; }
+        /* leadingAlign="first-line": the cell is one title line tall, so a small mark centres on line 1 */
+        :where(.mk-after) .list-row[data-leading="first-line"] .list-row-leading {
+          align-self: start;
+          min-height: var(--text-sm-lh);
+        }
+        /* trailingAlign="start": trailing sits on row 1 only, and the subtitle takes the full width under it */
+        :where(.mk-after) .list-row[data-trailing="start"] .list-row-trailing {
+          grid-row: 1;
+          align-self: start;
+          min-height: var(--text-sm-lh);
+        }
+        :where(.mk-after) .list-row[data-trailing="start"] .list-row-subtitle { grid-column: 1 / -1; }
+        :where(.mk-after) .list-row-has-leading[data-trailing="start"] .list-row-subtitle { grid-column: 2 / -1; }
+        /* ListRowGroup: draws dividers between its children, whatever wraps each row */
+        .list-row-group > * + * { border-top: 1px solid var(--border); }
+        .list-row-group .list-row { border-bottom: none; }
+
+        /* ───────────── #19 Status dot ───────────── */
+        :where(.mk-after) .status-dot {
+          flex-shrink: 0;
+          width: var(--status-dot-size, 6px);
+          height: var(--status-dot-size, 6px);
+        }
+        .status.status-variant-dot {
+          padding: 0;
+          background: transparent;
+          border: none;
+        }
+
+        /* ───────────── #23 Badge quiet count ───────────── */
+        /* A: variant="plain" (issue) — always --fg-faint. B: shape="plain" — tone variants still colour the text. */
+        .badge-plain {
+          --badge-fg: var(--fg-faint);
+          padding: 0;
+          font-weight: 400;
+          font-variant-numeric: tabular-nums;
+          background: transparent;
+          border-color: transparent;
+        }
+        :where(.mk-opt-b) .badge-plain.badge-error { --badge-fg: var(--error-fg); }
+        :where(.mk-opt-b) .badge-plain.badge-warning { --badge-fg: var(--warning-fg); }
+        :where(.mk-opt-b) .badge-plain.badge-accent { --badge-fg: var(--accent); }
+
+        /* ───────────── #25 Modal sheet ───────────── */
+        .overlay[data-placement="sheet"] {
+          align-items: flex-end;
+          padding: 0;
+        }
+        .modal.modal-sheet {
+          max-width: min(100%, 40rem);
+          max-height: calc(100dvh - var(--space-xl));
+          border-bottom: none;
+          border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+          padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        /* ───────────── #20 NavList (new: nav-list.css) ───────────── */
+        .nav-list {
+          display: flex;
+          flex-direction: column;
+          gap: var(--space-ms);
+          font-size: var(--text-sm);
+          line-height: var(--text-sm-lh);
+        }
+        .nav-items {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+        }
+        .nav-group-title {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: var(--space-sm);
+          width: 100%;
+          padding: var(--space-xs) var(--space-md);
+          background: transparent;
+          border: none;
+          border-radius: var(--radius);
+          text-align: left;
+        }
+        button.nav-group-title { cursor: pointer; }
+        button.nav-group-title:hover,
+        button.nav-group-title.mk-hover { color: var(--fg-muted); }
+        .nav-group-title:focus-visible,
+        .nav-group-title.mk-focus {
+          outline: 2px solid var(--focus);
+          outline-offset: -2px;
+        }
+        .nav-group-items { margin-top: 2px; }
+        .nav-item {
+          display: flex;
+          align-items: center;
+          gap: var(--space-sm);
+          width: 100%;
+          min-height: var(--nav-row-h, 2rem);
+          padding: 0 var(--space-md);
+          font-size: var(--text-sm);
+          color: var(--fg-muted);
+          text-align: left;
+          text-decoration: none;
+          background: transparent;
+          border: none;
+          border-radius: var(--radius);
+          cursor: pointer;
+          transition: background var(--transition), color var(--transition);
+        }
+        .nav-item:hover,
+        .nav-item.mk-hover {
+          background: var(--bg-alt);
+          color: var(--fg);
+          filter: none; /* the reset brightens every a:hover */
+        }
+        .nav-item[aria-current]:not([aria-current="false"]) {
+          background: var(--primary-tint-active);
+          color: var(--fg);
+          font-weight: 500;
+        }
+        .nav-item:focus-visible,
+        .nav-item.mk-focus {
+          outline: 2px solid var(--focus);
+          outline-offset: -2px;
+        }
+        .nav-item-leading {
+          display: inline-flex;
+          flex-shrink: 0;
+          color: var(--fg-faint);
+        }
+        .nav-item[aria-current]:not([aria-current="false"]) .nav-item-leading { color: var(--fg-muted); }
+        .nav-item-label {
+          flex: 1;
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .nav-item-trailing {
+          display: inline-flex;
+          align-items: center;
+          gap: var(--space-xs);
+          flex-shrink: 0;
+        }
+
+        /* ───────────── #22 CommandPalette (new: command-palette.css) ───────────── */
+        /* .modal.command-palette: modal.css sorts AFTER command-palette.css, so raise specificity. */
+        .modal.command-palette {
+          align-self: flex-start;
+          max-width: 35rem;
+          margin-top: 12vh;
+          padding: 0;
+        }
+        .command-palette-search {
+          display: flex;
+          align-items: center;
+          gap: var(--space-sm);
+          padding: var(--space-ms) var(--space-md);
+          border-bottom: 1px solid var(--border);
+          color: var(--fg-faint);
+        }
+        .command-palette-input {
+          flex: 1;
+          min-width: 0;
+          padding: var(--space-xs) 0;
+          font-size: var(--text-base);
+          line-height: var(--text-base-lh);
+          color: var(--fg);
+          background: transparent;
+          border: none;
+          outline: none;
+        }
+        .command-palette-input::placeholder { color: var(--fg-faint); }
+        .command-palette-list {
+          max-height: min(60vh, 22rem);
+          overflow-y: auto;
+          padding: var(--space-xs) 0;
+        }
+        .command-palette-group-label { padding: var(--space-ms) var(--space-md) var(--space-2xs); }
+        /* Same recipe as a highlighted DropdownItem: the palette is the keyboard path to the same verbs. */
+        .command-palette-option {
+          display: flex;
+          align-items: center;
+          gap: var(--space-sm);
+          padding: var(--space-sm) var(--space-md);
+          padding-left: calc(var(--space-md) - 2px);
+          font-size: var(--text-sm);
+          color: var(--fg-muted);
+          border-left: 2px solid transparent;
+          cursor: pointer;
+        }
+        .command-palette-option[aria-selected="true"] {
+          background: var(--primary-tint-hover);
+          border-left-color: var(--accent);
+          color: var(--fg);
+        }
+        .command-palette-option[aria-disabled="true"] {
+          opacity: var(--opacity-disabled);
+          cursor: not-allowed;
+        }
+        .command-palette-hint {
+          display: inline-flex;
+          gap: var(--space-2xs);
+          flex-shrink: 0;
+          margin-left: auto;
+          padding-left: var(--space-lg);
+        }
+        .command-palette-empty {
+          padding: var(--space-lg) var(--space-md);
+          font-size: var(--text-sm);
+          color: var(--fg-faint);
+          text-align: center;
+        }
+        .command-palette-footer {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-xs) var(--space-md);
+          padding: var(--space-xs) var(--space-md);
+          border-top: 1px solid var(--border);
+          font-size: var(--text-2xs);
+          color: var(--fg-faint);
+        }
+        .command-palette-footer > span { display: inline-flex; align-items: center; gap: var(--space-2xs); }
+        @media (max-width: 640px) {
+          .modal.command-palette { max-width: 100%; margin-top: 0; }
+        }
+      }
+    </style>
+
+    <!-- #21 prose.css — a SEPARATE file in the real build (@f0rbit/ui/styles/prose), shown inline here.
+         Shipped selectors also carry :not(:where(.not-prose, .not-prose *)) — omitted here for legibility. -->
+    <style id="proposed-prose">
+      @layer reset, tokens, components, utilities;
+      @layer components {
+        .prose {
+          max-width: var(--prose-measure, none);
+          font-family: var(--prose-font, inherit);
+          font-size: var(--text-base);
+          line-height: 1.65;
+          color: var(--fg-muted);
+          overflow-wrap: anywhere;
+        }
+        .prose > * + * { margin-top: 1em; }
+        .prose :where(h1, h2, h3, h4) { color: var(--fg); line-height: 1.25; text-wrap: balance; }
+        .prose :where(h1) { font-size: 1.75em; }
+        .prose > :where(h2) { font-size: 1.375em; margin-top: 1.8em; }
+        .prose > :where(h3) { font-size: 1.125em; margin-top: 1.5em; }
+        .prose > :where(h1, h2, h3, h4) + * { margin-top: 0.5em; }
+        .prose > :first-child { margin-top: 0; }
+        /* Lists mirror the .list utility: same indent, marker colour and nesting styles. */
+        .prose :where(ul, ol) { padding-left: var(--space-lg); }
+        .prose :where(ul) { list-style-type: disc; }
+        .prose :where(ul ul) { list-style-type: circle; }
+        .prose :where(ol) { list-style-type: decimal; }
+        .prose :where(ol ol) { list-style-type: lower-alpha; }
+        .prose :where(li) { padding-left: var(--space-sm); }
+        .prose :where(li + li, li > ul, li > ol) { margin-top: var(--space-xs); }
+        .prose :where(li)::marker { color: var(--fg-faint); }
+        .prose :where(a) { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+        .prose :where(strong) { color: var(--fg); font-weight: 600; }
+        .prose :where(:not(pre) > code) {
+          padding: 0 var(--space-xs);
+          font-family: var(--font-mono);
+          font-size: 0.875em;
+          color: var(--code-fg);
+          background: var(--code-bg);
+          border: 1px solid var(--code-border);
+          border-radius: var(--radius-sm);
+          overflow-wrap: anywhere;
+        }
+        /* Matches CodeBlock's pre (size, line-height, surface), minus the header. */
+        .prose :where(pre) {
+          padding: var(--space-md);
+          overflow-x: auto;
+          font-family: var(--font-mono);
+          font-size: var(--text-xs);
+          line-height: 1.6;
+          color: var(--code-fg);
+          background: var(--code-bg);
+          border: 1px solid var(--code-border);
+          border-radius: var(--radius-lg);
+          overflow-wrap: normal;
+          tab-size: 4;
+        }
+        .prose :where(pre code) { font: inherit; }
+        .prose :where(blockquote) { padding-left: var(--space-md); color: var(--fg-subtle); border-left: 3px solid var(--border-card); }
+        /* GitHub's approach: the table itself scrolls when it is wider than the column. */
+        .prose :where(table) {
+          display: block;
+          width: max-content;
+          max-width: 100%;
+          overflow-x: auto;
+          font-size: var(--text-sm);
+          font-variant-numeric: tabular-nums;
+          overflow-wrap: normal;
+        }
+        .prose :where(th, td) { padding: var(--space-xs) var(--space-md) var(--space-xs) 0; text-align: left; vertical-align: top; }
+        .prose :where(th) { color: var(--fg); font-weight: 600; border-bottom: 1px solid var(--border-card); }
+        .prose :where(td) { border-bottom: 1px solid var(--border); }
+        .prose :where(img) { max-width: 100%; height: auto; border-radius: var(--radius); }
+        .prose :where(figure) { margin-top: 1.5em; }
+        .prose :where(figcaption) { margin-top: var(--space-xs); font-size: var(--text-sm); color: var(--fg-faint); text-align: center; }
+        .prose :where(hr) { width: 3rem; margin: 2em auto; border: none; border-top: 1px solid var(--border-card); }
+      }
+    </style>
+
+    <!-- Mockup scaffolding only — not part of any proposal. -->
+    <style>
+      body { padding: var(--space-lg); }
+      .mk-wrap { max-width: 1240px; margin: 0 auto; }
+      .mk-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md); margin-bottom: var(--space-lg); }
+      .mk-top h1 { font-size: var(--text-2xl); line-height: var(--text-2xl-lh); }
+      .mk-top p { max-width: 70ch; font-size: var(--text-sm); }
+      .mk-toggle { display: flex; gap: var(--space-xs); }
+      .mk-toc { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); margin-bottom: var(--space-xl); font-size: var(--text-sm); }
+      .mk-section { padding: var(--space-lg) 0 var(--space-xl); border-top: 1px solid var(--border); }
+      .mk-section > h2 { font-size: var(--text-xl); line-height: var(--text-xl-lh); margin-bottom: var(--space-xs); }
+      .mk-section > p { max-width: 80ch; margin-bottom: var(--space-md); font-size: var(--text-sm); }
+      .mk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--space-lg); align-items: start; }
+      .mk-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: var(--space-lg); align-items: start; }
+      .mk-pane { min-width: 0; }
+      .mk-label { display: flex; align-items: center; gap: var(--space-xs); margin-bottom: var(--space-ms); font-size: var(--text-xs); font-weight: 600; color: var(--fg-subtle); text-transform: uppercase; letter-spacing: 0.05em; }
+      .mk-label .badge { text-transform: none; letter-spacing: 0; }
+      .mk-note { margin-top: var(--space-ms); font-size: var(--text-xs); color: var(--fg-faint); max-width: 60ch; }
+      .mk-stage { padding: var(--space-md); border: 1px dashed var(--border-card); border-radius: var(--radius-lg); }
+      .mk-dd-stage { min-height: 250px; display: flex; justify-content: flex-end; align-items: flex-start; }
+      .mk-tabs-frame { width: 390px; max-width: 100%; border: 1px dashed var(--border-card); border-radius: var(--radius-lg); padding: var(--space-md); overflow: hidden; }
+      .mk-tabs-frame + .mk-tabs-frame { margin-top: var(--space-md); }
+      .mk-scrolled > .tab:first-child { margin-left: -640px; } /* simulates scrollLeft so tab 12 is in view */
+      .mk-col-480 { width: 480px; max-width: 100%; border: 1px solid var(--border-card); border-radius: var(--radius-lg); overflow: hidden; }
+      .mk-rawdot { width: 6px; height: 6px; border-radius: 50%; background: var(--warning-fg); }
+      .mk-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
+      .mk-rail-row { display: flex; align-items: center; gap: var(--space-sm); height: 28px; padding: 0 var(--space-md); font-size: var(--text-sm); color: var(--fg-muted); width: 260px; }
+      .mk-rail-row span:first-child { flex: 1; }
+      .mk-scale { display: grid; grid-template-columns: 6rem 5rem 1fr; gap: var(--space-xs) var(--space-md); align-items: center; font-size: var(--text-sm); }
+      .mk-scale code { font-family: var(--font-mono); font-size: var(--text-xs); }
+      .mk-bar { height: 12px; background: var(--chart-1); border-radius: 2px; }
+      .mk-new { color: var(--accent); font-weight: 600; }
+      .mk-new .mk-bar { background: var(--accent); }
+      .mk-inset-demo { display: flex; gap: var(--space-md); flex-wrap: wrap; }
+      .mk-inset { width: 180px; border: 1px solid var(--border-card); border-radius: var(--radius); font-size: var(--text-xs); }
+      .mk-inset > div { background: var(--bg-alt); border-radius: 2px; padding: var(--space-xs); }
+      .mk-phone { position: relative; width: 390px; max-width: 100%; height: 560px; overflow: hidden; border: 1px solid var(--border-card); border-radius: 20px; background: var(--bg); }
+      .mk-desktop { position: relative; width: 100%; height: 470px; overflow: hidden; border: 1px solid var(--border-card); border-radius: var(--radius-lg); background: var(--bg); }
+      .mk-phone .overlay, .mk-desktop .overlay { position: absolute; } /* real overlay is position:fixed */
+      .mk-desktop .modal.command-palette { margin-top: 40px; }            /* real: 12vh of the viewport */
+      .mk-phone .modal.command-palette { margin-top: 0; }
+      .mk-fake-app { padding: var(--space-md); display: flex; flex-direction: column; gap: var(--space-sm); }
+      .mk-fake-line { height: 10px; border-radius: 3px; background: var(--skeleton); }
+      .mk-rail { width: 260px; padding: var(--space-ms) var(--space-xs); border: 1px solid var(--border-card); border-radius: var(--radius-lg); }
+      .mk-icon { width: 16px; height: 16px; }
+      .mk-serif { --prose-font: ui-serif, "Iowan Old Style", "Charter", Georgia, serif; }
+      .mk-prose-box { padding: var(--space-lg); border: 1px solid var(--border-card); border-radius: var(--radius-lg); }
+    </style>
+  </head>
+  <body>
+    <div class="mk-wrap">
+      <header class="mk-top">
+        <div>
+          <h1>@f0rbit/ui — issues #14–#25 mockup</h1>
+          <p>Real <code>dist/styles.css</code> + the proposed CSS (inline, commented per issue). Left = today, right = proposed. A/B panes are open decisions in <code>.plans/issues-14-25.html</code>. <code>.mk-*</code> classes are frame scaffolding and static stand-ins for <code>:hover</code>/<code>:focus-visible</code>.</p>
+        </div>
+        <div class="mk-toggle" role="group" aria-label="Theme">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="document.documentElement.dataset.theme='light'"><span class="btn-label">Light</span></button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="document.documentElement.dataset.theme='dark'"><span class="btn-label">Dark</span></button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="delete document.documentElement.dataset.theme"><span class="btn-label">System</span></button>
+        </div>
+      </header>
+
+      <nav class="mk-toc" aria-label="Sections">
+        <a href="#dropdown">#14/#15 Dropdown</a>
+        <a href="#tabs">#17 Tabs overflow</a>
+        <a href="#list-row">#18 ListRow</a>
+        <a href="#status">#19 Status</a>
+        <a href="#badge">#23 Badge</a>
+        <a href="#spacing">#24 Spacing</a>
+        <a href="#modal">#25 Modal sheet</a>
+        <a href="#nav-list">#20 NavList</a>
+        <a href="#palette">#22 CommandPalette</a>
+        <a href="#prose">#21 Prose</a>
+      </nav>
+
+      <!-- ═════════════════════════════ #14 + #15 DROPDOWN ═════════════════════════════ -->
+      <section class="mk-section" id="dropdown">
+        <h2>#14 + #15 — Dropdown: width, disabled item, shortcut slot, keyboard focus</h2>
+        <p>Menu opened from a 30px <code>⋯</code> icon trigger. Today the menu resolves to the trigger's width, so every label wraps at each space and the disabled item looks enabled. Proposed: <code>width: max-content</code> between 12rem and 20rem, <code>align="start"|"end"</code>, a dimmed disabled row, a right-aligned <code>shortcut</code> slot (a <code>Kbd</code>), and a keyboard highlight that is the hover bar plus a tint. The first item shows that focused state.</p>
+        <div class="mk-grid">
+          <div class="mk-pane">
+            <div class="mk-label">Before <span class="badge badge-sm">0.2.4</span></div>
+            <div class="mk-stage mk-dd-stage">
+              <div class="dropdown">
+                <div class="dropdown-trigger">
+                  <button type="button" class="btn btn-ghost btn-icon btn-sm" aria-label="More"><span class="btn-label">⋯</span></button>
+                </div>
+                <div class="dropdown-menu">
+                  <button type="button" class="dropdown-item">Mark all read</button>
+                  <button type="button" class="dropdown-item">Subscribe…</button>
+                  <button type="button" class="dropdown-item" disabled>Unsubscribe current source</button>
+                  <div class="dropdown-divider"></div>
+                  <button type="button" class="dropdown-item">Keyboard shortcuts</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mk-pane mk-after">
+            <div class="mk-label">After <span class="badge badge-sm badge-accent">proposed</span> align="end"</div>
+            <div class="mk-stage mk-dd-stage">
+              <div class="dropdown">
+                <button type="button" class="btn btn-ghost btn-icon btn-sm" aria-label="More" aria-haspopup="menu" aria-expanded="true" aria-controls="dd-1"><span class="btn-label">⋯</span></button>
+                <div class="dropdown-menu" role="menu" id="dd-1">
+                  <button type="button" role="menuitem" tabindex="-1" class="dropdown-item mk-focus">Mark all read<span class="dropdown-shortcut"><kbd class="kbd">⇧</kbd><kbd class="kbd">A</kbd></span></button>
+                  <button type="button" role="menuitem" tabindex="-1" class="dropdown-item">Subscribe…<span class="dropdown-shortcut"><kbd class="kbd">S</kbd></span></button>
+                  <button type="button" role="menuitem" tabindex="-1" class="dropdown-item" disabled>Unsubscribe current source</button>
+                  <div class="dropdown-divider" role="separator"></div>
+                  <button type="button" role="menuitem" tabindex="-1" class="dropdown-item">Keyboard shortcuts<span class="dropdown-shortcut"><kbd class="kbd">?</kbd></span></button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mk-pane mk-after">
+            <div class="mk-label">After — align="start"</div>
+            <div class="mk-stage mk-dd-stage" style="justify-content: flex-start">
+              <div class="dropdown">
+                <button type="button" class="btn btn-secondary btn-sm" aria-haspopup="menu" aria-expanded="true"><span class="btn-label">Sort</span></button>
+                <div class="dropdown-menu dropdown-menu-start" role="menu">
+                  <button type="button" role="menuitem" class="dropdown-item active">Newest first</button>
+                  <button type="button" role="menuitem" class="dropdown-item">Oldest first</button>
+                  <button type="button" role="menuitem" class="dropdown-item">Most discussed this week across every source you follow</button>
+                </div>
+              </div>
+            </div>
+            <p class="mk-note">A label longer than 20rem wraps inside the cap instead of overflowing. There is no forced <code>nowrap</code>: <code>max-content</code> alone stops the mid-sentence wrapping.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═════════════════════════════ #17 TABS ═════════════════════════════ -->
+      <section class="mk-section" id="tabs">
+        <h2>#17 — TabList with 20 tabs in a 390px frame</h2>
+        <p>Proposed: the strip scrolls horizontally with no scrollbar. Only the edge that has hidden tabs fades (<code>data-overflow="start|end|both"</code>, updated on scroll and resize). A selection scrolls the list's own <code>scrollLeft</code> to the tab, never the page. Tab labels don't wrap, focus is an inset outline because the outer ring would be clipped, and the hairline is an inset shadow so the active tab still merges into the panel. <strong>Decision:</strong> does the hairline fade with the tabs (A, the issue's patch) or stay crisp (B)?</p>
+        <div class="mk-grid">
+          <div class="mk-pane">
+            <div class="mk-label">Before <span class="badge badge-sm">0.2.4</span></div>
+            <div class="mk-tabs-frame">
+              <div class="tabs">
+                <div class="tab-list" role="tablist">
+                  <button type="button" class="tab active" role="tab" aria-selected="true">All</button><button type="button" class="tab" role="tab">Hacker News</button><button type="button" class="tab" role="tab">Lobsters</button><button type="button" class="tab" role="tab">Rust Blog</button><button type="button" class="tab" role="tab">LWN</button><button type="button" class="tab" role="tab">Simon Willison</button><button type="button" class="tab" role="tab">Julia Evans</button><button type="button" class="tab" role="tab">Tab 8</button><button type="button" class="tab" role="tab">Tab 9</button><button type="button" class="tab" role="tab">Tab 10</button><button type="button" class="tab" role="tab">Tab 11</button><button type="button" class="tab" role="tab">Tab 12</button><button type="button" class="tab" role="tab">Tab 13</button><button type="button" class="tab" role="tab">Tab 14</button><button type="button" class="tab" role="tab">Tab 15</button><button type="button" class="tab" role="tab">Tab 16</button><button type="button" class="tab" role="tab">Tab 17</button><button type="button" class="tab" role="tab">Tab 18</button><button type="button" class="tab" role="tab">Tab 19</button><button type="button" class="tab" role="tab">Tab 20</button>
+                </div>
+                <div class="tab-panel">Panel: All</div>
+              </div>
+            </div>
+            <p class="mk-note">The frame clips here. In a real page the strip widens the page, or the later tabs are cut off with nothing to show more exist. Multi-word labels shrink and wrap.</p>
+          </div>
+
+          <div class="mk-pane mk-after mk-opt-a">
+            <div class="mk-label">After — Option A <span class="badge badge-sm">issue's mask</span></div>
+            <div class="mk-tabs-frame">
+              <div class="tabs">
+                <div class="tab-list" role="tablist" data-overflow="end">
+                  <button type="button" class="tab active" role="tab" aria-selected="true">All</button><button type="button" class="tab mk-focus" role="tab">Hacker News</button><button type="button" class="tab" role="tab">Lobsters</button><button type="button" class="tab" role="tab">Rust Blog</button><button type="button" class="tab" role="tab">LWN</button><button type="button" class="tab" role="tab">Simon Willison</button><button type="button" class="tab" role="tab">Julia Evans</button><button type="button" class="tab" role="tab">Tab 8</button><button type="button" class="tab" role="tab">Tab 9</button><button type="button" class="tab" role="tab">Tab 10</button>
+                </div>
+                <div class="tab-panel">Scrolled to start · "Hacker News" keyboard-focused</div>
+              </div>
+            </div>
+            <div class="mk-tabs-frame">
+              <div class="tabs">
+                <div class="tab-list mk-scrolled" role="tablist" data-overflow="both">
+                  <button type="button" class="tab" role="tab">All</button><button type="button" class="tab" role="tab">Hacker News</button><button type="button" class="tab" role="tab">Lobsters</button><button type="button" class="tab" role="tab">Rust Blog</button><button type="button" class="tab" role="tab">LWN</button><button type="button" class="tab" role="tab">Simon Willison</button><button type="button" class="tab" role="tab">Julia Evans</button><button type="button" class="tab" role="tab">Tab 8</button><button type="button" class="tab" role="tab">Tab 9</button><button type="button" class="tab" role="tab">Tab 10</button><button type="button" class="tab" role="tab">Tab 11</button><button type="button" class="tab active" role="tab" aria-selected="true">Tab 12</button><button type="button" class="tab" role="tab">Tab 13</button><button type="button" class="tab" role="tab">Tab 14</button><button type="button" class="tab" role="tab">Tab 15</button>
+                </div>
+                <div class="tab-panel">Mid-scroll, "Tab 12" selected: both edges fade, and so does the hairline</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mk-pane mk-after mk-opt-b">
+            <div class="mk-label">After — Option B <span class="badge badge-sm badge-accent">recommended</span> crisp hairline</div>
+            <div class="mk-tabs-frame">
+              <div class="tabs">
+                <div class="tab-list" role="tablist" data-overflow="end">
+                  <button type="button" class="tab active" role="tab" aria-selected="true">All</button><button type="button" class="tab mk-focus" role="tab">Hacker News</button><button type="button" class="tab" role="tab">Lobsters</button><button type="button" class="tab" role="tab">Rust Blog</button><button type="button" class="tab" role="tab">LWN</button><button type="button" class="tab" role="tab">Simon Willison</button><button type="button" class="tab" role="tab">Julia Evans</button><button type="button" class="tab" role="tab">Tab 8</button><button type="button" class="tab" role="tab">Tab 9</button><button type="button" class="tab" role="tab">Tab 10</button>
+                </div>
+                <div class="tab-panel">Scrolled to start · "Hacker News" keyboard-focused</div>
+              </div>
+            </div>
+            <div class="mk-tabs-frame">
+              <div class="tabs">
+                <div class="tab-list mk-scrolled" role="tablist" data-overflow="both">
+                  <button type="button" class="tab" role="tab">All</button><button type="button" class="tab" role="tab">Hacker News</button><button type="button" class="tab" role="tab">Lobsters</button><button type="button" class="tab" role="tab">Rust Blog</button><button type="button" class="tab" role="tab">LWN</button><button type="button" class="tab" role="tab">Simon Willison</button><button type="button" class="tab" role="tab">Julia Evans</button><button type="button" class="tab" role="tab">Tab 8</button><button type="button" class="tab" role="tab">Tab 9</button><button type="button" class="tab" role="tab">Tab 10</button><button type="button" class="tab" role="tab">Tab 11</button><button type="button" class="tab active" role="tab" aria-selected="true">Tab 12</button><button type="button" class="tab" role="tab">Tab 13</button><button type="button" class="tab" role="tab">Tab 14</button><button type="button" class="tab" role="tab">Tab 15</button>
+                </div>
+                <div class="tab-panel">Mid-scroll, "Tab 12" selected: the tabs fade, the hairline runs edge to edge</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═════════════════════════════ #18 LIST ROW ═════════════════════════════ -->
+      <section class="mk-section" id="list-row">
+        <h2>#18 — ListRow: title clamp, first-line leading, top trailing, hairlines</h2>
+        <p>Column 480px. Proposed props: <code>titleLines={2}</code>, <code>leadingAlign="first-line"</code> and <code>trailingAlign="start"</code>, so the subtitle gets the full width under the trailing cell. Leading is a <code>Status variant="dot"</code> and trailing is quiet <code>Badge</code> counts. Bottom row: rows each wrapped in their own <code>&lt;div&gt;</code>, as a virtualised list does.</p>
+        <div class="mk-grid-2">
+          <div class="mk-pane">
+            <div class="mk-label">Before <span class="badge badge-sm">0.2.4</span></div>
+            <div class="mk-col-480">
+              <div class="list-row list-row-interactive list-row-has-leading">
+                <span class="list-row-leading"><span class="mk-rawdot"></span></span>
+                <span class="list-row-title"><a class="list-row-action" href="#list-row">A genuinely long article title that will not fit on one line of a 480px column</a></span>
+                <span class="list-row-subtitle">news.ycombinator.com · 2h · 251 points · 86 comments</span>
+                <span class="list-row-trailing"><span class="badge badge-sm">▲ 251</span><span class="badge badge-sm">86 comments</span></span>
+              </div>
+              <div class="list-row list-row-interactive list-row-has-leading">
+                <span class="list-row-leading"><span class="mk-rawdot"></span></span>
+                <span class="list-row-title"><a class="list-row-action" href="#list-row">Short title</a></span>
+                <span class="list-row-subtitle">lobste.rs · 5h · 34 points</span>
+                <span class="list-row-trailing"><span class="badge badge-sm">▲ 34</span><span class="badge badge-sm">12 comments</span></span>
+              </div>
+            </div>
+            <div class="mk-label" style="margin-top: var(--space-lg)">Before — each row in its own wrapper</div>
+            <div class="mk-col-480">
+              <div><div class="list-row"><span class="list-row-title">Row one</span></div></div>
+              <div><div class="list-row"><span class="list-row-title">Row two</span></div></div>
+              <div><div class="list-row"><span class="list-row-title">Row three (last; still has a bottom border, doubled by the box edge)</span></div></div>
+            </div>
+          </div>
+
+          <div class="mk-pane mk-after">
+            <div class="mk-label">After <span class="badge badge-sm badge-accent">proposed</span></div>
+            <div class="mk-col-480">
+              <div class="list-row list-row-interactive list-row-has-leading" data-title-lines="2" data-leading="first-line" data-trailing="start">
+                <span class="list-row-leading"><span class="status status-pending status-variant-dot" role="img" aria-label="Unread"><span class="status-dot"></span></span></span>
+                <span class="list-row-title"><a class="list-row-action" href="#list-row">A genuinely long article title that will not fit on one line of a 480px column — and keeps going so the clamp shows</a></span>
+                <span class="list-row-subtitle">news.ycombinator.com · 2h · 251 points · 86 comments</span>
+                <span class="list-row-trailing"><span class="badge badge-sm badge-plain">▲ 251</span><span class="badge badge-sm badge-plain">86</span></span>
+              </div>
+              <div class="list-row list-row-interactive list-row-has-leading" data-title-lines="2" data-leading="first-line" data-trailing="start">
+                <span class="list-row-leading"><span class="status status-pending status-variant-dot" role="img" aria-label="Unread"><span class="status-dot"></span></span></span>
+                <span class="list-row-title"><a class="list-row-action" href="#list-row">Short title</a></span>
+                <span class="list-row-subtitle">lobste.rs · 5h · 34 points</span>
+                <span class="list-row-trailing"><span class="badge badge-sm badge-plain">▲ 34</span><span class="badge badge-sm badge-plain">12</span></span>
+              </div>
+              <div class="list-row list-row-interactive list-row-selected list-row-has-leading" data-title-lines="2" data-leading="first-line" data-trailing="start">
+                <span class="list-row-leading"><span class="status status-inactive status-variant-dot" role="img" aria-label="Read"><span class="status-dot"></span></span></span>
+                <span class="list-row-title"><a class="list-row-action" href="#list-row" aria-current="true">Selected row: plain-title rows get the clamp too (via the new .list-row-label span)</a></span>
+                <span class="list-row-subtitle">rust-lang.org · 1d</span>
+                <span class="list-row-trailing"><span class="badge badge-sm badge-plain">3</span></span>
+              </div>
+            </div>
+            <div class="mk-label" style="margin-top: var(--space-lg)">After — <code>&lt;ListRowGroup&gt;</code> with wrapped rows</div>
+            <div class="mk-col-480 list-row-group">
+              <div><div class="list-row"><span class="list-row-title"><span class="list-row-label">Row one</span></span></div></div>
+              <div><div class="list-row"><span class="list-row-title"><span class="list-row-label">Row two</span></span></div></div>
+              <div><div class="list-row"><span class="list-row-title"><span class="list-row-label">Row three: dividers only between rows</span></span></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═════════════════════════════ #19 STATUS ═════════════════════════════ -->
+      <section class="mk-section" id="status">
+        <h2>#19 — Status pill vs <code>variant="dot"</code></h2>
+        <p>The dot variant drops the pill chrome and label. It renders <code>role="img"</code> with <code>aria-label</code> (default: the state name), not the issue's <code>role="status"</code>, which is a live region and would announce every dot. Size is tunable with <code>--status-dot-size</code>.</p>
+        <div class="mk-grid">
+          <div class="mk-pane">
+            <div class="mk-label">Before <span class="badge badge-sm">0.2.4</span></div>
+            <div class="mk-row">
+              <span class="status status-active"><span class="status-dot"></span><span>Active</span></span>
+              <span class="status status-inactive"><span class="status-dot"></span><span>Inactive</span></span>
+              <span class="status status-error"><span class="status-dot"></span><span>Error</span></span>
+              <span class="status status-pending"><span class="status-dot"></span><span>Pending</span></span>
+            </div>
+            <div class="mk-row" style="margin-top: var(--space-md)">
+              <span class="status status-error"><span class="status-dot"></span><span></span></span>
+              <span class="text-xs text-faint">← <code>label=""</code>: an empty pill that reads as a toggle</span>
+            </div>
+          </div>
+          <div class="mk-pane mk-after">
+            <div class="mk-label">After <span class="badge badge-sm badge-accent">proposed</span> variant="dot"</div>
+            <div class="mk-row">
+              <span class="status status-active status-variant-dot" role="img" aria-label="Active"><span class="status-dot"></span></span>
+              <span class="status status-inactive status-variant-dot" role="img" aria-label="Inactive"><span class="status-dot"></span></span>
+              <span class="status status-error status-variant-dot" role="img" aria-label="Error"><span class="status-dot"></span></span>
+              <span class="status status-pending status-variant-dot" role="img" aria-label="Pending"><span class="status-dot"></span></span>
+              <span class="status status-error status-variant-dot" role="img" aria-label="Error" style="--status-dot-size: 8px"><span class="status-dot"></span></span>
+              <span class="text-xs text-faint">← <code>--status-dot-size: 8px</code></span>
+            </div>
+            <div class="mk-rail-row" style="margin-top: var(--space-md); padding: 0">
+              <span>Rust Blog</span><span class="status status-error status-variant-dot" role="img" aria-label="Feed failing"><span class="status-dot"></span></span><span class="badge badge-sm badge-plain">12</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═════════════════════════════ #23 BADGE ═════════════════════════════ -->
+      <section class="mk-section" id="badge">
+        <h2>#23 — Quiet count: Badge default vs plain</h2>
+        <p>Rail rows 28px tall. <strong>Decision:</strong> is "plain" a <code>variant</code> (the issue: always <code>--fg-faint</code>) or a <code>shape</code> (B: <code>pill | square | plain</code> is already the chrome axis, so tones still work, e.g. a red count of failing items)?</p>
+        <div class="mk-grid">
+          <div class="mk-pane">
+            <div class="mk-label">Before <span class="badge badge-sm">0.2.4</span> &lt;Badge size="sm"&gt;</div>
+            <div class="mk-rail-row"><span>Hacker News</span><span class="badge badge-sm">251</span></div>
+            <div class="mk-rail-row"><span>Lobsters</span><span class="badge badge-sm">34</span></div>
+            <div class="mk-rail-row"><span>Rust Blog</span><span class="badge badge-sm">8</span></div>
+            <div class="mk-rail-row"><span>LWN</span><span class="badge badge-sm">1,024</span></div>
+          </div>
+          <div class="mk-pane mk-opt-a">
+            <div class="mk-label">Option A — variant="plain"</div>
+            <div class="mk-rail-row"><span>Hacker News</span><span class="badge badge-sm badge-plain">251</span></div>
+            <div class="mk-rail-row"><span>Lobsters</span><span class="badge badge-sm badge-plain">34</span></div>
+            <div class="mk-rail-row"><span>Rust Blog</span><span class="badge badge-sm badge-plain">8</span></div>
+            <div class="mk-rail-row"><span>LWN</span><span class="badge badge-sm badge-plain">1,024</span></div>
+          </div>
+          <div class="mk-pane mk-opt-b">
+            <div class="mk-label">Option B <span class="badge badge-sm badge-accent">recommended</span> shape="plain" (+ tone)</div>
+            <div class="mk-rail-row"><span>Hacker News</span><span class="badge badge-sm badge-plain">251</span></div>
+            <div class="mk-rail-row"><span>Lobsters</span><span class="badge badge-sm badge-plain badge-accent">34</span></div>
+            <div class="mk-rail-row"><span>Failing feeds</span><span class="badge badge-sm badge-plain badge-error">3</span></div>
+            <div class="mk-rail-row"><span>Retrying</span><span class="badge badge-sm badge-plain badge-warning">1</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═════════════════════════════ #24 SPACING ═════════════════════════════ -->
+      <section class="mk-section" id="spacing">
+        <h2>#24 — Spacing scale with <code>--space-ml: 1rem</code></h2>
+        <div class="mk-grid-2">
+          <div class="mk-scale">
+            <code>--space-2xs</code><span>2px</span><div class="mk-bar" style="width: var(--space-2xs)"></div>
+            <code>--space-xs</code><span>4px</span><div class="mk-bar" style="width: var(--space-xs)"></div>
+            <code>--space-sm</code><span>6px</span><div class="mk-bar" style="width: var(--space-sm)"></div>
+            <code>--space-ms</code><span>8px</span><div class="mk-bar" style="width: var(--space-ms)"></div>
+            <code>--space-md</code><span>12px</span><div class="mk-bar" style="width: var(--space-md)"></div>
+            <code class="mk-new">--space-ml</code><span class="mk-new">16px · new</span><div class="mk-new"><div class="mk-bar" style="width: var(--space-ml)"></div></div>
+            <code>--space-lg</code><span>24px</span><div class="mk-bar" style="width: var(--space-lg)"></div>
+            <code>--space-xl</code><span>40px</span><div class="mk-bar" style="width: var(--space-xl)"></div>
+          </div>
+          <div>
+            <div class="mk-label">Pane inset in a 180px column</div>
+            <div class="mk-inset-demo">
+              <div class="mk-inset" style="padding: var(--space-md)"><div>md · 12px (cramped on desktop)</div></div>
+              <div class="mk-inset" style="padding: var(--space-ml)"><div class="mk-new">ml · 16px</div></div>
+              <div class="mk-inset" style="padding: var(--space-lg)"><div>lg · 24px (eats a phone column)</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═════════════════════════════ #25 MODAL SHEET ═════════════════════════════ -->
+      <section class="mk-section" id="modal">
+        <h2>#25 — Modal <code>placement="sheet"</code> at 390px</h2>
+        <p>The sheet sits flush to the bottom edge with rounded top corners and room for the safe area. It is capped at 40rem and centred on wide screens, so a sheet left on at desktop width doesn't become a 1920px slab. The focus trap, Escape, scrim click and labelling are unchanged.</p>
+        <div class="mk-grid">
+          <div class="mk-pane">
+            <div class="mk-label">Before — placement="center" (only option today)</div>
+            <div class="mk-phone">
+              <div class="mk-fake-app"><div class="mk-fake-line" style="width:60%"></div><div class="mk-fake-line"></div><div class="mk-fake-line" style="width:80%"></div><div class="mk-fake-line"></div><div class="mk-fake-line" style="width:70%"></div></div>
+              <div class="overlay" role="presentation" data-placement="center">
+                <dialog class="modal" open aria-labelledby="m1">
+                  <div class="modal-header"><h2 class="modal-title" id="m1">Sources</h2><button type="button" class="btn btn-ghost btn-icon btn-sm modal-close" aria-label="Close"><span class="btn-label">✕</span></button></div>
+                  <div class="modal-body">
+                    <div class="nav-items">
+                      <a class="nav-item" href="#modal"><span class="nav-item-label">Hacker News</span><span class="badge badge-sm badge-plain">251</span></a>
+                      <a class="nav-item" href="#modal" aria-current="page"><span class="nav-item-label">Lobsters</span><span class="badge badge-sm badge-plain">34</span></a>
+                      <a class="nav-item" href="#modal"><span class="nav-item-label">Rust Blog</span><span class="badge badge-sm badge-plain">8</span></a>
+                    </div>
+                  </div>
+                </dialog>
+              </div>
+            </div>
+          </div>
+          <div class="mk-pane">
+            <div class="mk-label">After — placement="sheet" <span class="badge badge-sm badge-accent">proposed</span></div>
+            <div class="mk-phone">
+              <div class="mk-fake-app"><div class="mk-fake-line" style="width:60%"></div><div class="mk-fake-line"></div><div class="mk-fake-line" style="width:80%"></div><div class="mk-fake-line"></div><div class="mk-fake-line" style="width:70%"></div></div>
+              <div class="overlay" role="presentation" data-placement="sheet">
+                <dialog class="modal modal-sheet" open aria-labelledby="m2">
+                  <div class="modal-header"><h2 class="modal-title" id="m2">Sources</h2><button type="button" class="btn btn-ghost btn-icon btn-sm modal-close" aria-label="Close"><span class="btn-label">✕</span></button></div>
+                  <div class="modal-body">
+                    <div class="nav-items">
+                      <a class="nav-item" href="#modal"><span class="nav-item-label">Hacker News</span><span class="badge badge-sm badge-plain">251</span></a>
+                      <a class="nav-item" href="#modal" aria-current="page"><span class="nav-item-label">Lobsters</span><span class="badge badge-sm badge-plain">34</span></a>
+                      <a class="nav-item" href="#modal"><span class="nav-item-label">Rust Blog</span><span class="badge badge-sm badge-plain">8</span></a>
+                      <a class="nav-item" href="#modal"><span class="nav-item-label">LWN</span><span class="badge badge-sm badge-plain">1,024</span></a>
+                    </div>
+                  </div>
+                </dialog>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═════════════════════════════ #20 NAV LIST ═════════════════════════════ -->
+      <section class="mk-section" id="nav-list">
+        <h2>#20 — NavList (new)</h2>
+        <p><code>&lt;nav&gt;</code> with lists of <code>&lt;a aria-current="page"&gt;</code> (or buttons with <code>aria-current="true"</code>). Group headers are disclosure buttons with the same right-hand chevron as <code>Collapsible</code>. <code>count</code> renders a plain <code>Badge</code> (#23), so it is the library's one count look. Arrow keys rove over the visible rows and the group headers. Static states shown: hover on "Lobsters", keyboard focus on "Rust Blog", focus on a header in the right-hand rail.</p>
+        <div class="mk-row" style="align-items: flex-start; gap: var(--space-xl)">
+          <div>
+            <div class="mk-label">Default (<code>--nav-row-h: 2rem</code>)</div>
+            <nav class="nav-list mk-rail" aria-label="Sources">
+              <ul class="nav-items">
+                <li><a class="nav-item" href="#nav-list" aria-current="page"><span class="nav-item-leading"><svg class="mk-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><span class="nav-item-label">All items</span><span class="nav-item-trailing"><span class="badge badge-sm badge-plain">1,318</span></span></a></li>
+                <li><a class="nav-item" href="#nav-list"><span class="nav-item-leading"><svg class="mk-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></span><span class="nav-item-label">Pinned</span><span class="nav-item-trailing"><span class="badge badge-sm badge-plain">4</span></span></a></li>
+                <li><a class="nav-item" href="#nav-list"><span class="nav-item-leading"><svg class="mk-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg></span><span class="nav-item-label">Bookmarks</span></a></li>
+              </ul>
+              <div class="nav-group">
+                <button type="button" class="nav-group-title group-label" aria-expanded="true" aria-controls="ng1"><span>Tech news</span><svg class="chevron active" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+                <ul class="nav-items nav-group-items" id="ng1">
+                  <li><a class="nav-item" href="#nav-list"><span class="nav-item-label">Hacker News</span><span class="nav-item-trailing"><span class="badge badge-sm badge-plain">251</span></span></a></li>
+                  <li><a class="nav-item mk-hover" href="#nav-list"><span class="nav-item-label">Lobsters</span><span class="nav-item-trailing"><span class="badge badge-sm badge-plain">34</span></span></a></li>
+                  <li><a class="nav-item mk-focus" href="#nav-list"><span class="nav-item-label">Rust Blog</span><span class="nav-item-trailing"><span class="status status-error status-variant-dot" role="img" aria-label="Feed failing"><span class="status-dot"></span></span><span class="badge badge-sm badge-plain">8</span></span></a></li>
+                  <li><a class="nav-item" href="#nav-list"><span class="nav-item-label">A source with a very long name that truncates</span><span class="nav-item-trailing"><span class="badge badge-sm badge-plain">1,024</span></span></a></li>
+                </ul>
+              </div>
+              <div class="nav-group">
+                <button type="button" class="nav-group-title group-label" aria-expanded="false"><span>Blogs</span><svg class="chevron" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+              </div>
+              <div class="nav-group">
+                <span class="nav-group-title group-label">Static header (not collapsible)</span>
+                <ul class="nav-items nav-group-items">
+                  <li><a class="nav-item" href="#nav-list"><span class="nav-item-label">Settings</span></a></li>
+                </ul>
+              </div>
+            </nav>
+          </div>
+          <div>
+            <div class="mk-label">Dense (<code>--nav-row-h: 1.75rem</code>) + header focus</div>
+            <nav class="nav-list mk-rail" aria-label="Sources" style="--nav-row-h: 1.75rem">
+              <div class="nav-group">
+                <button type="button" class="nav-group-title group-label mk-focus" aria-expanded="true"><span>Tech news</span><svg class="chevron active" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+                <ul class="nav-items nav-group-items">
+                  <li><button type="button" class="nav-item" aria-current="true"><span class="nav-item-label">Hacker News</span><span class="nav-item-trailing"><span class="badge badge-sm badge-plain">251</span></span></button></li>
+                  <li><button type="button" class="nav-item"><span class="nav-item-label">Lobsters</span><span class="nav-item-trailing"><span class="badge badge-sm badge-plain">34</span></span></button></li>
+                  <li><button type="button" class="nav-item"><span class="nav-item-label">Rust Blog</span><span class="nav-item-trailing"><span class="badge badge-sm badge-plain">8</span></span></button></li>
+                </ul>
+              </div>
+            </nav>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═════════════════════════════ #22 COMMAND PALETTE ═════════════════════════════ -->
+      <section class="mk-section" id="palette">
+        <h2>#22 — CommandPalette (new)</h2>
+        <p>A <code>Modal</code> anchored near the top. The input is a <code>combobox</code> whose <code>aria-activedescendant</code> points at the highlighted <code>option</code>, so focus never leaves the input. Groups are <code>role="group"</code> with the same eyebrow as NavList. The highlighted row uses the DropdownItem focus recipe. Disabled rows are skipped. On narrow screens it stays top-anchored and goes full-width rather than becoming a sheet (#25), because a bottom sheet with a text input sits under the soft keyboard.</p>
+        <div class="mk-grid-2">
+          <div class="mk-pane">
+            <div class="mk-label">Open, empty query, 2nd option highlighted</div>
+            <div class="mk-desktop">
+              <div class="mk-fake-app"><div class="mk-fake-line" style="width:40%"></div><div class="mk-fake-line"></div><div class="mk-fake-line" style="width:80%"></div><div class="mk-fake-line"></div></div>
+              <div class="overlay" role="presentation">
+                <dialog class="modal command-palette" open aria-label="Command palette">
+                  <div class="command-palette-search">
+                    <svg class="mk-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <input class="command-palette-input" role="combobox" aria-expanded="true" aria-controls="cp1" aria-activedescendant="cp1-o2" aria-autocomplete="list" placeholder="Type a command…">
+                  </div>
+                  <div class="command-palette-list" role="listbox" id="cp1" aria-label="Commands">
+                    <div role="option" id="cp1-o1" class="command-palette-option" aria-selected="false">Search items…<span class="command-palette-hint"><kbd class="kbd">/</kbd></span></div>
+                    <div role="group" aria-labelledby="cp1-g1">
+                      <div class="group-label command-palette-group-label" id="cp1-g1" role="presentation">Feed</div>
+                      <div role="option" id="cp1-o2" class="command-palette-option" aria-selected="true">Mark all read<span class="command-palette-hint"><kbd class="kbd">⇧</kbd><kbd class="kbd">A</kbd></span></div>
+                      <div role="option" id="cp1-o3" class="command-palette-option" aria-selected="false">Refresh all sources<span class="command-palette-hint"><kbd class="kbd">R</kbd></span></div>
+                    </div>
+                    <div role="group" aria-labelledby="cp1-g2">
+                      <div class="group-label command-palette-group-label" id="cp1-g2" role="presentation">Source</div>
+                      <div role="option" id="cp1-o4" class="command-palette-option" aria-selected="false">Subscribe…<span class="command-palette-hint"><kbd class="kbd">S</kbd></span></div>
+                      <div role="option" id="cp1-o5" class="command-palette-option" aria-selected="false" aria-disabled="true">Unsubscribe current source</div>
+                    </div>
+                    <div role="group" aria-labelledby="cp1-g3">
+                      <div class="group-label command-palette-group-label" id="cp1-g3" role="presentation">View</div>
+                      <div role="option" id="cp1-o6" class="command-palette-option" aria-selected="false">Toggle reader width<span class="command-palette-hint"><kbd class="kbd">W</kbd></span></div>
+                    </div>
+                  </div>
+                  <div class="command-palette-footer">
+                    <span><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> navigate</span>
+                    <span><kbd class="kbd">↵</kbd> run</span>
+                    <span><kbd class="kbd">esc</kbd> close</span>
+                  </div>
+                </dialog>
+              </div>
+            </div>
+          </div>
+          <div class="mk-pane">
+            <div class="mk-label">No matches (default emptyState)</div>
+            <div class="mk-desktop" style="height: 230px">
+              <div class="overlay" role="presentation">
+                <dialog class="modal command-palette" open aria-label="Command palette">
+                  <div class="command-palette-search">
+                    <svg class="mk-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <input class="command-palette-input" role="combobox" aria-expanded="true" aria-controls="cp2" value="xyzzy">
+                  </div>
+                  <div class="command-palette-list" role="listbox" id="cp2" aria-label="Commands">
+                    <div class="command-palette-empty" role="presentation">No matches</div>
+                  </div>
+                </dialog>
+              </div>
+            </div>
+            <div class="mk-label" style="margin-top: var(--space-lg)">390px — top-anchored, full width; query "re" (substring over label + keywords)</div>
+            <div class="mk-phone" style="height: 330px">
+              <div class="overlay" role="presentation">
+                <dialog class="modal command-palette" open aria-label="Command palette" style="max-width: 100%; margin-top: 0">
+                  <div class="command-palette-search">
+                    <svg class="mk-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <input class="command-palette-input" role="combobox" aria-expanded="true" aria-controls="cp3" aria-activedescendant="cp3-o1" value="re">
+                  </div>
+                  <div class="command-palette-list" role="listbox" id="cp3" aria-label="Commands">
+                    <div role="group" aria-labelledby="cp3-g1">
+                      <div class="group-label command-palette-group-label" id="cp3-g1" role="presentation">Feed</div>
+                      <div role="option" id="cp3-o1" class="command-palette-option" aria-selected="true">Mark all read<span class="command-palette-hint"><kbd class="kbd">⇧</kbd><kbd class="kbd">A</kbd></span></div>
+                      <div role="option" id="cp3-o2" class="command-palette-option" aria-selected="false">Refresh all sources<span class="command-palette-hint"><kbd class="kbd">R</kbd></span></div>
+                    </div>
+                    <div role="group" aria-labelledby="cp3-g2">
+                      <div class="group-label command-palette-group-label" id="cp3-g2" role="presentation">Source</div>
+                      <div role="option" id="cp3-o3" class="command-palette-option" aria-selected="false" aria-disabled="true">Unsubscribe current source</div>
+                    </div>
+                  </div>
+                </dialog>
+              </div>
+            </div>
+            <p class="mk-note">The inline <code>max-width/margin-top</code> on this frame stands in for the 640px media query, because the frame sits inside a desktop-width page.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═════════════════════════════ #21 PROSE ═════════════════════════════ -->
+      <section class="mk-section" id="prose">
+        <h2>#21 — Prose stylesheet (<code>@f0rbit/ui/styles/prose</code>)</h2>
+        <p>Opt-in, scoped to <code>.prose</code>, and in the <code>components</code> layer, so utilities still win. Lists match the existing <code>.list</code> utility, and <code>pre</code> matches <code>CodeBlock</code>. A table wider than the column scrolls itself (GitHub's approach). <strong>Decision:</strong> A inherits <code>--font</code> (sans). B sets the opt-in hook <code>--prose-font</code> to a serif stack. Both columns use <code>--prose-measure: 68ch</code>.</p>
+        <div class="mk-grid-2">
+          <div class="mk-pane">
+            <div class="mk-label">Option A <span class="badge badge-sm badge-accent">recommended default</span> sans (inherits <code>--font</code>)</div>
+            <div class="mk-prose-box">
+              <article class="prose" style="--prose-measure: 68ch">
+                <h2>Integer division without surprises</h2>
+                <p>Rust's <code>/</code> on integers truncates toward zero. When you need the mathematically correct answer for negative operands, reach for <code>div_euclid</code>, or <a href="#prose">read the RFC</a> that added <code>strict_div</code> on <code>usize</code>.</p>
+                <ul>
+                  <li>Truncating: <code>-7 / 2 == -3</code></li>
+                  <li>Euclidean: <code>(-7).div_euclid(2) == -4</code>
+                    <ul><li>Remainder is always non-negative</li></ul>
+                  </li>
+                  <li>Checked: returns <code>None</code> on overflow</li>
+                </ul>
+                <ol>
+                  <li>Pick the rounding mode.</li>
+                  <li>Pick the overflow behaviour.
+                    <ol><li>wrap</li><li>saturate</li></ol>
+                  </li>
+                </ol>
+                <blockquote><p>Overflow in debug is a panic; in release it wraps. Don't rely on either.</p></blockquote>
+                <pre><code>fn mean(xs: &amp;[i64]) -&gt; Option&lt;i64&gt; {
+    let sum: i64 = xs.iter().sum();
+    sum.checked_div(xs.len() as i64)
+}</code></pre>
+                <h3>Register widths</h3>
+                <table>
+                  <thead><tr><th>Register</th><th>Width</th><th>Purpose</th><th>Callee-saved</th><th>Notes</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>rax</code></td><td>64</td><td>Return value</td><td>no</td><td>Also the implicit dividend for <code>idiv</code></td></tr>
+                    <tr><td><code>rdx</code></td><td>64</td><td>High half / remainder</td><td>no</td><td>Clobbered by <code>idiv</code></td></tr>
+                    <tr><td><code>rbx</code></td><td>64</td><td>General</td><td>yes</td><td>—</td></tr>
+                  </tbody>
+                </table>
+                <figure>
+                  <img alt="A placeholder diagram" width="640" height="200" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='200'%3E%3Crect width='640' height='200' fill='%23a99fc4' opacity='.35'/%3E%3Cpath d='M40 160 L200 60 L360 120 L600 40' stroke='%236b5fa0' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+                  <figcaption>Figure 1 — cycles per division by operand width.</figcaption>
+                </figure>
+                <hr>
+                <p>That's the whole trick. <strong>Measure before you optimise.</strong></p>
+              </article>
+            </div>
+          </div>
+          <div class="mk-pane">
+            <div class="mk-label">Option B — serif via <code>--prose-font</code> hook</div>
+            <div class="mk-prose-box">
+              <article class="prose mk-serif" style="--prose-measure: 68ch">
+                <h2>Integer division without surprises</h2>
+                <p>Rust's <code>/</code> on integers truncates toward zero. When you need the mathematically correct answer for negative operands, reach for <code>div_euclid</code>, or <a href="#prose">read the RFC</a> that added <code>strict_div</code> on <code>usize</code>.</p>
+                <ul>
+                  <li>Truncating: <code>-7 / 2 == -3</code></li>
+                  <li>Euclidean: <code>(-7).div_euclid(2) == -4</code>
+                    <ul><li>Remainder is always non-negative</li></ul>
+                  </li>
+                  <li>Checked: returns <code>None</code> on overflow</li>
+                </ul>
+                <ol>
+                  <li>Pick the rounding mode.</li>
+                  <li>Pick the overflow behaviour.
+                    <ol><li>wrap</li><li>saturate</li></ol>
+                  </li>
+                </ol>
+                <blockquote><p>Overflow in debug is a panic; in release it wraps. Don't rely on either.</p></blockquote>
+                <pre><code>fn mean(xs: &amp;[i64]) -&gt; Option&lt;i64&gt; {
+    let sum: i64 = xs.iter().sum();
+    sum.checked_div(xs.len() as i64)
+}</code></pre>
+                <h3>Register widths</h3>
+                <table>
+                  <thead><tr><th>Register</th><th>Width</th><th>Purpose</th><th>Callee-saved</th><th>Notes</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>rax</code></td><td>64</td><td>Return value</td><td>no</td><td>Also the implicit dividend for <code>idiv</code></td></tr>
+                    <tr><td><code>rdx</code></td><td>64</td><td>High half / remainder</td><td>no</td><td>Clobbered by <code>idiv</code></td></tr>
+                    <tr><td><code>rbx</code></td><td>64</td><td>General</td><td>yes</td><td>—</td></tr>
+                  </tbody>
+                </table>
+                <hr>
+                <p>That's the whole trick. <strong>Measure before you optimise.</strong></p>
+              </article>
+            </div>
+          </div>
+        </div>
+        <div class="mk-label" style="margin-top: var(--space-lg)">Before — the same markup with no <code>.prose</code> (today's reset only)</div>
+        <div class="mk-prose-box" style="max-width: 560px">
+          <article>
+            <h2>Integer division without surprises</h2>
+            <p>Use <code>strict_div</code> on <code>usize</code>.</p>
+            <ul><li>one</li><li>two</li></ul>
+            <table><thead><tr><th>Register</th><th>Width</th></tr></thead><tbody><tr><td>rax</td><td>64</td></tr></tbody></table>
+          </article>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

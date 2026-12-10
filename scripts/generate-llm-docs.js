@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { allCssSources } from "./css-sources.js";
+import { allCssSources, stylesDir } from "./css-sources.js";
 import { componentCatalog, sourceOf } from "./component-catalog.js";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
@@ -150,6 +150,17 @@ ${content}
 
 `;
 	}
+
+	const proseCss = readFileSync(join(stylesDir, "prose.css"), "utf-8");
+	output += `### prose.css (standalone — \`@f0rbit/ui/styles/prose\`)
+
+\`\`\`css
+${proseCss}
+\`\`\`
+
+---
+
+`;
 
 	return output;
 }

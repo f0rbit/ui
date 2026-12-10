@@ -1,4 +1,4 @@
-# @f0rbit/ui v0.2.5 - Full Documentation
+# @f0rbit/ui v0.3.0 - Full Documentation
 
 > A minimal, composable UI component library for SolidJS
 
@@ -122,8 +122,8 @@ import { Button } from "./button";
 
 export type BadgeVariant = "default" | "success" | "error" | "warning" | "info" | "accent";
 export type BadgeSize = "sm" | "md";
-/** `pill` is the status badge; `square` is the Chip — outline only, for tags and counts. */
-export type BadgeShape = "pill" | "square";
+/** `pill` is the status badge; `square` is the Chip — outline only, for tags and counts; `plain` is the quiet count. */
+export type BadgeShape = "pill" | "square" | "plain";
 
 export type BadgeProps = {
 	variant?: BadgeVariant;
@@ -185,6 +185,9 @@ export function Badge(props: BadgeProps) {
 		}
 		if (local.shape === "square") {
 			parts.push("badge-square");
+		}
+		if (local.shape === "plain") {
+			parts.push("badge-plain");
 		}
 		if (local.onRemove) {
 			parts.push("badge-removable");
@@ -456,12 +459,15 @@ export function Select(props: SelectProps) {
 ### status.tsx
 
 ```tsx
-import { type JSX, splitProps } from "solid-js";
+import { type JSX, splitProps, Show } from "solid-js";
 
 export type StatusState = "active" | "inactive" | "error" | "pending";
+export type StatusVariant = "pill" | "dot";
 
 export type StatusProps = {
 	state: StatusState;
+	/** `pill` is the default label + chrome; `dot` is the bare dot, `role="img"` with the state as its label. */
+	variant?: StatusVariant;
 	label?: string;
 } & JSX.HTMLAttributes<HTMLSpanElement>;
 
@@ -480,22 +486,35 @@ const defaultLabels: Record<StatusState, string> = {
 };
 
 export function Status(props: StatusProps) {
-	const [local, rest] = splitProps(props, ["state", "label", "class"]);
+	const [local, rest] = splitProps(props, ["state", "variant", "label", "class"]);
+
+	const isDot = () => local.variant === "dot";
 
 	const classes = () => {
 		const parts = ["status", stateClasses[local.state]];
+		if (isDot()) {
+			parts.push("status-variant-dot");
+		}
 		if (local.class) {
 			parts.push(local.class);
 		}
 		return parts.join(" ");
 	};
 
-	const displayLabel = () => local.label ?? defaultLabels[local.state];
+	const displayLabel = () =>
+		local.label === undefined || local.label === "" ? defaultLabels[local.state] : local.label;
 
 	return (
-		<span class={classes()} {...rest}>
+		<span
+			class={classes()}
+			role={isDot() ? "img" : undefined}
+			aria-label={isDot() ? displayLabel() : undefined}
+			{...rest}
+		>
 			<span class="status-dot" />
-			<span>{displayLabel()}</span>
+			<Show when={!isDot()}>
+				<span>{displayLabel()}</span>
+			</Show>
 		</span>
 	);
 }
@@ -829,9 +848,12 @@ type ModalContextValue = {
 };
 const ModalContext = createContext<ModalContextValue>();
 
+export type ModalPlacement = "center" | "sheet";
+
 export type ModalProps = {
 	open: boolean;
 	onClose: () => void;
+	placement?: ModalPlacement;
 } & JSX.DialogHtmlAttributes<HTMLDialogElement>;
 
 export type ModalHeaderProps = JSX.HTMLAttributes<HTMLDivElement>;
@@ -927,11 +949,13 @@ function ModalDialog(props: DialogProps) {
 /**
  * A modal dialog. While open, Tab and Shift+Tab cycle inside it, the first focusable
  * element receives focus, and focus returns to the opener on close. Escape and a click
- * on the scrim call `onClose`. The dialog is labelled by its `ModalTitle`.
+ * on the scrim call `onClose`. The dialog is labelled by its `ModalTitle`. With
+ * `placement="sheet"` it anchors to the bottom edge of the viewport.
  */
 export function Modal(props: ModalProps) {
-	const [local, rest] = splitProps(props, ["open", "onClose", "class", "children"]);
+	const [local, rest] = splitProps(props, ["open", "onClose", "placement", "class", "children"]);
 	const [titleId, setTitleId] = createSignal<string>();
+	const placement = () => local.placement ?? "center";
 
 	const handleOverlayClick = (e: MouseEvent) => {
 		if (e.target === e.currentTarget) {
@@ -939,7 +963,7 @@ export function Modal(props: ModalProps) {
 		}
 	};
 
-	const classes = () => `modal ${local.class ?? ""}`.trim();
+	const classes = () => `modal${placement() === "sheet" ? " modal-sheet" : ""} ${local.class ?? ""}`.trim();
 	const labelledBy = () => rest["aria-labelledby"] ?? titleId();
 
 	return (
@@ -953,7 +977,7 @@ export function Modal(props: ModalProps) {
 						setTitleId,
 					}}
 				>
-					<div class="overlay" onClick={handleOverlayClick} role="presentation">
+					<div class="overlay" data-placement={placement()} onClick={handleOverlayClick} role="presentation">
 						<ModalDialog
 							onClose={() => {
 								local.onClose();
@@ -1060,119 +1084,233 @@ export function ModalFooter(props: ModalFooterProps) {
 ### dropdown.tsx
 
 ```tsx
-import { type JSX, splitProps, createSignal, Show, onMount, onCleanup, createContext, useContext } from "solid-js";
+import {
+	type JSX,
+	Show,
+	createContext,
+	createEffect,
+	createSignal,
+	createUniqueId,
+	onCleanup,
+	onMount,
+	splitProps,
+	useContext,
+} from "solid-js";
 import { isServer } from "solid-js/web";
+import { slot } from "./slot";
 
-type DropdownContextValue = {
-	open: () => boolean;
-	setOpen: (value: boolean) => void;
-	close: () => void;
+export type DropdownMenuAlign = "start" | "end";
+
+/** Spread onto the trigger element, e.g. `trigger={(p) => <Button variant="secondary" {...p}>actions</Button>}`. */
+export type DropdownTriggerProps = {
+	ref: (el: HTMLElement) => void;
+	onClick: (e: MouseEvent) => void;
+	onKeyDown: (e: KeyboardEvent) => void;
+	"aria-haspopup": "menu";
+	"aria-expanded": boolean;
+	"aria-controls": string;
 };
-
-const DropdownContext = createContext<DropdownContextValue>();
 
 export type DropdownProps = {
-	children: JSX.Element;
-};
-
-export type DropdownTriggerProps = {
+	trigger: (props: DropdownTriggerProps) => JSX.Element;
 	children: JSX.Element;
 };
 
 export type DropdownMenuProps = {
 	children: JSX.Element;
+	/** Which edge of the trigger the menu aligns to (default "end", the trigger's right edge). */
+	align?: DropdownMenuAlign;
 };
 
 export type DropdownItemProps = {
 	onClick?: () => void;
 	active?: boolean;
+	/** Right-aligned shortcut hint, rendered in a .dropdown-shortcut span. */
+	shortcut?: JSX.Element;
 	children: JSX.Element;
 } & JSX.ButtonHTMLAttributes<HTMLButtonElement>;
 
+type DropdownContextValue = {
+	open: () => boolean;
+	close: (restore_focus: boolean) => void;
+	menuId: string;
+	registerMenu: (el: HTMLDivElement) => void;
+};
+
+const DropdownContext = createContext<DropdownContextValue>();
+
+type FocusMode = "first" | "last" | "menu";
+
 export function Dropdown(props: DropdownProps) {
 	const [open, setOpen] = createSignal(false);
+	const [focusMode, setFocusMode] = createSignal<FocusMode>("menu");
+	const menuId = `dropdown-${createUniqueId()}`;
 	let container_ref: HTMLDivElement | undefined;
+	let menu_ref: HTMLDivElement | undefined;
+	let trigger_ref: HTMLElement | undefined;
 
-	const close = () => setOpen(false);
+	const close = (restore_focus: boolean) => {
+		setOpen(false);
+		if (restore_focus) trigger_ref?.focus();
+	};
 
-	const handleClickOutside = (e: MouseEvent) => {
-		if (!container_ref?.contains(e.target as Node)) {
-			close();
+	const openWith = (mode: FocusMode) => {
+		setFocusMode(mode);
+		setOpen(true);
+	};
+
+	/** Enabled menu items, in DOM order: the roving set. Native disabled and aria-disabled are both skipped. */
+	const menuItems = () =>
+		Array.from(menu_ref?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []).filter(
+			(el) => !el.hasAttribute("disabled") && el.getAttribute("aria-disabled") !== "true",
+		);
+
+	const focusMenuItem = (mode: "first" | "last") => {
+		const items = menuItems();
+		(mode === "first" ? items.at(0) : items.at(-1))?.focus();
+	};
+
+	const moveFocus = (direction: 1 | -1) => {
+		const items = menuItems();
+		const active = document.activeElement;
+		const index = active instanceof HTMLElement ? items.indexOf(active) : -1;
+		const next =
+			index === -1 ? (direction === 1 ? 0 : items.length - 1) : (index + direction + items.length) % items.length;
+		items.at(next)?.focus();
+	};
+
+	// A native listener (not Solid's delegated onKeyDown) so the Escape stopPropagation below really
+	// holds the event at the menu node: Modal listens on document and must not also see it.
+	const handleMenuKeyDown = (e: KeyboardEvent) => {
+		if (e.key === "Escape") {
+			e.stopPropagation();
+			close(true);
+			return;
+		}
+		if (e.key === "Tab") {
+			close(false);
+			return;
+		}
+		if (e.key === "ArrowDown") {
+			e.preventDefault();
+			moveFocus(1);
+		} else if (e.key === "ArrowUp") {
+			e.preventDefault();
+			moveFocus(-1);
+		} else if (e.key === "Home") {
+			e.preventDefault();
+			focusMenuItem("first");
+		} else if (e.key === "End") {
+			e.preventDefault();
+			focusMenuItem("last");
 		}
 	};
 
-	const handleKeyDown = (e: KeyboardEvent) => {
-		if (e.key === "Escape" && open()) {
-			close();
+	const registerMenu = (el: HTMLDivElement) => {
+		menu_ref = el;
+		el.addEventListener("keydown", handleMenuKeyDown);
+	};
+
+	const handleTriggerKeyDown = (e: KeyboardEvent) => {
+		if (e.key === "ArrowDown") {
+			e.preventDefault();
+			if (open()) focusMenuItem("first");
+			else openWith("first");
+		} else if (e.key === "ArrowUp") {
+			e.preventDefault();
+			if (open()) focusMenuItem("last");
+			else openWith("last");
+		} else if (e.key === "Escape" && open()) {
+			e.stopPropagation();
+			close(true);
 		}
+	};
+
+	// Enter/Space on a native button already arrive as click with detail 0 — that is the keyboard path.
+	const triggerProps: DropdownTriggerProps = {
+		ref: (el) => (trigger_ref = el),
+		onClick: (e) => {
+			if (open()) close(false);
+			else openWith(e.detail >= 1 ? "menu" : "first");
+		},
+		onKeyDown: handleTriggerKeyDown,
+		get "aria-expanded"() {
+			return open();
+		},
+		"aria-controls": menuId,
+		"aria-haspopup": "menu",
+	};
+
+	const handlePointerDown = (e: PointerEvent) => {
+		if (!open()) return;
+		if (e.target instanceof Node && container_ref?.contains(e.target)) return;
+		close(false);
 	};
 
 	onMount(() => {
 		if (isServer) return;
-		document.addEventListener("click", handleClickOutside);
-		document.addEventListener("keydown", handleKeyDown);
+		document.addEventListener("pointerdown", handlePointerDown);
 	});
 
 	onCleanup(() => {
 		if (isServer) return;
-		document.removeEventListener("click", handleClickOutside);
-		document.removeEventListener("keydown", handleKeyDown);
+		document.removeEventListener("pointerdown", handlePointerDown);
+	});
+
+	createEffect(() => {
+		if (isServer || !open() || !menu_ref) return;
+		const mode = focusMode();
+		if (mode === "menu") menu_ref.focus();
+		else focusMenuItem(mode);
 	});
 
 	return (
-		<DropdownContext.Provider value={{ open, setOpen, close }}>
+		<DropdownContext.Provider value={{ open, close, menuId, registerMenu }}>
 			<div ref={(el) => (container_ref = el)} class="dropdown">
+				{props.trigger(triggerProps)}
 				{props.children}
 			</div>
 		</DropdownContext.Provider>
 	);
 }
 
-export function DropdownTrigger(props: DropdownTriggerProps) {
-	const ctx = useContext(DropdownContext);
-
-	const handleClick = (e: MouseEvent) => {
-		e.stopPropagation();
-		ctx?.setOpen(!ctx.open());
-	};
-
-	return (
-		<div class="dropdown-trigger" onClick={handleClick}>
-			{props.children}
-		</div>
-	);
-}
-
 export function DropdownMenu(props: DropdownMenuProps) {
 	const ctx = useContext(DropdownContext);
+	const classes = () => `dropdown-menu ${props.align === "start" ? "dropdown-menu-start" : ""}`.trim();
 
 	return (
 		<Show when={ctx?.open()}>
-			<div class="dropdown-menu">{props.children}</div>
+			<div ref={(el) => ctx?.registerMenu(el)} id={ctx?.menuId} role="menu" tabIndex={-1} class={classes()}>
+				{props.children}
+			</div>
 		</Show>
 	);
 }
 
 export function DropdownItem(props: DropdownItemProps) {
-	const [local, rest] = splitProps(props, ["onClick", "active", "children"]);
+	const [local, rest] = splitProps(props, ["onClick", "active", "shortcut", "children"]);
 	const ctx = useContext(DropdownContext);
+	const shortcut = slot(() => local.shortcut);
 
 	const handleClick = () => {
 		local.onClick?.();
-		ctx?.close();
+		ctx?.close(true);
 	};
 
 	const classes = () => `dropdown-item ${local.active ? "active" : ""}`.trim();
 
 	return (
-		<button type="button" class={classes()} onClick={handleClick} {...rest}>
+		<button type="button" role="menuitem" tabIndex={-1} class={classes()} onClick={handleClick} {...rest}>
 			{local.children}
+			<Show when={shortcut.filled()}>
+				<span class="dropdown-shortcut">{shortcut()}</span>
+			</Show>
 		</button>
 	);
 }
 
 export function DropdownDivider() {
-	return <div class="dropdown-divider" />;
+	return <div class="dropdown-divider" role="separator" />;
 }
 
 ```
@@ -1494,8 +1632,19 @@ export function Stepper(props: StepperProps) {
 ### tabs.tsx
 
 ```tsx
-import { type JSX, splitProps, onMount, onCleanup, createSignal, createContext, useContext } from "solid-js";
+import {
+	type JSX,
+	splitProps,
+	onMount,
+	onCleanup,
+	createSignal,
+	createContext,
+	useContext,
+	createEffect,
+	on,
+} from "solid-js";
 import { Dynamic } from "solid-js/web";
+import { nearestScrollLeft, type TabOverflowEdges, overflowEdges } from "./tab-list-scroll";
 
 /**
  * A tab container component that manages tab selection and panel visibility.
@@ -1549,8 +1698,12 @@ import { Dynamic } from "solid-js/web";
  * ```
  */
 export type TabsProps = {
-	/** The value of the initially selected tab */
+	/** The value of the initially selected tab (uncontrolled mode) */
 	defaultValue?: string;
+	/** Controlled value; when set, Tabs defers to it instead of internal state */
+	value?: string;
+	/** Called with the selected tab's value on user selection only (clicks and arrow keys) */
+	onValueChange?: (value: string) => void;
 	children: JSX.Element;
 } & JSX.HTMLAttributes<HTMLDivElement>;
 
@@ -1576,10 +1729,25 @@ const targetIndex = (key: string, index: number, count: number): number | null =
 	return null;
 };
 
+/** Scroll the tab's owning tablist just enough to show it; never scrollIntoView, which moves the page. */
+const scrollTabIntoView = (tab: HTMLElement) => {
+	const list = tab.closest<HTMLElement>('[role="tablist"]');
+	if (!list) return;
+	list.scrollLeft = nearestScrollLeft({
+		start: tab.offsetLeft,
+		size: tab.offsetWidth,
+		scroll_left: list.scrollLeft,
+		viewport: list.clientWidth,
+	});
+};
+
 export function Tabs(props: TabsProps) {
-	const [local, rest] = splitProps(props, ["defaultValue", "children", "class"]);
+	const [local, rest] = splitProps(props, ["defaultValue", "value", "onValueChange", "children", "class"]);
 	let container_ref: HTMLDivElement | undefined;
-	const [activeTab, setActiveTab] = createSignal(local.defaultValue ?? "");
+	const [internalTab, setInternalTab] = createSignal(local.defaultValue ?? "");
+
+	/** The selection: the controlled `value` when present, otherwise internal state. */
+	const active = () => local.value ?? internalTab();
 
 	const updateTabs = (value: string) => {
 		if (!container_ref) return;
@@ -1590,6 +1758,7 @@ export function Tabs(props: TabsProps) {
 			tab.setAttribute("aria-selected", String(isActive));
 			tab.setAttribute("tabindex", isActive ? "0" : "-1");
 			tab.classList.toggle("active", isActive);
+			if (isActive) scrollTabIntoView(tab);
 		});
 
 		const panels = container_ref.querySelectorAll<HTMLDivElement>("[data-panel-value]");
@@ -1600,18 +1769,29 @@ export function Tabs(props: TabsProps) {
 	};
 
 	const select = (value: string) => {
-		setActiveTab(value);
-		updateTabs(value);
+		if (local.value === undefined) setInternalTab(value);
+		local.onValueChange?.(value);
 	};
+
+	// Drives every selection change from one source: internal updates, the controlled
+	// `value` prop and programmatic writes. User events go through `select`, so they
+	// never emit from here.
+	createEffect(on(active, updateTabs));
 
 	const initializeTabs = () => {
 		if (!container_ref) return;
 
-		let value = activeTab();
+		// Controlled: the DOM must agree with `value`, never with discovery.
+		if (local.value !== undefined) {
+			if (local.value) updateTabs(local.value);
+			return;
+		}
+
+		let value = internalTab();
 		if (!value) {
 			const firstTab = container_ref.querySelector<HTMLElement>(TAB_SELECTOR);
 			value = firstTab?.dataset.tabValue ?? "";
-			if (value) setActiveTab(value);
+			if (value) setInternalTab(value);
 		}
 
 		if (value) updateTabs(value);
@@ -1671,7 +1851,7 @@ export function Tabs(props: TabsProps) {
 	const classes = () => `tabs ${local.class ?? ""}`.trim();
 
 	return (
-		<TabsContext.Provider value={{ active: activeTab }}>
+		<TabsContext.Provider value={{ active }}>
 			<div ref={(el) => (container_ref = el)} class={classes()} data-default-value={local.defaultValue} {...rest}>
 				{local.children}
 			</div>
@@ -1690,10 +1870,37 @@ export type TabListProps = {
 
 export function TabList(props: TabListProps) {
 	const [local, rest] = splitProps(props, ["children", "class"]);
+	let list_ref: HTMLDivElement | undefined;
+	const [edges, setEdges] = createSignal<TabOverflowEdges | undefined>(undefined);
 	const classes = () => `tab-list ${local.class ?? ""}`.trim();
 
+	const measure = () => {
+		if (!list_ref) return;
+		setEdges(
+			overflowEdges({
+				scroll_left: list_ref.scrollLeft,
+				scroll_width: list_ref.scrollWidth,
+				client_width: list_ref.clientWidth,
+			}),
+		);
+	};
+
+	onMount(() => {
+		if (!list_ref) return;
+		list_ref.addEventListener("scroll", measure, { passive: true });
+		if (typeof ResizeObserver !== "undefined") {
+			const observer = new ResizeObserver(measure);
+			observer.observe(list_ref);
+			onCleanup(() => {
+				observer.disconnect();
+			});
+		}
+		onCleanup(() => list_ref?.removeEventListener("scroll", measure));
+		measure();
+	});
+
 	return (
-		<div class={classes()} role="tablist" {...rest}>
+		<div ref={(el) => (list_ref = el)} class={classes()} role="tablist" data-overflow={edges()} {...rest}>
 			{local.children}
 		</div>
 	);
@@ -2671,6 +2878,550 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 
 ---
 
+### nav-list.tsx
+
+```tsx
+import {
+	type JSX,
+	Show,
+	createContext,
+	createEffect,
+	createSignal,
+	createUniqueId,
+	on,
+	onCleanup,
+	onMount,
+	splitProps,
+	useContext,
+} from "solid-js";
+import { Dynamic } from "solid-js/web";
+import { Badge } from "./badge";
+import { Chevron } from "./chevron";
+import { slot } from "./slot";
+
+export type NavListProps = {
+	/** Controlled current value; when set, NavList defers to it instead of internal state */
+	value?: string;
+	/** Called with the selected item's value on user selection only */
+	onValueChange?: (value: string) => void;
+	/** Accessible name of the nav landmark — required, because an unnamed second nav is an a11y bug */
+	label: string;
+	children: JSX.Element;
+} & Omit<JSX.HTMLAttributes<HTMLElement>, "children">;
+
+type NavListContextValue = {
+	current: () => string;
+	select: (value: string) => void;
+	/** Recomputes the roving tab stop once the DOM settles (a group just toggled) */
+	roving: () => void;
+};
+
+const NavListContext = createContext<NavListContextValue>();
+
+const ROVING_SELECTOR = ".nav-item, button.nav-group-title";
+
+const rovingOrigin = (target: EventTarget | null): HTMLElement | null =>
+	target instanceof Element ? target.closest<HTMLElement>(ROVING_SELECTOR) : null;
+
+const isVisible = (el: HTMLElement) => el.closest("[hidden]") === null;
+
+export function NavList(props: NavListProps) {
+	const [local, rest] = splitProps(props, ["value", "onValueChange", "label", "class", "children"]);
+	let nav_ref: HTMLElement | undefined;
+	const [internal, setInternal] = createSignal("");
+
+	/** The selection: the controlled `value` when present, otherwise internal state. */
+	const current = () => local.value ?? internal();
+
+	const select = (value: string) => {
+		if (local.value === undefined) setInternal(value);
+		local.onValueChange?.(value);
+	};
+
+	/** Visible roving members in DOM order: items and collapsible group headers. */
+	const rovingSet = (): HTMLElement[] =>
+		nav_ref ? Array.from(nav_ref.querySelectorAll<HTMLElement>(ROVING_SELECTOR)).filter(isVisible) : [];
+
+	const retab = () => {
+		if (!nav_ref) return;
+		// Normalise every member (hidden ones included), so a stale stop never survives a collapse.
+		const all = Array.from(nav_ref.querySelectorAll<HTMLElement>(ROVING_SELECTOR));
+		const target = all.filter(isVisible).find((el) => el.dataset.navItem === current()) ?? all.filter(isVisible).at(0);
+		for (const el of all) {
+			el.tabIndex = el === target ? 0 : -1;
+		}
+	};
+
+	// Group toggles flip `hidden` in NavGroup's render pass, which settles after this component's
+	// effects — recompute on the next microtask, once the DOM is final.
+	const roving = () => {
+		queueMicrotask(retab);
+	};
+
+	const moveStop = (target: HTMLElement | undefined) => {
+		if (!target) return;
+		for (const el of rovingSet()) {
+			el.tabIndex = el === target ? 0 : -1;
+		}
+		target.focus();
+	};
+
+	const handleKeyDown = (e: KeyboardEvent) => {
+		if (e.altKey || e.ctrlKey || e.metaKey) return;
+		const origin = rovingOrigin(e.target);
+		if (!origin) return;
+		const set = rovingSet();
+		const index = set.indexOf(origin);
+		if (index === -1) return;
+		if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+			e.preventDefault();
+			const step = e.key === "ArrowDown" ? 1 : -1;
+			const next = Math.min(set.length - 1, Math.max(0, index + step));
+			if (next !== index) moveStop(set.at(next));
+		} else if (e.key === "Home") {
+			e.preventDefault();
+			moveStop(set.at(0));
+		} else if (e.key === "End") {
+			e.preventDefault();
+			moveStop(set.at(-1));
+		} else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+			if (!(origin instanceof HTMLButtonElement) || !origin.classList.contains("nav-group-title")) return;
+			const expanded = origin.getAttribute("aria-expanded") === "true";
+			if ((e.key === "ArrowRight" && !expanded) || (e.key === "ArrowLeft" && expanded)) {
+				e.preventDefault();
+				origin.click();
+			}
+		}
+	};
+
+	/** What the user focused last keeps the single tab stop. */
+	const handleFocusIn = (e: FocusEvent) => {
+		const origin = rovingOrigin(e.target);
+		if (!origin || !nav_ref?.contains(origin) || !rovingSet().includes(origin)) return;
+		if (origin.tabIndex !== 0) {
+			moveStop(origin);
+		}
+	};
+
+	const handleClick = (e: MouseEvent) => {
+		const item = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-nav-item]") : null;
+		if (item?.dataset.navItem !== undefined) {
+			select(item.dataset.navItem);
+		}
+	};
+
+	// Drives the tab stop from one source: internal updates, the controlled `value` prop and
+	// programmatic writes. Visibility doesn't change here, so it can run synchronously.
+	createEffect(on(current, retab));
+
+	onMount(() => {
+		if (!nav_ref) return;
+		nav_ref.addEventListener("keydown", handleKeyDown);
+		nav_ref.addEventListener("focusin", handleFocusIn);
+		nav_ref.addEventListener("click", handleClick);
+		retab();
+		onCleanup(() => {
+			nav_ref?.removeEventListener("keydown", handleKeyDown);
+			nav_ref?.removeEventListener("focusin", handleFocusIn);
+			nav_ref?.removeEventListener("click", handleClick);
+		});
+	});
+
+	const classes = () => `nav-list ${local.class ?? ""}`.trim();
+
+	return (
+		<NavListContext.Provider value={{ current, select, roving }}>
+			<nav ref={(el) => (nav_ref = el)} class={classes()} aria-label={local.label} {...rest}>
+				{local.children}
+			</nav>
+		</NavListContext.Provider>
+	);
+}
+
+export type NavGroupProps = {
+	title: string;
+	/** Renders the title as a toggle button; default is a static label */
+	collapsible?: boolean;
+	/** Initial open state for collapsible groups (default true) */
+	defaultOpen?: boolean;
+	children: JSX.Element;
+};
+
+export function NavGroup(props: NavGroupProps) {
+	const ctx = useContext(NavListContext);
+	const [open, setOpen] = createSignal(props.defaultOpen ?? true);
+	const groupId = createUniqueId();
+	const titleId = `nav-group-title-${groupId}`;
+	const bodyId = `nav-group-body-${groupId}`;
+
+	const toggle = () => {
+		setOpen(!open());
+		ctx?.roving();
+	};
+
+	return (
+		<div class="nav-group">
+			<Show
+				when={props.collapsible}
+				fallback={
+					<span class="nav-group-title group-label" id={titleId}>
+						{props.title}
+					</span>
+				}
+			>
+				<button
+					type="button"
+					class="nav-group-title group-label"
+					id={titleId}
+					aria-expanded={open()}
+					aria-controls={bodyId}
+					onClick={toggle}
+				>
+					<span>{props.title}</span>
+					<Chevron class="nav-group-chevron" expanded={open()} aria-hidden="true" />
+				</button>
+			</Show>
+			{/* Items stay rendered while collapsed, so filtering, counts and find-in-page still work. */}
+			<ul class="nav-items nav-group-items" id={bodyId} aria-labelledby={titleId} hidden={!open()}>
+				{props.children}
+			</ul>
+		</div>
+	);
+}
+
+export type NavItemProps = {
+	/** The selection value this row represents */
+	value: string;
+	/** Renders an `<a href>` instead of a button; the link still navigates on click */
+	href?: string;
+	/** Leading mark (an icon), rendered in `.nav-item-leading` */
+	leading?: JSX.Element;
+	/** Right-aligned count, rendered as a plain Badge (the one count look) */
+	count?: number | string;
+	/** Additional trailing content, rendered before the count */
+	trailing?: JSX.Element;
+	children: JSX.Element;
+} & Omit<JSX.HTMLAttributes<HTMLElement>, "children" | "title" | "ref">;
+
+export function NavItem(props: NavItemProps) {
+	const [local, rest] = splitProps(props, ["value", "href", "leading", "count", "trailing", "children", "class"]);
+	const ctx = useContext(NavListContext);
+	const leadingSlot = slot(() => local.leading);
+	const labelSlot = slot(() => local.children);
+	const trailingSlot = slot(() => local.trailing);
+
+	const isCurrent = () => ctx?.current() === local.value;
+	// SSR puts the single tab stop on the current item only; the roving normaliser owns tabindex after mount.
+	const stopAtMount = ctx?.current() === local.value;
+
+	const classes = () => ["nav-item", local.class ?? ""].filter(Boolean).join(" ");
+	const ariaCurrent = () => (isCurrent() ? (local.href !== undefined ? "page" : "true") : undefined);
+
+	return (
+		<li>
+			<Dynamic
+				component={local.href !== undefined ? "a" : "button"}
+				type={local.href !== undefined ? undefined : "button"}
+				href={local.href}
+				class={classes()}
+				data-nav-item={local.value}
+				aria-current={ariaCurrent()}
+				tabIndex={stopAtMount ? 0 : undefined}
+				{...rest}
+			>
+				<Show when={leadingSlot.filled()}>
+					<span class="nav-item-leading">{leadingSlot()}</span>
+				</Show>
+				<span class="nav-item-label">{labelSlot()}</span>
+				<Show when={trailingSlot.filled() || local.count !== undefined}>
+					<span class="nav-item-trailing">
+						<Show when={trailingSlot.filled()}>{trailingSlot()}</Show>
+						<Show when={local.count !== undefined}>
+							<Badge shape="plain" size="sm">
+								{local.count}
+							</Badge>
+						</Show>
+					</span>
+				</Show>
+			</Dynamic>
+		</li>
+	);
+}
+
+```
+
+---
+
+### command-palette.tsx
+
+```tsx
+import { type JSX, Show, For, createEffect, createMemo, createSignal, createUniqueId, on } from "solid-js";
+import { Modal } from "./modal";
+import { Kbd } from "./kbd";
+
+export type CommandPaletteCommand = {
+	id: string;
+	label: string;
+	group?: string;
+	/** Right-aligned hint, rendered in a .command-palette-hint span. */
+	shortcut?: JSX.Element;
+	keywords?: string;
+	disabled?: boolean;
+};
+
+export type CommandPaletteProps = {
+	open: boolean;
+	onClose: () => void;
+	commands: readonly CommandPaletteCommand[];
+	onRun: (command: CommandPaletteCommand) => void;
+	/** Overrides the default case-insensitive substring match over label + keywords. */
+	filter?: (query: string, command: CommandPaletteCommand) => boolean;
+	placeholder?: string;
+	emptyState?: JSX.Element;
+	/** Accessible name of the palette (dialog and listbox). */
+	label?: string;
+};
+
+const defaultFilter = (query: string, command: CommandPaletteCommand) =>
+	query === "" || `${command.label} ${command.keywords ?? ""}`.toLowerCase().includes(query.toLowerCase());
+
+type PaletteGroup = { name: string; id: string };
+
+function SearchIcon() {
+	return (
+		<svg
+			xmlns="http://www.w3.org/2000/svg"
+			width="16"
+			height="16"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<circle cx="11" cy="11" r="8" />
+			<path d="m21 21-4.3-4.3" />
+		</svg>
+	);
+}
+
+type CommandOptionProps = {
+	command: CommandPaletteCommand;
+	baseId: string;
+	selected: boolean;
+	onHighlight: () => void;
+	onRun: () => void;
+};
+
+function CommandOption(props: CommandOptionProps) {
+	const hasShortcut = props.command.shortcut !== undefined && props.command.shortcut !== null;
+
+	return (
+		<div
+			role="option"
+			id={`${props.baseId}-${props.command.id}`}
+			class="command-palette-option"
+			aria-selected={props.selected}
+			aria-disabled={props.command.disabled || undefined}
+			onPointerMove={() => {
+				if (!props.command.disabled) props.onHighlight();
+			}}
+			onClick={() => {
+				if (!props.command.disabled) props.onRun();
+			}}
+		>
+			{props.command.label}
+			<Show when={hasShortcut}>
+				<span class="command-palette-hint">{props.command.shortcut}</span>
+			</Show>
+		</div>
+	);
+}
+
+/**
+ * A command palette over a Modal: a combobox input filters a flat list of commands
+ * (ungrouped first, then groups in first-appearance order). The highlight follows
+ * the arrow keys (wrapping, skipping disabled) and the pointer; Enter or a click
+ * runs the command and closes. Escape and the focus trap belong to the Modal.
+ */
+export function CommandPalette(props: CommandPaletteProps) {
+	const [query, setQuery] = createSignal("");
+	const [highlightIndex, setHighlightIndex] = createSignal(0);
+	const baseId = createUniqueId();
+	const listId = `${baseId}-list`;
+
+	const placeholder = () => props.placeholder ?? "Type a command…";
+	const label = () => props.label ?? "Command palette";
+
+	// The query is the palette's own state, so it is reset every time it opens.
+	createEffect(
+		on(
+			() => props.open,
+			(open) => {
+				if (open) setQuery("");
+			},
+		),
+	);
+
+	const matches = () => {
+		const filter = props.filter ?? defaultFilter;
+		return props.commands.filter((command) => filter(query(), command));
+	};
+	const enabledMatches = createMemo(() => matches().filter((command) => !command.disabled));
+	const ungroupedMatches = createMemo(() => matches().filter((command) => command.group === undefined));
+
+	// Group objects are stable per name, so their rows (and the shortcut JSX inside
+	// them) survive refiltering. The registry outlives a group's disappearance; the
+	// result lists every group with at least one current match, in first-appearance order.
+	const groupRegistry = new Map<string, PaletteGroup>();
+	const groups = createMemo(() => {
+		const result: PaletteGroup[] = [];
+		const seen = new Set<string>();
+		for (const command of matches()) {
+			const name = command.group;
+			if (name === undefined || seen.has(name)) continue;
+			seen.add(name);
+			let group = groupRegistry.get(name);
+			if (group === undefined) {
+				group = { name, id: `${baseId}-group-${String(groupRegistry.size)}` };
+				groupRegistry.set(name, group);
+			}
+			result.push(group);
+		}
+		return result;
+	});
+
+	const highlighted = createMemo(() => enabledMatches().at(highlightIndex()));
+	const highlightedId = () => {
+		const command = highlighted();
+		return command === undefined ? undefined : `${baseId}-${command.id}`;
+	};
+
+	// The highlight points at the first enabled match whenever the query, the
+	// commands or the open state change.
+	createEffect(on([() => props.open, query, () => props.commands], () => setHighlightIndex(0)));
+
+	const moveHighlight = (direction: 1 | -1) => {
+		const count = enabledMatches().length;
+		if (count === 0) return;
+		setHighlightIndex((index) => (index + direction + count) % count);
+	};
+
+	const runCommand = (command: CommandPaletteCommand) => {
+		props.onRun(command);
+		props.onClose();
+	};
+
+	const handleKeyDown = (e: KeyboardEvent) => {
+		if (e.key === "ArrowDown") {
+			e.preventDefault();
+			moveHighlight(1);
+		} else if (e.key === "ArrowUp") {
+			e.preventDefault();
+			moveHighlight(-1);
+		} else if (e.key === "Enter") {
+			const command = highlighted();
+			if (command !== undefined) runCommand(command);
+		}
+	};
+
+	const highlightCommand = (command: CommandPaletteCommand) => {
+		const index = enabledMatches().indexOf(command);
+		if (index !== -1) setHighlightIndex(index);
+	};
+
+	return (
+		<Modal open={props.open} onClose={props.onClose} class="command-palette" aria-label={label()}>
+			<div class="command-palette-search">
+				<SearchIcon />
+				<input
+					type="text"
+					class="command-palette-input"
+					role="combobox"
+					aria-expanded="true"
+					aria-controls={listId}
+					aria-autocomplete="list"
+					aria-activedescendant={highlightedId()}
+					placeholder={placeholder()}
+					value={query()}
+					onInput={(e) => {
+						setQuery(e.currentTarget.value);
+					}}
+					onKeyDown={handleKeyDown}
+				/>
+			</div>
+			<div class="command-palette-list" role="listbox" id={listId} aria-label={label()}>
+				<Show
+					when={matches().length > 0}
+					fallback={
+						<div class="command-palette-empty" role="presentation">
+							{props.emptyState ?? "No matches"}
+						</div>
+					}
+				>
+					<For each={ungroupedMatches()}>
+						{(command) => (
+							<CommandOption
+								command={command}
+								baseId={baseId}
+								selected={highlighted() === command}
+								onHighlight={() => {
+									highlightCommand(command);
+								}}
+								onRun={() => {
+									runCommand(command);
+								}}
+							/>
+						)}
+					</For>
+					<For each={groups()}>
+						{(group) => (
+							<div role="group" aria-labelledby={group.id}>
+								<div class="group-label command-palette-group-label" id={group.id} role="presentation">
+									{group.name}
+								</div>
+								<For each={matches().filter((command) => command.group === group.name)}>
+									{(command) => (
+										<CommandOption
+											command={command}
+											baseId={baseId}
+											selected={highlighted() === command}
+											onHighlight={() => {
+												highlightCommand(command);
+											}}
+											onRun={() => {
+												runCommand(command);
+											}}
+										/>
+									)}
+								</For>
+							</div>
+						)}
+					</For>
+				</Show>
+			</div>
+			<div class="command-palette-footer">
+				<span>
+					<Kbd>↑</Kbd>
+					<Kbd>↓</Kbd> navigate
+				</span>
+				<span>
+					<Kbd>↵</Kbd> run
+				</span>
+				<span>
+					<Kbd>esc</Kbd> close
+				</span>
+			</div>
+		</Modal>
+	);
+}
+
+```
+
+---
+
 ### banner.tsx
 
 ```tsx
@@ -3634,6 +4385,12 @@ export type ListRowProps = {
 	subtitle?: JSX.Element;
 	/** Rendered above the row's click target, so it may hold its own buttons/links */
 	trailing?: JSX.Element;
+	/** Clamps the title (link, button or plain) to this many lines */
+	titleLines?: 1 | 2 | 3;
+	/** `center` (default) centres the leading mark on the row; `first-line` keeps it on the title's first line */
+	leadingAlign?: "center" | "first-line";
+	/** `center` (default) centres the trailing on the row; `start` pins it to the title's first line, above the subtitle */
+	trailingAlign?: "center" | "start";
 	/** Makes the title a link whose hit area covers the whole row */
 	href?: string;
 	/** Makes the title a button whose hit area covers the whole row (ignored when `href` is set) */
@@ -3641,12 +4398,17 @@ export type ListRowProps = {
 	selected?: boolean;
 } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "title" | "onClick">;
 
+export type ListRowGroupProps = { children: JSX.Element } & JSX.HTMLAttributes<HTMLDivElement>;
+
 export function ListRow(props: ListRowProps) {
 	const [local, rest] = splitProps(props, [
 		"leading",
 		"title",
 		"subtitle",
 		"trailing",
+		"titleLines",
+		"leadingAlign",
+		"trailingAlign",
 		"href",
 		"onClick",
 		"selected",
@@ -3690,11 +4452,18 @@ export function ListRow(props: ListRowProps) {
 				</button>
 			);
 		}
-		return label();
+		return <span class="list-row-label">{label()}</span>;
 	};
 
 	return (
-		<div class={classes()} data-selected={local.selected ? "" : undefined} {...rest}>
+		<div
+			class={classes()}
+			data-selected={local.selected ? "" : undefined}
+			data-title-lines={local.titleLines}
+			data-leading={local.leadingAlign}
+			data-trailing={local.trailingAlign}
+			{...rest}
+		>
 			<Show when={leading.filled()}>
 				<span class="list-row-leading">{leading()}</span>
 			</Show>
@@ -3705,6 +4474,18 @@ export function ListRow(props: ListRowProps) {
 			<Show when={trailing.filled()}>
 				<span class="list-row-trailing">{trailing()}</span>
 			</Show>
+		</div>
+	);
+}
+
+export function ListRowGroup(props: ListRowGroupProps) {
+	const [local, rest] = splitProps(props, ["class", "children"]);
+
+	const classes = () => `list-row-group ${local.class ?? ""}`.trim();
+
+	return (
+		<div class={classes()} {...rest}>
+			{local.children}
 		</div>
 	);
 }
@@ -5289,6 +6070,7 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	--space-sm: 0.375rem;
 	--space-ms: 0.5rem;
 	--space-md: 0.75rem;
+	--space-ml: 1rem;
 	--space-lg: 1.5rem;
 	--space-xl: 2.5rem;
 	--radius-sm: 0.125rem;
@@ -5850,6 +6632,16 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		padding-bottom: 0;
 	}
 
+	/* Shared eyebrow for group titles (NavGroup, CommandPalette). One ramp; never redeclared elsewhere. */
+	.group-label {
+		font-size: var(--text-2xs);
+		line-height: var(--text-2xs-lh);
+		font-weight: 600;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		color: var(--fg-faint);
+	}
+
 	/* avatar */
 	.avatar {
 		display: inline-flex;
@@ -5924,6 +6716,27 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		background: var(--badge-bg);
 		color: var(--badge-fg);
 		border: 1px solid var(--badge-border);
+	}
+
+	/* Plain: the quiet count. --badge-fg sits at base specificity so a tone later in
+	   the file can still colour the text. */
+	.badge-plain {
+		--badge-fg: var(--fg-faint);
+	}
+
+	/* Raised specificity: beats .badge-sm padding later in the file. The count aligns by its text
+	   baseline with neighbouring label text (a fixed 1.125rem line box centred against 1rem/1.25rem
+	   label line boxes sat the digits a few px high); in NavList the badge sits inside
+	   .nav-item-trailing, whose single-item line derives its baseline from the badge itself, so the
+	   row's centre alignment there is untouched. */
+	.badge.badge-plain {
+		padding: 0;
+		font-weight: 400;
+		font-variant-numeric: tabular-nums;
+		line-height: inherit;
+		align-self: baseline;
+		background: transparent;
+		border-color: transparent;
 	}
 
 	.badge-success {
@@ -6737,6 +7550,115 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		box-shadow: var(--focus-ring);
 	}
 
+	/* command-palette */
+	/* #22 CommandPalette */
+	/* .modal.command-palette: modal.css sorts AFTER command-palette.css, so raise specificity. */
+	.modal.command-palette {
+		align-self: flex-start;
+		max-width: 35rem;
+		margin-top: 12vh;
+		padding: 0;
+	}
+
+	.command-palette-search {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
+		padding: var(--space-ms) var(--space-md);
+		border-bottom: 1px solid var(--border);
+		color: var(--fg-faint);
+	}
+
+	.command-palette-input {
+		flex: 1;
+		min-width: 0;
+		padding: var(--space-xs) 0;
+		font-size: var(--text-base);
+		line-height: var(--text-base-lh);
+		color: var(--fg);
+		background: transparent;
+		border: none;
+		outline: none;
+	}
+
+	.command-palette-input::placeholder {
+		color: var(--fg-faint);
+	}
+
+	.command-palette-list {
+		max-height: min(60vh, 22rem);
+		overflow-y: auto;
+		padding: var(--space-xs) 0;
+	}
+
+	.command-palette-group-label {
+		padding: var(--space-ms) var(--space-md) var(--space-2xs);
+	}
+
+	/* Same recipe as a highlighted DropdownItem: the palette is the keyboard path to the same verbs. */
+	.command-palette-option {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
+		padding: var(--space-sm) var(--space-md);
+		padding-left: calc(var(--space-md) - 2px);
+		font-size: var(--text-sm);
+		color: var(--fg-muted);
+		border-left: 2px solid transparent;
+		cursor: pointer;
+	}
+
+	.command-palette-option[aria-selected="true"] {
+		background: var(--primary-tint-hover);
+		border-left-color: var(--accent);
+		color: var(--fg);
+	}
+
+	.command-palette-option[aria-disabled="true"] {
+		opacity: var(--opacity-disabled);
+		cursor: not-allowed;
+	}
+
+	.command-palette-hint {
+		display: inline-flex;
+		gap: var(--space-2xs);
+		flex-shrink: 0;
+		margin-left: auto;
+		padding-left: var(--space-lg);
+	}
+
+	.command-palette-empty {
+		padding: var(--space-lg) var(--space-md);
+		font-size: var(--text-sm);
+		color: var(--fg-faint);
+		text-align: center;
+	}
+
+	.command-palette-footer {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-xs) var(--space-md);
+		padding: var(--space-xs) var(--space-md);
+		border-top: 1px solid var(--border);
+		font-size: var(--text-2xs);
+		color: var(--fg-faint);
+	}
+
+	.command-palette-footer > span {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2xs);
+	}
+
+	/* Narrow screens stay top-anchored: a bottom-anchored text input sits under the iOS keyboard. */
+	@media (max-width: 640px) {
+		.modal.command-palette {
+			max-width: 100%;
+			margin-top: 0;
+		}
+	}
+
 	/* data-table */
 	.data-table {
 		container-type: inline-size;
@@ -6877,13 +7799,20 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		position: absolute;
 		top: calc(100% + var(--space-xs));
 		right: 0;
-		min-width: 100%;
+		width: max-content;
+		min-width: max(100%, 12rem);
+		max-width: min(20rem, calc(100vw - 2 * var(--space-md)));
 		background: var(--bg);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 		box-shadow: var(--shadow-lg);
 		padding: var(--space-xs) 0;
 		z-index: var(--z-dropdown);
+	}
+
+	.dropdown-menu-start {
+		right: auto;
+		left: 0;
 	}
 
 	.dropdown-item {
@@ -6910,6 +7839,25 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		color: var(--fg);
 	}
 
+	/* Keyboard highlight = the hover look plus a tint, so the roving item is unmistakable. */
+	.dropdown-item:focus-visible {
+		outline: none;
+		border-left-color: var(--accent);
+		color: var(--fg);
+		background: var(--primary-tint-hover);
+	}
+
+	.dropdown-item:disabled,
+	.dropdown-item[aria-disabled="true"] {
+		opacity: var(--opacity-disabled);
+		cursor: not-allowed;
+	}
+
+	.dropdown-item:disabled:hover {
+		border-left-color: transparent;
+		color: var(--fg-muted);
+	}
+
 	.dropdown {
 		position: relative;
 		display: inline-block;
@@ -6928,6 +7876,14 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		height: 1px;
 		background: var(--border);
 		margin: var(--space-xs) 0;
+	}
+
+	.dropdown-shortcut {
+		display: inline-flex;
+		gap: var(--space-2xs);
+		flex-shrink: 0;
+		margin-left: auto;
+		padding-left: var(--space-lg);
 	}
 
 	/* empty */
@@ -7429,6 +8385,60 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		background: var(--primary-tint-active);
 	}
 
+	/* ── #18: title clamp — applies to the link/button title AND the plain-title label span ── */
+	.list-row[data-title-lines] :is(.list-row-action, .list-row-label) {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	.list-row[data-title-lines="1"] :is(.list-row-action, .list-row-label) {
+		-webkit-line-clamp: 1;
+		line-clamp: 1;
+	}
+
+	.list-row[data-title-lines="2"] :is(.list-row-action, .list-row-label) {
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+
+	.list-row[data-title-lines="3"] :is(.list-row-action, .list-row-label) {
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+	}
+
+	/* leadingAlign="first-line": the cell is one title line tall, so a small mark centres on line 1 */
+	.list-row[data-leading="first-line"] .list-row-leading {
+		align-self: start;
+		min-height: var(--text-sm-lh);
+	}
+
+	/* trailingAlign="start": trailing sits on row 1 only, and the subtitle takes the full width under it */
+	.list-row[data-trailing="start"] .list-row-trailing {
+		grid-row: 1;
+		align-self: start;
+		min-height: var(--text-sm-lh);
+	}
+
+	.list-row[data-trailing="start"] .list-row-subtitle {
+		grid-column: 1 / -1;
+	}
+
+	.list-row-has-leading[data-trailing="start"] .list-row-subtitle {
+		grid-column: 2 / -1;
+	}
+
+	/* ListRowGroup: draws dividers between its children, whatever wraps each row */
+	.list-row-group > * + * {
+		border-top: 1px solid var(--border);
+	}
+
+	.list-row-group .list-row {
+		border-bottom: none;
+	}
+
 	/* mini-chart */
 	.mini-chart {
 		--mini-chart-h: 150px;
@@ -7755,6 +8765,8 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		position: relative;
 		z-index: var(--z-modal);
 		margin: 0;
+		/* The <dialog> UA default is 1em; the Header/Body/Footer pad themselves. */
+		padding: 0;
 		background: var(--bg);
 		/* A <dialog>: without this its text is the browser default (black), unreadable in dark mode. */
 		color: var(--fg);
@@ -7772,6 +8784,20 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	/* Focused only as a fallback when it holds nothing focusable. */
 	.modal:focus {
 		outline: none;
+	}
+
+	/* ── Sheet (#25): bottom-anchored; the 40rem cap keeps it centred on wide screens. ── */
+	.overlay[data-placement="sheet"] {
+		align-items: flex-end;
+		padding: 0;
+	}
+
+	.modal.modal-sheet {
+		max-width: min(100%, 40rem);
+		max-height: calc(100dvh - var(--space-xl));
+		border-bottom: none;
+		border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+		padding-bottom: env(safe-area-inset-bottom);
 	}
 
 	.modal-header {
@@ -7868,6 +8894,104 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		padding: var(--space-sm);
 		text-align: center;
 		color: var(--fg-faint);
+	}
+
+	/* nav-list */
+	.nav-list {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-ms);
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-lh);
+	}
+	.nav-items {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.nav-group-title {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-sm);
+		width: 100%;
+		padding: var(--space-xs) var(--space-md);
+		background: transparent;
+		border: none;
+		border-radius: var(--radius);
+		text-align: left;
+	}
+	button.nav-group-title {
+		cursor: pointer;
+	}
+	button.nav-group-title:hover {
+		color: var(--fg-muted);
+	}
+	.nav-group-title:focus-visible {
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
+	}
+	.nav-group-items {
+		margin-top: 2px;
+	}
+	.nav-item {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
+		width: 100%;
+		min-height: var(--nav-row-h, 2rem);
+		padding: 0 var(--space-md);
+		font-size: var(--text-sm);
+		color: var(--fg-muted);
+		text-align: left;
+		text-decoration: none;
+		background: transparent;
+		border: none;
+		border-radius: var(--radius);
+		cursor: pointer;
+		transition:
+			background var(--transition),
+			color var(--transition);
+	}
+	.nav-item:hover {
+		background: var(--bg-alt);
+		color: var(--fg);
+		filter: none; /* the reset brightens every a:hover */
+	}
+	.nav-item[aria-current]:not([aria-current="false"]) {
+		background: var(--primary-tint-active);
+		color: var(--fg);
+		font-weight: 500;
+	}
+	.nav-item:focus-visible {
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
+	}
+	.nav-item-leading {
+		display: inline-flex;
+		flex-shrink: 0;
+		color: var(--fg-faint);
+	}
+	.nav-item[aria-current]:not([aria-current="false"]) .nav-item-leading {
+		color: var(--fg-muted);
+	}
+	.nav-item-label {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.nav-item-trailing {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-xs);
+		flex-shrink: 0;
+	}
+	/* The count on the current row reads --fg-subtle: --fg-faint sits at ~4.51:1 on the 14% accent
+	   tint in light (threshold-marginal), so the documented pair is written against --fg-subtle. */
+	.nav-item[aria-current]:not([aria-current="false"]) .badge-plain {
+		--badge-fg: var(--fg-subtle);
 	}
 
 	/* page-header */
@@ -8379,10 +9503,18 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	}
 
 	.status-dot {
-		width: 6px;
-		height: 6px;
+		flex-shrink: 0;
+		width: var(--status-dot-size, 6px);
+		height: var(--status-dot-size, 6px);
 		border-radius: 50%;
 		background: currentColor;
+	}
+
+	/* Dot variant: no pill chrome, just the dot (labelled via role="img"). */
+	.status.status-variant-dot {
+		padding: 0;
+		background: transparent;
+		border: none;
 	}
 
 	.status-active {
@@ -8520,11 +9652,20 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		flex-direction: column;
 	}
 
+	/* The list scrolls itself, and overflow-x clips at the padding box — so the hairline is an
+	   inset shadow the active tab's own background can paint over, not a border it can't reach. */
 	.tab-list {
 		display: flex;
 		gap: 0;
-		border-bottom: 1px solid var(--border);
 		position: relative;
+		overflow-x: auto;
+		scrollbar-width: none;
+		border-bottom: none;
+		box-shadow: inset 0 -1px 0 var(--border);
+	}
+
+	.tab-list::-webkit-scrollbar {
+		display: none;
 	}
 
 	.tab {
@@ -8536,7 +9677,8 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		font-size: var(--text-sm);
 		color: var(--fg-muted);
 		border-radius: var(--radius) var(--radius) 0 0;
-		margin-bottom: -1px !important;
+		flex-shrink: 0;
+		white-space: nowrap;
 		transition:
 			color var(--transition),
 			border-color var(--transition);
@@ -8547,9 +9689,10 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		text-decoration: none;
 	}
 
+	/* The outer --focus-ring box-shadow would be clipped by the scrolling list; inset outline instead. */
 	.tab:focus-visible {
-		outline: none;
-		box-shadow: var(--focus-ring);
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
 	}
 
 	.tab:hover {
@@ -8565,6 +9708,50 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 
 	.tab-panel {
 		padding: var(--space-md) 0;
+	}
+
+	/* data-overflow="start" | "end" | "both" — fade only the edge(s) with hidden tabs. Two mask
+	   layers: the gradient over all but the bottom 1px, plus a solid 1px strip so the hairline
+	   stays crisp edge to edge. */
+	.tab-list[data-overflow] {
+		--tab-fade-start: #000;
+		--tab-fade-end: #000;
+		-webkit-mask-image:
+			linear-gradient(
+				to right,
+				var(--tab-fade-start),
+				#000 var(--space-lg),
+				#000 calc(100% - var(--space-lg)),
+				var(--tab-fade-end)
+			),
+			linear-gradient(#000, #000);
+		mask-image:
+			linear-gradient(
+				to right,
+				var(--tab-fade-start),
+				#000 var(--space-lg),
+				#000 calc(100% - var(--space-lg)),
+				var(--tab-fade-end)
+			),
+			linear-gradient(#000, #000);
+		-webkit-mask-size:
+			100% calc(100% - 1px),
+			100% 1px;
+		mask-size:
+			100% calc(100% - 1px),
+			100% 1px;
+		-webkit-mask-position: top, bottom;
+		mask-position: top, bottom;
+		-webkit-mask-repeat: no-repeat;
+		mask-repeat: no-repeat;
+	}
+
+	.tab-list:is([data-overflow="start"], [data-overflow="both"]) {
+		--tab-fade-start: transparent;
+	}
+
+	.tab-list:is([data-overflow="end"], [data-overflow="both"]) {
+		--tab-fade-end: transparent;
 	}
 
 	/* timeline */
@@ -9042,6 +10229,181 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		outline: none;
 		border-radius: var(--radius);
 		box-shadow: var(--focus-ring);
+	}
+}
+
+```
+
+---
+
+### prose.css (standalone — `@f0rbit/ui/styles/prose`)
+
+```css
+@layer reset, tokens, components, utilities;
+
+/*
+ * Opt-in prose stylesheet. Import standalone: `import "@f0rbit/ui/styles/prose";`
+ * (dist/prose.css). Never part of styles.css.
+ *
+ * The layer-order statement above means import order can't reorder the layers,
+ * and every rule below sits in the `components` layer — utilities and your
+ * overrides still win.
+ *
+ * Hooks (no new tokens):
+ *   --prose-font     font-family of the article, default `inherit` (sans)
+ *   --prose-measure  max-width of the article, default `none` (full column)
+ *
+ * Escape hatch: every rule excludes `.not-prose` subtrees (Tailwind Typography's
+ * convention), so a CodeBlock/Card/Kbd inside an article is left alone. A bare
+ * CodeBlock is skipped too: its `pre` is `.code-block-pre` and its code sits
+ * under `.code-block`, both excluded, so no double border.
+ *
+ * Lists mirror the `.list` utility's values; `pre` mirrors CodeBlock's size,
+ * line-height and surface; tables scroll themselves, GitHub's markdown style.
+ */
+@layer components {
+	.prose {
+		max-width: var(--prose-measure, none);
+		font-family: var(--prose-font, inherit);
+		font-size: var(--text-base);
+		line-height: 1.65;
+		color: var(--fg-muted);
+		overflow-wrap: anywhere;
+	}
+	.prose > :not(:where(.not-prose)) + * {
+		margin-top: 1em;
+	}
+	.prose :where(h1, h2, h3, h4):not(:where(.not-prose, .not-prose *)) {
+		color: var(--fg);
+		line-height: 1.25;
+		text-wrap: balance;
+	}
+	.prose :where(h1):not(:where(.not-prose, .not-prose *)) {
+		font-size: 1.75em;
+	}
+	.prose > :where(h2):not(:where(.not-prose)) {
+		font-size: 1.375em;
+		margin-top: 1.8em;
+	}
+	.prose > :where(h3):not(:where(.not-prose)) {
+		font-size: 1.125em;
+		margin-top: 1.5em;
+	}
+	.prose > :where(h1, h2, h3, h4):not(:where(.not-prose)) + * {
+		margin-top: 0.5em;
+	}
+	.prose > :not(:where(.not-prose)):first-child {
+		margin-top: 0;
+	}
+	.prose :where(ul, ol):not(:where(.not-prose, .not-prose *)) {
+		padding-left: var(--space-lg);
+	}
+	.prose :where(ul):not(:where(.not-prose, .not-prose *)) {
+		list-style-type: disc;
+	}
+	.prose :where(ul ul):not(:where(.not-prose, .not-prose *)) {
+		list-style-type: circle;
+	}
+	.prose :where(ol):not(:where(.not-prose, .not-prose *)) {
+		list-style-type: decimal;
+	}
+	.prose :where(ol ol):not(:where(.not-prose, .not-prose *)) {
+		list-style-type: lower-alpha;
+	}
+	.prose :where(li):not(:where(.not-prose, .not-prose *)) {
+		padding-left: var(--space-sm);
+	}
+	.prose :where(li + li, li > ul, li > ol):not(:where(.not-prose, .not-prose *)) {
+		margin-top: var(--space-xs);
+	}
+	.prose :where(li):not(:where(.not-prose, .not-prose *))::marker {
+		color: var(--fg-faint);
+	}
+	.prose :where(a):not(:where(.not-prose, .not-prose *)) {
+		color: var(--accent);
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.2em;
+	}
+	.prose :where(strong):not(:where(.not-prose, .not-prose *)) {
+		color: var(--fg);
+		font-weight: 600;
+	}
+	.prose :where(:not(pre) > code):not(:where(.code-block code, .not-prose, .not-prose *)) {
+		padding: 0 var(--space-xs);
+		font-family: var(--font-mono);
+		font-size: 0.875em;
+		color: var(--code-fg);
+		background: var(--code-bg);
+		border: 1px solid var(--code-border);
+		border-radius: var(--radius-sm);
+		overflow-wrap: anywhere;
+	}
+	.prose :where(pre):not(:where(.code-block-pre, .not-prose, .not-prose *)) {
+		padding: var(--space-md);
+		overflow-x: auto;
+		font-family: var(--font-mono);
+		font-size: var(--text-xs);
+		line-height: 1.6;
+		color: var(--code-fg);
+		background: var(--code-bg);
+		border: 1px solid var(--code-border);
+		border-radius: var(--radius-lg);
+		overflow-wrap: normal;
+		tab-size: 4;
+	}
+	.prose :where(pre code):not(:where(.code-block code, .not-prose, .not-prose *)) {
+		font: inherit;
+	}
+	.prose :where(blockquote):not(:where(.not-prose, .not-prose *)) {
+		padding-left: var(--space-md);
+		color: var(--fg-subtle);
+		border-left: 3px solid var(--border-card);
+	}
+	.prose :where(table):not(:where(.not-prose, .not-prose *)) {
+		display: block;
+		width: max-content;
+		max-width: 100%;
+		overflow-x: auto;
+		font-size: var(--text-sm);
+		font-variant-numeric: tabular-nums;
+		overflow-wrap: normal;
+	}
+	.prose :where(table code):not(:where(.code-block code, .not-prose, .not-prose *)) {
+		overflow-wrap: normal;
+	}
+	.prose :where(th, td):not(:where(.not-prose, .not-prose *)) {
+		padding: var(--space-xs) var(--space-md) var(--space-xs) 0;
+		text-align: left;
+		vertical-align: top;
+	}
+	.prose :where(th):not(:where(.not-prose, .not-prose *)) {
+		color: var(--fg);
+		font-weight: 600;
+		border-bottom: 1px solid var(--border-card);
+	}
+	.prose :where(td):not(:where(.not-prose, .not-prose *)) {
+		border-bottom: 1px solid var(--border);
+	}
+	.prose :where(img):not(:where(.not-prose, .not-prose *)) {
+		max-width: 100%;
+		height: auto;
+		border-radius: var(--radius);
+	}
+	.prose :where(figure):not(:where(.not-prose, .not-prose *)) {
+		margin-top: 1.5em;
+	}
+	.prose :where(figcaption):not(:where(.not-prose, .not-prose *)) {
+		margin-top: var(--space-xs);
+		font-size: var(--text-sm);
+		color: var(--fg-faint);
+		text-align: center;
+	}
+	.prose :where(hr):not(:where(.not-prose, .not-prose *)) {
+		width: 3rem;
+		margin: 2em auto;
+		border: none;
+		border-top: 1px solid var(--border-card);
 	}
 }
 

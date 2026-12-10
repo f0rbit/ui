@@ -1,4 +1,4 @@
-# @f0rbit/ui v0.2.5
+# @f0rbit/ui v0.3.0
 
 > A minimal, composable UI component library for SolidJS
 
@@ -103,6 +103,17 @@ import { Badge } from "@f0rbit/ui";
 <Badge variant="warning">Warning</Badge>
 <Badge variant="info">Info</Badge>
 <Badge variant="accent">Accent</Badge>
+```
+
+```tsx
+<Badge>Default</Badge>
+<Badge shape="square">Chip</Badge>
+<Badge shape="plain" size="sm">251</Badge>
+```
+
+```tsx
+<Badge shape="plain" variant="error" size="sm">3</Badge>
+<Badge shape="plain" variant="warning" size="sm">1</Badge>
 ```
 
 ```tsx
@@ -297,6 +308,16 @@ import { Status } from "@f0rbit/ui";
 ```
 
 ```tsx
+<Status state="active" />                  {/* pill: dot + "Active" */}
+<Status state="error" variant="dot" />     {/* bare dot, aria-label="Error" */}
+<Status state="error" variant="dot" label="Feed failing" />
+```
+
+```tsx
+<Status state="pending" variant="dot" style={{ "--status-dot-size": "8px" }} />
+```
+
+```tsx
 <Status state="active" label="Online" />
 <Status state="inactive" label="Offline" />
 <Status state="error" label="Failed" />
@@ -305,16 +326,16 @@ import { Status } from "@f0rbit/ui";
 
 ```tsx
 <div>
-  <span>API Server</span>
-  <Status state="active" label="Healthy" />
+  <span>api server</span>
+  <Status state="active" label="healthy" />
 </div>
 <div>
-  <span>Database</span>
-  <Status state="pending" label="Connecting" />
+  <span>database</span>
+  <Status state="pending" label="connecting" />
 </div>
 <div>
-  <span>Cache</span>
-  <Status state="error" label="Down" />
+  <span>cache</span>
+  <Status state="error" label="down" />
 </div>
 ```
 
@@ -707,22 +728,33 @@ const [open, setOpen] = createSignal(false);
 </Modal>
 ```
 
+```tsx
+<Modal open={sheetOpen()} onClose={() => setSheetOpen(false)} placement="sheet">
+  <ModalHeader>
+    <ModalTitle>Sources</ModalTitle>
+  </ModalHeader>
+  <ModalBody>
+    <p>Pick the sources you want to follow.</p>
+  </ModalBody>
+  <ModalFooter>
+    <Button variant="primary" onClick={() => setSheetOpen(false)}>Done</Button>
+  </ModalFooter>
+</Modal>
+```
+
 ---
 
 ### dropdown
 A floating menu triggered by a button or element
 
-**Exports:** Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownDivider
+**Exports:** Dropdown, DropdownMenu, DropdownItem, DropdownDivider
 
 **Examples:**
 
 ```tsx
-import { Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownDivider } from "@f0rbit/ui";
+import { Dropdown, DropdownMenu, DropdownItem, DropdownDivider, Button } from "@f0rbit/ui";
 
-<Dropdown>
-  <DropdownTrigger>
-    <Button variant="secondary">Open Menu</Button>
-  </DropdownTrigger>
+<Dropdown trigger={(p) => <Button variant="secondary" {...p}>Open Menu</Button>}>
   <DropdownMenu>
     <DropdownItem onClick={() => console.log("Edit")}>Edit</DropdownItem>
     <DropdownItem onClick={() => console.log("Duplicate")}>Duplicate</DropdownItem>
@@ -753,10 +785,18 @@ import { Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownDivider 
 ```
 
 ```tsx
-<Dropdown>
-  <DropdownTrigger>
-    <Button variant="secondary">Actions</Button>
-  </DropdownTrigger>
+<Dropdown trigger={(p) => <Button variant="secondary" {...p}>Commands</Button>}>
+  <DropdownMenu align="start">
+    <DropdownItem shortcut={<Kbd>⌘N</Kbd>}>New file</DropdownItem>
+    <DropdownItem shortcut={<Kbd>⌘S</Kbd>}>Save</DropdownItem>
+    <DropdownDivider />
+    <DropdownItem disabled>Delete workspace</DropdownItem>
+  </DropdownMenu>
+</Dropdown>
+```
+
+```tsx
+<Dropdown trigger={(p) => <Button variant="secondary" {...p}>Actions</Button>}>
   <DropdownMenu>
     <DropdownItem onClick={handleEdit}>Edit</DropdownItem>
     <DropdownItem onClick={handleDuplicate}>Duplicate</DropdownItem>
@@ -770,10 +810,7 @@ import { Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, DropdownDivider 
 ```tsx
 const [sort, setSort] = createSignal("date");
 
-<Dropdown>
-  <DropdownTrigger>
-    <Button variant="secondary">Sort by: {sort()}</Button>
-  </DropdownTrigger>
+<Dropdown trigger={(p) => <Button variant="secondary" {...p}>Sort by: {sort()}</Button>}>
   <DropdownMenu>
     <DropdownItem active={sort() === "date"} onClick={() => setSort("date")}>
       Date
@@ -789,12 +826,7 @@ const [sort, setSort] = createSignal("date");
 ```
 
 ```tsx
-<Dropdown>
-  <DropdownTrigger>
-    <Button variant="ghost">
-      <Avatar src={user.avatar} />
-    </Button>
-  </DropdownTrigger>
+<Dropdown trigger={(p) => <Button variant="ghost" {...p}><Avatar src={user.avatar} /></Button>}>
   <DropdownMenu>
     <DropdownItem onClick={() => navigate("/profile")}>Profile</DropdownItem>
     <DropdownItem onClick={() => navigate("/settings")}>Settings</DropdownItem>
@@ -1741,6 +1773,79 @@ const options: MultiSelectOption[] = [
 
 ---
 
+### nav-list
+A vertical navigation list with groups, collapsible sections and one current row
+
+**Exports:** NavList, NavGroup, NavItem
+
+**Examples:**
+
+```tsx
+import { NavList, NavGroup, NavItem } from "@f0rbit/ui";
+
+<NavList label="Sections" value={page()} onValueChange={setPage}>
+  <ul class="nav-items">
+    <NavItem value="inbox" leading={<Icon />} count={12}>Inbox</NavItem>
+  </ul>
+  <NavGroup title="Projects" collapsible>
+    <NavItem value="atlas" count={4}>Atlas</NavItem>
+  </NavGroup>
+</NavList>
+```
+
+---
+
+### command-palette
+A searchable command menu in a modal — combobox filtering, grouped commands, keyboard-first running
+
+**Exports:** CommandPalette
+
+**Examples:**
+
+```tsx
+import { CommandPalette, Kbd, type CommandPaletteCommand } from "@f0rbit/ui";
+
+const [open, setOpen] = createSignal(false);
+
+<CommandPalette
+  open={open()}
+  onClose={() => setOpen(false)}
+  onRun={(command) => runCommand(command)}
+  commands={commands}
+/>
+```
+
+```tsx
+const commands: CommandPaletteCommand[] = [
+  { id: "search", label: "Search items…", shortcut: <Kbd>/</Kbd> },
+  { id: "mark-read", label: "Mark all read", group: "Feed", shortcut: <Kbd>⇧A</Kbd>, keywords: "read feed" },
+  { id: "refresh", label: "Refresh all sources", group: "Feed", shortcut: <Kbd>R</Kbd> },
+  { id: "unsubscribe", label: "Unsubscribe current source", group: "Source", disabled: true },
+];
+```
+
+```tsx
+onMount(() => {
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      setOpen((value) => !value);
+    }
+  };
+  document.addEventListener("keydown", handleKeyDown);
+  onCleanup(() => document.removeEventListener("keydown", handleKeyDown));
+});
+```
+
+```tsx
+<CommandPalette
+  filter={(query, command) => command.label.toLowerCase().startsWith(query.toLowerCase())}
+  …
+/>
+```
+
+---
+
 ### banner
 A tone-tinted message strip with a title, a soft body, actions and an optional dismiss
 
@@ -1938,7 +2043,7 @@ import { KeyValue } from "@f0rbit/ui";
 ### list-row
 A row with leading, title, subtitle and trailing slots, optionally a whole-row link
 
-**Exports:** ListRow
+**Exports:** ListRow, ListRowGroup
 
 **Examples:**
 
@@ -1946,6 +2051,32 @@ A row with leading, title, subtitle and trailing slots, optionally a whole-row l
 import { ListRow, Badge } from "@f0rbit/ui";
 
 <ListRow title="run_7f3a" subtitle="deployed 2m ago" href="/runs/7f3a" trailing={<Badge>prod</Badge>} />
+```
+
+```tsx
+<ListRow
+	leading={<Status state="pending" />}
+	title="A genuinely long article title that wraps and clamps"
+	subtitle="example.com · 2h · 251 points"
+	titleLines={2}
+	leadingAlign="first-line"
+	trailingAlign="start"
+	href="/article"
+	trailing={<Badge size="sm">251</Badge>}
+/>
+```
+
+```tsx
+import { ListRow, ListRowGroup } from "@f0rbit/ui";
+
+<ListRowGroup>
+	<div>
+		<ListRow title="Row one" />
+	</div>
+	<div>
+		<ListRow title="Row two" />
+	</div>
+</ListRowGroup>
 ```
 
 ---

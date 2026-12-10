@@ -631,6 +631,273 @@ const CHECKS: Check[] = [
 			];
 		},
 	},
+	{
+		// The 20-tab demo must overflow inside the viewport (hidden tabs + fade edges), never widen
+		// the page, and must not scroll the window on load (Tabs never calls scrollIntoView).
+		name: "tabs-overflow-390",
+		route: `${BASE}/components/tabs/`,
+		viewport: MOBILE,
+		measure: (page) =>
+			page.evaluate(() => {
+				const list = document.querySelector("#tabs-overflow-demo .tab-list");
+				return {
+					scrollWidth: document.documentElement.scrollWidth,
+					overflow: list ? list.hasAttribute("data-overflow") : null,
+					scrollY: window.scrollY,
+				};
+			}),
+		failures: (seen) => [
+			...(Number(seen.scrollWidth) <= 390 ? [] : [`page is ${String(seen.scrollWidth)}px wide at a 390px viewport`]),
+			...expectEqual("20-tab list marks overflow", seen.overflow, true),
+			...expectEqual("page loads without scrolling", seen.scrollY, 0),
+		],
+	},
+	{
+		// Opened by click, the shortcuts menu must keep its min width and one-line items even at the
+		// narrow demo column.
+		name: "dropdown-width",
+		route: `${BASE}/components/dropdown/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const section = page.locator("#dropdown-shortcuts-demo");
+			await section.scrollIntoViewIfNeeded();
+			await section.getByRole("button", { name: "commands" }).click();
+			await section.locator(".dropdown-menu").waitFor({ state: "visible" });
+			return page.evaluate(() => {
+				const menu = document.querySelector<HTMLElement>("#dropdown-shortcuts-demo .dropdown-menu");
+				const items = [...document.querySelectorAll<HTMLElement>("#dropdown-shortcuts-demo .dropdown-item")];
+				return {
+					menuWidth: menu ? menu.getBoundingClientRect().width : null,
+					items: items.map((item) => {
+						const style = getComputedStyle(item);
+						return {
+							height: item.getBoundingClientRect().height,
+							lineHeight: Number.parseFloat(style.lineHeight),
+							paddingTop: Number.parseFloat(style.paddingTop),
+							paddingBottom: Number.parseFloat(style.paddingBottom),
+						};
+					}),
+				};
+			});
+		},
+		failures: (seen) => {
+			const items = Array.isArray(seen.items) ? seen.items : [];
+			const oneLine = items.every((item) => {
+				if (typeof item !== "object" || item === null) return false;
+				const box = item as { height: number; lineHeight: number; paddingTop: number; paddingBottom: number };
+				return box.height <= box.lineHeight + box.paddingTop + box.paddingBottom + 1;
+			});
+			return [
+				...(Number(seen.menuWidth) >= 192 ? [] : [`menu is ${String(seen.menuWidth)}px wide, expected >= 192`]),
+				...expectEqual("every item is one line tall", oneLine, true),
+			];
+		},
+	},
+	{
+		// titleLines={2} clamps the title: neither the action (link/button) nor the plain label may
+		// exceed two line boxes, whichever branch the row rendered.
+		name: "list-row-clamp-390",
+		route: `${BASE}/components/list-row/`,
+		viewport: MOBILE,
+		measure: (page) =>
+			page.evaluate(() => {
+				const boxes = [
+					...document.querySelectorAll<HTMLElement>(
+						"#list-row-clamp-demo .list-row-action, #list-row-clamp-demo .list-row-label",
+					),
+				].map((el) => ({
+					height: el.getBoundingClientRect().height,
+					lineHeight: Number.parseFloat(getComputedStyle(el).lineHeight),
+				}));
+				return { boxes };
+			}),
+		failures: (seen) => {
+			const boxes = (Array.isArray(seen.boxes) ? seen.boxes : []) as Array<{ height: number; lineHeight: number }>;
+			const tooTall = boxes.filter((box) => box.height > 2 * box.lineHeight + 1).length;
+			return expectEqual("clamped titles taller than two lines", tooTall, 0);
+		},
+	},
+	{
+		// The long label truncates inside its row, the row stays inside the nav, and the page never widens.
+		name: "nav-list-390",
+		route: `${BASE}/components/nav-list/`,
+		viewport: MOBILE,
+		measure: (page) =>
+			page.evaluate(() => {
+				const labels = [...document.querySelectorAll<HTMLElement>("#nav-list-demo .nav-item-label")];
+				const nav = document.querySelector<HTMLElement>("#nav-list-demo .nav-list");
+				return {
+					scrollWidth: document.documentElement.scrollWidth,
+					truncating: labels.filter((label) => label.scrollWidth > label.clientWidth).length,
+					inside:
+						nav !== null &&
+						labels.every((label) => {
+							const item = label.closest(".nav-item");
+							return item !== null && item.getBoundingClientRect().right <= nav.getBoundingClientRect().right + 0.5;
+						}),
+				};
+			}),
+		failures: (seen) => [
+			...(Number(seen.scrollWidth) <= 390 ? [] : [`page is ${String(seen.scrollWidth)}px wide at a 390px viewport`]),
+			...(Number(seen.truncating) > 0 ? [] : ["no #nav-list-demo .nav-item-label truncates"]),
+			...expectEqual("every .nav-item stays inside the nav", seen.inside, true),
+		],
+	},
+	{
+		// Opened from the demo button, the palette is top-anchored with focus on its combobox.
+		name: "command-palette-open",
+		route: `${BASE}/components/command-palette/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await page.locator("#command-palette-demo").getByRole("button", { name: "open command palette" }).click();
+			await page.getByRole("listbox").waitFor({ state: "visible" });
+			return page.evaluate(() => ({
+				listboxTop: document.querySelector('[role="listbox"]')?.getBoundingClientRect().top ?? null,
+				innerHeight: window.innerHeight,
+				activeRole: document.activeElement?.getAttribute("role") ?? null,
+			}));
+		},
+		failures: (seen) => [
+			...(Number(seen.listboxTop) < Number(seen.innerHeight) / 3
+				? []
+				: [`listbox top ${String(seen.listboxTop)} is not in the upper third of the viewport`]),
+			...expectEqual("focus is on the combobox", seen.activeRole, "combobox"),
+		],
+	},
+	{
+		// Prose lists keep their markers and the five-column table scrolls in its own block at 390px.
+		name: "prose-390",
+		route: `${BASE}/css/prose/`,
+		viewport: MOBILE,
+		measure: async (page) => {
+			// The shot must show the prose sample, not whatever the page loads scrolled to.
+			await page.evaluate(() => {
+				document.querySelector<HTMLElement>("#prose-demo table")?.scrollIntoView({ block: "center" });
+			});
+			return page.evaluate(() => {
+				const firstLi = document.querySelector<HTMLElement>("#prose-demo ul > li");
+				const table = document.querySelector<HTMLElement>("#prose-demo table");
+				return {
+					marker: firstLi ? getComputedStyle(firstLi).listStyleType : null,
+					tableScrollWidth: table ? table.scrollWidth : null,
+					tableClientWidth: table ? table.clientWidth : null,
+					scrollWidth: document.documentElement.scrollWidth,
+				};
+			});
+		},
+		failures: (seen) => [
+			...(seen.marker !== null && seen.marker !== "none"
+				? []
+				: [`first prose li listStyleType is ${String(seen.marker)}, expected a visible marker`]),
+			...(Number(seen.tableScrollWidth) > Number(seen.tableClientWidth)
+				? []
+				: [`prose table does not scroll (${String(seen.tableScrollWidth)} vs ${String(seen.tableClientWidth)})`]),
+			...(Number(seen.scrollWidth) <= 390 ? [] : [`page is ${String(seen.scrollWidth)}px wide at a 390px viewport`]),
+		],
+	},
+	{
+		// The sheet anchors to the bottom edge and spans the viewport at 390px; Phase 1 never shot an open sheet.
+		name: "modal-sheet-390",
+		route: `${BASE}/components/modal/`,
+		viewport: MOBILE,
+		measure: async (page) => {
+			await page.getByRole("button", { name: "open sheet" }).click();
+			await page.getByRole("dialog").filter({ hasText: "sources" }).waitFor({ state: "visible" });
+			return page.evaluate(() => {
+				const box = document.querySelector<HTMLElement>(".modal.modal-sheet")?.getBoundingClientRect();
+				return {
+					bottomGap: box ? Math.round(window.innerHeight - box.bottom) : null,
+					width: box ? Math.round(box.width) : null,
+					innerWidth: window.innerWidth,
+				};
+			});
+		},
+		failures: (seen) => [
+			...(seen.bottomGap !== null && Math.abs(Number(seen.bottomGap)) <= 2
+				? []
+				: [`sheet bottom is ${String(seen.bottomGap)}px off the viewport bottom`]),
+			...(seen.width !== null && Math.abs(Number(seen.width) - Number(seen.innerWidth)) <= 2
+				? []
+				: [`sheet is ${String(seen.width)}px wide at a ${String(seen.innerWidth)}px viewport`]),
+		],
+	},
+	{
+		// ArrowDown on the trigger opens the menu and moves focus to its first enabled item.
+		name: "dropdown-keyboard-focus",
+		route: `${BASE}/components/dropdown/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const section = page.locator("#dropdown-shortcuts-demo");
+			await section.scrollIntoViewIfNeeded();
+			await section.getByRole("button", { name: "commands" }).focus();
+			await page.keyboard.press("ArrowDown");
+			await section.locator(".dropdown-menu").waitFor({ state: "visible" });
+			return page.evaluate(() => ({
+				activeRole: document.activeElement?.getAttribute("role") ?? null,
+				activeText: document.activeElement?.textContent ?? null,
+			}));
+		},
+		failures: (seen) => [
+			...expectEqual("ArrowDown focuses a menu item", seen.activeRole, "menuitem"),
+			...expectEqual("the focused item is the first enabled one", seen.activeText, "new file⌘N"),
+		],
+	},
+	{
+		// Arrow-right from the active tab moves roving focus, and the focused tab shows its outline.
+		name: "tabs-focus",
+		route: `${BASE}/components/tabs/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await page.getByRole("tab", { name: "overview" }).focus();
+			await page.keyboard.press("ArrowRight");
+			return page.evaluate(() => {
+				const active = document.activeElement;
+				return {
+					role: active?.getAttribute("role") ?? null,
+					text: active?.textContent ?? null,
+					outlineStyle: active ? getComputedStyle(active).outlineStyle : null,
+				};
+			});
+		},
+		failures: (seen) => [
+			...expectEqual("ArrowRight moves focus to the next tab", seen.role, "tab"),
+			...expectEqual("the next tab is features", seen.text, "features"),
+			...(seen.outlineStyle !== null && seen.outlineStyle !== "none"
+				? []
+				: [`focused tab outline-style is ${String(seen.outlineStyle)}, expected a visible outline`]),
+		],
+	},
+	{
+		// At 390px the palette's dialog is an edge-to-edge sheet anchored in the upper third.
+		name: "command-palette-390",
+		route: `${BASE}/components/command-palette/`,
+		viewport: MOBILE,
+		measure: async (page) => {
+			await page.locator("#command-palette-demo").getByRole("button", { name: "open command palette" }).click();
+			await page.getByRole("listbox").waitFor({ state: "visible" });
+			return page.evaluate(() => {
+				const box = document.querySelector<HTMLElement>(".modal")?.getBoundingClientRect();
+				return {
+					left: box ? Math.round(box.left) : null,
+					width: box ? Math.round(box.width) : null,
+					top: box ? Math.round(box.top) : null,
+					innerWidth: window.innerWidth,
+					innerHeight: window.innerHeight,
+				};
+			});
+		},
+		failures: (seen) => [
+			...(seen.left !== null && Number(seen.left) >= 0 && Number(seen.left) <= 16
+				? []
+				: [`palette dialog left is ${String(seen.left)}px, expected 0..16`]),
+			...(seen.width !== null && Number(seen.width) >= Number(seen.innerWidth) - 32
+				? []
+				: [`palette dialog is ${String(seen.width)}px wide at a ${String(seen.innerWidth)}px viewport`]),
+			...(seen.top !== null && Number(seen.top) < Number(seen.innerHeight) / 3
+				? []
+				: [`palette dialog top ${String(seen.top)} is not in the upper third of the viewport`]),
+		],
+	},
 ];
 
 const wanted = (slug: string) => !only || only.includes(slug);

@@ -29,7 +29,9 @@ scripts/
 ├── component-catalog.js  # src/index.tsx exports → catalog (shared by the llms + README generator)
 ├── generate-llm-docs.js  # writes llms.txt, llms-full.txt, llms.mdx and README's component list; --check diffs
 ├── gate.sh            # `bun run gate`
-└── lint-files.sh      # `bun run lint:files <paths…>`
+├── lint-files.sh      # `bun run lint:files <paths…>`
+├── test-files.sh      # `bun run test:files <paths…>`
+└── fmt-files.sh       # `bun run fmt:files <paths…>`
 CHANGELOG.md           # per-release notes + migration table
 ```
 
@@ -58,6 +60,8 @@ bun run dev               # tsup --watch
 bun run lint              # oxlint . && eslint .
 bun run lint:fix          # oxlint --fix . && eslint --fix .
 bun run lint:files a.tsx b.ts  # oxlint + eslint + oxfmt --check on just those files
+bun run test:files a.test.tsx  # bun test on just those files
+bun run fmt:files a.tsx        # oxfmt on just those files
 bun run fmt               # oxfmt .
 bun run fmt:check         # oxfmt --check .
 bun run docs / docs:dev / docs:build   # all run docs:sync first: docs resolve @f0rbit/ui through a COPY
@@ -99,6 +103,8 @@ Harness gotchas:
 - **Polymorphic href/button components** (e.g. `Tab`) render through `<Dynamic component={href ? "a" : "button"}>` with props typed `Omit<JSX.HTMLAttributes<HTMLElement>, "ref">` — a `ref` typed for one element doesn't fit both.
 - **SSR is a separate runner.** The preload forces `generate: "dom"` and Solid's browser build for every `bun test` file, so `test/ssr.ts` is a plain `bun` script that registers its own `generate: "ssr"` babel plugin and keeps Solid's server build.
 - **zsh**: pass file lists as arrays (`files=(a.tsx b.tsx); bun run lint:files "${files[@]}"`) — an unquoted `$files` string is not word-split in zsh.
+- **testing-library role queries exclude `[hidden]` subtrees** (collapsed NavGroup bodies) — query collapsed content via `[data-*]` attributes instead.
+- **`createUniqueId()` returns dash-containing ids like `cl-3`** — derive id bases from a rendered attribute in tests instead of parsing the id.
 
 Writing a component test: `import { render, cleanup, fireEvent } from "@solidjs/testing-library"`, `afterEach(cleanup)`, `const screen = render(() => <Comp ... />)` then `screen.getByRole(...)` — don't destructure query methods off the render result (`@typescript-eslint/unbound-method`). No mocks (`no-test-mocks` is error-tier): inject fakes through props. Verified on bun 1.4.4 and CI's 1.3.13.
 
@@ -111,7 +117,7 @@ Toolchain is `@f0rbit/lint` (exact-pinned in `package.json`, no `^`/`~`) — see
 - **In short: `const` = camelCase everywhere (UPPER_CASE is also accepted for module-level constants), `let` and parameters = snake_case.**
 - **Use `.at(i)` for indexed reads**, not `arr[i]`: the tsconfig has no `noUncheckedIndexedAccess`, so `arr[i]` types as defined and `no-unnecessary-condition` then flags the guard you need; `.at(i)` is honestly `T | undefined`.
 - **Numbers in template literals need `String(n)`** (`restrict-template-expressions`).
-- **Base naming convention, regardless of the `camelCase` preset**: `let` variables and function parameters are always `snake_case` (e.g. `input_ref`, `parent_id`). Only function names and `const` declarations follow the repo's `naming` preset (`camelCase` here). This is a `@f0rbit/lint` factory-wide convention, not ui-specific — see `packages/eslint-config/src/presets.ts` in the `lint` repo.
+- **Base naming convention, regardless of the `camelCase` preset**: `let` variables and function parameters are always `snake_case` (e.g. `input_ref`, `parent_id`). Only function names and `const` declarations follow the repo's `naming` preset (`camelCase` here). This is a `@f0rbit/lint` factory-wide convention, not ui-specific — see `packages/eslint-config/src/presets.ts` in the `lint` repo. Destructured object parameters count as parameters (`{ scroll_left }`), even though they look like `const` bindings; a plain `const` in the same function body is still camelCase (`maxScroll`).
 - **Exceptions are config-scoped, not comment-scoped.** Repo-specific allowlists go in `overrides` as `files`-scoped blocks in `eslint.config.ts`, with a why-comment at the site. Inline `eslint-disable` needs a description and unused directives are errors — avoid them; prefer fixing the code or adding a scoped override.
 - **Solid `ref={var}` shorthand trips oxlint's `no-unassigned-vars`** — oxlint's static analysis doesn't understand that Solid's JSX ref-assignment desugars to an implicit assignment at compile time; a bare `let x: T | undefined` with only `ref={x}` looks like `x` is never assigned. Fix: use the callback form `ref={(el) => (x = el)}` instead of the shorthand — every ref in this codebase does this now.
 - `.git-blame-ignore-revs` lists the oxfmt normalization squash commit — configure your local git to use it (`git config blame.ignoreRevsFile .git-blame-ignore-revs`) so `git blame` skips the formatting-only diff.

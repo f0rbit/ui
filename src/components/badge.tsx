@@ -3,8 +3,8 @@ import { Button } from "./button";
 
 export type BadgeVariant = "default" | "success" | "error" | "warning" | "info" | "accent";
 export type BadgeSize = "sm" | "md";
-/** `pill` is the status badge; `square` is the Chip — outline only, for tags and counts. */
-export type BadgeShape = "pill" | "square";
+/** `pill` is the status badge; `square` is the Chip — outline only, for tags and counts; `plain` is the quiet count. */
+export type BadgeShape = "pill" | "square" | "plain";
 
 export type BadgeProps = {
 	variant?: BadgeVariant;
@@ -66,6 +66,9 @@ export function Badge(props: BadgeProps) {
 		}
 		if (local.shape === "square") {
 			parts.push("badge-square");
+		}
+		if (local.shape === "plain") {
+			parts.push("badge-plain");
 		}
 		if (local.onRemove) {
 			parts.push("badge-removable");

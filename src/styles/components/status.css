@@ -10,10 +10,18 @@
 }
 
 .status-dot {
-	width: 6px;
-	height: 6px;
+	flex-shrink: 0;
+	width: var(--status-dot-size, 6px);
+	height: var(--status-dot-size, 6px);
 	border-radius: 50%;
 	background: currentColor;
+}
+
+/* Dot variant: no pill chrome, just the dot (labelled via role="img"). */
+.status.status-variant-dot {
+	padding: 0;
+	background: transparent;
+	border: none;
 }
 
 .status-active {

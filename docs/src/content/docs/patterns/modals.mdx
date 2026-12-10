@@ -342,6 +342,27 @@ function OnboardingModal() {
 }
 ```
 
+## Phone Pattern: Bottom Sheet
+
+On phones, prefer `placement="sheet"` for pickers and simple forms: the modal anchors to the bottom edge with rounded top corners, like a native sheet. Sheets are capped at `40rem` and stay centred on wide screens, so the same code works unchanged on desktop.
+
+```tsx
+<Modal open={open()} onClose={() => setOpen(false)} placement="sheet">
+  <ModalHeader>
+    <ModalTitle>Sources</ModalTitle>
+  </ModalHeader>
+  <ModalBody>{/* picker rows, toggles, short forms */}</ModalBody>
+  <ModalFooter>
+    <Button variant="primary" onClick={() => setOpen(false)}>Done</Button>
+  </ModalFooter>
+</Modal>
+```
+
+### When not to use a sheet
+
+- **Text input at the top of the modal** — a bottom-anchored sheet sits under the mobile soft keyboard. Keep those modals centred (`placement="center"`).
+- **Long forms** — centred modals keep the title visible while scrolling.
+
 ## General Best Practices
 
 1. **Use sparingly** - Modals interrupt workflow; consider inline alternatives

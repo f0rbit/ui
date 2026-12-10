@@ -1,0 +1,107 @@
+/* #22 CommandPalette */
+/* .modal.command-palette: modal.css sorts AFTER command-palette.css, so raise specificity. */
+.modal.command-palette {
+	align-self: flex-start;
+	max-width: 35rem;
+	margin-top: 12vh;
+	padding: 0;
+}
+
+.command-palette-search {
+	display: flex;
+	align-items: center;
+	gap: var(--space-sm);
+	padding: var(--space-ms) var(--space-md);
+	border-bottom: 1px solid var(--border);
+	color: var(--fg-faint);
+}
+
+.command-palette-input {
+	flex: 1;
+	min-width: 0;
+	padding: var(--space-xs) 0;
+	font-size: var(--text-base);
+	line-height: var(--text-base-lh);
+	color: var(--fg);
+	background: transparent;
+	border: none;
+	outline: none;
+}
+
+.command-palette-input::placeholder {
+	color: var(--fg-faint);
+}
+
+.command-palette-list {
+	max-height: min(60vh, 22rem);
+	overflow-y: auto;
+	padding: var(--space-xs) 0;
+}
+
+.command-palette-group-label {
+	padding: var(--space-ms) var(--space-md) var(--space-2xs);
+}
+
+/* Same recipe as a highlighted DropdownItem: the palette is the keyboard path to the same verbs. */
+.command-palette-option {
+	display: flex;
+	align-items: center;
+	gap: var(--space-sm);
+	padding: var(--space-sm) var(--space-md);
+	padding-left: calc(var(--space-md) - 2px);
+	font-size: var(--text-sm);
+	color: var(--fg-muted);
+	border-left: 2px solid transparent;
+	cursor: pointer;
+}
+
+.command-palette-option[aria-selected="true"] {
+	background: var(--primary-tint-hover);
+	border-left-color: var(--accent);
+	color: var(--fg);
+}
+
+.command-palette-option[aria-disabled="true"] {
+	opacity: var(--opacity-disabled);
+	cursor: not-allowed;
+}
+
+.command-palette-hint {
+	display: inline-flex;
+	gap: var(--space-2xs);
+	flex-shrink: 0;
+	margin-left: auto;
+	padding-left: var(--space-lg);
+}
+
+.command-palette-empty {
+	padding: var(--space-lg) var(--space-md);
+	font-size: var(--text-sm);
+	color: var(--fg-faint);
+	text-align: center;
+}
+
+.command-palette-footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-xs) var(--space-md);
+	padding: var(--space-xs) var(--space-md);
+	border-top: 1px solid var(--border);
+	font-size: var(--text-2xs);
+	color: var(--fg-faint);
+}
+
+.command-palette-footer > span {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2xs);
+}
+
+/* Narrow screens stay top-anchored: a bottom-anchored text input sits under the iOS keyboard. */
+@media (max-width: 640px) {
+	.modal.command-palette {
+		max-width: 100%;
+		margin-top: 0;
+	}
+}

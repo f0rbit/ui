@@ -18,9 +18,12 @@ type ModalContextValue = {
 };
 const ModalContext = createContext<ModalContextValue>();
 
+export type ModalPlacement = "center" | "sheet";
+
 export type ModalProps = {
 	open: boolean;
 	onClose: () => void;
+	placement?: ModalPlacement;
 } & JSX.DialogHtmlAttributes<HTMLDialogElement>;
 
 export type ModalHeaderProps = JSX.HTMLAttributes<HTMLDivElement>;
@@ -116,11 +119,13 @@ function ModalDialog(props: DialogProps) {
 /**
  * A modal dialog. While open, Tab and Shift+Tab cycle inside it, the first focusable
  * element receives focus, and focus returns to the opener on close. Escape and a click
- * on the scrim call `onClose`. The dialog is labelled by its `ModalTitle`.
+ * on the scrim call `onClose`. The dialog is labelled by its `ModalTitle`. With
+ * `placement="sheet"` it anchors to the bottom edge of the viewport.
  */
 export function Modal(props: ModalProps) {
-	const [local, rest] = splitProps(props, ["open", "onClose", "class", "children"]);
+	const [local, rest] = splitProps(props, ["open", "onClose", "placement", "class", "children"]);
 	const [titleId, setTitleId] = createSignal<string>();
+	const placement = () => local.placement ?? "center";
 
 	const handleOverlayClick = (e: MouseEvent) => {
 		if (e.target === e.currentTarget) {
@@ -128,7 +133,7 @@ export function Modal(props: ModalProps) {
 		}
 	};
 
-	const classes = () => `modal ${local.class ?? ""}`.trim();
+	const classes = () => `modal${placement() === "sheet" ? " modal-sheet" : ""} ${local.class ?? ""}`.trim();
 	const labelledBy = () => rest["aria-labelledby"] ?? titleId();
 
 	return (
@@ -142,7 +147,7 @@ export function Modal(props: ModalProps) {
 						setTitleId,
 					}}
 				>
-					<div class="overlay" onClick={handleOverlayClick} role="presentation">
+					<div class="overlay" data-placement={placement()} onClick={handleOverlayClick} role="presentation">
 						<ModalDialog
 							onClose={() => {
 								local.onClose();
