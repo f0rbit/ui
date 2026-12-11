@@ -17,6 +17,7 @@ export { Stat, type StatProps, type StatDelta, type StatDeltaTone, type StatDelt
 export { StatStrip, type StatStripProps, type StatStripItem } from "./components/stat-strip";
 export { Spinner, type SpinnerProps, type SpinnerSize } from "./components/spinner";
 export { Chevron, type ChevronProps, type ChevronFacing } from "./components/chevron";
+export { IconClose, IconSearch, IconMore, IconExternal, IconBookmark, type IconProps } from "./components/icon";
 export { Empty, type EmptyProps } from "./components/empty";
 export { ErrorState, type ErrorStateProps } from "./components/error-state";
 export {

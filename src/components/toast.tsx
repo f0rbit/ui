@@ -1,6 +1,7 @@
 import { type JSX, For, Show, createSignal, splitProps } from "solid-js";
 import { isServer } from "solid-js/web";
 import { Button } from "./button";
+import { IconClose } from "./icon";
 
 export type ToastTone = "info" | "success" | "warning" | "error" | "neutral";
 
@@ -134,20 +135,7 @@ function ToastView(props: { item: ToastItem }) {
 					dismissToast(props.item.id);
 				}}
 			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="14"
-					height="14"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<path d="M18 6 6 18M6 6l12 12" />
-				</svg>
+				<IconClose size={14} />
 			</Button>
 		</li>
 	);

@@ -1,5 +1,6 @@
 import { type JSX, splitProps, Show } from "solid-js";
 import { Button } from "./button";
+import { IconClose } from "./icon";
 
 export type BadgeVariant = "default" | "success" | "error" | "warning" | "info" | "accent";
 export type BadgeSize = "sm" | "md";
@@ -26,22 +27,6 @@ const variantClasses: Record<BadgeVariant, string> = {
 	info: "badge-info",
 	accent: "badge-accent",
 };
-
-const CloseIcon = () => (
-	<svg
-		width="12"
-		height="12"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="2"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		aria-hidden="true"
-	>
-		<path d="M18 6L6 18M6 6l12 12" />
-	</svg>
-);
 
 export function Badge(props: BadgeProps) {
 	const [local, rest] = splitProps(props, [
@@ -98,7 +83,7 @@ export function Badge(props: BadgeProps) {
 						local.onRemove?.(e);
 					}}
 				>
-					<CloseIcon />
+					<IconClose size={12} />
 				</Button>
 			</Show>
 		</span>

@@ -37,6 +37,8 @@ export type ButtonProps = {
 	icon?: boolean;
 	label?: string;
 	loading?: boolean;
+	/** Toggle-button state; renders aria-pressed and the pressed look. */
+	pressed?: boolean;
 } & JSX.ButtonHTMLAttributes<HTMLButtonElement>;
 
 const variantClasses: Record<ButtonVariant, string> = {
@@ -77,6 +79,7 @@ export function Button(props: ButtonProps) {
 		"icon",
 		"label",
 		"loading",
+		"pressed",
 		"class",
 		"style",
 		"disabled",
@@ -101,6 +104,11 @@ export function Button(props: ButtonProps) {
 			aria-busy={local.loading ? "true" : undefined}
 			disabled={local.disabled || local.loading}
 			{...rest}
+			aria-pressed={
+				// After {...rest} so `pressed` wins over a raw aria-pressed; when `pressed` is
+				// omitted the raw value passes through instead of being clobbered by undefined.
+				local.pressed === undefined ? rest["aria-pressed"] : local.pressed ? "true" : "false"
+			}
 		>
 			<span class="btn-label">{local.children}</span>
 			<Show when={local.loading}>
@@ -119,6 +127,7 @@ export function Button(props: ButtonProps) {
 ```tsx
 import { type JSX, splitProps, Show } from "solid-js";
 import { Button } from "./button";
+import { IconClose } from "./icon";
 
 export type BadgeVariant = "default" | "success" | "error" | "warning" | "info" | "accent";
 export type BadgeSize = "sm" | "md";
@@ -145,22 +154,6 @@ const variantClasses: Record<BadgeVariant, string> = {
 	info: "badge-info",
 	accent: "badge-accent",
 };
-
-const CloseIcon = () => (
-	<svg
-		width="12"
-		height="12"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="2"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		aria-hidden="true"
-	>
-		<path d="M18 6L6 18M6 6l12 12" />
-	</svg>
-);
 
 export function Badge(props: BadgeProps) {
 	const [local, rest] = splitProps(props, [
@@ -217,7 +210,7 @@ export function Badge(props: BadgeProps) {
 						local.onRemove?.(e);
 					}}
 				>
-					<CloseIcon />
+					<IconClose size={12} />
 				</Button>
 			</Show>
 		</span>
@@ -678,7 +671,8 @@ export function Spinner(props: SpinnerProps) {
 ### chevron.tsx
 
 ```tsx
-import { type JSX, splitProps } from "solid-js";
+import { splitProps } from "solid-js";
+import { type IconProps, Svg } from "./icon";
 
 export type ChevronFacing = "right" | "down";
 
@@ -686,8 +680,7 @@ export type ChevronProps = {
 	expanded?: boolean;
 	/** Which way the chevron points. Default: "right" */
 	facing?: ChevronFacing;
-	size?: number | string;
-} & JSX.SvgSVGAttributes<SVGSVGElement>;
+} & IconProps;
 
 export function Chevron(props: ChevronProps) {
 	const [local, rest] = splitProps(props, ["expanded", "facing", "size", "class"]);
@@ -706,11 +699,33 @@ export function Chevron(props: ChevronProps) {
 		return parts.join(" ");
 	};
 
-	const size = () => local.size ?? "1em";
+	return (
+		<Svg class={classes()} size={local.size ?? "1em"} {...rest}>
+			<path d="m9 18 6-6-6-6" />
+		</Svg>
+	);
+}
+
+```
+
+---
+
+### icon.tsx
+
+```tsx
+import { type JSX, splitProps } from "solid-js";
+
+export type IconProps = { size?: number | string } & JSX.SvgSVGAttributes<SVGSVGElement>;
+
+export function Svg(props: IconProps) {
+	const [local, rest] = splitProps(props, ["size", "class", "children"]);
+
+	const size = () => local.size ?? 16;
+	const classes = () => `icon${local.class ? ` ${local.class}` : ""}`;
 
 	return (
 		<svg
-			class={classes()}
+			xmlns="http://www.w3.org/2000/svg"
 			viewBox="0 0 24 24"
 			width={size()}
 			height={size()}
@@ -719,10 +734,59 @@ export function Chevron(props: ChevronProps) {
 			stroke-width="2"
 			stroke-linecap="round"
 			stroke-linejoin="round"
+			aria-hidden="true"
+			class={classes()}
 			{...rest}
 		>
-			<path d="m9 18 6-6-6-6" />
+			{local.children}
 		</svg>
+	);
+}
+
+export function IconClose(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<path d="M18 6 6 18M6 6l12 12" />
+		</Svg>
+	);
+}
+
+export function IconSearch(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<circle cx="11" cy="11" r="8" />
+			<path d="m21 21-4.3-4.3" />
+		</Svg>
+	);
+}
+
+export function IconMore(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<circle cx="5" cy="12" r="1" />
+			<circle cx="12" cy="12" r="1" />
+			<circle cx="19" cy="12" r="1" />
+		</Svg>
+	);
+}
+
+export function IconExternal(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+		</Svg>
+	);
+}
+
+export type IconBookmarkProps = IconProps & { filled?: boolean };
+
+export function IconBookmark(props: IconBookmarkProps) {
+	const [local, rest] = splitProps(props, ["filled"]);
+
+	return (
+		<Svg {...rest} fill={local.filled ? "currentColor" : "none"}>
+			<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+		</Svg>
 	);
 }
 
@@ -841,6 +905,7 @@ import {
 } from "solid-js";
 import { Portal, isServer } from "solid-js/web";
 import { Button } from "./button";
+import { IconClose } from "./icon";
 
 type ModalContextValue = {
 	onClose: () => void;
@@ -995,26 +1060,6 @@ export function Modal(props: ModalProps) {
 	);
 }
 
-function CloseIcon() {
-	return (
-		<svg
-			xmlns="http://www.w3.org/2000/svg"
-			width="16"
-			height="16"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"
-		>
-			<line x1="18" y1="6" x2="6" y2="18" />
-			<line x1="6" y1="6" x2="18" y2="18" />
-		</svg>
-	);
-}
-
 export function ModalHeader(props: ModalHeaderProps) {
 	const [local, rest] = splitProps(props, ["class", "children"]);
 	const ctx = useContext(ModalContext);
@@ -1035,7 +1080,7 @@ export function ModalHeader(props: ModalHeaderProps) {
 							modal().onClose();
 						}}
 					>
-						<CloseIcon />
+						<IconClose />
 					</Button>
 				)}
 			</Show>
@@ -2846,7 +2891,8 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 							{(opt, index) => (
 								<button
 									type="button"
-									class={`dropdown-item ${index() === focusedIndex() ? "active" : ""}`}
+									class="dropdown-item"
+									data-highlighted={index() === focusedIndex() ? "" : undefined}
 									onClick={() => {
 										toggleOption(opt);
 									}}
@@ -3158,6 +3204,7 @@ export function NavItem(props: NavItemProps) {
 import { type JSX, Show, For, createEffect, createMemo, createSignal, createUniqueId, on } from "solid-js";
 import { Modal } from "./modal";
 import { Kbd } from "./kbd";
+import { IconSearch } from "./icon";
 
 export type CommandPaletteCommand = {
 	id: string;
@@ -3186,26 +3233,6 @@ const defaultFilter = (query: string, command: CommandPaletteCommand) =>
 	query === "" || `${command.label} ${command.keywords ?? ""}`.toLowerCase().includes(query.toLowerCase());
 
 type PaletteGroup = { name: string; id: string };
-
-function SearchIcon() {
-	return (
-		<svg
-			xmlns="http://www.w3.org/2000/svg"
-			width="16"
-			height="16"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"
-		>
-			<circle cx="11" cy="11" r="8" />
-			<path d="m21 21-4.3-4.3" />
-		</svg>
-	);
-}
 
 type CommandOptionProps = {
 	command: CommandPaletteCommand;
@@ -3335,7 +3362,7 @@ export function CommandPalette(props: CommandPaletteProps) {
 	return (
 		<Modal open={props.open} onClose={props.onClose} class="command-palette" aria-label={label()}>
 			<div class="command-palette-search">
-				<SearchIcon />
+				<IconSearch />
 				<input
 					type="text"
 					class="command-palette-input"
@@ -3427,6 +3454,7 @@ export function CommandPalette(props: CommandPaletteProps) {
 ```tsx
 import { type JSX, Show, splitProps } from "solid-js";
 import { Button } from "./button";
+import { IconClose } from "./icon";
 import { isPresent, slot } from "./slot";
 
 export type BannerTone = "info" | "success" | "warning" | "error" | "neutral";
@@ -3564,20 +3592,7 @@ export function Banner(props: BannerProps) {
 								dismiss()();
 							}}
 						>
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								width="14"
-								height="14"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-							>
-								<path d="M18 6 6 18M6 6l12 12" />
-							</svg>
+							<IconClose size={14} />
 						</Button>
 					)}
 				</Show>
@@ -3596,6 +3611,7 @@ export function Banner(props: BannerProps) {
 import { type JSX, For, Show, createSignal, splitProps } from "solid-js";
 import { isServer } from "solid-js/web";
 import { Button } from "./button";
+import { IconClose } from "./icon";
 
 export type ToastTone = "info" | "success" | "warning" | "error" | "neutral";
 
@@ -3729,20 +3745,7 @@ function ToastView(props: { item: ToastItem }) {
 					dismissToast(props.item.id);
 				}}
 			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="14"
-					height="14"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<path d="M18 6 6 18M6 6l12 12" />
-				</svg>
+				<IconClose size={14} />
 			</Button>
 		</li>
 	);
@@ -6089,6 +6092,7 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	--z-tooltip: 500;
 	--transition: 150ms ease;
 	--hover-filter: brightness(0.8);
+	--tap-target: 2.75rem;
 }
 
 /* Dark mode: system preference, unless explicitly light */
@@ -6642,6 +6646,75 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		color: var(--fg-faint);
 	}
 
+	/* #33 Touch targets: invisible hit areas only, under coarse pointers.
+	   No box, padding, gap or min-size changes — desktop and touch render identically. The ::after is
+	   transparent and only catches taps (a pseudo-element's events target its host).
+	   --tap-ext resolves per inset side: top/bottom % resolve against the host height, left/right %
+	   against its width, so each axis grows only if it is shorter than --tap-target, centred, and never
+	   shrinks. Setting --tap-target: 0px switches the extensions off entirely. */
+	@media (pointer: coarse) {
+		:is(.btn, .segmented-item, .checkbox, .toggle, .clamp-toggle, .badge-remove) {
+			position: relative;
+		}
+
+		:is(.btn, .segmented-item, .checkbox, .toggle, .clamp-toggle, .badge-remove)::after {
+			--tap-ext: min(0px, (100% - var(--tap-target)) / 2);
+			content: "";
+			position: absolute;
+			inset: var(--tap-ext);
+		}
+
+		/* Axis rule: items laid out in a row extend along the free (block) axis only. */
+		.segmented-item::after {
+			inset-inline: 0;
+		}
+
+		/* Adjacent rule: between buttons that sit next to each other (direct siblings, trigger
+		   wrappers like Tooltip/Popover/Dropdown, pagination items in sibling <li>s) the shared side
+		   does not extend, so an extension never covers a neighbour's visual box. */
+		.btn:has(+ :is(.btn, .tooltip, .popover, .dropdown))::after {
+			inset-inline-end: 0;
+		}
+
+		:is(.btn, .tooltip, .popover, .dropdown) + .btn::after {
+			inset-inline-start: 0;
+		}
+
+		:is(.tooltip, .popover, .dropdown):has(+ :is(.btn, .tooltip, .popover, .dropdown)) > .btn:first-child::after {
+			inset-inline-end: 0;
+		}
+
+		:is(.btn, .tooltip, .popover, .dropdown) + :is(.tooltip, .popover, .dropdown) > .btn:first-child::after {
+			inset-inline-start: 0;
+		}
+
+		.pagination-list > li:has(+ li) > .btn::after {
+			inset-inline-end: 0;
+		}
+
+		.pagination-list > li + li > .btn::after {
+			inset-inline-start: 0;
+		}
+
+		/* Destructive-adjacent rule: the badge remove grows past its chip end by one space-xs, but
+		   never over its own chip label — a tap there must not delete. After the generic rule. */
+		.badge-remove::after {
+			inset-inline: 0 calc(-1 * var(--space-xs));
+		}
+
+		/* Scoped clamps, for compositions where an extension would cover another control's box:
+		   - ChipInput chips wrap into rows; a remove's 44px band would cover the row below's chips,
+		     so inside .chip-input it grows inline only (its own chip label is still protected above).
+		   - CodeBlock copy: keep the band out of the focusable code area below the header. */
+		.chip-input .badge-remove::after {
+			inset-block: 0;
+		}
+
+		.code-block-copy::after {
+			inset-block-end: 0;
+		}
+	}
+
 	/* avatar */
 	.avatar {
 		display: inline-flex;
@@ -7174,6 +7247,23 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		height: 1.25em;
 	}
 
+	/* pressed = the :active wash, latched, in the button's tone. Untoned buttons resolve
+	   --btn-tone to --accent, i.e. exactly --primary-tint-active. The CSS keys on the
+	   attribute, so a raw aria-pressed gets the look too. */
+	.btn[aria-pressed="true"] {
+		background: color-mix(in oklch, var(--btn-tone, var(--accent)) 14%, transparent);
+		color: var(--btn-tone, var(--accent));
+	}
+
+	.btn-secondary[aria-pressed="true"] {
+		border-color: var(--btn-tone, var(--accent));
+	}
+
+	.btn[aria-pressed="true"]:hover:not(:disabled) {
+		background: color-mix(in oklch, var(--btn-tone, var(--accent)) 18%, transparent);
+		color: var(--btn-tone, var(--accent));
+	}
+
 	/* card */
 	/* Card: a flex column so CardFooter's margin-top:auto pins footers to the bottom in a grid. */
 	.card {
@@ -7595,23 +7685,23 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		padding: var(--space-ms) var(--space-md) var(--space-2xs);
 	}
 
-	/* Same recipe as a highlighted DropdownItem: the palette is the keyboard path to the same verbs. */
+	/* Same recipe as a highlighted DropdownItem — bg-alt tint plus an inset focus outline;
+	   the palette is the keyboard path to the same verbs. */
 	.command-palette-option {
 		display: flex;
 		align-items: center;
 		gap: var(--space-sm);
 		padding: var(--space-sm) var(--space-md);
-		padding-left: calc(var(--space-md) - 2px);
 		font-size: var(--text-sm);
 		color: var(--fg-muted);
-		border-left: 2px solid transparent;
 		cursor: pointer;
 	}
 
 	.command-palette-option[aria-selected="true"] {
-		background: var(--primary-tint-hover);
-		border-left-color: var(--accent);
+		background: var(--bg-alt);
 		color: var(--fg);
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
 	}
 
 	.command-palette-option[aria-disabled="true"] {
@@ -7815,36 +7905,36 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		left: 0;
 	}
 
+	/* Row recipe C (shared with ListRow/NavItem): highlight is a background tint, no accent bar.
+	   Left padding stays symmetric — a focused row is marked by the inset outline, not by a border. */
 	.dropdown-item {
 		display: flex;
 		align-items: center;
 		gap: var(--space-sm);
 		width: 100%;
 		padding: var(--space-sm);
-		padding-left: calc(var(--space-sm) + 2px);
 		font-size: var(--text-sm);
 		color: var(--fg-muted);
 		background: transparent;
 		border: none;
-		border-left: 2px solid transparent;
 		cursor: pointer;
 		text-align: left;
 		transition:
-			border-color var(--transition),
+			background var(--transition),
 			color var(--transition);
 	}
 
 	.dropdown-item:hover {
-		border-left-color: var(--accent);
+		background: var(--bg-alt);
 		color: var(--fg);
 	}
 
-	/* Keyboard highlight = the hover look plus a tint, so the roving item is unmistakable. */
-	.dropdown-item:focus-visible {
-		outline: none;
-		border-left-color: var(--accent);
+	/* Hover and keyboard highlight share the tint; the keyboard row also gets an inset focus outline. */
+	.dropdown-item:is(:focus-visible, [data-highlighted]) {
+		background: var(--bg-alt);
 		color: var(--fg);
-		background: var(--primary-tint-hover);
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
 	}
 
 	.dropdown-item:disabled,
@@ -7853,8 +7943,9 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		cursor: not-allowed;
 	}
 
-	.dropdown-item:disabled:hover {
-		border-left-color: transparent;
+	.dropdown-item:disabled:hover,
+	.dropdown-item[aria-disabled="true"]:hover {
+		background: transparent;
 		color: var(--fg-muted);
 	}
 
@@ -7867,6 +7958,7 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		display: inline-flex;
 	}
 
+	/* active = selected (the `active` prop), not keyboard highlight — highlight is [data-highlighted]. */
 	.dropdown-item.active {
 		color: var(--fg);
 		font-weight: 500;

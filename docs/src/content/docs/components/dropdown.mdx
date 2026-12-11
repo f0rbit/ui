@@ -49,6 +49,10 @@ Mark the currently selected item with the `active` prop:
 </DropdownItem>
 ```
 
+## Row States
+
+Hover and keyboard highlight share one recipe, with no accent bar: a `--bg-alt` background tint with `--fg` text. The keyboard-highlighted row additionally carries an inset `2px` `--focus` outline (`outline-offset: -2px`). The `active` prop still means *selected* — it renders the `.active` class (stronger text), independent of highlight; MultiSelect marks its roving row with a `data-highlighted` attribute instead of a class.
+
 ## With Icons
 
 Add icons to menu items for better visual recognition:

@@ -33,6 +33,11 @@ import {
 	ErrorState,
 	Fieldset,
 	FormField,
+	IconBookmark,
+	IconClose,
+	IconExternal,
+	IconMore,
+	IconSearch,
 	Input,
 	Kbd,
 	KeyValue,
@@ -93,7 +98,17 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 		</Banner>
 	),
 	Breadcrumb: () => <Breadcrumb items={[{ label: "home", href: "/" }, { label: "here" }]} />,
-	Button: () => <Button variant="primary">save</Button>,
+	Button: () => (
+		<>
+			<Button variant="primary">save</Button>
+			<Button variant="ghost" pressed>
+				unread only
+			</Button>
+			<Button variant="secondary" pressed={false} tone="error">
+				mute
+			</Button>
+		</>
+	),
 	Card: () => <Card>body</Card>,
 	CardContent: () => <CardContent>content</CardContent>,
 	CardDescription: () => <CardDescription>description</CardDescription>,
@@ -145,6 +160,11 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			<Input />
 		</FormField>
 	),
+	IconBookmark: () => <IconBookmark filled />,
+	IconClose: () => <IconClose size={20} />,
+	IconExternal: () => <IconExternal class="extra" />,
+	IconMore: () => <IconMore />,
+	IconSearch: () => <IconSearch size={12} />,
 	Input: () => <Input placeholder="name" />,
 	Kbd: () => <Kbd>⌘K</Kbd>,
 	KeyValue: () => <KeyValue items={[{ label: "status", value: "ok" }]} />,

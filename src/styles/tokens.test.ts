@@ -42,4 +42,11 @@ describe("tokens", () => {
 		expect(css.indexOf("--space-md: 0.75rem;")).toBeLessThan(css.indexOf("--space-ml: 1rem;"));
 		expect(css.indexOf("--space-ml: 1rem;")).toBeLessThan(css.indexOf("--space-lg: 1.5rem;"));
 	});
+
+	test("--tap-target is theme-independent and rendered in the tokens CSS", () => {
+		expect(tokens.light["--tap-target"]).toBe("2.75rem");
+		expect(tokens.dark["--tap-target"]).toBe("2.75rem");
+		expect(css).toContain("--tap-target: 2.75rem;");
+		expect(themedTokenNames).not.toContain("--tap-target");
+	});
 });

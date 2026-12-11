@@ -62,6 +62,15 @@ import { Button } from "@f0rbit/ui";
 ```
 
 ```tsx
+<Button variant="ghost" pressed={following} onClick={() => setFollowing(!following)}>
+  Follow
+</Button>
+<Button variant="ghost" icon label="Bookmark" pressed={bookmarked}>
+  <BookmarkIcon />
+</Button>
+```
+
+```tsx
 <Button variant="primary" icon label="Add item">
   <PlusIcon />
 </Button>
@@ -588,6 +597,41 @@ const [expanded, setExpanded] = createSignal(false);
 <Chevron size="1em" />
 <Chevron size="1.5em" />
 <Chevron size={24} />
+```
+
+---
+
+### icon
+Stroke glyphs on a shared 24px grid — IconClose, IconSearch, IconMore, IconExternal and IconBookmark
+
+**Exports:** IconClose, IconSearch, IconMore, IconExternal, IconBookmark
+
+**Examples:**
+
+```tsx
+import { IconClose, IconSearch, IconMore, IconExternal, IconBookmark } from "@f0rbit/ui";
+
+<IconClose />
+<IconSearch size={20} />
+```
+
+```tsx
+<Button variant="ghost" icon label="Close">
+  <IconClose />
+</Button>
+```
+
+```tsx
+const [saved, setSaved] = createSignal(false);
+
+<Button
+  variant="ghost"
+  icon
+  label={saved() ? "Remove bookmark" : "Bookmark"}
+  onClick={() => setSaved(!saved())}
+>
+  <IconBookmark filled={saved()} />
+</Button>
 ```
 
 ---

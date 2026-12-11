@@ -17,6 +17,7 @@ import {
 	Checkbox,
 	ChipInput,
 	Fieldset,
+	IconBookmark,
 	Input,
 	Kbd,
 	KeyValue,
@@ -80,6 +81,12 @@ export const cases: Record<string, () => JSX.Element> = {
 	Checkbox: () => <Checkbox label="on" checked onChange={noop} />,
 	Toggle: () => <Toggle label="on" checked onChange={noop} />,
 	ChipInput: () => <ChipInput value={["one", "two"]} onChange={noop} />,
+	// Icon inside a Button slot: the icon is JSX the slot consumer must not build twice.
+	"Button (pressed, icon slot)": () => (
+		<Button variant="ghost" icon label="bookmark" pressed>
+			<IconBookmark filled />
+		</Button>
+	),
 
 	Banner: () => (
 		<Banner

@@ -130,6 +130,8 @@ const definitions = {
 	// Motion + interaction
 	"--transition": "150ms ease",
 	"--hover-filter": { light: "brightness(0.8)", dark: "brightness(1.2)" },
+	// Touch hit-area size under pointer: coarse; 0px opts out
+	"--tap-target": "2.75rem",
 } as const satisfies Record<`--${string}`, TokenValue>;
 
 export type TokenName = keyof typeof definitions;

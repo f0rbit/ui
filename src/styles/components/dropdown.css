@@ -18,36 +18,36 @@
 	left: 0;
 }
 
+/* Row recipe C (shared with ListRow/NavItem): highlight is a background tint, no accent bar.
+   Left padding stays symmetric — a focused row is marked by the inset outline, not by a border. */
 .dropdown-item {
 	display: flex;
 	align-items: center;
 	gap: var(--space-sm);
 	width: 100%;
 	padding: var(--space-sm);
-	padding-left: calc(var(--space-sm) + 2px);
 	font-size: var(--text-sm);
 	color: var(--fg-muted);
 	background: transparent;
 	border: none;
-	border-left: 2px solid transparent;
 	cursor: pointer;
 	text-align: left;
 	transition:
-		border-color var(--transition),
+		background var(--transition),
 		color var(--transition);
 }
 
 .dropdown-item:hover {
-	border-left-color: var(--accent);
+	background: var(--bg-alt);
 	color: var(--fg);
 }
 
-/* Keyboard highlight = the hover look plus a tint, so the roving item is unmistakable. */
-.dropdown-item:focus-visible {
-	outline: none;
-	border-left-color: var(--accent);
+/* Hover and keyboard highlight share the tint; the keyboard row also gets an inset focus outline. */
+.dropdown-item:is(:focus-visible, [data-highlighted]) {
+	background: var(--bg-alt);
 	color: var(--fg);
-	background: var(--primary-tint-hover);
+	outline: 2px solid var(--focus);
+	outline-offset: -2px;
 }
 
 .dropdown-item:disabled,
@@ -56,8 +56,9 @@
 	cursor: not-allowed;
 }
 
-.dropdown-item:disabled:hover {
-	border-left-color: transparent;
+.dropdown-item:disabled:hover,
+.dropdown-item[aria-disabled="true"]:hover {
+	background: transparent;
 	color: var(--fg-muted);
 }
 
@@ -70,6 +71,7 @@
 	display: inline-flex;
 }
 
+/* active = selected (the `active` prop), not keyboard highlight — highlight is [data-highlighted]. */
 .dropdown-item.active {
 	color: var(--fg);
 	font-weight: 500;

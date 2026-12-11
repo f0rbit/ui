@@ -1,6 +1,7 @@
 import { type JSX, Show, For, createEffect, createMemo, createSignal, createUniqueId, on } from "solid-js";
 import { Modal } from "./modal";
 import { Kbd } from "./kbd";
+import { IconSearch } from "./icon";
 
 export type CommandPaletteCommand = {
 	id: string;
@@ -29,26 +30,6 @@ const defaultFilter = (query: string, command: CommandPaletteCommand) =>
 	query === "" || `${command.label} ${command.keywords ?? ""}`.toLowerCase().includes(query.toLowerCase());
 
 type PaletteGroup = { name: string; id: string };
-
-function SearchIcon() {
-	return (
-		<svg
-			xmlns="http://www.w3.org/2000/svg"
-			width="16"
-			height="16"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"
-		>
-			<circle cx="11" cy="11" r="8" />
-			<path d="m21 21-4.3-4.3" />
-		</svg>
-	);
-}
 
 type CommandOptionProps = {
 	command: CommandPaletteCommand;
@@ -178,7 +159,7 @@ export function CommandPalette(props: CommandPaletteProps) {
 	return (
 		<Modal open={props.open} onClose={props.onClose} class="command-palette" aria-label={label()}>
 			<div class="command-palette-search">
-				<SearchIcon />
+				<IconSearch />
 				<input
 					type="text"
 					class="command-palette-input"

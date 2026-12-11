@@ -11,6 +11,7 @@ import {
 } from "solid-js";
 import { Portal, isServer } from "solid-js/web";
 import { Button } from "./button";
+import { IconClose } from "./icon";
 
 type ModalContextValue = {
 	onClose: () => void;
@@ -165,26 +166,6 @@ export function Modal(props: ModalProps) {
 	);
 }
 
-function CloseIcon() {
-	return (
-		<svg
-			xmlns="http://www.w3.org/2000/svg"
-			width="16"
-			height="16"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"
-		>
-			<line x1="18" y1="6" x2="6" y2="18" />
-			<line x1="6" y1="6" x2="18" y2="18" />
-		</svg>
-	);
-}
-
 export function ModalHeader(props: ModalHeaderProps) {
 	const [local, rest] = splitProps(props, ["class", "children"]);
 	const ctx = useContext(ModalContext);
@@ -205,7 +186,7 @@ export function ModalHeader(props: ModalHeaderProps) {
 							modal().onClose();
 						}}
 					>
-						<CloseIcon />
+						<IconClose />
 					</Button>
 				)}
 			</Show>

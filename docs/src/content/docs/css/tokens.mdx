@@ -65,10 +65,30 @@ Every tone is a triplet: `-bg` is a surface, `-fg` is readable text (on its `-bg
 |-------|-------------|
 | `--focus` | Focus colour. Dark sits at the accent's lightness, `oklch(80% 0.09 280)` |
 | `--focus-ring` | Focus ring box-shadow |
+| `--tap-target` | `2.75rem` (44px) touch hit-area size, applied under `pointer: coarse` only; `0px` opts out |
 | `--scrim` | Backdrop behind modals and overlays |
 | `--opacity-disabled` | Opacity for disabled controls |
 | `--code-bg` / `--code-fg` / `--code-border` | Code surface |
 | `--chart-1` … `--chart-6` | Data-visualisation palette |
+
+### Touch targets
+
+On coarse pointers every tappable control gets an invisible hit area grown to `--tap-target` (44px). Nothing is visually bigger on any device: the hit areas are transparent `::after` extensions (their pointer events target the host control), so every visual box — and the page layout — is exactly as large as on a desktop, on touch as with a mouse.
+
+What reaches 44px: standalone Buttons (text and icon, all sizes — including the modal ×, banner dismiss and the code-block copy), Checkbox and Toggle labels, and the "show more" clamp. What does not, and why:
+
+- **Buttons in an adjacent run** (icon toolbars, Pagination, toast actions, modal footers) reach 44px of height, but the width between neighbours stays at the visual box: extending would cover the neighbour. Text buttons are usually ≥ 44px wide anyway.
+- **List rows** (Dropdown, MultiSelect and palette options, NavItem, NavGroup titles, ListRow, Tree nodes, stacked Collapsible triggers) get no extension. They are full-width and contiguous, so every point in the list already hits exactly one row, and growing a row would steal the neighbouring row's taps. At ≥ 24px tall they still meet WCAG 2.5.8 AA.
+- **Tree toggle**: no extension — it would overlap the adjacent rows, and it is a mouse affordance.
+- **Tabs**: no extension — the tab list is a scroll container, which would clip any extension.
+- **Input and Select**: no extension — replaced elements can't take `::after`, and an associated `<label>` already extends the effective target.
+- **Badge remove ×**: 44px tall, but only ~4px past the chip's end: a tap on the chip label must not delete.
+
+Adjacent buttons never extend toward each other. In a run of sibling buttons (including buttons inside Tooltip, Popover and Dropdown triggers), the shared sides don't extend, so a hit area never covers a neighbouring button's visual box; the run is 44px tall and reaches full width only at its outer ends.
+
+For consumer layouts, the spacing rule: an extension reaches a neighbour's box only when the gap between two controls is smaller than `(44 − the control's size) / 2` on that side. Keep gaps at least that wide — Checkbox and Toggle stacks at the `--space-md` gap already are — or accept that the later sibling wins the overlap.
+
+Opt out with `--tap-target: 0px` on `:root`: every hit-area extension collapses to nothing.
 
 ### Chart palette
 

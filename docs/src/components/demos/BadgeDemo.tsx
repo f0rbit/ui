@@ -89,16 +89,18 @@ export function BadgeDemo() {
 				</div>
 			</div>
 
-			<div class="demo-section">
-				<h4>removable</h4>
-				<div class="cluster">
-					<For each={tags()}>
-						{(tag) => (
-							<Badge removeLabel={`remove ${tag}`} onRemove={() => setTags((all) => all.filter((t) => t !== tag))}>
-								{tag}
-							</Badge>
-						)}
-					</For>
+			<div id="badge-removable-demo">
+				<div class="demo-section">
+					<h4>removable</h4>
+					<div class="cluster">
+						<For each={tags()}>
+							{(tag) => (
+								<Badge removeLabel={`remove ${tag}`} onRemove={() => setTags((all) => all.filter((t) => t !== tag))}>
+									{tag}
+								</Badge>
+							)}
+						</For>
+					</div>
 				</div>
 			</div>
 		</DemoContainer>

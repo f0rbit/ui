@@ -34,6 +34,7 @@ export const components: ComponentMeta[] = [
 			{ name: "label", type: "string", description: "Accessible label for icon buttons (sets aria-label)" },
 			{ name: "loading", type: "boolean", default: "false", description: "Show loading spinner" },
 			{ name: "disabled", type: "boolean", default: "false", description: "Disable the button" },
+			{ name: "pressed", type: "boolean", description: "Toggle-button state: renders aria-pressed and the 14% pressed wash; omit it to keep a plain button (a raw aria-pressed gets the look too)" },
 		],
 		examples: [
 			{ title: "Basic", code: "<Button variant=\"primary\">Click me</Button>" },
@@ -518,6 +519,31 @@ export const components: ComponentMeta[] = [
 		],
 		commonMistakes: [
 			"Using as standalone button - wrap in button with aria-expanded",
+		],
+	},
+	{
+		name: "IconClose",
+		description: "A small stroke glyph rendered through one shared <svg>: close, search, more, external and bookmark.",
+		importStatement: 'import { IconClose, IconSearch, IconMore, IconExternal, IconBookmark } from "@f0rbit/ui";',
+		props: [
+			{ name: "size", type: "number | string", default: "16", description: "Edge length in px (or any CSS length)" },
+			{ name: "IconBookmark filled", type: "boolean", default: "false", description: "Fill the bookmark glyph with the current colour" },
+			{ name: "…svg attrs", type: "JSX.SvgSVGAttributes", description: "class and other svg attributes pass through; class merges onto the base .icon class" },
+		],
+		examples: [
+			{ title: "Basic", code: '<IconClose />\n<IconSearch size={20} />\n<IconBookmark filled />' },
+			{ title: "In a Button", code: '<Button variant="ghost" icon label="bookmark"><IconBookmark /></Button>' },
+		],
+		accessibilityNotes: [
+			"Decorative by default (aria-hidden); put the meaning on the surrounding button's label",
+		],
+		compositionPatterns: [
+			"Icon-only Button: <Button icon label=\"more\"><IconMore /></Button>",
+			"Next to text: <Button variant=\"secondary\">open original <IconExternal /></Button>",
+		],
+		commonMistakes: [
+			"Forgetting label on an icon-only Button - the glyph is aria-hidden, so the button would be unnamed",
+			"Importing the old internal CloseIcon copies - they were deleted in favour of IconClose",
 		],
 	},
 	{

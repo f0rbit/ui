@@ -205,6 +205,28 @@ export const documentedPairs: Pair[] = [
 		on: ["--bg", "color-mix(in oklch, var(--accent) 10%, transparent)"],
 		min: TEXT,
 	},
+	// #32 pressed Button: the latched :active wash in the button's tone. Untoned buttons
+	// resolve to --accent, which the existing "--accent on 14% wash" pair already covers
+	// (--primary-tint-active is exactly that 14% mix); the 18% pressed-hover mix is new.
+	...tones
+		.filter((tone) => tone !== "neutral")
+		.flatMap((tone) =>
+			([14, 18] as const).map(
+				(pct) =>
+					({
+						name: `pressed ${tone} label (--${tone}-fg on --bg + ${String(pct)}% ${tone} wash)`,
+						fg: v(`--${tone}-fg`),
+						on: ["--bg", `color-mix(in oklch, var(--${tone}-fg) ${String(pct)}%, transparent)`],
+						min: TEXT,
+					}) as const,
+			),
+		),
+	{
+		name: "pressed accent label (--accent on --bg + 18% accent wash)",
+		fg: v("--accent"),
+		on: ["--bg", "color-mix(in oklch, var(--accent) 18%, transparent)"],
+		min: TEXT,
+	},
 	{ name: "--code-fg on --code-bg", fg: v("--code-fg"), on: ["--code-bg"], min: TEXT },
 	{ name: "primary edge --accent vs --bg", fg: v("--accent"), on: ["--bg"], min: UI },
 	{ name: "primary edge --accent vs --bg-alt", fg: v("--accent"), on: ["--bg-alt"], min: UI },

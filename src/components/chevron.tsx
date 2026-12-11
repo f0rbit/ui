@@ -1,4 +1,5 @@
-import { type JSX, splitProps } from "solid-js";
+import { splitProps } from "solid-js";
+import { type IconProps, Svg } from "./icon";
 
 export type ChevronFacing = "right" | "down";
 
@@ -6,8 +7,7 @@ export type ChevronProps = {
 	expanded?: boolean;
 	/** Which way the chevron points. Default: "right" */
 	facing?: ChevronFacing;
-	size?: number | string;
-} & JSX.SvgSVGAttributes<SVGSVGElement>;
+} & IconProps;
 
 export function Chevron(props: ChevronProps) {
 	const [local, rest] = splitProps(props, ["expanded", "facing", "size", "class"]);
@@ -26,22 +26,9 @@ export function Chevron(props: ChevronProps) {
 		return parts.join(" ");
 	};
 
-	const size = () => local.size ?? "1em";
-
 	return (
-		<svg
-			class={classes()}
-			viewBox="0 0 24 24"
-			width={size()}
-			height={size()}
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			{...rest}
-		>
+		<Svg class={classes()} size={local.size ?? "1em"} {...rest}>
 			<path d="m9 18 6-6-6-6" />
-		</svg>
+		</Svg>
 	);
 }

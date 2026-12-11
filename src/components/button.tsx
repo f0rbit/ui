@@ -11,6 +11,8 @@ export type ButtonProps = {
 	icon?: boolean;
 	label?: string;
 	loading?: boolean;
+	/** Toggle-button state; renders aria-pressed and the pressed look. */
+	pressed?: boolean;
 } & JSX.ButtonHTMLAttributes<HTMLButtonElement>;
 
 const variantClasses: Record<ButtonVariant, string> = {
@@ -51,6 +53,7 @@ export function Button(props: ButtonProps) {
 		"icon",
 		"label",
 		"loading",
+		"pressed",
 		"class",
 		"style",
 		"disabled",
@@ -75,6 +78,11 @@ export function Button(props: ButtonProps) {
 			aria-busy={local.loading ? "true" : undefined}
 			disabled={local.disabled || local.loading}
 			{...rest}
+			aria-pressed={
+				// After {...rest} so `pressed` wins over a raw aria-pressed; when `pressed` is
+				// omitted the raw value passes through instead of being clobbered by undefined.
+				local.pressed === undefined ? rest["aria-pressed"] : local.pressed ? "true" : "false"
+			}
 		>
 			<span class="btn-label">{local.children}</span>
 			<Show when={local.loading}>
