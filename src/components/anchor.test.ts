@@ -1,0 +1,180 @@
+import { describe, expect, test } from "bun:test";
+import { place, remToPx } from "./anchor";
+import type { AnchorRect, AnchorSize } from "./anchor";
+
+const trigger = (over: Partial<AnchorRect> = {}): AnchorRect => ({
+	top: 0,
+	bottom: 100,
+	left: 0,
+	right: 50,
+	width: 50,
+	height: 100,
+	...over,
+});
+
+const panel = (over: Partial<AnchorSize> = {}): AnchorSize => ({ width: 200, height: 80, ...over });
+
+describe("place", () => {
+	test("fits below: opens under the trigger at the full remaining space", () => {
+		const result = place({
+			trigger: trigger({ bottom: 100 }),
+			panel: panel({ height: 80 }),
+			viewport: { width: 800, height: 600 },
+			side: "bottom",
+			align: "start",
+			gap: 4,
+			avoidCollisions: true,
+		});
+		expect(result).toEqual({ top: 104, left: 4, side: "bottom", availableHeight: 492 });
+	});
+
+	test("flips to top when there is no room below and room above", () => {
+		const result = place({
+			trigger: trigger({ top: 200, bottom: 250, height: 50 }),
+			panel: panel({ height: 80 }),
+			viewport: { width: 800, height: 300 },
+			side: "bottom",
+			align: "start",
+			gap: 4,
+			avoidCollisions: true,
+		});
+		expect(result.side).toBe("top");
+		expect(result.availableHeight).toBe(192);
+		expect(result.top).toBe(200 - 4 - 80);
+	});
+
+	test("neither side fits: the preferred side is kept and availableHeight is the space minus the gap", () => {
+		const result = place({
+			trigger: trigger({ top: 140, bottom: 160, height: 20 }),
+			panel: panel({ height: 200 }),
+			viewport: { width: 800, height: 300 },
+			side: "bottom",
+			align: "start",
+			gap: 4,
+			avoidCollisions: true,
+		});
+		expect(result.side).toBe("bottom");
+		expect(result.availableHeight).toBe(132 - 4);
+		expect(result.top).toBe(164);
+	});
+
+	test("prefers top and flips to bottom when the trigger sits at the top edge", () => {
+		const result = place({
+			trigger: trigger({ top: 10, bottom: 60, height: 50 }),
+			panel: panel({ height: 80 }),
+			viewport: { width: 800, height: 600 },
+			side: "top",
+			align: "start",
+			gap: 4,
+			avoidCollisions: true,
+		});
+		expect(result.side).toBe("bottom");
+		expect(result.top).toBe(64);
+		expect(result.availableHeight).toBe(600 - 60 - 8);
+	});
+
+	test("align end anchors the panel's right edge at the trigger's right edge", () => {
+		const result = place({
+			trigger: trigger({ left: 40, right: 100, width: 60 }),
+			panel: panel({ width: 60 }),
+			viewport: { width: 800, height: 600 },
+			side: "bottom",
+			align: "end",
+			gap: 4,
+			avoidCollisions: true,
+		});
+		expect(result.left).toBe(100 - 60);
+	});
+
+	test("the left clamp holds the panel inside both viewport edges", () => {
+		const offLeft = place({
+			trigger: trigger({ left: -20, right: 30 }),
+			panel: panel({ width: 60 }),
+			viewport: { width: 800, height: 600 },
+			side: "bottom",
+			align: "start",
+			gap: 4,
+			avoidCollisions: true,
+		});
+		expect(offLeft.left).toBe(4);
+
+		const offRight = place({
+			trigger: trigger({ left: 830, right: 880 }),
+			panel: panel({ width: 60 }),
+			viewport: { width: 800, height: 600 },
+			side: "bottom",
+			align: "end",
+			gap: 4,
+			avoidCollisions: true,
+		});
+		expect(offRight.left).toBe(800 - 60 - 4);
+
+		const widerThanViewport = place({
+			trigger: trigger(),
+			panel: panel({ width: 900 }),
+			viewport: { width: 800, height: 600 },
+			side: "bottom",
+			align: "start",
+			gap: 4,
+			avoidCollisions: true,
+		});
+		expect(widerThanViewport.left).toBe(4);
+	});
+
+	test("avoidCollisions false keeps the exact preferred placement: no flip and no clamp", () => {
+		const result = place({
+			trigger: trigger({ top: 10, bottom: 60, left: 100, right: 150, height: 50 }),
+			panel: panel({ width: 60, height: 80 }),
+			viewport: { width: 800, height: 600 },
+			side: "top",
+			align: "start",
+			gap: 4,
+			avoidCollisions: false,
+		});
+		expect(result.side).toBe("top");
+		expect(result.left).toBe(100);
+		expect(result.availableHeight).toBe(0);
+		expect(result.top).toBe(6);
+	});
+
+	test("a zero-size viewport never throws", () => {
+		const result = place({
+			trigger: trigger(),
+			panel: panel(),
+			viewport: { width: 0, height: 0 },
+			side: "bottom",
+			align: "start",
+			gap: 4,
+			avoidCollisions: true,
+		});
+		expect(Number.isFinite(result.top)).toBe(true);
+		expect(Number.isFinite(result.left)).toBe(true);
+		expect(result.availableHeight).toBe(0);
+	});
+
+	test("negative space is clamped to zero on both sides", () => {
+		const result = place({
+			trigger: trigger({ top: -50, bottom: -30, height: 20 }),
+			panel: panel({ height: 200 }),
+			viewport: { width: 800, height: 100 },
+			side: "top",
+			align: "start",
+			gap: 4,
+			avoidCollisions: true,
+		});
+		expect(result.side).toBe("top");
+		expect(result.availableHeight).toBe(0);
+	});
+});
+
+describe("remToPx", () => {
+	test("converts rem values with the root font size", () => {
+		expect(remToPx("0.25rem", 16)).toBe(4);
+		expect(remToPx("1.5rem", 10)).toBe(15);
+	});
+
+	test("returns 0 for non-rem values and junk", () => {
+		expect(remToPx("4px", 16)).toBe(0);
+		expect(remToPx("bogus", 16)).toBe(0);
+	});
+});

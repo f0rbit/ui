@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { cleanup, fireEvent, render, within } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
+import { Modal, ModalBody } from "./modal";
 import { Popover } from "./popover";
+import { Dropdown, DropdownItem, DropdownMenu } from "./dropdown";
 
 afterEach(cleanup);
 
@@ -95,6 +97,82 @@ describe("Popover", () => {
 			screen.getByRole("button", { name: "edit" }).focus();
 			fireEvent.keyDown(document, { key: "Escape" });
 			expect(document.activeElement).toBe(screen.getByRole("button", { name: "details" }));
+		});
+	});
+
+	describe("fallback (no Popover API)", () => {
+		test("an open panel has no popover attribute and keeps its placement class", () => {
+			const screen = render(() => (
+				<Popover label="details" placement="bottom-end" trigger={(p) => <button {...p}>open</button>}>
+					<button>inside</button>
+				</Popover>
+			));
+			fireEvent.click(screen.getByRole("button", { name: "open" }));
+			const panel = panelOf(screen);
+			expect(panel).not.toBeNull();
+			expect(panel?.getAttribute("popover")).toBeNull();
+			expect(panel?.classList.contains("popover-bottom-end")).toBe(true);
+		});
+
+		test("avoidCollisions={false} renders", () => {
+			const screen = render(() => (
+				<Popover label="details" avoidCollisions={false} trigger={(p) => <button {...p}>open</button>}>
+					<button>inside</button>
+				</Popover>
+			));
+			fireEvent.click(screen.getByRole("button", { name: "open" }));
+			expect(panelOf(screen)).not.toBeNull();
+		});
+	});
+
+	describe("Escape next to a Modal", () => {
+		test("a Popover inside an open Modal: the first Escape closes only the Popover, the second the Modal", () => {
+			const [modalOpen, setModalOpen] = createSignal(false);
+			const screen = render(() => (
+				<>
+					<button type="button" onClick={() => setModalOpen(true)}>
+						open modal
+					</button>
+					<Modal open={modalOpen()} onClose={() => setModalOpen(false)}>
+						<ModalBody>
+							<Popover label="inner" trigger={(p) => <button {...p}>open popover</button>}>
+								<button>inner action</button>
+							</Popover>
+						</ModalBody>
+					</Modal>
+				</>
+			));
+			const base = within(screen.baseElement);
+			fireEvent.click(base.getByRole("button", { name: "open modal" }));
+			fireEvent.click(base.getByRole("button", { name: "open popover" }));
+			expect(base.queryByRole("dialog", { name: "inner" })).not.toBeNull();
+
+			fireEvent.keyDown(base.getByRole("button", { name: "inner action" }), { key: "Escape" });
+			expect(base.queryByRole("dialog", { name: "inner" })).toBeNull();
+			expect(document.querySelector("dialog")).not.toBeNull();
+
+			fireEvent.keyDown(document, { key: "Escape" });
+			expect(document.querySelector("dialog")).toBeNull();
+		});
+
+		test("a Dropdown inside the Popover panel: Escape closes the menu and the Popover stays open", () => {
+			const screen = render(() => (
+				<Popover label="holder" trigger={(p) => <button {...p}>open popover</button>}>
+					<Dropdown trigger={(p) => <button {...p}>row actions</button>}>
+						<DropdownMenu>
+							<DropdownItem>rename</DropdownItem>
+						</DropdownMenu>
+					</Dropdown>
+				</Popover>
+			));
+			const base = within(screen.baseElement);
+			fireEvent.click(base.getByRole("button", { name: "open popover" }));
+			fireEvent.click(base.getByRole("button", { name: "row actions" }));
+			expect(base.queryByRole("menu")).not.toBeNull();
+
+			fireEvent.keyDown(base.getByRole("menuitem", { name: "rename" }), { key: "Escape" });
+			expect(base.queryByRole("menu")).toBeNull();
+			expect(base.queryByRole("dialog", { name: "holder" })).not.toBeNull();
 		});
 	});
 });

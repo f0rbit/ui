@@ -11,6 +11,8 @@
 	box-shadow: var(--shadow-lg);
 	padding: var(--space-xs) 0;
 	z-index: var(--z-dropdown);
+	/* The UA [popover] sheet colours a popover CanvasText; .dropdown-menu never set a colour. */
+	color: var(--fg);
 }
 
 .dropdown-menu-start {
@@ -81,6 +83,26 @@
 	height: 1px;
 	background: var(--border);
 	margin: var(--space-xs) 0;
+}
+
+/* Top layer (#31): the UA [popover] sheet sets position: fixed; inset: 0; margin: auto; overflow:
+   auto; plus padding, border, background and CanvasText colour. .dropdown-menu's own declarations
+   override every UA one they set (author origin beats the UA sheet), so only position/inset/margin
+   need resetting. Coordinates and --anchor-* are written by anchor.ts on open; --anchor-width stands
+   in for the old min-width: 100%, which would now mean the viewport, not the trigger. Without them
+   (no Popover API) the placement rules above apply. */
+.dropdown-menu:popover-open {
+	position: fixed;
+	inset: auto;
+	margin: 0;
+	overflow-y: auto;
+	max-height: var(--anchor-available-height, none);
+	min-width: max(var(--anchor-width, 0px), 12rem);
+}
+
+/* The trigger scrolled entirely out of the viewport: hide instead of closing. */
+.dropdown-menu[data-anchor-hidden] {
+	visibility: hidden;
 }
 
 .dropdown-shortcut {

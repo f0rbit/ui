@@ -37,6 +37,19 @@ A panel that opens because something was selected elsewhere (a canvas node, a ta
 
 Focus stays put, and Escape and an outside click still close the panel. Focus is never trapped: Tab reaches the panel's controls in document order and leaves them again.
 
+## Positioning
+
+The open panel renders in the browser's [top layer](https://developer.mozilla.org/en-US/docs/Web/API/Popover_API) via the Popover API. No ancestor's `overflow`, `transform`, `filter`, `container-type` or `z-index` can clip or offset it — the panel escapes a scroll pane or a container-query pane exactly like it escapes a Modal.
+
+On open the trigger is measured and the panel is positioned with viewport coordinates. Two CSS hooks expose the geometry:
+
+- `--anchor-width` — the trigger's width (the dropdown uses it as its `min-width`; in the top layer `100%` would mean the viewport).
+- `--anchor-available-height` — the room on the chosen side; the panel caps its `max-height` to it and scrolls instead of running past the viewport edge.
+
+At the viewport edges the panel flips to the other side — but only when the preferred side doesn't fit and the other one does — and shifts horizontally into the viewport gutter. `avoidCollisions={false}` turns both off for exact preferred placement; the panel still escapes clipping, but a `bottom-end` panel can hang off-screen. While open the panel follows the trigger on scroll and resize, and if the trigger scrolls entirely out of the viewport the panel is hidden (`data-anchor-hidden`) rather than closed.
+
+Without the Popover API (older browsers) the panel falls back to classic CSS placement: `position: absolute` against the `.popover` wrapper, clip-able and offset-able exactly like any absolutely positioned element.
+
 ## Props
 
 <PropsTable props={getComponent("Popover").props} client:load />
@@ -45,4 +58,5 @@ Focus stays put, and Escape and an outside click still close the panel. Focus is
 
 - The trigger carries `aria-expanded`, `aria-controls` and `aria-haspopup="dialog"`.
 - Escape and an outside click close the panel. Escape returns focus to the trigger when focus was inside the panel; otherwise focus stays where it is.
+- When a Popover is open inside a Modal, Escape closes only the Popover; the next Escape closes the Modal. A Dropdown nested inside the panel closes first: Escape closes the innermost open overlay.
 - The panel is non-modal: focus is never trapped.

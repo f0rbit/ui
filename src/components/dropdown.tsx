@@ -11,6 +11,7 @@ import {
 	useContext,
 } from "solid-js";
 import { isServer } from "solid-js/web";
+import { anchorPanel } from "./anchor";
 import { slot } from "./slot";
 
 export type DropdownMenuAlign = "start" | "end";
@@ -28,6 +29,11 @@ export type DropdownTriggerProps = {
 export type DropdownProps = {
 	trigger: (props: DropdownTriggerProps) => JSX.Element;
 	children: JSX.Element;
+	/**
+	 * Flip to the other side and shift the menu when it would overflow the viewport (default true).
+	 * Set false for exact preferred placement — the menu still escapes clipping via the top layer.
+	 */
+	avoidCollisions?: boolean;
 };
 
 export type DropdownMenuProps = {
@@ -48,7 +54,7 @@ type DropdownContextValue = {
 	open: () => boolean;
 	close: (restore_focus: boolean) => void;
 	menuId: string;
-	registerMenu: (el: HTMLDivElement) => void;
+	registerMenu: (el: HTMLDivElement, align: DropdownMenuAlign) => void;
 };
 
 const DropdownContext = createContext<DropdownContextValue>();
@@ -56,12 +62,14 @@ const DropdownContext = createContext<DropdownContextValue>();
 type FocusMode = "first" | "last" | "menu";
 
 export function Dropdown(props: DropdownProps) {
+	const [local] = splitProps(props, ["trigger", "children", "avoidCollisions"]);
 	const [open, setOpen] = createSignal(false);
 	const [focusMode, setFocusMode] = createSignal<FocusMode>("menu");
 	const menuId = `dropdown-${createUniqueId()}`;
 	let container_ref: HTMLDivElement | undefined;
 	let menu_ref: HTMLDivElement | undefined;
 	let trigger_ref: HTMLElement | undefined;
+	let menu_align: DropdownMenuAlign = "end";
 
 	const close = (restore_focus: boolean) => {
 		setOpen(false);
@@ -93,14 +101,7 @@ export function Dropdown(props: DropdownProps) {
 		items.at(next)?.focus();
 	};
 
-	// A native listener (not Solid's delegated onKeyDown) so the Escape stopPropagation below really
-	// holds the event at the menu node: Modal listens on document and must not also see it.
 	const handleMenuKeyDown = (e: KeyboardEvent) => {
-		if (e.key === "Escape") {
-			e.stopPropagation();
-			close(true);
-			return;
-		}
 		if (e.key === "Tab") {
 			close(false);
 			return;
@@ -120,8 +121,9 @@ export function Dropdown(props: DropdownProps) {
 		}
 	};
 
-	const registerMenu = (el: HTMLDivElement) => {
+	const registerMenu = (el: HTMLDivElement, align: DropdownMenuAlign) => {
 		menu_ref = el;
+		menu_align = align;
 		el.addEventListener("keydown", handleMenuKeyDown);
 	};
 
@@ -134,10 +136,16 @@ export function Dropdown(props: DropdownProps) {
 			e.preventDefault();
 			if (open()) focusMenuItem("last");
 			else openWith("last");
-		} else if (e.key === "Escape" && open()) {
-			e.stopPropagation();
-			close(true);
 		}
+	};
+
+	// Native listener on the wrapper (not Solid's delegated onKeyDown, which runs at document):
+	// Escape must stop here — with stopPropagation, so Modal's document listener never also sees it —
+	// whether it was pressed on the trigger or inside the menu.
+	const handleContainerKeyDown = (e: KeyboardEvent) => {
+		if (e.key !== "Escape" || !open()) return;
+		close(true);
+		e.stopPropagation();
 	};
 
 	// Enter/Space on a native button already arrive as click with detail 0 — that is the keyboard path.
@@ -164,15 +172,25 @@ export function Dropdown(props: DropdownProps) {
 	onMount(() => {
 		if (isServer) return;
 		document.addEventListener("pointerdown", handlePointerDown);
+		container_ref?.addEventListener("keydown", handleContainerKeyDown);
 	});
 
 	onCleanup(() => {
 		if (isServer) return;
 		document.removeEventListener("pointerdown", handlePointerDown);
+		container_ref?.removeEventListener("keydown", handleContainerKeyDown);
 	});
 
+	// Anchor first: a display:none menu can't take focus, so the menu must be shown and measured
+	// before the focus logic below runs.
 	createEffect(() => {
-		if (isServer || !open() || !menu_ref) return;
+		if (isServer || !open() || !menu_ref || !trigger_ref) return;
+		const stop = anchorPanel(trigger_ref, menu_ref, {
+			side: "bottom",
+			align: menu_align,
+			avoidCollisions: local.avoidCollisions ?? true,
+		});
+		onCleanup(() => stop?.());
 		const mode = focusMode();
 		if (mode === "menu") menu_ref.focus();
 		else focusMenuItem(mode);
@@ -181,8 +199,8 @@ export function Dropdown(props: DropdownProps) {
 	return (
 		<DropdownContext.Provider value={{ open, close, menuId, registerMenu }}>
 			<div ref={(el) => (container_ref = el)} class="dropdown">
-				{props.trigger(triggerProps)}
-				{props.children}
+				{local.trigger(triggerProps)}
+				{local.children}
 			</div>
 		</DropdownContext.Provider>
 	);
@@ -190,11 +208,12 @@ export function Dropdown(props: DropdownProps) {
 
 export function DropdownMenu(props: DropdownMenuProps) {
 	const ctx = useContext(DropdownContext);
-	const classes = () => `dropdown-menu ${props.align === "start" ? "dropdown-menu-start" : ""}`.trim();
+	const align = () => props.align ?? "end";
+	const classes = () => `dropdown-menu ${align() === "start" ? "dropdown-menu-start" : ""}`.trim();
 
 	return (
 		<Show when={ctx?.open()}>
-			<div ref={(el) => ctx?.registerMenu(el)} id={ctx?.menuId} role="menu" tabIndex={-1} class={classes()}>
+			<div ref={(el) => ctx?.registerMenu(el, align())} id={ctx?.menuId} role="menu" tabIndex={-1} class={classes()}>
 				{props.children}
 			</div>
 		</Show>
