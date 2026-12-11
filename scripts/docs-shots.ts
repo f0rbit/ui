@@ -18,7 +18,14 @@ import { join, relative, resolve } from "node:path";
 import { type Browser, type Page, chromium } from "playwright";
 
 type Theme = "light" | "dark";
-type Interaction = { slug: string; state: string; viewport?: Viewport; run: (page: Page) => Promise<void> };
+type Interaction = {
+	slug: string;
+	state: string;
+	viewport?: Viewport;
+	/** Screenshot this element (locator) instead of the viewport, e.g. the open dialog or demo section. */
+	shot?: string;
+	run: (page: Page) => Promise<void>;
+};
 type Viewport = { width: number; height: number };
 /** `measure` runs in the page and returns what it saw; `failures` turns that into messages (empty = pass). */
 type Prepare = (page: Page) => Promise<void>;
@@ -278,6 +285,66 @@ const INTERACTIONS: Interaction[] = [
 		slug: "command-palette",
 		state: "ranked",
 		run: openRankedPalette,
+	},
+	{
+		// #34: ranked order with a typed query — the SegmentedControl sits outside the
+		// palette, so it must be switched before opening.
+		slug: "command-palette",
+		state: "ranked-query",
+		shot: "dialog.command-palette",
+		run: async (page) => {
+			const section = page.locator("#command-palette-ranked-demo");
+			await section.scrollIntoViewIfNeeded();
+			await section.getByRole("radio", { name: "ranked" }).click();
+			await section.getByRole("button", { name: "open ranked palette" }).click();
+			await page.getByRole("listbox").waitFor({ state: "visible" });
+			await page.keyboard.type("bo");
+			await settle(page);
+		},
+	},
+	{
+		// #29: the form modal freshly opened — autofocus ring on the input, × unfocused.
+		slug: "modal",
+		state: "form-open-focus",
+		shot: "dialog[open]",
+		run: async (page) => {
+			await page.locator("#modal-form-demo").getByRole("button", { name: "open form modal" }).click();
+			await page.getByRole("dialog").filter({ hasText: "subscribe" }).waitFor({ state: "visible" });
+			await settle(page);
+		},
+	},
+	{
+		// #35: the full sheet at the default desktop viewport (full-open is the phone shot).
+		slug: "modal",
+		state: "full-open-desktop",
+		shot: "dialog[open]",
+		run: async (page) => {
+			await page.getByRole("button", { name: "open full sheet" }).click();
+			await page.getByRole("dialog").filter({ hasText: "all sources" }).waitFor({ state: "visible" });
+			await settle(page);
+		},
+	},
+	{
+		// Pressed (toggle) buttons: the latched 14% wash, no hover.
+		slug: "button",
+		state: "pressed",
+		shot: "#button-pressed-demo",
+		run: async (page) => {
+			await page.locator("#button-pressed-demo").scrollIntoViewIfNeeded();
+			await settle(page);
+		},
+	},
+	{
+		// Pressed + hover: the 18% wash on a pressed ghost button.
+		slug: "button",
+		state: "pressed-hover",
+		shot: "#button-pressed-demo",
+		run: async (page) => {
+			const section = page.locator("#button-pressed-demo");
+			await section.scrollIntoViewIfNeeded();
+			await section.getByRole("button", { name: "unread only pressed" }).hover();
+			await settle(page);
+		},
 	},
 ];
 
@@ -1910,11 +1977,6 @@ const CHECKS: Check[] = [
 						close: active !== null && active.closest(".modal-close") !== null,
 					};
 				});
-			await page.locator("#modal-form-demo").getByRole("button", { name: "open form modal" }).click();
-			await page.getByRole("dialog").filter({ hasText: "subscribe" }).waitFor({ state: "visible" });
-			await settle(page);
-			const form = await read();
-			await page.keyboard.press("Escape");
 			await page.locator("#modal-readonly-demo").getByRole("button", { name: "open shortcuts" }).click();
 			await page.getByRole("dialog").filter({ hasText: "keyboard shortcuts" }).waitFor({ state: "visible" });
 			await settle(page);
@@ -1925,6 +1987,11 @@ const CHECKS: Check[] = [
 			await settle(page);
 			const basic = await read();
 			await page.keyboard.press("Escape");
+			// The form modal stays open so the check's own screenshot shows the autofocus state.
+			await page.locator("#modal-form-demo").getByRole("button", { name: "open form modal" }).click();
+			await page.getByRole("dialog").filter({ hasText: "subscribe" }).waitFor({ state: "visible" });
+			await settle(page);
+			const form = await read();
 			return { "form.id": form.id, "readonly.dialog": readonly.dialog, "basic.close": basic.close };
 		},
 		failures: (seen) => [
@@ -2048,7 +2115,16 @@ const main = async () => {
 			for (const interaction of INTERACTIONS.filter((i) => i.slug === slug)) {
 				const active = await openPage(browser, theme, interaction.viewport ?? DESKTOP, route);
 				await interaction.run(active);
-				await shoot(active, `${slug}__${interaction.state}__${theme}.png`, false);
+				const name = `${slug}__${interaction.state}__${theme}.png`;
+				if (interaction.shot) {
+					await active
+						.locator(interaction.shot)
+						.first()
+						.screenshot({ path: join(outDir, name), animations: "disabled" });
+					shots.push(name);
+				} else {
+					await shoot(active, name, false);
+				}
 				await active.context().close();
 			}
 		}
@@ -2077,9 +2153,21 @@ const main = async () => {
 			await shoot(page, `check-${check.name}__${theme}.png`, false);
 			if (check.touch && check.name === "tap-hit-area-toolbar") {
 				// For the reviewer's eyes: outline the invisible hit areas on the toolbar.
-				await page.addStyleTag({ content: `${TAP_HOSTS}::after { outline: 1px dashed red; }` });
+				// TAP_HOSTS is a comma list, so it must go through :is() — `a, b::after` would
+				// style only the last host.
+				await page.addStyleTag({ content: `:is(${TAP_HOSTS})::after { outline: 1px dashed red; }` });
 				await page.locator("#button-toolbar-demo").scrollIntoViewIfNeeded();
 				await shoot(page, `check-tap-debug__${theme}.png`, false);
+				// A broken debug style must fail loudly, not produce a passing screenshot.
+				const outlineStyle = await page.evaluate(() => {
+					const button = document.querySelector<HTMLElement>('#button-toolbar-demo button[aria-label="settings"]');
+					return button ? getComputedStyle(button, "::after").outlineStyle : null;
+				});
+				if (outlineStyle !== "dashed") {
+					failedChecks.push(
+						`${prefix}: tap debug outline did not apply (::after outlineStyle is ${JSON.stringify(outlineStyle)})`,
+					);
+				}
 			}
 			await page.context().close();
 		}
