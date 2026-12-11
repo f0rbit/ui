@@ -1,4 +1,4 @@
-# @f0rbit/ui v0.3.0 - Full Documentation
+# @f0rbit/ui v0.4.0 - Full Documentation
 
 > A minimal, composable UI component library for SolidJS
 
@@ -913,12 +913,21 @@ type ModalContextValue = {
 };
 const ModalContext = createContext<ModalContextValue>();
 
-export type ModalPlacement = "center" | "sheet";
+export type ModalPlacement = "center" | "sheet" | "full";
+
+/**
+ * Where focus lands when the modal opens. `"dialog"` focuses the dialog element itself;
+ * a getter focuses its result, falling through to the default when it returns null or
+ * undefined. The default order is an element with `autofocus`, then the first focusable
+ * that isn't the header's ×, then the dialog — the × is never the default target.
+ */
+export type ModalInitialFocus = "dialog" | (() => HTMLElement | null | undefined);
 
 export type ModalProps = {
 	open: boolean;
 	onClose: () => void;
 	placement?: ModalPlacement;
+	initialFocus?: ModalInitialFocus;
 } & JSX.DialogHtmlAttributes<HTMLDialogElement>;
 
 export type ModalHeaderProps = JSX.HTMLAttributes<HTMLDivElement>;
@@ -939,10 +948,24 @@ const FOCUSABLE = [
 const focusablesIn = (root: HTMLElement): HTMLElement[] =>
 	Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.closest("[hidden]") === null);
 
+const resolveInitial = (root: HTMLElement, initial_focus: ModalInitialFocus | undefined): HTMLElement => {
+	if (initial_focus === "dialog") return root;
+	if (typeof initial_focus === "function") {
+		const target = initial_focus();
+		if (target) return target;
+	}
+	return (
+		root.querySelector<HTMLElement>("[autofocus]") ??
+		focusablesIn(root).find((el) => !el.classList.contains("modal-close")) ??
+		root
+	);
+};
+
 type DialogProps = {
 	onClose: () => void;
 	labelledBy: () => string | undefined;
 	class: string;
+	initialFocus?: ModalInitialFocus;
 	rest: JSX.DialogHtmlAttributes<HTMLDialogElement>;
 	children: JSX.Element;
 };
@@ -966,19 +989,21 @@ function ModalDialog(props: DialogProps) {
 			return;
 		}
 
-		const first = focusables[0];
-		const last = focusables[focusables.length - 1];
+		const first = focusables.at(0);
+		const last = focusables.at(-1);
 		const active = document.activeElement;
 		const outside = !(active instanceof Node) || !dialog_ref.contains(active);
+		// Focus on the dialog itself is "before first": without this, Shift+Tab escapes the trap.
+		const beforeFirst = outside || active === dialog_ref;
 
-		if (e.shiftKey && (outside || active === first)) {
+		if (e.shiftKey && (beforeFirst || active === first)) {
 			e.preventDefault();
-			last.focus();
+			last?.focus();
 			return;
 		}
-		if (!e.shiftKey && (outside || active === last)) {
+		if (!e.shiftKey && (beforeFirst || active === last)) {
 			e.preventDefault();
-			first.focus();
+			first?.focus();
 		}
 	};
 
@@ -986,8 +1011,7 @@ function ModalDialog(props: DialogProps) {
 		if (!dialog_ref) return;
 		opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		document.addEventListener("keydown", handleKeyDown);
-		const focusables = focusablesIn(dialog_ref);
-		(focusables.length > 0 ? focusables[0] : dialog_ref).focus();
+		resolveInitial(dialog_ref, props.initialFocus).focus();
 	});
 
 	onCleanup(() => {
@@ -1012,13 +1036,15 @@ function ModalDialog(props: DialogProps) {
 }
 
 /**
- * A modal dialog. While open, Tab and Shift+Tab cycle inside it, the first focusable
- * element receives focus, and focus returns to the opener on close. Escape and a click
- * on the scrim call `onClose`. The dialog is labelled by its `ModalTitle`. With
- * `placement="sheet"` it anchors to the bottom edge of the viewport.
+ * A modal dialog. While open, Tab and Shift+Tab cycle inside it, focus lands on an
+ * element with `autofocus`, else the first focusable that isn't the header ×, else the
+ * dialog (see {@link ModalInitialFocus}), and focus returns to the opener on close.
+ * Escape and a click on the scrim call `onClose`. The dialog is labelled by its
+ * `ModalTitle`. With `placement="sheet"` it anchors to the bottom edge of the viewport;
+ * with `placement="full"` it covers the viewport edge to edge.
  */
 export function Modal(props: ModalProps) {
-	const [local, rest] = splitProps(props, ["open", "onClose", "placement", "class", "children"]);
+	const [local, rest] = splitProps(props, ["open", "onClose", "placement", "initialFocus", "class", "children"]);
 	const [titleId, setTitleId] = createSignal<string>();
 	const placement = () => local.placement ?? "center";
 
@@ -1028,7 +1054,12 @@ export function Modal(props: ModalProps) {
 		}
 	};
 
-	const classes = () => `modal${placement() === "sheet" ? " modal-sheet" : ""} ${local.class ?? ""}`.trim();
+	const placementClasses = () => {
+		if (placement() === "sheet") return " modal-sheet";
+		if (placement() === "full") return " modal-full";
+		return "";
+	};
+	const classes = () => `modal${placementClasses()} ${local.class ?? ""}`.trim();
 	const labelledBy = () => rest["aria-labelledby"] ?? titleId();
 
 	return (
@@ -1049,6 +1080,7 @@ export function Modal(props: ModalProps) {
 							}}
 							labelledBy={labelledBy}
 							class={classes()}
+							initialFocus={local.initialFocus}
 							rest={rest}
 						>
 							{local.children}
@@ -1142,6 +1174,7 @@ import {
 	useContext,
 } from "solid-js";
 import { isServer } from "solid-js/web";
+import { anchorPanel } from "./anchor";
 import { slot } from "./slot";
 
 export type DropdownMenuAlign = "start" | "end";
@@ -1159,6 +1192,11 @@ export type DropdownTriggerProps = {
 export type DropdownProps = {
 	trigger: (props: DropdownTriggerProps) => JSX.Element;
 	children: JSX.Element;
+	/**
+	 * Flip to the other side and shift the menu when it would overflow the viewport (default true).
+	 * Set false for exact preferred placement — the menu still escapes clipping via the top layer.
+	 */
+	avoidCollisions?: boolean;
 };
 
 export type DropdownMenuProps = {
@@ -1179,7 +1217,7 @@ type DropdownContextValue = {
 	open: () => boolean;
 	close: (restore_focus: boolean) => void;
 	menuId: string;
-	registerMenu: (el: HTMLDivElement) => void;
+	registerMenu: (el: HTMLDivElement, align: DropdownMenuAlign) => void;
 };
 
 const DropdownContext = createContext<DropdownContextValue>();
@@ -1187,12 +1225,14 @@ const DropdownContext = createContext<DropdownContextValue>();
 type FocusMode = "first" | "last" | "menu";
 
 export function Dropdown(props: DropdownProps) {
+	const [local] = splitProps(props, ["trigger", "children", "avoidCollisions"]);
 	const [open, setOpen] = createSignal(false);
 	const [focusMode, setFocusMode] = createSignal<FocusMode>("menu");
 	const menuId = `dropdown-${createUniqueId()}`;
 	let container_ref: HTMLDivElement | undefined;
 	let menu_ref: HTMLDivElement | undefined;
 	let trigger_ref: HTMLElement | undefined;
+	let menu_align: DropdownMenuAlign = "end";
 
 	const close = (restore_focus: boolean) => {
 		setOpen(false);
@@ -1224,14 +1264,7 @@ export function Dropdown(props: DropdownProps) {
 		items.at(next)?.focus();
 	};
 
-	// A native listener (not Solid's delegated onKeyDown) so the Escape stopPropagation below really
-	// holds the event at the menu node: Modal listens on document and must not also see it.
 	const handleMenuKeyDown = (e: KeyboardEvent) => {
-		if (e.key === "Escape") {
-			e.stopPropagation();
-			close(true);
-			return;
-		}
 		if (e.key === "Tab") {
 			close(false);
 			return;
@@ -1251,8 +1284,9 @@ export function Dropdown(props: DropdownProps) {
 		}
 	};
 
-	const registerMenu = (el: HTMLDivElement) => {
+	const registerMenu = (el: HTMLDivElement, align: DropdownMenuAlign) => {
 		menu_ref = el;
+		menu_align = align;
 		el.addEventListener("keydown", handleMenuKeyDown);
 	};
 
@@ -1265,10 +1299,16 @@ export function Dropdown(props: DropdownProps) {
 			e.preventDefault();
 			if (open()) focusMenuItem("last");
 			else openWith("last");
-		} else if (e.key === "Escape" && open()) {
-			e.stopPropagation();
-			close(true);
 		}
+	};
+
+	// Native listener on the wrapper (not Solid's delegated onKeyDown, which runs at document):
+	// Escape must stop here — with stopPropagation, so Modal's document listener never also sees it —
+	// whether it was pressed on the trigger or inside the menu.
+	const handleContainerKeyDown = (e: KeyboardEvent) => {
+		if (e.key !== "Escape" || !open()) return;
+		close(true);
+		e.stopPropagation();
 	};
 
 	// Enter/Space on a native button already arrive as click with detail 0 — that is the keyboard path.
@@ -1295,15 +1335,25 @@ export function Dropdown(props: DropdownProps) {
 	onMount(() => {
 		if (isServer) return;
 		document.addEventListener("pointerdown", handlePointerDown);
+		container_ref?.addEventListener("keydown", handleContainerKeyDown);
 	});
 
 	onCleanup(() => {
 		if (isServer) return;
 		document.removeEventListener("pointerdown", handlePointerDown);
+		container_ref?.removeEventListener("keydown", handleContainerKeyDown);
 	});
 
+	// Anchor first: a display:none menu can't take focus, so the menu must be shown and measured
+	// before the focus logic below runs.
 	createEffect(() => {
-		if (isServer || !open() || !menu_ref) return;
+		if (isServer || !open() || !menu_ref || !trigger_ref) return;
+		const stop = anchorPanel(trigger_ref, menu_ref, {
+			side: "bottom",
+			align: menu_align,
+			avoidCollisions: local.avoidCollisions ?? true,
+		});
+		onCleanup(() => stop?.());
 		const mode = focusMode();
 		if (mode === "menu") menu_ref.focus();
 		else focusMenuItem(mode);
@@ -1312,8 +1362,8 @@ export function Dropdown(props: DropdownProps) {
 	return (
 		<DropdownContext.Provider value={{ open, close, menuId, registerMenu }}>
 			<div ref={(el) => (container_ref = el)} class="dropdown">
-				{props.trigger(triggerProps)}
-				{props.children}
+				{local.trigger(triggerProps)}
+				{local.children}
 			</div>
 		</DropdownContext.Provider>
 	);
@@ -1321,11 +1371,12 @@ export function Dropdown(props: DropdownProps) {
 
 export function DropdownMenu(props: DropdownMenuProps) {
 	const ctx = useContext(DropdownContext);
-	const classes = () => `dropdown-menu ${props.align === "start" ? "dropdown-menu-start" : ""}`.trim();
+	const align = () => props.align ?? "end";
+	const classes = () => `dropdown-menu ${align() === "start" ? "dropdown-menu-start" : ""}`.trim();
 
 	return (
 		<Show when={ctx?.open()}>
-			<div ref={(el) => ctx?.registerMenu(el)} id={ctx?.menuId} role="menu" tabIndex={-1} class={classes()}>
+			<div ref={(el) => ctx?.registerMenu(el, align())} id={ctx?.menuId} role="menu" tabIndex={-1} class={classes()}>
 				{props.children}
 			</div>
 		</Show>
@@ -3216,23 +3267,46 @@ export type CommandPaletteCommand = {
 	disabled?: boolean;
 };
 
+export type CommandPaletteOrder = "group" | "ranked";
+
 export type CommandPaletteProps = {
 	open: boolean;
 	onClose: () => void;
 	commands: readonly CommandPaletteCommand[];
 	onRun: (command: CommandPaletteCommand) => void;
-	/** Overrides the default case-insensitive substring match over label + keywords. */
-	filter?: (query: string, command: CommandPaletteCommand) => boolean;
+	/**
+	 * Scores each command for the current query: lower is better, null hides
+	 * the command — a non-finite score (NaN, ±Infinity) also hides. The default
+	 * is a case-insensitive substring match over label + keywords → 0 | null;
+	 * an empty query scores every command 0.
+	 */
+	rank?: (query: string, command: CommandPaletteCommand) => number | null;
+	/**
+	 * Layout of the results. "group" (default) buckets commands per group,
+	 * buckets ordered by their best score (ties by first appearance, with the
+	 * ungrouped bucket first on ties). "ranked" is one flat score-ordered list
+	 * that re-emits a group header for every run of same-group commands.
+	 */
+	order?: CommandPaletteOrder;
 	placeholder?: string;
 	emptyState?: JSX.Element;
 	/** Accessible name of the palette (dialog and listbox). */
 	label?: string;
 };
 
-const defaultFilter = (query: string, command: CommandPaletteCommand) =>
-	query === "" || `${command.label} ${command.keywords ?? ""}`.toLowerCase().includes(query.toLowerCase());
+const defaultRank = (query: string, command: CommandPaletteCommand): number | null => {
+	if (query === "") return 0;
+	const haystack = `${command.label} ${command.keywords ?? ""}`.toLowerCase();
+	return haystack.includes(query.toLowerCase()) ? 0 : null;
+};
+
+type ScoredCommand = { command: CommandPaletteCommand; index: number; score: number };
 
 type PaletteGroup = { name: string; id: string };
+
+type PaletteSection = { kind: "ungrouped" } | { kind: "group"; group: PaletteGroup };
+
+type PaletteRun = { group: PaletteGroup | undefined; id: string; commands: CommandPaletteCommand[] };
 
 type CommandOptionProps = {
 	command: CommandPaletteCommand;
@@ -3268,16 +3342,18 @@ function CommandOption(props: CommandOptionProps) {
 }
 
 /**
- * A command palette over a Modal: a combobox input filters a flat list of commands
- * (ungrouped first, then groups in first-appearance order). The highlight follows
- * the arrow keys (wrapping, skipping disabled) and the pointer; Enter or a click
- * runs the command and closes. Escape and the focus trap belong to the Modal.
+ * A command palette over a Modal: a combobox input ranks a list of commands
+ * (lower score first) and lays the matches out grouped by their best match, or
+ * as one flat ranked list. The highlight follows the arrow keys (wrapping,
+ * skipping disabled) and the pointer; Enter or a click runs the command and
+ * closes. Escape and the focus trap belong to the Modal.
  */
 export function CommandPalette(props: CommandPaletteProps) {
 	const [query, setQuery] = createSignal("");
 	const [highlightIndex, setHighlightIndex] = createSignal(0);
 	const baseId = createUniqueId();
 	const listId = `${baseId}-list`;
+	const order = () => props.order ?? "group";
 
 	const placeholder = () => props.placeholder ?? "Type a command…";
 	const label = () => props.label ?? "Command palette";
@@ -3292,33 +3368,113 @@ export function CommandPalette(props: CommandPaletteProps) {
 		),
 	);
 
-	const matches = () => {
-		const filter = props.filter ?? defaultFilter;
-		return props.commands.filter((command) => filter(query(), command));
-	};
-	const enabledMatches = createMemo(() => matches().filter((command) => !command.disabled));
-	const ungroupedMatches = createMemo(() => matches().filter((command) => command.group === undefined));
+	// One scoring pass: drop hidden commands (null or non-finite score), then
+	// order by score, stable on input order.
+	const matches = createMemo<ScoredCommand[]>(() => {
+		const rank = props.rank ?? defaultRank;
+		const currentQuery = query();
+		const scored = props.commands.map((command, index) => {
+			const raw = rank(currentQuery, command);
+			return raw === null || !Number.isFinite(raw) ? null : { command, index, score: raw };
+		});
+		return scored
+			.filter((entry): entry is ScoredCommand => entry !== null)
+			.toSorted((a, b) => a.score - b.score || a.index - b.index);
+	});
 
 	// Group objects are stable per name, so their rows (and the shortcut JSX inside
-	// them) survive refiltering. The registry outlives a group's disappearance; the
-	// result lists every group with at least one current match, in first-appearance order.
+	// them) survive refiltering. The registry outlives a group's disappearance;
+	// every group with a current match is re-listed on every computation.
 	const groupRegistry = new Map<string, PaletteGroup>();
-	const groups = createMemo(() => {
-		const result: PaletteGroup[] = [];
-		const seen = new Set<string>();
-		for (const command of matches()) {
-			const name = command.group;
-			if (name === undefined || seen.has(name)) continue;
-			seen.add(name);
-			let group = groupRegistry.get(name);
-			if (group === undefined) {
-				group = { name, id: `${baseId}-group-${String(groupRegistry.size)}` };
-				groupRegistry.set(name, group);
+	const groupFor = (name: string): PaletteGroup => {
+		let group = groupRegistry.get(name);
+		if (group === undefined) {
+			group = { name, id: `${baseId}-group-${String(groupRegistry.size)}` };
+			groupRegistry.set(name, group);
+		}
+		return group;
+	};
+
+	const commandsByGroup = createMemo(() => {
+		const map = new Map<string, CommandPaletteCommand[]>();
+		for (const entry of matches()) {
+			const name = entry.command.group;
+			if (name === undefined) continue;
+			const list = map.get(name);
+			if (list === undefined) map.set(name, [entry.command]);
+			else list.push(entry.command);
+		}
+		return map;
+	});
+	const ungroupedCommands = createMemo(() =>
+		matches()
+			.filter((entry) => entry.command.group === undefined)
+			.map((entry) => entry.command),
+	);
+
+	// The "group" layout: one section per bucket, ordered by its best score —
+	// ties by first appearance, with the ungrouped bucket first on ties. Section
+	// objects are stable, so group chrome survives refiltering.
+	const ungroupedSection: PaletteSection = { kind: "ungrouped" };
+	const sectionRegistry = new Map<string, PaletteSection>();
+	const sections = createMemo<PaletteSection[]>(() => {
+		const stats = new Map<string | undefined, { best: number; first: number }>();
+		for (const entry of matches()) {
+			const stat = stats.get(entry.command.group);
+			if (stat === undefined) stats.set(entry.command.group, { best: entry.score, first: entry.index });
+			else {
+				stat.best = Math.min(stat.best, entry.score);
+				stat.first = Math.min(stat.first, entry.index);
 			}
-			result.push(group);
+		}
+		return [...stats]
+			.toSorted(([a_name, a_stat], [b_name, b_stat]) => {
+				if (a_stat.best !== b_stat.best) return a_stat.best - b_stat.best;
+				if (a_name === undefined) return -1;
+				if (b_name === undefined) return 1;
+				return a_stat.first - b_stat.first;
+			})
+			.map(([name]) => {
+				if (name === undefined) return ungroupedSection;
+				let section = sectionRegistry.get(name);
+				if (section === undefined) {
+					section = { kind: "group", group: groupFor(name) };
+					sectionRegistry.set(name, section);
+				}
+				return section;
+			});
+	});
+
+	// The "ranked" layout: one run per streak of same-group commands in score
+	// order; ungrouped commands form header-less runs.
+	const runs = createMemo<PaletteRun[]>(() => {
+		const result: PaletteRun[] = [];
+		for (const entry of matches()) {
+			const name = entry.command.group;
+			const last = result.at(-1);
+			if (last !== undefined && last.group?.name === name) {
+				last.commands.push(entry.command);
+				continue;
+			}
+			result.push({
+				group: name === undefined ? undefined : groupFor(name),
+				id: `${baseId}-run-${String(result.length)}`,
+				commands: [entry.command],
+			});
 		}
 		return result;
 	});
+
+	// The highlight, the arrows and the pointer all follow the rendered order.
+	const rendered = createMemo(() => {
+		if (order() === "ranked") {
+			return runs().flatMap((run) => run.commands);
+		}
+		return sections().flatMap((section) =>
+			section.kind === "ungrouped" ? ungroupedCommands() : (commandsByGroup().get(section.group.name) ?? []),
+		);
+	});
+	const enabledMatches = createMemo(() => rendered().filter((command) => !command.disabled));
 
 	const highlighted = createMemo(() => enabledMatches().at(highlightIndex()));
 	const highlightedId = () => {
@@ -3327,8 +3483,12 @@ export function CommandPalette(props: CommandPaletteProps) {
 	};
 
 	// The highlight points at the first enabled match whenever the query, the
-	// commands or the open state change.
-	createEffect(on([() => props.open, query, () => props.commands], () => setHighlightIndex(0)));
+	// commands, the rank, the order or the open state change.
+	createEffect(
+		on([() => props.open, query, () => props.commands, () => props.rank, () => props.order], () => {
+			setHighlightIndex(0);
+		}),
+	);
 
 	const moveHighlight = (direction: 1 | -1) => {
 		const count = enabledMatches().length;
@@ -3359,6 +3519,37 @@ export function CommandPalette(props: CommandPaletteProps) {
 		if (index !== -1) setHighlightIndex(index);
 	};
 
+	// For's children run once per item (section objects are stable), so row
+	// lists are passed as accessors: For's `each` getter re-reads the memo and
+	// re-diffs by command object, keeping rows (and their shortcut JSX) alive
+	// across refiltering.
+	const options = (commands: () => readonly CommandPaletteCommand[]) => (
+		<For each={commands()}>
+			{(command) => (
+				<CommandOption
+					command={command}
+					baseId={baseId}
+					selected={highlighted() === command}
+					onHighlight={() => {
+						highlightCommand(command);
+					}}
+					onRun={() => {
+						runCommand(command);
+					}}
+				/>
+			)}
+		</For>
+	);
+
+	const groupBlock = (group: PaletteGroup, header_id: string, commands: () => readonly CommandPaletteCommand[]) => (
+		<div role="group" aria-labelledby={header_id}>
+			<div class="group-label command-palette-group-label" id={header_id} role="presentation">
+				{group.name}
+			</div>
+			{options(commands)}
+		</div>
+	);
+
 	return (
 		<Modal open={props.open} onClose={props.onClose} class="command-palette" aria-label={label()}>
 			<div class="command-palette-search">
@@ -3388,45 +3579,26 @@ export function CommandPalette(props: CommandPaletteProps) {
 						</div>
 					}
 				>
-					<For each={ungroupedMatches()}>
-						{(command) => (
-							<CommandOption
-								command={command}
-								baseId={baseId}
-								selected={highlighted() === command}
-								onHighlight={() => {
-									highlightCommand(command);
-								}}
-								onRun={() => {
-									runCommand(command);
-								}}
-							/>
-						)}
-					</For>
-					<For each={groups()}>
-						{(group) => (
-							<div role="group" aria-labelledby={group.id}>
-								<div class="group-label command-palette-group-label" id={group.id} role="presentation">
-									{group.name}
-								</div>
-								<For each={matches().filter((command) => command.group === group.name)}>
-									{(command) => (
-										<CommandOption
-											command={command}
-											baseId={baseId}
-											selected={highlighted() === command}
-											onHighlight={() => {
-												highlightCommand(command);
-											}}
-											onRun={() => {
-												runCommand(command);
-											}}
-										/>
-									)}
-								</For>
-							</div>
-						)}
-					</For>
+					<Show
+						when={order() === "group"}
+						fallback={
+							<For each={runs()}>
+								{(run) =>
+									run.group === undefined
+										? options(() => run.commands)
+										: groupBlock(run.group, run.id, () => run.commands)
+								}
+							</For>
+						}
+					>
+						<For each={sections()}>
+							{(section) =>
+								section.kind === "ungrouped"
+									? options(ungroupedCommands)
+									: groupBlock(section.group, section.group.id, () => commandsByGroup().get(section.group.name) ?? [])
+							}
+						</For>
+					</Show>
 				</Show>
 			</div>
 			<div class="command-palette-footer">
@@ -3839,6 +4011,7 @@ export function Tooltip(props: TooltipProps) {
 ```tsx
 import { type JSX, Show, createEffect, createSignal, createUniqueId, onCleanup, onMount, splitProps } from "solid-js";
 import { isServer } from "solid-js/web";
+import { anchorPanel, type AnchorAlign, type AnchorSide } from "./anchor";
 
 export type PopoverPlacement = "bottom-start" | "bottom-end" | "top-start" | "top-end";
 
@@ -3866,14 +4039,27 @@ export type PopoverProps = {
 	 * outside click still close it, and Tab moves through the page as usual.
 	 */
 	focusOnOpen?: boolean;
+	/**
+	 * Flip to the other side and shift the panel when it would overflow the viewport (default true).
+	 * Set false for exact preferred placement — the panel still escapes clipping via the top layer.
+	 */
+	avoidCollisions?: boolean;
 } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">;
+
+const PLACEMENTS: Record<PopoverPlacement, { side: AnchorSide; align: AnchorAlign }> = {
+	"bottom-start": { side: "bottom", align: "start" },
+	"bottom-end": { side: "bottom", align: "end" },
+	"top-start": { side: "top", align: "start" },
+	"top-end": { side: "top", align: "end" },
+};
 
 const FOCUSABLE =
 	'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * An anchored, non-modal panel: click toggles, Escape or an outside click closes, focus moves into the
- * panel (unless `focusOnOpen={false}`). Focus is never trapped.
+ * panel (unless `focusOnOpen={false}`). Focus is never trapped. The open panel renders in the top
+ * layer, so no ancestor can clip it.
  */
 export function Popover(props: PopoverProps) {
 	const [local, rest] = splitProps(props, [
@@ -3884,6 +4070,7 @@ export function Popover(props: PopoverProps) {
 		"open",
 		"onOpenChange",
 		"focusOnOpen",
+		"avoidCollisions",
 		"class",
 	]);
 	const panelId = `popover-${createUniqueId()}`;
@@ -3913,26 +4100,52 @@ export function Popover(props: PopoverProps) {
 
 	// Escape returns focus to the trigger only from inside the panel: a panel opened without taking
 	// focus must not pull it away from wherever the user is working.
-	const handleKeyDown = (e: KeyboardEvent) => {
-		if (e.key !== "Escape" || !isOpen()) return;
+	const closeFromEscape = () => {
 		const active = document.activeElement;
 		close(active !== null && (panel_ref?.contains(active) ?? false));
+	};
+
+	// Native listeners on the wrapper (not Solid's delegated onKeyDown, which runs at document):
+	// stopPropagation must hold the event here so Modal's document listener never also sees it — and
+	// a nested Dropdown inside the panel, which sits deeper in the DOM, still handles it first.
+	const handleContainerKeyDown = (e: KeyboardEvent) => {
+		if (e.key !== "Escape" || !isOpen()) return;
+		closeFromEscape();
+		e.stopPropagation();
+	};
+
+	const handleDocumentKeyDown = (e: KeyboardEvent) => {
+		if (e.key !== "Escape" || !isOpen()) return;
+		if (e.target instanceof Node && container_ref?.contains(e.target)) return;
+		closeFromEscape();
 	};
 
 	onMount(() => {
 		if (isServer) return;
 		document.addEventListener("pointerdown", handlePointerDown);
-		document.addEventListener("keydown", handleKeyDown);
+		document.addEventListener("keydown", handleDocumentKeyDown);
+		container_ref?.addEventListener("keydown", handleContainerKeyDown);
 	});
 
 	onCleanup(() => {
 		if (isServer) return;
 		document.removeEventListener("pointerdown", handlePointerDown);
-		document.removeEventListener("keydown", handleKeyDown);
+		document.removeEventListener("keydown", handleDocumentKeyDown);
+		container_ref?.removeEventListener("keydown", handleContainerKeyDown);
 	});
 
+	// Anchor first: a display:none panel can't take focus, so the panel must be shown and measured
+	// before the focus logic below runs.
 	createEffect(() => {
-		if (isServer || !isOpen() || !panel_ref || local.focusOnOpen === false) return;
+		if (isServer || !isOpen() || !panel_ref || !trigger_ref) return;
+		const { side, align } = PLACEMENTS[local.placement ?? "bottom-start"];
+		const stop = anchorPanel(trigger_ref, panel_ref, {
+			side,
+			align,
+			avoidCollisions: local.avoidCollisions ?? true,
+		});
+		onCleanup(() => stop?.());
+		if (local.focusOnOpen === false) return;
 		const target = panel_ref.querySelector<HTMLElement>(FOCUSABLE) ?? panel_ref;
 		target.focus();
 	});
@@ -7898,6 +8111,8 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		box-shadow: var(--shadow-lg);
 		padding: var(--space-xs) 0;
 		z-index: var(--z-dropdown);
+		/* The UA [popover] sheet colours a popover CanvasText; .dropdown-menu never set a colour. */
+		color: var(--fg);
 	}
 
 	.dropdown-menu-start {
@@ -7968,6 +8183,26 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		height: 1px;
 		background: var(--border);
 		margin: var(--space-xs) 0;
+	}
+
+	/* Top layer (#31): the UA [popover] sheet sets position: fixed; inset: 0; margin: auto; overflow:
+	   auto; plus padding, border, background and CanvasText colour. .dropdown-menu's own declarations
+	   override every UA one they set (author origin beats the UA sheet), so only position/inset/margin
+	   need resetting. Coordinates and --anchor-* are written by anchor.ts on open; --anchor-width stands
+	   in for the old min-width: 100%, which would now mean the viewport, not the trigger. Without them
+	   (no Popover API) the placement rules above apply. */
+	.dropdown-menu:popover-open {
+		position: fixed;
+		inset: auto;
+		margin: 0;
+		overflow-y: auto;
+		max-height: var(--anchor-available-height, none);
+		min-width: max(var(--anchor-width, 0px), 12rem);
+	}
+
+	/* The trigger scrolled entirely out of the viewport: hide instead of closing. */
+	.dropdown-menu[data-anchor-hidden] {
+		visibility: hidden;
 	}
 
 	.dropdown-shortcut {
@@ -8892,6 +9127,29 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		padding-bottom: env(safe-area-inset-bottom);
 	}
 
+	/* ── Full (#35): edge-to-edge viewport sheet; the body scrolls, the header stays pinned. ── */
+	.overlay[data-placement="full"] {
+		align-items: stretch;
+		padding: 0;
+	}
+
+	.modal.modal-full {
+		max-width: none;
+		height: 100dvh;
+		/* .modal's calc(100vh − xl) cap would otherwise still clamp the dialog. */
+		max-height: none;
+		border: none;
+		border-radius: 0;
+		padding-top: env(safe-area-inset-top);
+		padding-bottom: env(safe-area-inset-bottom);
+	}
+
+	/* The flex-column .modal with overflow:hidden keeps the header fixed; the body takes the rest. */
+	.modal-full .modal-body {
+		flex: 1;
+		min-height: 0;
+	}
+
 	.modal-header {
 		display: flex;
 		align-items: center;
@@ -9228,6 +9486,24 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	.popover-top-end {
 		bottom: calc(100% + var(--space-xs));
 		right: 0;
+	}
+
+	/* Top layer (#31): the UA [popover] sheet sets position: fixed; inset: 0; margin: auto; overflow:
+	   auto; plus padding, border, background and CanvasText colour. Author declarations in
+	   .popover-panel already override every UA one they set (author origin beats the UA sheet, whatever
+	   the specificity), so only position/inset/margin need resetting. Coordinates and --anchor-* are
+	   written by anchor.ts on open; without them (no Popover API) the placement classes above apply. */
+	.popover-panel:popover-open {
+		position: fixed;
+		inset: auto;
+		margin: 0;
+		overflow-y: auto;
+		max-height: var(--anchor-available-height, none);
+	}
+
+	/* The trigger scrolled entirely out of the viewport: hide instead of closing. */
+	.popover-panel[data-anchor-hidden] {
+		visibility: hidden;
 	}
 
 	/* progress-ring */

@@ -64,7 +64,7 @@ function DeleteConfirmation(props: {
 - Explain consequences in the body
 - Use `variant="secondary" tone="error"` for destructive confirm buttons
 - Always provide a cancel option
-- Keep focus on cancel by default for destructive actions
+- Put Cancel first in the footer: focus lands on the first focusable element that isn't the close button, so confirm dialogs land on the least destructive action automatically
 
 ## Form Modal
 
@@ -278,6 +278,28 @@ function ErrorAlert(props: { message: string; onClose: () => void }) {
 }
 ```
 
+## Read-only Modal
+
+For dialogs that only present information — a shortcuts list, details about an item — don't add focusable controls. With no focusable element besides the header's close button, the dialog element itself receives focus on open: nothing is pre-activated and no focus ring appears.
+
+```tsx
+<Modal open={open()} onClose={() => setOpen(false)}>
+  <ModalHeader>
+    <ModalTitle>Keyboard Shortcuts</ModalTitle>
+  </ModalHeader>
+  <ModalBody>
+    <KeyValue
+      items={[
+        { label: "next item", value: <Kbd>j</Kbd> },
+        { label: "previous item", value: <Kbd>k</Kbd> },
+      ]}
+    />
+  </ModalBody>
+</Modal>
+```
+
+To focus the dialog explicitly (or keep that behaviour even when the body does contain a focusable element), pass `initialFocus="dialog"`.
+
 ## Modal with Stepper
 
 For multi-step workflows:
@@ -362,6 +384,21 @@ On phones, prefer `placement="sheet"` for pickers and simple forms: the modal an
 
 - **Text input at the top of the modal** — a bottom-anchored sheet sits under the mobile soft keyboard. Keep those modals centred (`placement="center"`).
 - **Long forms** — centred modals keep the title visible while scrolling.
+
+### Phone navigation: full placement
+
+For deep navigation on phones — picking from a long list, a full-page editor — use `placement="full"` instead of a sheet. The modal covers the viewport edge to edge with the header pinned to the top and the body scrolling under it, so it behaves like a screen the user pushes onto and dismisses back to the app.
+
+```tsx
+<Modal open={open()} onClose={() => setOpen(false)} placement="full">
+  <ModalHeader>
+    <ModalTitle>All sources</ModalTitle>
+  </ModalHeader>
+  <ModalBody>
+    {/* a long NavList or picker, scrolling under the pinned header */}
+  </ModalBody>
+</Modal>
+```
 
 ## General Best Practices
 

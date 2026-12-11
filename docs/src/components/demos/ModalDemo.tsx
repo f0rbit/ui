@@ -1,11 +1,14 @@
 import { createSignal } from "solid-js";
-import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter, Button } from "@f0rbit/ui";
+import { Button, Input, Kbd, KeyValue, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle, NavItem, NavList } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 export function ModalDemo() {
 	const [basicOpen, setBasicOpen] = createSignal(false);
 	const [confirmOpen, setConfirmOpen] = createSignal(false);
 	const [sheetOpen, setSheetOpen] = createSignal(false);
+	const [formOpen, setFormOpen] = createSignal(false);
+	const [shortcutsOpen, setShortcutsOpen] = createSignal(false);
+	const [fullOpen, setFullOpen] = createSignal(false);
 
 	return (
 		<DemoContainer title="Modal">
@@ -79,6 +82,77 @@ export function ModalDemo() {
 							close
 						</Button>
 					</ModalFooter>
+				</Modal>
+			</div>
+
+			<div class="demo-section" id="modal-form-demo">
+				<h4>form modal</h4>
+				<div class="cluster">
+					<Button variant="secondary" onClick={() => setFormOpen(true)}>open form modal</Button>
+				</div>
+
+				<Modal open={formOpen()} onClose={() => setFormOpen(false)}>
+					<ModalHeader>
+						<ModalTitle>subscribe</ModalTitle>
+					</ModalHeader>
+					<ModalBody>
+						<label class="label" for="modal-form-url">
+							feed url
+						</label>
+						<Input id="modal-form-url" autofocus placeholder="https://example.com/feed.xml" />
+					</ModalBody>
+					<ModalFooter>
+						<Button variant="secondary" onClick={() => setFormOpen(false)}>
+							cancel
+						</Button>
+						<Button variant="primary" onClick={() => setFormOpen(false)}>
+							subscribe
+						</Button>
+					</ModalFooter>
+				</Modal>
+			</div>
+
+			<div class="demo-section" id="modal-readonly-demo">
+				<h4>read-only modal</h4>
+				<div class="cluster">
+					<Button variant="secondary" onClick={() => setShortcutsOpen(true)}>open shortcuts</Button>
+				</div>
+
+				<Modal open={shortcutsOpen()} onClose={() => setShortcutsOpen(false)}>
+					<ModalHeader>
+						<ModalTitle>keyboard shortcuts</ModalTitle>
+					</ModalHeader>
+					<ModalBody>
+						<KeyValue
+							items={[
+								{ label: "next item", value: <Kbd>j</Kbd> },
+								{ label: "previous item", value: <Kbd>k</Kbd> },
+								{ label: "open", value: <Kbd>o</Kbd> },
+							]}
+						/>
+					</ModalBody>
+				</Modal>
+			</div>
+
+			<div class="demo-section" id="modal-full-demo">
+				<h4>full placement</h4>
+				<div class="cluster">
+					<Button variant="secondary" onClick={() => setFullOpen(true)}>open full sheet</Button>
+				</div>
+
+				<Modal open={fullOpen()} onClose={() => setFullOpen(false)} placement="full">
+					<ModalHeader>
+						<ModalTitle>all sources</ModalTitle>
+					</ModalHeader>
+					<ModalBody>
+						<NavList label="sources">
+							<ul class="nav-items">
+								{Array.from({ length: 40 }, (_, i) => (
+									<NavItem value={`source-${String(i + 1)}`}>source {String(i + 1)}</NavItem>
+								))}
+							</ul>
+						</NavList>
+					</ModalBody>
 				</Modal>
 			</div>
 		</DemoContainer>

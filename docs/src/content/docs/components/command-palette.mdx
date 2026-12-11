@@ -1,9 +1,9 @@
 ---
 title: CommandPalette
-description: A searchable command menu in a modal — combobox filtering, grouped commands, keyboard-first running
+description: A searchable command menu in a modal — combobox ranking, grouped or flat results, keyboard-first running
 ---
 
-import { CommandPaletteDemo } from '../../../components/demos/CommandPaletteDemo';
+import { CommandPaletteDemo, CommandPaletteRankedDemo } from '../../../components/demos/CommandPaletteDemo';
 
 <CommandPaletteDemo client:load />
 
@@ -52,26 +52,52 @@ onMount(() => {
 });
 ```
 
-## Filtering
+## Ranking
 
-The default filter is a case-insensitive substring match over `label` and `keywords` (an empty query matches everything), and it preserves your array order — pass recent-first for a recents feel. Override it with `filter` when you need another policy:
+0.3.x's `filter` is replaced by `rank`: the callback scores each command for the current query — **lower is better**, and `null` hides the command. A non-finite score (`NaN`, `±Infinity`) also hides. The default rank is a case-insensitive substring match over `label` and `keywords` (→ `0` or `null`), and an empty query scores every command `0`.
 
 ```tsx
 <CommandPalette
-  filter={(query, command) => command.label.toLowerCase().startsWith(query.toLowerCase())}
+  rank={(query, command) => {
+    if (command.label.toLowerCase().startsWith(query.toLowerCase())) return 0;
+    if (command.keywords?.toLowerCase().includes(query.toLowerCase())) return 1;
+    return null;
+  }}
   …
 />
 ```
 
-## Grouping and order
+The highlight always starts on the first enabled row, which is therefore the best match.
 
-Commands with the same `group` render together under a group title; commands without one are listed first. Groups appear in first-appearance order of your array, and a group with no matches for the current query is not rendered at all. The highlighted row is the first enabled match whenever the query changes.
+### Migrating from `filter`
+
+`filter` is gone (a compile error at every call site). A predicate maps to a rank:
+
+```tsx
+// 0.3.x
+filter={(query, command) => matches(query, command)}
+// 0.4.0
+rank={(query, command) => (matches(query, command) ? 0 : null)}
+```
+
+With the default rank every match scores `0`, which reproduces the 0.3.x order exactly.
+
+## Order
+
+`order` picks the layout, default `"group"`:
+
+- **`"group"`** buckets commands per group (ungrouped commands form their own bucket) and orders the buckets by their best score — ties by first appearance, with the ungrouped bucket first on ties. Rows within a bucket sort by score, stable on your array order. With the default rank every match scores `0`, so this is the 0.3.x layout: ungrouped first, then groups in first-appearance order.
+- **`"ranked"`** is one flat score-ordered list that re-emits a `role="group"` header for every run of same-group commands (`${id}-run-${n}`); runs of ungrouped commands carry no header. Useful when the best match should always be row one, at the cost of headers fragmenting on interleaved queries.
+
+Commands with no matches for the current query drop their group entirely, in both layouts.
+
+<CommandPaletteRankedDemo client:load />
 
 ## Keyboard
 
 | Key | Behaviour |
 | --- | --- |
-| ↑ / ↓ | Move the highlight; wraps at the ends and skips disabled rows |
+| ↑ / ↓ | Move the highlight in rendered order; wraps at the ends and skips disabled rows |
 | ↵ | Run the highlighted command, then close |
 | Escape | Close (owned by the Modal, exactly once) |
 | Pointer | Moving over a row highlights it; clicking runs it |

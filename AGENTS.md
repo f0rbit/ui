@@ -44,6 +44,26 @@ CHANGELOG.md           # per-release notes + migration table
 - **Component CSS: one file per component in `src/styles/components/<component>.css`**, plain top-level rules (no `@layer` wrapper, no indentation for it). The build wraps them all in ONE `@layer components { }`, `_base.css` first then alphabetical, and writes `dist/components.css` (the `./styles/components` export) plus the combined `dist/styles.css`. A new component adds its own file — no registration step. Because files concatenate alphabetically, never rely on source order to beat an equal-specificity rule in ANOTHER component's file; raise specificity or co-locate.
 - Build scripts run under **bun**, not node (`build:css`, `build:llm`), because `css-sources.js` imports `tokens.ts` directly. They stay `.js` so the typed ESLint layer (which only covers `ts_files`) doesn't need a scripts tsconfig.
 
+## 0.4.0 patterns — anchored overlays, row states, touch
+
+- **Anchored overlays use the top layer.** `src/components/anchor.ts` holds a pure `place()` (unit-tested geometry) and `anchorPanel()`, which sets `popover="manual"` _imperatively_ on open, so SSR markup is unchanged. Never use `position: fixed` for anchoring: a transform, filter, `contain` or `container-type` ancestor becomes its containing block (exactly the multi-pane layouts this exists for). Never portal a panel to `body`: Modal's focus trap and Popover's outside-click `contains()` need DOM descent.
+- **The UA `[popover]` sheet** (`inset: 0; margin: auto; overflow: auto; padding; border; color: CanvasText`) must be reset on `:popover-open`, and `min-width: 100%` means the viewport there — use the `--anchor-width` hook instead. Same bug class as `<dialog>`'s UA padding and colour.
+- **happy-dom 21 has no `showPopover` and no layout:** bun tests exercise only the fallback path. Top-layer behaviour is proved by docs-shots checks (`popover-escape-clip`, `popover-transform`, `dropdown-flip`, `dropdown-in-modal`).
+- **Escape inside a Modal:** Modal listens on `document` (bubble phase). An overlay that can live inside a Modal must hold Escape _before_ Modal sees it — with a native keydown listener on its own wrapper node (Popover, Dropdown), calling `stopPropagation()` only when it actually closed something. Never use a capture-phase document listener (it pre-empts overlays nested inside the panel) and never Solid's delegated `onKeyDown` (it runs at `document`).
+- **Touch targets never change visuals** — the owner wants the compact look on every device. All coarse-pointer rules are ONE block in `_base.css`: `position: relative` on the hosts plus a transparent `::after { inset: var(--tap-ext) }`, where `--tap-ext: min(0px, (100% - var(--tap-target)) / 2)`; the `%` resolves per inset side, so each axis grows centred only when it is short. Never add `min-*`, padding or size under `pointer: coarse`.
+  - **Axis rule:** contiguous rows (list rows, segmented items) don't extend along their stacking axis.
+  - **Adjacent-button rule:** adjacent buttons don't extend into each other, including through Tooltip/Popover/Dropdown wrappers and Pagination `li`s.
+  - **Destructive-adjacent rule:** Badge remove never covers its own chip label.
+  - **Can't extend:** scroll containers (Tabs) clip extensions, and replaced elements (Input/Select) can't host `::after`.
+  - **docs-shots:** touch checks use `hasTouch + isMobile`, assert `matchMedia("(pointer: coarse)")` first, compare rects against a fine-pointer run (`compareFine`), and probe hits with `elementFromPoint`.
+- **Row-state recipes:** hover = `--bg-alt`; keyboard highlight or focus on any row (Dropdown `:focus-visible`, CommandPalette `[aria-selected]`, MultiSelect `[data-highlighted]`, NavItem, ListRow) = `--bg-alt` + `outline: 2px solid var(--focus); outline-offset: -2px`; current/selected = `--primary-tint-active`. No accent bars anywhere. `.dropdown-item.active` means "selected" only.
+- **Pressed:** `.btn[aria-pressed="true"]` = the 14% `--btn-tone` wash, latched, tone-coloured text, 18% while also hovered. It keys on the attribute, so a raw `aria-pressed` gets the look and the `pressed` prop wins over it.
+- **Icons:** every glyph renders through `Svg` in `icon.tsx` (24-grid, stroke 2, `aria-hidden`, `class="icon"`); public glyphs are `Icon*` with a 16px default. Don't inline a new `<svg>` in a component. Chevron `facing` is `"right" | "down"` only — use the `Icon*` set for other glyphs.
+- **Modal focus order:** `[autofocus]` → the first focusable that isn't `.modal-close` → the dialog. The trap treats the dialog itself as "before first".
+- **CommandPalette:** `rank` is the only matching hook. `order="group"` (default) orders groups by their best score, ties by first appearance with ungrouped first; the default rank (all 0) reproduces input order.
+- **Docs catalog:** `test/catalog.test.ts` requires a `docs/src/data/components.ts` entry named after the FIRST capitalised export of each `./components/*` export block in `src/index.tsx` (e.g. `IconClose` for `icon.tsx`). Order the export blocks with that in mind.
+- **Known gap:** the coarse `::after` hit area sits on the host's padding box (it stops 1px short of the border). Accepted.
+
 ## Scripts
 
 ```bash
@@ -105,6 +125,8 @@ Harness gotchas:
 - **zsh**: pass file lists as arrays (`files=(a.tsx b.tsx); bun run lint:files "${files[@]}"`) — an unquoted `$files` string is not word-split in zsh.
 - **testing-library role queries exclude `[hidden]` subtrees** (collapsed NavGroup bodies) — query collapsed content via `[data-*]` attributes instead.
 - **`createUniqueId()` returns dash-containing ids like `cl-3`** — derive id bases from a rendered attribute in tests instead of parsing the id.
+- **Solid `<For>` children run once per kept item** — pass row lists as accessors (`each={rows()}` where `rows` is a memo), never captured arrays; a new array object re-keys every row and rebuilds it (the 0.4.0 palette bug).
+- **Never pretty-print DOM nodes in test assertions** — `expect(el).toBeNull()` dumps the whole owner graph on failure. Compare booleans and ids instead (`el === null`, `el.id === "…"`).
 
 Writing a component test: `import { render, cleanup, fireEvent } from "@solidjs/testing-library"`, `afterEach(cleanup)`, `const screen = render(() => <Comp ... />)` then `screen.getByRole(...)` — don't destructure query methods off the render result (`@typescript-eslint/unbound-method`). No mocks (`no-test-mocks` is error-tier): inject fakes through props. Verified on bun 1.4.4 and CI's 1.3.13.
 
@@ -140,6 +162,7 @@ Bumped `@f0rbit/lint` 0.1.4 → 0.3.0 (spans the 0.2.0 and 0.3.0 rule waves in o
 - `docs/` is a separate Astro/Starlight project with its own `bun install`. `astro.config.mjs` aliases `@f0rbit/ui` to `../src/index.tsx`, because the `file:..` dependency is a COPY made at install time and goes stale on every edit. Styles come from `../dist/*.css`, so `docs:build` runs `bun run build` first.
 - Every Button in docs/demos must pass `variant` (it's required); destructive = `variant="secondary" tone="error"`; a raw primary is `class="btn btn-primary"`.
 - Light/dark: demos render inside `DemoContainer` and follow the site's theme toggle (`data-theme`).
+- docs-shots conventions: call `settle(page)` (two frames + 250ms) before reading computed style or hit-testing after any interaction — `reducedMotion` shortens transitions, it doesn't remove them. Corner hit probes are 3px inset (a 1px inset falls outside a 4px border-radius and doesn't hit-test even on fine pointers). `noSteal` skips disabled and `pointer-events: none` controls, and tolerates the later sibling of a stacked Checkbox/Toggle pair (D5 rule 4; e.g. a `.stack-sm` column, whose gap is below the spacing rule). Locate demos by id hooks, never `nth` locators. `Check` supports `touch`, `compareFine` and `prepare`.
 
 ## CI
 

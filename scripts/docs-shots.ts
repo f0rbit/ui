@@ -18,7 +18,7 @@ import { join, relative, resolve } from "node:path";
 import { type Browser, type Page, chromium } from "playwright";
 
 type Theme = "light" | "dark";
-type Interaction = { slug: string; state: string; run: (page: Page) => Promise<void> };
+type Interaction = { slug: string; state: string; viewport?: Viewport; run: (page: Page) => Promise<void> };
 type Viewport = { width: number; height: number };
 /** `measure` runs in the page and returns what it saw; `failures` turns that into messages (empty = pass). */
 type Prepare = (page: Page) => Promise<void>;
@@ -139,6 +139,47 @@ const hoverPlot = async (page: Page, label: string) => {
 	await page.locator(".mini-chart-readout").first().waitFor({ state: "visible" });
 };
 
+const openClipPopover: Prepare = async (page) => {
+	const section = page.locator("#popover-clip-demo");
+	await section.scrollIntoViewIfNeeded();
+	await section.getByRole("button", { name: "status" }).click();
+	await section.locator(".popover-panel").waitFor({ state: "visible" });
+};
+
+const openTransformPopover: Prepare = async (page) => {
+	const section = page.locator("#popover-transform-demo");
+	await section.scrollIntoViewIfNeeded();
+	await section.getByRole("button", { name: "filters" }).click();
+	await section.locator(".popover-panel").waitFor({ state: "visible" });
+};
+
+// #31: scroll the flip trigger to ~40px above the viewport bottom, so there is no room below it.
+const openFlipMenu: Prepare = async (page) => {
+	const trigger = page.locator('#dropdown-flip-demo button[aria-label="row actions"]');
+	await trigger.scrollIntoViewIfNeeded();
+	await page.evaluate(() => {
+		const button = document.querySelector<HTMLElement>('#dropdown-flip-demo button[aria-label="row actions"]');
+		if (!button) return;
+		const box = button.getBoundingClientRect();
+		window.scrollBy(0, box.bottom - (window.innerHeight - 40));
+	});
+	await trigger.click();
+	await page.locator("#dropdown-flip-demo .dropdown-menu").waitFor({ state: "visible" });
+};
+
+const openDropdownInModal: Prepare = async (page) => {
+	await page.locator("#dropdown-modal-demo").getByRole("button", { name: "open menu modal" }).click();
+	const dialog = page.locator("dialog[open]");
+	await dialog.waitFor({ state: "visible" });
+	await dialog.getByRole("button", { name: "modal actions" }).click();
+	await dialog.locator(".dropdown-menu").waitFor({ state: "visible" });
+};
+
+const openRankedPalette: Prepare = async (page) => {
+	await page.locator("#command-palette-ranked-demo").getByRole("button", { name: "open ranked palette" }).click();
+	await page.getByRole("listbox").waitFor({ state: "visible" });
+};
+
 const INTERACTIONS: Interaction[] = [
 	{
 		slug: "tooltip",
@@ -210,12 +251,46 @@ const INTERACTIONS: Interaction[] = [
 			await page.getByRole("listbox").waitFor({ state: "visible" });
 		},
 	},
+	{
+		// #31: the popover that escapes the clipping scroll pane, open in the top layer.
+		slug: "popover",
+		state: "clip-open",
+		run: openClipPopover,
+	},
+	{
+		// #31: the flip demo with the trigger near the viewport bottom and the menu open above it.
+		slug: "dropdown",
+		state: "flip-open",
+		run: openFlipMenu,
+	},
+	{
+		// #35: full placement at phone width.
+		slug: "modal",
+		state: "full-open",
+		viewport: MOBILE,
+		run: async (page) => {
+			await page.getByRole("button", { name: "open full sheet" }).click();
+			await page.getByRole("dialog").filter({ hasText: "all sources" }).waitFor({ state: "visible" });
+		},
+	},
+	{
+		// #34: the ranked palette (mockup rank), freshly opened.
+		slug: "command-palette",
+		state: "ranked",
+		run: openRankedPalette,
+	},
 ];
 
 const expectEqual = (label: string, actual: unknown, expected: unknown): string[] =>
 	JSON.stringify(actual) === JSON.stringify(expected)
 		? []
 		: [`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`];
+
+/** Failures when a px value drifts more than 1 from its expectation (the viewport-edge checks). */
+const offByOne = (label: string, actual: unknown, expected: number): string[] => {
+	const value = Number(actual);
+	return Math.abs(value - expected) <= 1 ? [] : [`${label} is ${String(value)}, expected ${String(expected)} (±1)`];
+};
 
 /**
  * Per `.stat-strip` in the demo: cells per visual row (e.g. [[4], [3, 3]]) and the px of strip
@@ -1431,6 +1506,17 @@ const CHECKS: Check[] = [
 		],
 	},
 	...tapVisualChecks,
+	{
+		// #33 within #31: the open menu renders in the top layer, so nothing overlays its items and
+		// every item hit-tests as itself.
+		name: "tap-no-steal-dropdown-open",
+		route: `${BASE}/components/dropdown/`,
+		viewport: MOBILE,
+		touch: true,
+		prepare: openFlipMenu,
+		measure: (page) => noSteal(page, "#dropdown-flip-demo .dropdown-menu"),
+		failures: (seen) => noStealFailures(seen, "dropdown"),
+	},
 	...tapNoStealChecks,
 	{
 		// #33: the standalone "settings" button grows to exactly 44×44 under coarse; the adjacent
@@ -1682,6 +1768,252 @@ const CHECKS: Check[] = [
 		failures: (seen) =>
 			expectEqual("icon glyph sizes (five at 16, five at 20)", seen.sizes, [16, 16, 16, 16, 16, 20, 20, 20, 20, 20]),
 	},
+	{
+		// #31: the panel escapes the clipping scroll pane — it is in the top layer (the UA [popover]
+		// state), sits fully inside the viewport, and its corner hit-tests to itself.
+		name: "popover-escape-clip",
+		route: `${BASE}/components/popover/`,
+		viewport: DESKTOP,
+		prepare: openClipPopover,
+		measure: async (page) => {
+			await settle(page);
+			return page.evaluate(() => {
+				const panel = document.querySelector<HTMLElement>("#popover-clip-demo .popover-panel");
+				if (!panel) return { found: false, open: false, inside: false, hit: false };
+				const box = panel.getBoundingClientRect();
+				const top = document.elementFromPoint(box.left + 4, box.top + 4);
+				return {
+					found: true,
+					open: panel.matches(":popover-open"),
+					inside: box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight,
+					hit: top !== null && (top === panel || panel.contains(top)),
+				};
+			});
+		},
+		failures: (seen) => [
+			...expectEqual("a panel is open", seen.found, true),
+			...expectEqual("the panel matches(:popover-open)", seen.open, true),
+			...expectEqual("the panel rect is inside the viewport", seen.inside, true),
+			...expectEqual("the panel's top-left corner hit-tests to itself", seen.hit, true),
+		],
+	},
+	{
+		// #31: a transform/container-type ancestor must not offset the panel: in viewport space the
+		// bottom-end panel's right edge tracks the trigger's right edge, one --space-xs below.
+		name: "popover-transform",
+		route: `${BASE}/components/popover/`,
+		viewport: DESKTOP,
+		prepare: openTransformPopover,
+		measure: async (page) => {
+			const gap = await page.evaluate(() => {
+				const probe = document.createElement("div");
+				probe.style.width = "var(--space-xs)";
+				document.body.append(probe);
+				const width = Number.parseFloat(getComputedStyle(probe).width);
+				probe.remove();
+				return width;
+			});
+			await settle(page);
+			return page.evaluate((gap_value) => {
+				const panel = document.querySelector<HTMLElement>("#popover-transform-demo .popover-panel");
+				const trigger = document.querySelector<HTMLElement>("#popover-transform-demo button");
+				if (!panel || !trigger) return { found: false, topOffset: 0, rightOffset: 0 };
+				const panelBox = panel.getBoundingClientRect();
+				const triggerBox = trigger.getBoundingClientRect();
+				return {
+					found: true,
+					topOffset: panelBox.top - (triggerBox.bottom + gap_value),
+					rightOffset: panelBox.right - triggerBox.right,
+				};
+			}, gap);
+		},
+		failures: (seen) => [
+			...expectEqual("a panel is open", seen.found, true),
+			...(Math.abs(Number(seen.topOffset)) <= 1
+				? []
+				: [`panel top is ${String(seen.topOffset)}px off trigger.bottom + --space-xs`]),
+			...(Math.abs(Number(seen.rightOffset)) <= 1
+				? []
+				: [`panel right edge is ${String(seen.rightOffset)}px off the trigger's right edge (bottom-end)`]),
+		],
+	},
+	{
+		// #31: with no room below, the menu flips to the top side and stays inside the viewport.
+		name: "dropdown-flip",
+		route: `${BASE}/components/dropdown/`,
+		viewport: DESKTOP,
+		prepare: openFlipMenu,
+		measure: async (page) => {
+			await settle(page);
+			return page.evaluate(() => {
+				const menu = document.querySelector<HTMLElement>("#dropdown-flip-demo .dropdown-menu");
+				const trigger = document.querySelector<HTMLElement>('#dropdown-flip-demo button[aria-label="row actions"]');
+				if (!menu || !trigger) return { found: false, side: null, flipped: false, inside: false };
+				const menuBox = menu.getBoundingClientRect();
+				const triggerBox = trigger.getBoundingClientRect();
+				return {
+					found: true,
+					side: menu.dataset.side ?? null,
+					flipped: menuBox.bottom <= triggerBox.top,
+					inside:
+						menuBox.left >= 0 &&
+						menuBox.top >= 0 &&
+						menuBox.right <= window.innerWidth &&
+						menuBox.bottom <= window.innerHeight,
+				};
+			});
+		},
+		failures: (seen) => [
+			...expectEqual("a menu is open", seen.found, true),
+			...expectEqual("the menu flipped above the trigger", seen.side, "top"),
+			...expectEqual("the menu bottom sits at or above the trigger top", seen.flipped, true),
+			...expectEqual("the menu is inside the viewport", seen.inside, true),
+		],
+	},
+	{
+		// #31: Escape inside a menu inside a Modal closes only the menu; a second Escape closes it.
+		name: "dropdown-in-modal",
+		route: `${BASE}/components/dropdown/`,
+		viewport: DESKTOP,
+		prepare: openDropdownInModal,
+		measure: async (page) => {
+			await settle(page);
+			await page.keyboard.press("Escape");
+			await settle(page);
+			const first = await page.evaluate(() => ({
+				menu: document.querySelector("dialog[open] .dropdown-menu") !== null,
+				dialog: document.querySelector("dialog[open]") !== null,
+			}));
+			await page.keyboard.press("Escape");
+			await settle(page);
+			const second = await page.evaluate(() => document.querySelector("dialog[open]") !== null);
+			return { menuAfterFirst: first.menu, dialogAfterFirst: first.dialog, dialogAfterSecond: second };
+		},
+		failures: (seen) => [
+			...expectEqual("the first Escape closed the menu", seen.menuAfterFirst, false),
+			...expectEqual("the first Escape kept the dialog open", seen.dialogAfterFirst, true),
+			...expectEqual("the second Escape closed the dialog", seen.dialogAfterSecond, false),
+		],
+	},
+	{
+		// #29: autofocus wins; a read-only modal keeps focus on the dialog; × is never the default.
+		name: "modal-initial-focus",
+		route: `${BASE}/components/modal/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const read = () =>
+				page.evaluate(() => {
+					const active = document.activeElement;
+					return {
+						id: active instanceof HTMLElement && active.id !== "" ? active.id : null,
+						dialog: active instanceof HTMLDialogElement,
+						close: active !== null && active.closest(".modal-close") !== null,
+					};
+				});
+			await page.locator("#modal-form-demo").getByRole("button", { name: "open form modal" }).click();
+			await page.getByRole("dialog").filter({ hasText: "subscribe" }).waitFor({ state: "visible" });
+			await settle(page);
+			const form = await read();
+			await page.keyboard.press("Escape");
+			await page.locator("#modal-readonly-demo").getByRole("button", { name: "open shortcuts" }).click();
+			await page.getByRole("dialog").filter({ hasText: "keyboard shortcuts" }).waitFor({ state: "visible" });
+			await settle(page);
+			const readonly = await read();
+			await page.keyboard.press("Escape");
+			await page.getByRole("button", { name: "open basic modal" }).click();
+			await page.getByRole("dialog").filter({ hasText: "basic modal" }).waitFor({ state: "visible" });
+			await settle(page);
+			const basic = await read();
+			await page.keyboard.press("Escape");
+			return { "form.id": form.id, "readonly.dialog": readonly.dialog, "basic.close": basic.close };
+		},
+		failures: (seen) => [
+			...expectEqual("the form modal focuses the autofocus field", seen["form.id"], "modal-form-url"),
+			...expectEqual("the read-only modal focuses the dialog itself", seen["readonly.dialog"], true),
+			...expectEqual("the basic modal does not pre-activate ×", seen["basic.close"], false),
+		],
+	},
+	{
+		// #35: full placement covers the viewport edge to edge, square-cornered, with the body
+		// scrolling under a header pinned at the top.
+		name: "modal-full-390",
+		route: `${BASE}/components/modal/`,
+		viewport: MOBILE,
+		measure: async (page) => {
+			await page.getByRole("button", { name: "open full sheet" }).click();
+			await page.getByRole("dialog").filter({ hasText: "all sources" }).waitFor({ state: "visible" });
+			await settle(page);
+			const before = await page.evaluate(() => {
+				const dialog = document.querySelector<HTMLElement>(".modal.modal-full");
+				const body = document.querySelector<HTMLElement>(".modal.modal-full .modal-body");
+				if (!dialog || !body)
+					return { found: false, left: 0, top: 0, width: 0, height: 0, radius: null, scrolls: false };
+				const box = dialog.getBoundingClientRect();
+				return {
+					found: true,
+					left: box.left,
+					top: box.top,
+					width: box.width,
+					height: box.height,
+					innerWidth: window.innerWidth,
+					innerHeight: window.innerHeight,
+					radius: getComputedStyle(dialog).borderRadius,
+					scrolls: body.scrollHeight > body.clientHeight,
+				};
+			});
+			await page.evaluate(() => {
+				const body = document.querySelector<HTMLElement>(".modal.modal-full .modal-body");
+				if (body) body.scrollTop = body.scrollHeight;
+			});
+			await settle(page);
+			const headerTop = await page.evaluate(() => {
+				const header = document.querySelector<HTMLElement>(".modal.modal-full .modal-header");
+				return header ? header.getBoundingClientRect().top : null;
+			});
+			return { ...before, headerTop };
+		},
+		failures: (seen) => {
+			if (seen.found !== true) return ["no open .modal.modal-full dialog"];
+			return [
+				...offByOne("dialog left", seen.left, 0),
+				...offByOne("dialog top", seen.top, 0),
+				...offByOne("dialog width", seen.width, Number(seen.innerWidth)),
+				...offByOne("dialog height", seen.height, Number(seen.innerHeight)),
+				...expectEqual("dialog border-radius", seen.radius, "0px"),
+				...expectEqual("the modal body scrolls", seen.scrolls, true),
+				...(Math.abs(Number(seen.headerTop)) <= 1
+					? []
+					: [`header top after scrolling the body is ${String(seen.headerTop)}, expected 0 (±1)`]),
+			];
+		},
+	},
+	{
+		// #34: the mockup rank over the demo commands, in the default group order: groups ordered by
+		// their best score (ties by first appearance), highlight on the best match.
+		name: "command-palette-ranked",
+		route: `${BASE}/components/command-palette/`,
+		viewport: DESKTOP,
+		prepare: openRankedPalette,
+		measure: async (page) => {
+			await page.keyboard.type("bo");
+			await settle(page);
+			return page.evaluate(() => {
+				const options = [...document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')];
+				const first = options.at(0);
+				const labels = [...document.querySelectorAll<HTMLElement>('[role="listbox"] .command-palette-group-label')];
+				return {
+					firstLabel: first ? first.textContent.trim() : null,
+					firstSelected: first?.getAttribute("aria-selected") === "true",
+					groups: labels.map((label) => label.textContent.trim()),
+				};
+			});
+		},
+		failures: (seen) => [
+			...expectEqual("the best match ('Bookmarks') leads", seen.firstLabel, "Bookmarks"),
+			...expectEqual("the leading option is aria-selected", seen.firstSelected, true),
+			...expectEqual("groups are ordered by their best score", seen.groups, ["Go to", "Items", "Actions"]),
+		],
+	},
 ];
 
 const wanted = (slug: string) => !only || only.includes(slug);
@@ -1714,7 +2046,7 @@ const main = async () => {
 			}
 
 			for (const interaction of INTERACTIONS.filter((i) => i.slug === slug)) {
-				const active = await openPage(browser, theme, DESKTOP, route);
+				const active = await openPage(browser, theme, interaction.viewport ?? DESKTOP, route);
 				await interaction.run(active);
 				await shoot(active, `${slug}__${interaction.state}__${theme}.png`, false);
 				await active.context().close();

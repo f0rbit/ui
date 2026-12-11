@@ -28,6 +28,7 @@ export {
 	ModalFooter,
 	type ModalProps,
 	type ModalPlacement,
+	type ModalInitialFocus,
 } from "./components/modal";
 export {
 	Dropdown,
@@ -79,7 +80,12 @@ export {
 	type NavGroupProps,
 	type NavItemProps,
 } from "./components/nav-list";
-export { CommandPalette, type CommandPaletteProps, type CommandPaletteCommand } from "./components/command-palette";
+export {
+	CommandPalette,
+	type CommandPaletteProps,
+	type CommandPaletteCommand,
+	type CommandPaletteOrder,
+} from "./components/command-palette";
 
 // Feedback + layout
 export { Banner, bannerToneVars, type BannerProps, type BannerTone, type BannerSize } from "./components/banner";

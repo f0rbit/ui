@@ -1,5 +1,12 @@
 import { createSignal, onCleanup, onMount } from "solid-js";
-import { Button, CommandPalette, Kbd, type CommandPaletteCommand } from "@f0rbit/ui";
+import {
+	Button,
+	CommandPalette,
+	SegmentedControl,
+	Kbd,
+	type CommandPaletteCommand,
+	type CommandPaletteOrder,
+} from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 const demoCommands: CommandPaletteCommand[] = [
@@ -56,6 +63,78 @@ export function CommandPaletteDemo() {
 					</Button>
 				</div>
 				<CommandPalette open={open()} onClose={() => setOpen(false)} onRun={runCommand} commands={demoCommands} />
+			</div>
+		</DemoContainer>
+	);
+}
+
+const rankedCommands: CommandPaletteCommand[] = [
+	{ id: "toggle-bold", label: "Toggle bold", group: "Actions" },
+	{ id: "copy", label: "Copy to clipboard", group: "Actions" },
+	{ id: "bookmarks", label: "Bookmarks", group: "Go to" },
+	{ id: "inbox", label: "Inbox", group: "Go to" },
+	{ id: "boston", label: "Boston recap", group: "Items" },
+];
+
+// The mockup's 0–3 rank: prefix 0, word-prefix 1, substring 2, subsequence 3.
+// Substring is checked against the leading word only — that is what reproduces
+// the mockup's published scores for "bo" (Inbox 2, Copy to clipboard 3), since
+// "clipboard" also contains "bo" and a whole-label check would rank it 2.
+const mockupRank = (query: string, command: CommandPaletteCommand): number | null => {
+	if (query === "") return 0;
+	const needle = query.toLowerCase();
+	const label = command.label.toLowerCase();
+	const words = label.split(" ");
+	if (label.startsWith(needle)) return 0;
+	if (words.some((word) => word.startsWith(needle))) return 1;
+	if (words.at(0)?.includes(needle)) return 2;
+	let at = 0;
+	for (const ch of needle) {
+		at = label.indexOf(ch, at);
+		if (at === -1) return null;
+		at += 1;
+	}
+	return 3;
+};
+
+const toOrder = (value: string): CommandPaletteOrder => (value === "ranked" ? "ranked" : "group");
+
+export function CommandPaletteRankedDemo() {
+	const [open, setOpen] = createSignal(false);
+	const [order, setOrder] = createSignal<CommandPaletteOrder>("group");
+	const [lastRun, setLastRun] = createSignal("");
+
+	const runCommand = (command: CommandPaletteCommand) => {
+		setLastRun(command.label);
+		setOpen(false);
+	};
+
+	return (
+		<DemoContainer title="CommandPalette">
+			<div id="command-palette-ranked-demo">
+				<h4>ranked palette</h4>
+				<p class="demo-hint">Order: {order()} · Last run: {lastRun() || "—"}</p>
+				<div class="cluster">
+					<Button variant="secondary" onClick={() => setOpen(true)}>
+						open ranked palette
+					</Button>
+					<SegmentedControl
+						label="order"
+						value={order()}
+						onChange={(value) => {
+							setOrder(toOrder(value));
+						}}
+						items={[{ value: "group" }, { value: "ranked" }]}
+					/>
+				</div>
+				<CommandPalette
+					open={open()}
+					onClose={() => setOpen(false)}
+					onRun={runCommand}
+					commands={rankedCommands}
+					rank={mockupRank}
+					order={order()}
+				/>
 			</div>
 		</DemoContainer>
 	);

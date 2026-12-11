@@ -48,6 +48,29 @@
 	padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* ── Full (#35): edge-to-edge viewport sheet; the body scrolls, the header stays pinned. ── */
+.overlay[data-placement="full"] {
+	align-items: stretch;
+	padding: 0;
+}
+
+.modal.modal-full {
+	max-width: none;
+	height: 100dvh;
+	/* .modal's calc(100vh − xl) cap would otherwise still clamp the dialog. */
+	max-height: none;
+	border: none;
+	border-radius: 0;
+	padding-top: env(safe-area-inset-top);
+	padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* The flex-column .modal with overflow:hidden keeps the header fixed; the body takes the rest. */
+.modal-full .modal-body {
+	flex: 1;
+	min-height: 0;
+}
+
 .modal-header {
 	display: flex;
 	align-items: center;

@@ -126,6 +126,8 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			open={false}
 			onClose={noop}
 			onRun={noop}
+			order="ranked"
+			rank={(query, command) => (command.label.toLowerCase().includes(query.toLowerCase()) ? query.length : null)}
 			commands={[
 				{ id: "search", label: "Search items…" },
 				{ id: "refresh", label: "Refresh", group: "Feed" },
@@ -210,6 +212,9 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			<Modal open={false} placement="sheet" onClose={noop}>
 				<ModalBody>sheet body</ModalBody>
 			</Modal>
+			<Modal open={false} placement="full" onClose={noop}>
+				<ModalBody>full body</ModalBody>
+			</Modal>
 		</>
 	),
 	ModalBody: () => <ModalBody>body</ModalBody>,
@@ -251,7 +256,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	PageHeader: () => <PageHeader title="pipelines" />,
 	Pagination: () => <Pagination page={2} pageCount={9} />,
 	Popover: () => (
-		<Popover label="details" trigger={(trigger) => <button {...trigger}>open</button>}>
+		<Popover label="details" avoidCollisions={false} trigger={(trigger) => <button {...trigger}>open</button>}>
 			content
 		</Popover>
 	),

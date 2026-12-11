@@ -27,6 +27,7 @@ import {
 	NavItem,
 	NavList,
 	PageHeader,
+	Popover,
 	ProgressRing,
 	Section,
 	SegmentedControl,
@@ -109,6 +110,19 @@ export const cases: Record<string, () => JSX.Element> = {
 				<DropdownItem shortcut={<Kbd>⌘K</Kbd>}>palette</DropdownItem>
 			</DropdownMenu>
 		</Dropdown>
+	),
+	// 0.4.0: the new props render nothing while closed — the closed markup must hydrate unchanged.
+	"Dropdown (closed, avoidCollisions false)": () => (
+		<Dropdown avoidCollisions={false} trigger={(trigger) => <button {...trigger}>menu</button>}>
+			<DropdownMenu>
+				<DropdownItem>rename</DropdownItem>
+			</DropdownMenu>
+		</Dropdown>
+	),
+	"Popover (closed, avoidCollisions false)": () => (
+		<Popover label="filters" avoidCollisions={false} trigger={(trigger) => <button {...trigger}>filters</button>}>
+			<span>content</span>
+		</Popover>
 	),
 	ListRow: () => (
 		<ListRow
