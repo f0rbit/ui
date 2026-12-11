@@ -26,6 +26,19 @@ import { Dropdown, DropdownMenu, DropdownItem, DropdownDivider, Button } from "@
 </Dropdown>
 ```
 
+## Positioning
+
+The open menu renders in the browser's [top layer](https://developer.mozilla.org/en-US/docs/Web/API/Popover_API) via the Popover API, so no ancestor's `overflow`, `transform`, `container-type` or `z-index` can clip or offset it — including inside a Modal.
+
+On open the trigger is measured and the menu is positioned below it with viewport coordinates. Two CSS hooks expose the geometry:
+
+- `--anchor-width` — the trigger's width, used as the menu's `min-width` (`min-width: 100%` would now mean the viewport).
+- `--anchor-available-height` — the room below the trigger; the menu caps its `max-height` to it and scrolls instead of running past the viewport edge.
+
+The menu is always on the bottom side. When there is no room below and room above it flips to the top; when neither side fits it keeps the bottom and the `max-height` cap makes it scroll. It also shifts horizontally into the viewport gutter. `avoidCollisions={false}` turns the flip and the shift off for exact preferred placement; the menu still escapes clipping. While open the menu follows the trigger on scroll and resize, and if the trigger scrolls entirely out of the viewport the menu is hidden (`data-anchor-hidden`) rather than closed.
+
+Without the Popover API (older browsers) the menu falls back to classic CSS placement: `position: absolute` against the `.dropdown` wrapper, clip-able and offset-able exactly like any absolutely positioned element.
+
 ## Props
 
 <PropsTable props={getComponent("Dropdown").props} client:load />
@@ -48,6 +61,10 @@ Mark the currently selected item with the `active` prop:
   Option 1
 </DropdownItem>
 ```
+
+## Row States
+
+Hover and keyboard highlight share one recipe, with no accent bar: a `--bg-alt` background tint with `--fg` text. The keyboard-highlighted row additionally carries an inset `2px` `--focus` outline (`outline-offset: -2px`). The `active` prop still means *selected* — it renders the `.active` class (stronger text), independent of highlight; MultiSelect marks its roving row with a `data-highlighted` attribute instead of a class.
 
 ## With Icons
 
@@ -139,6 +156,7 @@ const [sort, setSort] = createSignal("date");
 - Disabled items keep native `disabled` and are skipped by the arrow keys and Home/End.
 - Enter or Space activates the focused item: its `onClick` runs, the menu closes and focus returns to the trigger.
 - Escape closes the menu and returns focus to the trigger — even inside an open Modal, only the menu closes.
+- When the menu sits inside a Popover panel, Escape closes the menu first; the Popover stays open until the next Escape.
 - Tab closes the menu without moving focus and without swallowing the event.
 
 ## Accessibility

@@ -1,0 +1,1307 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Plan: issues #29–#36 → @f0rbit/ui 0.4.0</title>
+    <style>
+      :root {
+        --bg: #0d1117;
+        --panel: #161b22;
+        --border: #30363d;
+        --text: #c9d1d9;
+        --muted: #8b949e;
+        --accent: #58a6ff;
+        --todo: #6e7681;
+        --doing: #d29922;
+        --done: #2ea043;
+        --blocked: #f85149;
+        --decision: #db61a2;
+      }
+      html, body {
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        margin: 0;
+        padding: 2rem;
+      }
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+      }
+      h1, h2, h3 {
+        color: var(--text);
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 0.3em;
+      }
+      h1 { font-size: 1.8rem; }
+      h2 { font-size: 1.4rem; margin-top: 2.5rem; }
+      h3 { font-size: 1.1rem; border: none; padding: 0; margin-top: 1.5rem; }
+      h4 {
+        font-size: 0.8em;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+        margin: 0 0 0.3em 0;
+      }
+      code, pre {
+        font-family: "SF Mono", Menlo, monospace;
+        font-size: 0.9em;
+      }
+      code {
+        background: var(--panel);
+        padding: 1px 6px;
+        border-radius: 4px;
+      }
+      pre {
+        background: var(--panel);
+        padding: 12px;
+        border-radius: 6px;
+        overflow-x: auto;
+        border: 1px solid var(--border);
+      }
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.75em;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .badge.todo { background: var(--todo); color: #fff; }
+      .badge.doing { background: var(--doing); color: #000; }
+      .badge.done { background: var(--done); color: #fff; }
+      .badge.blocked { background: var(--blocked); color: #fff; }
+      .badge.decision { background: var(--decision); color: #fff; }
+      .badge.recommended { background: var(--accent); color: #000; }
+      .root-cause {
+        background: var(--panel);
+        border-left: 3px solid var(--accent);
+        padding: 0.75rem 1rem;
+        border-radius: 0 6px 6px 0;
+        margin: 1rem 0;
+      }
+      .root-cause p {
+        margin: 0.4em 0;
+      }
+      .option {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 1rem 1.25rem;
+        margin: 1rem 0;
+        opacity: 0.85;
+      }
+      .option.recommended {
+        opacity: 1;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent) inset;
+      }
+      .option > header {
+        display: flex;
+        gap: 0.75rem;
+        align-items: center;
+        margin-bottom: 0.5rem;
+      }
+      .option h3 {
+        margin: 0;
+        flex: 1;
+      }
+      .option h4 {
+        margin-top: 0.9rem;
+      }
+      .philosophy-score th:first-child,
+      .philosophy-score td:first-child {
+        width: 35%;
+      }
+      .philosophy-score td:nth-child(2) {
+        font-family: "SF Mono", Menlo, monospace;
+        font-weight: 600;
+        width: 60px;
+        text-align: center;
+      }
+      .recommendation {
+        background: rgba(88, 166, 255, 0.08);
+        border-left: 3px solid var(--accent);
+        padding: 0.75rem 1rem;
+        border-radius: 0 6px 6px 0;
+        margin: 1.5rem 0;
+      }
+      .recommendation h3 {
+        margin-top: 0;
+        border: none;
+        padding: 0;
+      }
+      .task {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 1rem 1.25rem;
+        margin: 1rem 0;
+      }
+      .task > header {
+        display: flex;
+        gap: 0.75rem;
+        align-items: center;
+        margin-bottom: 0.75rem;
+      }
+      .task h3 {
+        margin: 0;
+        flex: 1;
+      }
+      .meta {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 0.4em 1em;
+        font-size: 0.85em;
+        color: var(--muted);
+        margin: 0 0 0.75rem 0;
+      }
+      .meta dt {
+        font-weight: 600;
+        color: var(--text);
+      }
+      .meta dd {
+        margin: 0;
+      }
+      .task section {
+        margin-top: 0.75rem;
+      }
+      .proof {
+        background: rgba(46, 160, 67, 0.08);
+        border-left: 3px solid var(--done);
+        padding: 0.5rem 0.75rem;
+        border-radius: 0 6px 6px 0;
+      }
+      .empty-proof {
+        background: rgba(110, 118, 129, 0.08);
+        border-left: 3px solid var(--todo);
+        padding: 0.5rem 0.75rem;
+        color: var(--muted);
+        font-style: italic;
+        border-radius: 0 6px 6px 0;
+      }
+      .adversary {
+        background: rgba(219, 97, 162, 0.08);
+        border-left: 3px solid var(--decision);
+        padding: 0.5rem 0.75rem;
+        border-radius: 0 6px 6px 0;
+      }
+      .adversary ul {
+        margin: 0.3em 0;
+        padding-left: 1.5em;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1em 0;
+      }
+      th, td {
+        padding: 0.5em 0.75em;
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      th {
+        font-weight: 600;
+        color: var(--muted);
+        font-size: 0.8em;
+        text-transform: uppercase;
+      }
+      a { color: var(--accent); }
+      .phase {
+        margin: 2rem 0;
+        padding-left: 1rem;
+        border-left: 3px solid var(--accent);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Plan: issues #29–#36 → @f0rbit/ui 0.4.0</h1>
+        <span class="badge todo">todo</span>
+        <span class="badge recommended">approved 2026-12-11</span>
+        <p><strong>Approved.</strong> Q1, Q2, Q4, Q6, Q7 and Q8 use the recommendations. <strong>Q3 = C</strong>: the inset focus outline. <strong>Q5 = hit areas only, no visual size change</strong>. Version 0.4.0. See <a href="#open-questions">Resolved decisions</a>.</p>
+        <ul>
+          <li><strong>Branch:</strong> <code>feat/0.4.0-anchoring-touch-icons</code></li>
+          <li><strong>Devpad, phase 1:</strong> <code>task_38c1ef7e-5eb9-4bce-9134-ef4cffc47a8b</code></li>
+          <li><strong>Devpad, phase 2:</strong> <code>task_9a2a857d-b969-49e0-98c8-556e8a86472e</code></li>
+        </ul>
+        <p>This plan closes the eight open issues in one thematic release, 0.4.0. There are two sequential phases and ONE PR (<code>Closes #29</code> … <code>Closes #36</code>), shipped with <code>~/.config/opencode/tools/ship &lt;pr#&gt; --release v0.4.0</code>.</p>
+        <ul>
+          <li><strong>Phase 1 (look and touch):</strong> one hover language for menus and the palette (#30), a pressed Button state (#32), 44px touch targets on coarse pointers (#33), and exported icons (#36).</li>
+          <li><strong>Phase 2 (behaviour):</strong> top-layer anchoring with edge flipping for Popover and Dropdown (#31), ranked CommandPalette results (#34), Modal initial focus (#29), and a full-height Modal (#35).</li>
+        </ul>
+        <p>The visual proposal is <a href="issues-29-36-mockup.html">issues-29-36-mockup.html</a>: the real <code>dist/styles.css</code> (0.3.0) plus the proposed CSS inline, a light/dark toggle, and before/after and A/B/C panes. Both themes were rendered and checked: section shots are in <code>/tmp/mockshot/*__{light,dark}.png</code>. The open questions are at the <a href="#open-questions">end</a>.</p>
+      </header>
+
+      <section id="root-cause">
+        <h2>Root cause</h2>
+        <div class="root-cause">
+          <p><strong>Stated goal:</strong> fix the 8 new GitHub issues, with design choices approved through a mockup, using the same process as 0.3.0.</p>
+          <p><strong>Underlying need:</strong> the consuming reader app is moving its phone and multi-pane layouts onto the library. Each issue is a block of app CSS/TS it can't delete yet:</p>
+          <ul>
+            <li>the microtask re-focus effects in four modals (#29)</li>
+            <li>the menu hover override (#30)</li>
+            <li>placement derived from the layout mode (#31)</li>
+            <li>a hand-copied pressed rule (#32)</li>
+            <li>the phone tap-target override block (#33)</li>
+            <li>a hand-rolled ranked palette (#34)</li>
+            <li>a <code>.modal.sheet</code> drawer hack (#35)</li>
+            <li>a glyph-sizing class (#36)</li>
+          </ul>
+          <p>Success means those blocks get <em>deleted</em>, not just that the issues close.</p>
+          <p><strong>Why this matters:</strong> several of the suggested patches would ship latent bugs or leave the inconsistency in place:</p>
+          <ul>
+            <li><strong>#31:</strong> <code>position: fixed</code> is offset by any ancestor with a transform, filter, <code>will-change</code>, <code>contain</code> or <code>container-type</code>. Container queries are exactly what multi-pane apps use. It also still loses to sibling stacking contexts. The panel's <code>min-width: max(100%, 12rem)</code> would also resolve against the viewport.</li>
+            <li><strong>#30:</strong> the CommandPalette's selected row carries the same accent bar, so changing only the Dropdown leaves two hover languages. MultiSelect reuses <code>.dropdown-item</code> and inherits whatever ships.</li>
+            <li><strong>#32:</strong> it assumes primary is "already filled". Primary is recipe E (transparent, with a tone edge and text), so the inset ring doubles its edge, and toned buttons turn accent-coloured when pressed.</li>
+            <li><strong>#33:</strong> the blanket <code>.btn</code> min-size would balloon Badge's remove × and the Tree toggle inside 24px rows. <code>--btn-icon-size: var(--tap-target)</code> breaks the documented opt-out (<code>--tap-target: 0px</code> would collapse icon buttons). The owner also rejected any visual growth ("I like the compact/evenness feel"), so Q5 resolved to invisible hit areas only.</li>
+            <li><strong>#29:</strong> a selector string can't be type-checked, and "fall back to ×" still pre-activates × in read-only modals. The current trap also lets Shift+Tab escape when the dialog itself holds focus.</li>
+            <li><strong>#34:</strong> a flat ranking with re-emitted headers fragments into one header per row when scores interleave (mockup).</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="alternatives">
+        <h2>Alternatives considered — #31 anchoring mechanism (the one architectural call)</h2>
+        <p>The other seven decisions are smaller and scored compactly in <a href="#architecture-decisions">Architecture decisions</a>.</p>
+        <p><strong>Constraints for all options:</strong></p>
+        <ul>
+          <li>Panels must stay DOM descendants of their wrapper. Popover's outside-click <code>contains()</code>, the Tab order trigger → panel, and Modal's focus trap (<code>focusablesIn(dialog)</code>) all depend on it. That rules out a Solid <code>Portal</code>: a portalled panel inside a Modal falls outside the trap.</li>
+          <li>SSR markup must stay byte-identical. Panels are closed on the server, and <code>test:ssr</code>/<code>test:hydration</code> guard this.</li>
+          <li>happy-dom 21 (the bun test DOM) has no layout and no <code>showPopover</code>.</li>
+        </ul>
+        <p><strong>Browser support, checked December 2026 (MDN):</strong></p>
+        <ul>
+          <li>The <strong>Popover API</strong> has been Baseline since April 2024, so it reached Widely Available around October 2026.</li>
+          <li><code>position-try-fallbacks</code> and <code>@position-try</code> are Baseline 2026, newly available since January 2026 (Chrome 125/129, Firefox 147, Safari 26).</li>
+          <li><code>position-anchor</code> is Baseline newly available only since <strong>September 2026</strong>.</li>
+          <li>Anchor positioning as a whole is still "limited", because <code>position-visibility</code> is incomplete outside Safari.</li>
+        </ul>
+
+        <article class="option" id="option-1">
+          <header>
+            <h3>Option A: <code>position: fixed</code> in place + measured coordinates + flip (the issue's patch)</h3>
+          </header>
+          <p>The panel stays where it is in the DOM. On open, a helper measures the trigger, picks a side and writes <code>position: fixed; top; left</code>. It re-measures on capture-phase scroll and on resize.</p>
+          <h4>Real-world examples</h4>
+          <ul>
+            <li><strong>Floating UI</strong> <code>strategy: "fixed"</code>, documented specifically for escaping clipping ancestors. Its docs warn that it breaks under transformed ancestors. <a href="https://floating-ui.com/docs/computePosition#strategy">source</a></li>
+            <li><strong>Popper.js v2</strong> has the same <code>fixed</code> strategy, with the same containing-block caveat. <a href="https://popper.js.org/docs/v2/constructors/#strategy">source</a></li>
+          </ul>
+          <h4>Pros</h4>
+          <ul>
+            <li>The smallest change, and it works in every browser.</li>
+            <li>DOM, focus and <code>contains()</code> are untouched.</li>
+          </ul>
+          <h4>Cons</h4>
+          <ul>
+            <li>Any ancestor with a transform, filter, perspective, <code>will-change</code>, <code>contain: layout|paint</code> or <strong><code>container-type</code></strong> becomes the containing block, and the panel lands offset by that ancestor's position (mockup #31 pane 3). The issue's motivating app is multi-pane, which is where container queries live.</li>
+            <li>It is still inside the pane's stacking context, so a later sibling pane with <code>z-index</code> covers it.</li>
+            <li><code>min-width: max(100%, 12rem)</code> silently becomes viewport-relative.</li>
+          </ul>
+          <h4>Philosophy alignment</h4>
+          <table class="philosophy-score">
+            <thead><tr><th>Principle</th><th>Score</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>Single source of truth</td><td>4/5</td><td>One helper for both components.</td></tr>
+              <tr><td>Strictest types possible</td><td>4/5</td><td><code>Side</code>/<code>Align</code> unions; a pure <code>place()</code>.</td></tr>
+              <tr><td>Compiler catches bugs</td><td>2/5</td><td>The containing-block failure is a runtime layout bug no test in this repo can see. happy-dom has no layout, and the docs have no transformed ancestors.</td></tr>
+              <tr><td>Inferred types propagate</td><td>4/5</td><td>Plain typed helper.</td></tr>
+              <tr><td>In-memory repositories (no-mock DOM tests)</td><td>4/5</td><td>The pure <code>place()</code> is unit-testable. The wiring is only provable in docs-shots.</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="option recommended" id="option-2">
+          <header>
+            <h3>Option B: top layer via <code>popover="manual"</code> + measured coordinates + flip</h3>
+            <span class="badge recommended">recommended</span>
+          </header>
+          <p>On open, <code>anchorPanel(trigger, panel, opts)</code> in a new <code>src/components/anchor.ts</code> runs these steps:</p>
+          <ol>
+            <li>Feature-detect <code>showPopover</code>.</li>
+            <li>Set <code>popover="manual"</code> <em>imperatively</em> and call <code>showPopover()</code>. The panel enters the browser's top layer while staying in place in the DOM.</li>
+            <li>Measure, then write <code>top</code>/<code>left</code>, <code>data-side</code>, <code>--anchor-width</code> and <code>--anchor-available-height</code>.</li>
+            <li>Re-measure on capture scroll, resize and panel <code>ResizeObserver</code>, rAF-throttled and only while open.</li>
+          </ol>
+          <p>Geometry is a pure <code>place()</code>. <code>manual</code> means no native light-dismiss or Escape, so the existing outside-click and Escape logic stays authoritative. Without the Popover API (happy-dom, old browsers) it returns early, and today's <code>position: absolute</code> placement classes apply unchanged as the fallback.</p>
+          <h4>Real-world examples</h4>
+          <ul>
+            <li><strong>Floating UI</strong> detects top-layer elements (<code>:popover-open</code>/<code>:modal</code>) in its platform layer, and recommends the popover attribute with <code>strategy: "fixed"</code> to escape clipping and stacking. <a href="https://floating-ui.com/docs/misc#clipping">source</a></li>
+            <li><strong>MDN, Popover API</strong>: the top layer "sits on top of all other page content", and its containing block is the viewport whatever the ancestors are. <code>popover="manual"</code> opts out of light dismiss. <a href="https://developer.mozilla.org/en-US/docs/Web/API/Popover_API/Using">source</a></li>
+            <li><strong>Radix Popper</strong> has <code>avoidCollisions</code> (default true) and exposes <code>--radix-popper-available-height</code>/<code>-anchor-width</code>, the same contract as <code>--anchor-*</code> here. <a href="https://www.radix-ui.com/primitives/docs/components/popover">source</a></li>
+          </ul>
+          <h4>Pros</h4>
+          <ul>
+            <li>It escapes <em>all</em> clipping, stacking and containing-block traps, including transforms, <code>container-type</code> and sibling z-index panes, because the top layer's containing block is always the viewport.</li>
+            <li>The DOM is unchanged, so <code>contains()</code>, Tab order and Modal's trap keep working (the panel is still a dialog descendant).</li>
+            <li>SSR markup is byte-identical (the attribute is set client-side, on open).</li>
+            <li>The fallback is today's behaviour, not a regression.</li>
+            <li>One helper serves Popover and Dropdown, and Tooltip can adopt it later.</li>
+            <li>The Popover API is Widely Available.</li>
+          </ul>
+          <h4>Cons</h4>
+          <ul>
+            <li>The UA <code>[popover]</code> sheet (<code>inset: 0; margin: auto; overflow: auto; padding; border; color: CanvasText</code>) must be reset on <code>:popover-open</code>. This is the same trap as the <code>&lt;dialog&gt;</code> UA padding and colour bugs, so Dropdown's menu also gains <code>color: var(--fg)</code>.</li>
+            <li>A one-frame lag while scrolling (the Floating UI <code>autoUpdate</code> trade-off).</li>
+            <li>Open panels paint above toasts and Modals. That is correct for a panel opened from inside a Modal. It is only odd if a toast arrives while a menu is open.</li>
+            <li>The top-layer path is provable only in Playwright, not in bun tests.</li>
+          </ul>
+          <h4>Philosophy alignment</h4>
+          <table class="philosophy-score">
+            <thead><tr><th>Principle</th><th>Score</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>Single source of truth</td><td>5/5</td><td>One <code>anchor.ts</code>. The gap is read from <code>tokens.ts</code>'s <code>--space-xs</code>, not a magic 4. The placement classes remain the single fallback definition.</td></tr>
+              <tr><td>Strictest types possible</td><td>5/5</td><td><code>AnchorSide</code>/<code>AnchorAlign</code> unions. <code>place()</code> takes plain rect records and returns <code>{ top; left; side; availableHeight }</code>.</td></tr>
+              <tr><td>Compiler catches bugs</td><td>3/5</td><td>The feature detect and UA reset are runtime concerns. They are guarded by docs-shots checks (clip, flip, transform, in-modal) in a real browser.</td></tr>
+              <tr><td>Inferred types propagate</td><td>4/5</td><td>The <code>PopoverPlacement</code> → side/align mapping is a typed record, so a new placement is a type error at the record.</td></tr>
+              <tr><td>In-memory repositories (no-mock DOM tests)</td><td>5/5</td><td>Pure geometry gets exhaustive fixture tests. Component tests run the real fallback path with no fakes, and Playwright runs the real path.</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="option" id="option-3">
+          <header>
+            <h3>Option C: top layer + CSS Anchor Positioning + <code>position-try-fallbacks</code> (no JS geometry)</h3>
+          </header>
+          <p>The trigger gets <code>anchor-name: --a-&lt;id&gt;</code>. The open panel gets <code>position-anchor</code>, <code>position-area: block-end span-inline-start</code> and <code>position-try-fallbacks: flip-block, flip-inline</code>. Nothing is measured.</p>
+          <h4>Real-world examples</h4>
+          <ul>
+            <li><strong>Chrome DevRel</strong> "Anchor positioning API": a popover with anchored fallbacks and no JS. <a href="https://developer.chrome.com/blog/anchor-positioning-api">source</a></li>
+            <li><strong>MDN</strong> <code>position-try-fallbacks</code>, Baseline 2026. <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/position-try-fallbacks">source</a></li>
+          </ul>
+          <h4>Pros</h4>
+          <ul>
+            <li>No scroll listeners, compositor-smooth tracking, and the least code.</li>
+          </ul>
+          <h4>Cons</h4>
+          <ul>
+            <li><code>position-anchor</code> only became Baseline in September 2026, about 3 months ago. Phones on Safari &lt; 26 and Firefox ESR 140 would get the UA's centred-in-viewport popover. Phones are the consumer's target.</li>
+            <li>It can't "shift" into the viewport (only try alternatives), so the reported start-of-toolbar <code>bottom-end</code> case flips to <code>bottom-start</code> rather than clamping. That is acceptable, but different.</li>
+            <li>Nothing about the result is observable in happy-dom.</li>
+            <li>Anchor names are unique-string plumbing per instance.</li>
+          </ul>
+          <h4>Philosophy alignment</h4>
+          <table class="philosophy-score">
+            <thead><tr><th>Principle</th><th>Score</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>Single source of truth</td><td>4/5</td><td>Placement lives in CSS only.</td></tr>
+              <tr><td>Strictest types possible</td><td>3/5</td><td>Anchor names are strings in inline styles.</td></tr>
+              <tr><td>Compiler catches bugs</td><td>2/5</td><td>Support gaps fail silently into a centred panel.</td></tr>
+              <tr><td>Inferred types propagate</td><td>3/5</td><td>Neutral.</td></tr>
+              <tr><td>In-memory repositories (no-mock DOM tests)</td><td>2/5</td><td>No unit-testable logic. Only screenshots.</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="option" id="option-4">
+          <header>
+            <h3>Option D: hybrid — top layer always; CSS anchor positioning where <code>CSS.supports("anchor-name: --a")</code>, JS geometry otherwise</h3>
+          </header>
+          <p>B's top layer, with C's positioning when supported, so JS measurement runs only on older engines.</p>
+          <h4>Real-world examples</h4>
+          <ul>
+            <li><strong>OddBird css-anchor-positioning polyfill</strong>: native when supported, JS otherwise. <a href="https://github.com/oddbird/css-anchor-positioning">source</a></li>
+            <li><strong>Floating UI</strong> discussions on deferring to native anchor positioning. <a href="https://floating-ui.com/docs/misc">source</a></li>
+          </ul>
+          <h4>Pros</h4>
+          <ul>
+            <li>Smooth native tracking on current browsers, with B's safety net.</li>
+          </ul>
+          <h4>Cons</h4>
+          <ul>
+            <li>Two positioning implementations, and they behave differently: the native path flips, the JS path flips and shifts.</li>
+            <li>A double test matrix, where the native half has no unit-testable surface.</li>
+            <li>The JS path can only be deleted once anchor positioning is Widely Available, around 2029.</li>
+          </ul>
+          <h4>Philosophy alignment</h4>
+          <table class="philosophy-score">
+            <thead><tr><th>Principle</th><th>Score</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>Single source of truth</td><td>2/5</td><td>Two definitions of "where the panel goes".</td></tr>
+              <tr><td>Strictest types possible</td><td>4/5</td><td>The JS half is typed.</td></tr>
+              <tr><td>Compiler catches bugs</td><td>3/5</td><td>Path divergence is runtime-only.</td></tr>
+              <tr><td>Inferred types propagate</td><td>4/5</td><td>Typed helper.</td></tr>
+              <tr><td>In-memory repositories (no-mock DOM tests)</td><td>3/5</td><td>Only half is testable.</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <section class="recommendation">
+          <h3>Recommendation: Option B <span class="badge done">resolved — Q1 = B</span></h3>
+          <p>B averages 4.4, against A 3.6, D 3.2 and C 2.8. A is the issue's patch, but it fails in exactly the multi-pane, container-query layouts that motivated the issue, and no test here would catch it. C is the future, but it is three months into Baseline, and the consumer ships to phones. B gets C's robustness (the top layer) with today's browser floor and a testable pure core. When <code>position-anchor</code> reaches Widely Available, <code>anchorPanel</code>'s measuring half can be replaced by CSS without touching either component's API: <code>placement</code>/<code>align</code>/<code>avoidCollisions</code> and <code>--anchor-*</code> stay. A Solid <code>Portal</code> to <code>body</code> was rejected before scoring, because it breaks Modal's focus trap and <code>contains()</code>.</p>
+        </section>
+
+        <h3>Page-vs-integrate gate</h3>
+        <p>No app pages or nav are added. The docs site gains one component page, <strong>Icon</strong>, under the autogenerated Components sidebar, like every other export. It is a distinct job: the reference for the glyph set and the <code>size</code>/<code>filled</code> API. It can't be folded into Chevron, which is a stateful disclosure glyph, or into Button. Touch-target guidance goes into the existing <code>css/tokens</code> page beside the token. There is no new page for it.</p>
+      </section>
+
+      <section id="affected-areas">
+        <h2>Affected areas</h2>
+        <table>
+          <thead><tr><th>Path</th><th>Change</th><th>Issue</th></tr></thead>
+          <tbody>
+            <tr><td><code>src/components/icon.tsx</code> (new), <code>icon.test.tsx</code> (new)</td><td><code>Svg</code> wrapper (internal) plus <code>IconClose</code>, <code>IconSearch</code>, <code>IconMore</code>, <code>IconExternal</code>, <code>IconBookmark</code> (<code>filled</code>) and <code>IconProps</code></td><td>#36</td></tr>
+            <tr><td><code>src/components/{chevron,badge,banner,toast,modal,command-palette}.tsx</code></td><td>Close and search duplicates replaced by the exports. Chevron renders through <code>Svg</code>.</td><td>#36</td></tr>
+            <tr><td><code>src/components/button.tsx</code>, <code>src/styles/components/button.css</code></td><td><code>pressed</code> prop, the <code>[aria-pressed="true"]</code> recipe</td><td>#32</td></tr>
+            <tr><td><code>src/styles/tokens.ts</code></td><td><code>"--tap-target": "2.75rem"</code> (the hit-area size)</td><td>#33</td></tr>
+            <tr><td><code>src/styles/components/{dropdown,command-palette}.css</code>, <code>src/components/multi-select.tsx</code></td><td>Accent bar removed. Hover <code>--bg-alt</code>; keyboard highlight = <code>--bg-alt</code> + inset focus outline. MultiSelect's highlight moves from <code>.active</code> to <code>data-highlighted</code>.</td><td>#30</td></tr>
+            <tr><td><code>src/styles/components/_base.css</code></td><td>The one coarse-pointer hit-area block (hosts, axis rule, adjacent-button rule, badge-remove rule). No other CSS file changes for #33.</td><td>#33</td></tr>
+            <tr><td><code>src/components/anchor.ts</code> (new), <code>anchor.test.ts</code> (new)</td><td>Pure <code>place()</code>, <code>anchorPanel()</code> wiring</td><td>#31</td></tr>
+            <tr><td><code>src/components/{popover,dropdown}.tsx</code>, <code>src/styles/components/{popover,dropdown}.css</code></td><td>Top-layer anchoring, <code>avoidCollisions</code>, <code>:popover-open</code> UA reset, Popover's Escape held from Modal</td><td>#31</td></tr>
+            <tr><td><code>src/components/command-palette.tsx</code></td><td><code>rank</code> replaces <code>filter</code>; <code>order: "group" | "ranked"</code></td><td>#34</td></tr>
+            <tr><td><code>src/components/modal.tsx</code>, <code>src/styles/components/modal.css</code></td><td><code>initialFocus</code>, the new default focus order, the Shift+Tab-from-dialog trap fix, <code>placement="full"</code></td><td>#29 #35</td></tr>
+            <tr><td><code>src/styles/tokens.contrast.test.ts</code></td><td>Pressed-tone pairs (tone <code>-fg</code> on its 14% wash over <code>--bg</code>)</td><td>#32</td></tr>
+            <tr><td><code>docs/src/content/docs/components/*.mdx</code>, <code>docs/src/components/demos/*</code>, <code>docs/src/content/docs/css/tokens.mdx</code>, <code>patterns/modals.mdx</code></td><td>New Icon page and demo. Demos with contract ids (below).</td><td>all</td></tr>
+            <tr><td><code>src/index.tsx</code>, <code>docs/src/data/components.ts</code>, <code>test/{ssr,hydration}-cases.tsx</code>, <code>scripts/docs-shots.ts</code></td><td>Registries. docs-shots gains a touch-emulation context.</td><td>all</td></tr>
+            <tr><td><code>CHANGELOG.md</code>, <code>package.json</code> version, <code>AGENTS.md</code>, generated <code>llms*.txt</code>/<code>README.md</code></td><td>0.4.0 section and migration table</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="architecture-decisions">
+        <h2>Architecture decisions</h2>
+        <p>Compact scoring: SSOT / Types / Compiler / Inference / Testability, each out of 5, then the average. The recommended row is marked "rec". Each heading links to its open question.</p>
+
+        <h3>D1 — #31 details (whatever Q1 picks, these hold for B)</h3>
+        <ul>
+          <li><strong><code>place()</code> signature:</strong> <code>place({ trigger: Rect, panel: Size, viewport: Size, side: AnchorSide, align: AnchorAlign, gap: number, avoidCollisions: boolean }) → { top, left, side, availableHeight }</code>.
+            <ul>
+              <li><strong>Flip:</strong> to the other side only when the preferred side doesn't fit and the other does.</li>
+              <li><strong>Neither side fits:</strong> keep the preferred side and set <code>availableHeight</code> = space on that side − gap. CSS caps <code>max-height</code> to it and the panel scrolls.</li>
+              <li><strong>Horizontal:</strong> clamp <code>left</code> into <code>[gap, viewport.width − panel.width − gap]</code>.</li>
+              <li><strong><code>avoidCollisions: false</code>:</strong> exact preferred placement, no flip and no clamp, but still in the top layer.</li>
+            </ul>
+          </li>
+          <li><strong>Mapping:</strong> Popover <code>PopoverPlacement</code> → <code>{ side, align }</code> via a typed <code>Record</code>. Dropdown is always <code>bottom</code>, with <code>align</code> from <code>DropdownMenu</code>. <code>align</code> currently lives on <code>DropdownMenu</code> while the trigger ref lives on <code>Dropdown</code>, so the menu registers its align with the context alongside <code>registerMenu</code>.</li>
+          <li><strong>Order inside the open effect</strong> (a display:none popover can't take focus): <code>anchorPanel()</code> (<code>showPopover</code> + measure) <em>then</em> focus. Dropdown and Popover each merge this into their existing single open-effect.</li>
+          <li><strong>Escape (existing bug, fixed here):</strong> Popover's Escape is a <code>document</code> bubble listener, and so is Modal's, so Escape in a Popover inside a Modal closes both. Revised at Phase 2 briefing: a capture-phase document listener would pre-empt a Dropdown nested inside the Popover panel. Instead, Popover and Dropdown each register a <strong>native keydown listener on their own wrapper</strong> (<code>container_ref</code>). On Escape while open, it closes and calls <code>stopPropagation()</code>, so the event never reaches Modal's document listener, and a nested overlay deeper in the DOM handles it first. Popover keeps its document listener for Escape pressed <em>outside</em> it (<code>focusOnOpen={false}</code>): that closes without restoring focus, and without stopping propagation (documented). Dropdown's trigger Escape moves from Solid's delegated <code>onKeyDown</code>, which runs at <code>document</code> and can't stop Modal's listener, to the wrapper listener, which fixes the same latent bug on the trigger.</li>
+          <li><strong>Trigger leaves the viewport:</strong> while open, if the trigger rect is entirely outside the viewport, set <code>data-anchor-hidden</code> → <code>visibility: hidden</code>. Never close on scroll. That matches Radix's <code>hideWhenDetached</code> spirit without its API surface.</li>
+          <li><strong>Gap:</strong> <code>--space-xs</code> read from <code>tokens.ts</code> and converted with the root font size. No literal 4.</li>
+          <li><strong>Out of scope:</strong> RTL (<code>start</code> = left), Tooltip adoption and nested-popover Escape order.</li>
+        </ul>
+
+        <h3>D2 — #29 Modal initial focus + version <a href="#q2">(Q2)</a> <span class="badge done">resolved: C, 0.4.0</span></h3>
+        <table>
+          <thead><tr><th>Option</th><th>Scores</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td>A. Prop only, default unchanged (a 0.3.1 patch)</td><td>4/3/3/4/5 = 3.8</td><td>No behaviour change, but every form modal keeps opening on ×. The app's four workarounds become four props.</td></tr>
+            <tr><td>B. Issue: skip × (falling back to ×, then the dialog), plus <code>initialFocus: string | () =&gt; el | "dialog"</code></td><td>4/2/2/4/5 = 3.4</td><td><code>"dialog"</code> collapses into <code>string</code> at the type level, so a selector typo silently focuses the dialog. A read-only modal still pre-activates ×.</td></tr>
+            <tr><td><strong>C. Default order <code>[autofocus]</code> → first focusable that isn't <code>.modal-close</code> → the dialog (× never the default). <code>initialFocus?: "dialog" | (() =&gt; HTMLElement | null | undefined)</code>, no selector strings.</strong> <span class="badge recommended">rec</span></td><td>5/5/4/4/5 = 4.6</td><td><code>autofocus</code> is the platform idiom (<code>&lt;Input autofocus /&gt;</code>), so most forms need no prop. A confirm modal lands on the first footer button (<em>cancel</em>), the least destructive action, per the APG dialog guidance. Read-only modals focus the dialog, with no ring and nothing pre-activated. A getter returning null falls through to the default order.</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Required fix whichever option is picked:</strong> when the dialog itself holds focus, Shift+Tab today goes to the element <em>before</em> the dialog, escaping the trap. The trap must treat <code>active === dialog_ref</code> as "before first" (Shift+Tab → last, Tab → first).</p>
+        <p><strong>Version: 0.4.0.</strong> Pre-1.0, a minor bump is the breaking channel, and this release has several breaks:</p>
+        <ul>
+          <li>The default focus target (#29).</li>
+          <li>The removal of <code>CommandPalette filter</code> (#34, if Q6 passes).</li>
+          <li>Panels moving to the top layer (#31).</li>
+          <li>Touch hit areas (#33): no visual change, but taps near controls now land on them.</li>
+          <li>The removal of the menu hover bar and its hook (#30).</li>
+        </ul>
+        <p>That 0.3.0 shipped yesterday doesn't change the rule. A 0.3.1 patch would mislabel all of this.</p>
+
+        <h3>D3 — #30 hover vs keyboard tints <a href="#q3">(Q3)</a> <span class="badge done">resolved: C</span></h3>
+        <table>
+          <thead><tr><th>Option</th><th>Scores</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td>A. Hover <code>--bg-alt</code>, keyboard <code>--primary-tint-hover</code></td><td>5/4/4/4/4 = 4.2</td><td>Not chosen.</td></tr>
+            <tr><td>B. One tint (<code>--primary-tint-hover</code>) for both</td><td>4/4/4/4/4 = 4.0</td><td>Not chosen.</td></tr>
+            <tr><td><strong>C. The NavItem/ListRow recipe: hover <code>--bg-alt</code>; keyboard highlight = <code>--bg-alt</code> + <code>outline: 2px solid var(--focus); outline-offset: -2px</code></strong> <span class="badge done">chosen</span></td><td>4/4/4/4/4 = 4.0</td><td>The owner's call (consistency with in-page rows). It is applied to every row surface, and no accent bar remains anywhere.</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Where C applies:</strong></p>
+        <ul>
+          <li><strong>Dropdown:</strong> <code>.dropdown-item:focus-visible</code>.</li>
+          <li><strong>CommandPalette:</strong> <code>.command-palette-option[aria-selected="true"]</code> (the highlight follows the pointer too, so hovering a palette row shows the outline, which is intended).</li>
+          <li><strong>MultiSelect:</strong> its keyboard highlight is today <code>.dropdown-item.active</code>, the class Dropdown uses for <em>selected</em>. It moves to a <code>data-highlighted</code> attribute (<code>multi-select.tsx</code>), styled with the same rule as <code>:focus-visible</code>, so <code>.active</code> keeps one meaning.</li>
+        </ul>
+        <p><strong>Contrast:</strong> add the pair "<code>--focus</code> on <code>--bg-alt</code>" (UI 3:1), if it is missing, to <code>tokens.contrast.test.ts</code>. The resulting row-state language (AGENTS.md):</p>
+        <ul>
+          <li>hover = <code>--bg-alt</code>;</li>
+          <li>keyboard highlight or focus = <code>--bg-alt</code> + inset focus outline;</li>
+          <li>current/selected = <code>--primary-tint-active</code>.</li>
+        </ul>
+
+        <h3>D4 — #32 pressed look <a href="#q4">(Q4)</a> <span class="badge done">resolved: B</span></h3>
+        <table>
+          <thead><tr><th>Option</th><th>Scores</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td>A. Issue: <code>--primary-tint-active</code> + accent text for every variant; primary gets an inset 1px accent ring</td><td>3/4/3/4/4 = 3.6</td><td>Primary isn't filled, so the ring doubles its edge. A toned toggle loses its tone. The hover on a pressed ghost reverts to <code>--bg-alt</code>.</td></tr>
+            <tr><td><strong>B. Latched <code>:active</code>: <code>background: color-mix(in oklch, var(--btn-tone, var(--accent)) 14%, transparent); color: var(--btn-tone, var(--accent))</code>. Secondary also gets <code>border-color: var(--btn-tone, var(--accent))</code>. Pressed and hovered goes to 18%.</strong> <span class="badge recommended">rec</span></td><td>5/5/4/4/5 = 4.6</td><td>One rule for every variant and tone. Untoned buttons resolve to exactly <code>--primary-tint-active</code> (the selected recipe). Primary pressed equals its own <code>:active</code>, held. Secondary pressed matches SegmentedControl's active item. Contrast pairs are added to the test.</td></tr>
+            <tr><td>C. Solid fill (<code>--btn-tone</code> bg, <code>--accent-fg</code> text)</td><td>4/4/4/4/4 = 4.0</td><td>The loudest surface in the library. A toolbar of pressed toggles would out-shout the page's primary action.</td></tr>
+          </tbody>
+        </table>
+        <p><strong>API:</strong> <code>pressed?: boolean</code> renders <code>aria-pressed</code> only when defined (it is <code>undefined</code> otherwise, so plain buttons stay plain). The CSS keys on the attribute, so a raw <code>aria-pressed</code> gets the look too. A <code>pressed</code> and a raw <code>aria-pressed</code> on the same Button: <code>pressed</code> wins, because it is split out and rendered after <code>rest</code>.</p>
+
+        <h3>D5 — #33 invisible hit areas, no visual change <a href="#q5">(Q5)</a> <span class="badge done">resolved</span></h3>
+        <p>The owner rejected the min-size approach ("those elements feel too tall. i like the compact/evenness feel"). <strong>Nothing changes size on any device.</strong> The 44px target is met only with invisible hit areas, and where that's impossible without a visual change or stealing a neighbour's taps, the control is left as-is and flagged below. <code>--tap-target</code> (2.75rem) remains as the hit-area size and the opt-out (<code>0px</code>). Mockup #33 shows it, with a debug toggle that outlines the hit areas.</p>
+        <p><strong>Mechanism.</strong> One block in <code>_base.css</code> under <code>@media (pointer: coarse)</code>:</p>
+        <ul>
+          <li>Each host gets <code>position: relative</code> (<code>.btn</code> already has it) and a transparent <code>::after { content: ""; position: absolute; inset: var(--tap-ext) }</code>, with <code>--tap-ext: min(0px, (100% - var(--tap-target)) / 2)</code>.</li>
+          <li>Custom properties substitute per property, so in <code>top</code>/<code>bottom</code> the <code>100%</code> is the host's height and in <code>left</code>/<code>right</code> it is the host's width.</li>
+          <li>So each axis grows centred only when it is shorter than the target, and never shrinks. <code>--tap-target: 0px</code> gives 0, a real opt-out.</li>
+          <li>A pseudo-element's events target its host, so clicks, <code>:hover</code> and <code>:active</code> behave as if the box were larger. No visible pixel changes.</li>
+          <li>None of the host files use <code>::after</code> today (checked).</li>
+        </ul>
+        <p><strong>Overlap rules</strong> (decided and documented):</p>
+        <ol>
+          <li><strong>Axis rule.</strong> Items that tile a group along an axis don't extend along it.
+            <ul>
+              <li>Row-laid items (SegmentedControl items) extend on the block axis only (<code>inset-inline: 0</code>).</li>
+              <li>List rows (Dropdown, MultiSelect and palette options, NavItem, NavGroup title, ListRow, Tree node, stacked Collapsible triggers) don't extend at all. They are full-width and contiguous: every point in the list already hits exactly one row, and growing a row would steal the neighbouring row's taps.</li>
+            </ul>
+          </li>
+          <li><strong>Adjacent-button rule.</strong> Between adjacent buttons, the shared side doesn't extend: <code>.btn:has(+ :is(.btn, .tooltip, .popover, .dropdown))::after { inset-inline-end: 0 }</code> and <code>:is(.btn, .tooltip, .popover, .dropdown) + .btn::after { inset-inline-start: 0 }</code>, plus the same rule for a <code>.btn</code> that is the first child of those wrappers. An extension therefore never covers a neighbouring button's visual box. Toolbars get 44px of height, and full width at their outer ends only.</li>
+          <li><strong>Destructive-adjacent rule.</strong> Badge's remove × never extends over its own chip label, because a tap on the label must not delete: <code>inset-inline: 0 calc(-1 * var(--space-xs))</code>.</li>
+          <li><strong>Remaining overlap</strong> (consumer-arranged controls that aren't adjacent buttons, for example checkboxes in a column): paint order decides, and the <em>later</em> sibling wins the overlap strip. The docs give the spacing rule: no extension reaches a neighbour's box when the gap is ≥ (44 − the control's size) / 2 on that side. For Checkbox and Toggle rows that is the <code>--space-md</code> stack gap (verified in the mockup).</li>
+          <li><strong>Clipping.</strong> Scroll and <code>overflow: hidden</code> containers clip extensions. The library's own containers keep ≥ 12px padding around extended controls (the Modal header, ModalBody and the Card padding), so their extensions aren't clipped there.</li>
+        </ol>
+        <table>
+          <thead><tr><th>Primitive</th><th>Visual box (px, unchanged)</th><th>Hit area under coarse</th><th>Reaches 44?</th></tr></thead>
+          <tbody>
+            <tr><td>Button, standalone (text or icon; all sizes). This includes ModalHeader ×, Banner dismiss and the CodeBlock copy.</td><td>30 / 32 / 38 tall</td><td>Both axes to 44</td><td>yes</td></tr>
+            <tr><td>Buttons in an adjacent run (icon toolbars, Pagination, Toast action + dismiss, modal footers)</td><td>30–38</td><td>44 tall. 44 wide only at the run's outer ends.</td><td><span class="badge decision">flag</span> the width between neighbours stays at the box (e.g. 30). Text buttons are usually ≥ 44 wide anyway.</td></tr>
+            <tr><td>SegmentedControl item (frame kept)</td><td>~30 tall</td><td>Block axis to 44, extending 4px past the frame</td><td>height yes; icon-only items stay narrow (flag)</td></tr>
+            <tr><td>Checkbox, Toggle (the label is the host)</td><td>~21 / 22 tall</td><td>Both axes to 44</td><td>yes (spacing rule above)</td></tr>
+            <tr><td>Clamp "show more"</td><td>20 tall</td><td>Both axes to 44</td><td>yes</td></tr>
+            <tr><td>Badge remove ×</td><td>~12</td><td>44 tall, + 4px past the chip end</td><td><span class="badge decision">flag</span> ~16 wide (destructive-adjacent rule)</td></tr>
+            <tr><td>Dropdown, MultiSelect and palette rows, NavItem, NavGroup title, ListRow, Collapsible trigger</td><td>24–36 tall, full width</td><td>none</td><td><span class="badge decision">flag</span> they stay as-is. Contiguous, no dead zone, and ≥ 24 (WCAG 2.5.8 AA met; 2.5.5 AAA not).</td></tr>
+            <tr><td>Tree toggle</td><td>~18 in 24px rows</td><td>none</td><td><span class="badge decision">flag</span> it would overlap the adjacent rows, and it is a mouse affordance (<code>tabIndex=-1</code>).</td></tr>
+            <tr><td>Tab</td><td>33 tall</td><td>none</td><td><span class="badge decision">flag</span> <code>.tab-list</code> is a scroll container (#17), which clips any extension.</td></tr>
+            <tr><td>Input, Select</td><td>34 tall</td><td>none</td><td><span class="badge decision">flag</span> replaced elements can't have <code>::after</code> (the <code>.select-wrap::after</code> is the chevron). An associated <code>&lt;label&gt;</code> already extends the effective target, so a wrapper isn't worth it.</td></tr>
+            <tr><td>Breadcrumb and prose links, Kbd, Status, Tooltip trigger</td><td>—</td><td>none</td><td>exempt (inline targets, non-interactive, or consumer-owned)</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Consequence for the consuming app:</strong> its smoke asserts ≥ 44 × 44 <em>boxes</em>. Those assertions must become hit-area assertions (<code>elementFromPoint</code> at the extended edge, as in this repo's docs-shots), and the flagged rows above must be dropped from them. That goes in the migration table.</p>
+        <p><strong>Not in this issue:</strong> iOS zooms on focus when an input's <code>font-size</code> is &lt; 16px, and Input is 14px. That is a separate visual change, so it goes to Out of scope.</p>
+
+        <h3>D6 — #34 API: <code>rank</code>, <code>order</code>, and <code>filter</code>'s future <a href="#q6">(Q6)</a> <span class="badge done">resolved: B</span></h3>
+        <table>
+          <thead><tr><th>Option</th><th>Scores</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td>A. Issue: add <code>rank</code> beside <code>filter</code> ("filter ignored when rank is set"); <code>order: "group" | "ranked"</code> where "group" ignores scores</td><td>3/3/3/4/5 = 3.6</td><td>Two props for one concept, a runtime precedence rule, and with "group" the best match can still sit on row 3.</td></tr>
+            <tr><td><strong>B. <code>rank</code> <em>replaces</em> <code>filter</code> (default: substring over label + keywords → <code>0 | null</code>). <code>order?: "group" | "ranked"</code>, default <code>"group"</code>.</strong> <span class="badge recommended">rec</span></td><td>5/5/5/4/5 = 4.8</td><td>
+              <ul>
+                <li><strong><code>"group"</code></strong> = groups (with the ungrouped bucket as a group) ordered by their best score, ties by first appearance with ungrouped first. Rows sort by score, stable on input order. With the default rank every match scores 0, which reproduces 0.3.0's order exactly.</li>
+                <li><strong><code>"ranked"</code></strong> = one list in score order, with a header and <code>role="group"</code> re-emitted for each run of the same group. Run ids are <code>${baseId}-run-${n}</code>.</li>
+                <li>The highlight starts on the first enabled row, which is always the best match.</li>
+                <li><strong>Migration</strong> is one compile error: <code>filter={f}</code> → <code>rank={(q, c) =&gt; (f(q, c) ? 0 : null)}</code>.</li>
+                <li><strong>New type export:</strong> <code>CommandPaletteOrder</code>.</li>
+              </ul>
+            </td></tr>
+            <tr><td>C. Like B, but keep <code>filter</code> as a deprecated alias, with the props typed as a mutually exclusive union</td><td>3/5/4/4/4 = 4.0</td><td>Two paths to test until 0.5, which the "delete old code" default discourages. The only known consumers are the user's own apps.</td></tr>
+          </tbody>
+        </table>
+        <p>Both orders ship. The mockup shows <code>"ranked"</code> fragmenting into five headers for five rows on an interleaved query, which is why <code>"group"</code> is the default. The consuming app can still pick <code>"ranked"</code> to keep its current UX.</p>
+
+        <h3>D7 — #35 third placement vs <code>size</code> <a href="#q7">(Q7)</a> <span class="badge done">resolved: A</span></h3>
+        <table>
+          <thead><tr><th>Option</th><th>Scores</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><strong>A. <code>placement: "center" | "sheet" | "full"</code></strong> <span class="badge recommended">rec</span></td><td>5/5/5/4/5 = 4.8</td><td>Full-height and edge-to-edge has no anchor, so it's a placement. One union, and no meaningless combinations.</td></tr>
+            <tr><td>B. Orthogonal <code>size?: "auto" | "full"</code></td><td>3/2/3/4/4 = 3.2</td><td><code>center + full</code> and <code>sheet + full</code> render identically: the type admits redundant states.</td></tr>
+          </tbody>
+        </table>
+        <p><strong>CSS:</strong> the mockup's block. <code>.modal.modal-full</code> needs <code>max-height: none</code>, because <code>.modal</code>'s <code>calc(100vh − xl)</code> would otherwise cap it, and <code>.modal-body { flex: 1; min-height: 0 }</code> so the header stays pinned. A side drawer (<code>placement="start"</code>) for tablet widths goes to Out of scope.</p>
+
+        <h3>D8 — #36 icon naming and shape <a href="#q8">(Q8)</a> <span class="badge done">resolved: A</span></h3>
+        <table>
+          <thead><tr><th>Option</th><th>Scores</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><strong>A. <code>Icon*</code> prefix. <code>IconProps = { size?: number | string } &amp; JSX.SvgSVGAttributes</code>, default 16. Chevron stays its own export but renders through <code>Svg</code>. <code>IconBookmark</code> gets <code>filled?: boolean</code>. Migrate the four close-icon copies (Modal, Badge, Banner, Toast) plus the palette search icon.</strong> <span class="badge recommended">rec</span></td><td>5/5/4/4/5 = 4.6</td><td>
+              <ul>
+                <li><strong>Naming:</strong> the prefix groups in autocomplete and in the llms catalog (Tabler's <code>IconX</code> convention), and it can't collide with the internal <code>CloseIcon</code>s being deleted.</li>
+                <li><strong>Default size:</strong> 16 equals today's modal × and search icon, so there's no visual change. Badge, Banner and Toast pass <code>size={12}</code>/<code>{14}</code>.</li>
+                <li><strong>Chevron:</strong> keeps its <code>1em</code> default and rotation classes. It gains <code>aria-hidden="true"</code> by default, a decorative-glyph fix.</li>
+                <li><strong><code>filled</code>:</strong> an explicit prop (not CSS keyed off <code>[aria-pressed]</code>), so a bookmarked state outside a button (in a list row) works too.</li>
+                <li><strong>Markup:</strong> <code>Svg</code> renders <code>class="icon"</code>, merged with the consumer's <code>class</code>.</li>
+              </ul>
+            </td></tr>
+            <tr><td>B. <code>*Icon</code> suffix (<code>CloseIcon</code>)</td><td>5/5/4/4/5 = 4.6</td><td>Ties on the principles (Lucide and Heroicons use it). The prefix wins on discoverability, and the suffix names are the very internals being deleted.</td></tr>
+            <tr><td>C. Default <code>size="1em"</code> (as Chevron)</td><td>4/5/4/4/5 = 4.4</td><td>Text-relative sizing would change the modal × from 16 to 12px in <code>btn-sm</code> (12px text), which is a visual regression. Icon buttons are fixed squares, not text.</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Out of scope (follow-up):</strong> the other inline SVGs are the CodeBlock copy/check, the Pagination and Breadcrumb chevrons, the Stepper check, and the Banner and Toast tone icons. They would move onto <code>Svg</code> internally, without being exported.</p>
+      </section>
+
+      <section id="phases">
+        <h2>Phases</h2>
+        <p>Background coders write diffs only. Disjoint-file tasks share the checkout, so no worktrees are needed. Verification, the adversary checklist and proof are captured ONCE per phase, by the reviewer, who commits per phase. There is ONE PR at feature end.</p>
+        <p><strong>Shared-registry rule:</strong> component tasks never edit <code>src/index.tsx</code>, <code>docs/src/data/components.ts</code>, <code>test/ssr-cases.tsx</code>, <code>test/hydration-cases.tsx</code>, <code>src/components/slots.test.tsx</code>, <code>scripts/docs-shots.ts</code>, <code>CHANGELOG.md</code>, <code>package.json</code> or the generated llms/README. Those belong to each phase's last task.</p>
+        <p><strong>Contracts between tasks:</strong> the demo ids and exported names listed per task. The tail task writes docs-shots checks against them, so any rename is a contract break.</p>
+        <p><strong>Coder self-checks</strong> (permissions widened; a fresh coder session may be needed — if a command is denied, say so and leave it to the reviewer):</p>
+        <ul>
+          <li><code>bun run typecheck</code></li>
+          <li><code>bun run lint:files …</code></li>
+          <li><code>bun run fmt:files …</code></li>
+          <li><code>bun run fmt:check</code></li>
+          <li><code>bun test &lt;path&gt;</code> / <code>bun run test:files …</code></li>
+          <li><code>bun run test:ssr</code></li>
+          <li><code>bun run test:hydration</code></li>
+          <li><code>bun run check:docs</code></li>
+          <li><code>bun run build:llm</code></li>
+        </ul>
+        <p><strong>Coders never run</strong> <code>build</code>/<code>build:css</code>, <code>docs:build</code>, <code>docs:shots</code> or <code>gate</code>. Never run repo-wide <code>bun run fmt</code>: parallel coders clobber each other.</p>
+
+        <section class="phase" id="phase-1">
+          <header>
+            <h3>Phase 1: Look and touch — row focus recipe, pressed Button, touch hit areas, icons (#30 #32 #33 #36)</h3>
+            <span class="badge done">done</span>
+          </header>
+          <p>This phase is CSS-heavy and API-light. It lands the token, the icon set and the visual recipes that Phase 2's demos reuse (for example <code>IconMore</code> in the Dropdown flip demo).</p>
+          <dl class="meta">
+            <dt>Devpad task</dt>
+            <dd><code>task_38c1ef7e-5eb9-4bce-9134-ef4cffc47a8b</code></dd>
+            <dt>Mode</dt>
+            <dd>1.1, 1.2 and 1.3 run as three parallel background coders in the shared checkout, with disjoint files. 1.4 runs after them, sequentially, because it reads their final names and ids.</dd>
+          </dl>
+
+          <article class="task" id="task-1-1">
+            <header>
+              <h3>Task 1.1: Icon set + migrate internal duplicates (#36)</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/components/icon.tsx</code> (new), <code>src/components/icon.test.tsx</code> (new), <code>src/components/chevron.tsx</code>, <code>src/components/badge.tsx</code>, <code>src/components/banner.tsx</code>, <code>src/components/toast.tsx</code>, <code>src/components/modal.tsx</code> (icon swap ONLY), <code>src/components/command-palette.tsx</code> (icon swap ONLY), <code>docs/src/content/docs/components/icon.mdx</code> (new), <code>docs/src/components/demos/IconDemo.tsx</code> (new)</dd>
+              <dt>Contract</dt>
+              <dd>Exports <code>IconClose</code>, <code>IconSearch</code>, <code>IconMore</code>, <code>IconExternal</code>, <code>IconBookmark</code> and type <code>IconProps</code> from <code>./components/icon</code>. Demo ids: <code>#icon-demo</code> (bare grid at 16 and 20) and <code>#icon-button-demo</code> (ghost sm/md icon buttons, including <code>&lt;Button pressed&gt;&lt;IconBookmark filled /&gt;</code> once 1.2 lands; until then without <code>pressed</code>, and 1.4 adds it).</dd>
+              <dt>Dependencies</dt>
+              <dd>none. Q8.</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong><code>Svg</code> (not exported):</strong> splits <code>size</code>, <code>class</code> and <code>children</code>, and renders <code>xmlns</code>, <code>viewBox="0 0 24 24"</code>, <code>width</code>/<code>height</code> = <code>size ?? 16</code>, <code>fill="none"</code>, <code>stroke="currentColor"</code>, <code>stroke-width="2"</code>, round caps and joins, <code>aria-hidden="true"</code>, and <code>class</code> = <code>icon</code> plus the consumer's class. <code>{...rest}</code> goes last, so consumers can override <code>aria-hidden</code>.</li>
+                <li><strong>Paths:</strong> as in the issue. <code>IconBookmark</code>'s <code>filled</code> sets <code>fill="currentColor"</code>.</li>
+                <li><strong>Chevron:</strong> renders through <code>Svg</code> with <code>size ?? "1em"</code>. Public API unchanged.</li>
+                <li><strong>Close copies:</strong> Badge's <code>CloseIcon</code> becomes <code>&lt;IconClose size={12} /&gt;</code>. Banner and Toast become <code>size={14}</code>. Modal and the palette search become the default size. Delete the local components.</li>
+                <li><strong>Docs page:</strong> props, the five glyphs, "use inside <code>Button icon</code>", and the bookmark toggle.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre># coder can run
+bun run typecheck
+bun test src/components/icon.test.tsx src/components/badge.test.tsx src/components/banner.test.tsx src/components/modal.test.tsx src/components/command-palette.test.tsx
+bun run test:ssr
+bun run lint:files src/components/icon.tsx src/components/icon.test.tsx src/components/chevron.tsx src/components/badge.tsx src/components/banner.tsx src/components/toast.tsx
+# reviewer runs
+(phase verification)</pre>
+              <p>Expected:</p>
+              <ul>
+                <li>Each icon renders an <code>svg.icon[aria-hidden="true"][viewBox="0 0 24 24"]</code> at width/height 16 by default and at <code>size</code> when passed.</li>
+                <li><code>filled</code> sets <code>fill="currentColor"</code>, and a consumer's <code>class</code> merges.</li>
+                <li>Existing Badge, Banner, Modal and palette tests pass unchanged.</li>
+                <li>The SSR output for Modal, Badge, Banner and Toast differs only by <code>class="icon"</code> and the one-path ×: the old Modal × was two <code>&lt;line&gt;</code>s. The geometry is identical (mockup #36).</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-2">
+            <header>
+              <h3>Task 1.2: Button <code>pressed</code> + <code>--tap-target</code> token + contrast pairs (#32 #33 #30)</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/components/button.tsx</code>, <code>src/styles/components/button.css</code>, <code>src/components/button.test.tsx</code>, <code>src/styles/tokens.ts</code>, <code>src/styles/tokens.test.ts</code>, <code>src/styles/tokens.contrast.test.ts</code>, <code>docs/src/content/docs/components/button.mdx</code>, <code>docs/src/components/demos/ButtonDemo.tsx</code>, <code>docs/src/content/docs/css/tokens.mdx</code></dd>
+              <dt>Contract</dt>
+              <dd>
+                <ul>
+                  <li><strong>Token</strong> <code>--tap-target</code>.</li>
+                  <li><strong>Demo <code>#button-pressed-demo</code>:</strong> ghost icon, ghost text, secondary, primary and <code>ghost tone="error"</code>, each rendered with <code>pressed={false}</code> and <code>pressed={true}</code>. Accessible names end in " unpressed" / " pressed".</li>
+                  <li><strong>Demo <code>#button-toolbar-demo</code>:</strong> a <code>.cluster</code> with <code>gap: var(--space-xs)</code> holding four <em>adjacent</em> ghost sm icon buttons ("back", "bookmark", "open original", "more"), then a <code>&lt;span style="flex: 1"&gt;</code> spacer, then a standalone ghost sm icon button "settings". Use plain glyphs or <code>Chevron</code> until 1.1's icons are exported; 1.4 swaps them in.</li>
+                </ul>
+              </dd>
+              <dt>Dependencies</dt>
+              <dd>none. Q4 = B, Q5 resolved.</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong><code>ButtonProps.pressed?: boolean</code>:</strong> split out, and render <code>aria-pressed={local.pressed}</code> after <code>{...rest}</code> only when it is not <code>undefined</code>.</li>
+                <li><strong>button.css:</strong> append the mockup's #32 option-B block (prefix removed). There are <strong>no</strong> coarse-pointer rules in button.css: hit areas live in <code>_base.css</code> (1.3).</li>
+                <li><strong>tokens.ts:</strong> <code>"--tap-target": "2.75rem"</code> under "Motion + interaction", with the comment "touch hit-area size under pointer: coarse; 0px opts out". The tokens docs page gets a "Touch targets" subsection that states D5 in prose:
+                  <ul>
+                    <li>invisible hit areas, and no visual change on any device;</li>
+                    <li>what reaches 44, and what doesn't and why;</li>
+                    <li>the adjacent-button rule;</li>
+                    <li>the spacing rule for consumer layouts;</li>
+                    <li>the <code>0px</code> opt-out.</li>
+                  </ul>
+                </li>
+                <li><strong>Contrast pairs</strong> (both themes):
+                  <ul>
+                    <li><code>--success-fg</code>, <code>--error-fg</code>, <code>--warning-fg</code> and <code>--info-fg</code>, each on <code>--bg</code> + its own 14% wash and + its own 18% wash (TEXT 4.5).</li>
+                    <li><code>--focus</code> on <code>--bg-alt</code> (UI 3:1, for the #30 row outline), if not already documented.</li>
+                  </ul>
+                  If a pair fails, change the recipe (for example the pressed tone text to <code>--fg</code>). Never lower a threshold.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre># coder can run
+bun run typecheck
+bun test src/components/button.test.tsx src/styles/tokens.test.ts src/styles/tokens.contrast.test.ts test/docs-tokens.test.ts
+bun run test:ssr &amp;&amp; bun run test:hydration
+bun run lint:files src/components/button.tsx src/components/button.test.tsx src/styles/tokens.ts src/styles/tokens.contrast.test.ts
+bun run fmt:files src/styles/components/button.css docs/src/components/demos/ButtonDemo.tsx</pre>
+              <p>Expected:</p>
+              <ul>
+                <li><code>pressed={true}</code>/<code>{false}</code> render <code>aria-pressed="true"</code>/<code>"false"</code>, and no prop renders no attribute.</li>
+                <li><code>--tap-target</code> is in the rendered tokens CSS and JSON.</li>
+                <li>The new contrast pairs pass in both themes, and docs-tokens passes.</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-3">
+            <header>
+              <h3>Task 1.3: Row focus recipe without accent bars (#30) + coarse-pointer hit areas (#33)</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/styles/components/dropdown.css</code>, <code>src/styles/components/command-palette.css</code>, <code>src/styles/components/_base.css</code>, <code>src/components/multi-select.tsx</code>, <code>src/components/multi-select.test.tsx</code> (new), <code>docs/src/content/docs/components/dropdown.mdx</code> (a row-states note), <code>docs/src/components/demos/BadgeDemo.tsx</code> (id only), <code>docs/src/components/demos/CheckboxDemo.tsx</code> (one new section)</dd>
+              <dt>Contract</dt>
+              <dd>
+                <ul>
+                  <li><strong>MultiSelect highlight:</strong> the option carries <code>data-highlighted</code> (an empty attribute), and the <code>.active</code> class is gone from MultiSelect.</li>
+                  <li><strong>Demo <code>#badge-removable-demo</code>:</strong> wraps BadgeDemo's existing "removable" section.</li>
+                  <li><strong>Demo <code>#checkbox-stack-demo</code>:</strong> two labelled Checkboxes ("notify me", "daily digest") in a column with <code>gap: var(--space-md)</code>.</li>
+                  <li><strong>Reused by the checks:</strong> the existing <code>#dropdown-shortcuts-demo</code> and <code>#command-palette-demo</code>.</li>
+                </ul>
+              </dd>
+              <dt>Dependencies</dt>
+              <dd>none (it references <code>--tap-target</code> by name, from 1.2). Q3 = C, Q5 resolved.</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong>dropdown.css:</strong> delete <code>border-left</code> and the <code>+ 2px</code> padding (padding becomes <code>var(--space-sm)</code>). The transition becomes background + color.
+                  <ul>
+                    <li><code>:hover</code> → <code>background: var(--bg-alt); color: var(--fg)</code>.</li>
+                    <li><code>:is(:focus-visible, [data-highlighted])</code> → <code>background: var(--bg-alt); color: var(--fg); outline: 2px solid var(--focus); outline-offset: -2px</code>.</li>
+                    <li>Disabled and <code>aria-disabled</code> hover → transparent / <code>--fg-muted</code>.</li>
+                    <li><code>.dropdown-item.active</code> (selected) is unchanged.</li>
+                  </ul>
+                  Rewrite the comments.</li>
+                <li><strong>command-palette.css:</strong> the option loses <code>border-left</code> and its padding compensation (<code>padding: var(--space-sm) var(--space-md)</code>). <code>[aria-selected="true"]</code> → <code>background: var(--bg-alt); color: var(--fg); outline: 2px solid var(--focus); outline-offset: -2px</code>. Fix the "same recipe" comment.</li>
+                <li><strong>multi-select.tsx:</strong> the option class is just <code>dropdown-item</code>, plus <code>data-highlighted={index() === focusedIndex() ? "" : undefined}</code>. The new <code>multi-select.test.tsx</code> proves that the keyboard highlight sets <code>data-highlighted</code> on exactly one option and never <code>.active</code>.</li>
+                <li><strong>_base.css:</strong> ONE <code>@media (pointer: coarse)</code> block. It is the mockup's #33 rules, prefix removed, plus:
+                  <ul>
+                    <li>the wrapper variant of the adjacent-button rule: <code>:is(.tooltip, .popover, .dropdown):has(+ :is(.btn, .tooltip, .popover, .dropdown)) &gt; .btn:first-child::after { inset-inline-end: 0 }</code>, and the mirrored <code>inset-inline-start</code>;</li>
+                    <li>the Pagination variant: <code>.pagination-list &gt; li:has(+ li) &gt; .btn::after { inset-inline-end: 0 }</code> and <code>.pagination-list &gt; li + li &gt; .btn::after { inset-inline-start: 0 }</code>.</li>
+                  </ul>
+                  It declares ONLY <code>position: relative</code> on the hosts and <code>::after</code> properties: no size, padding, gap or <code>min-*</code> anywhere. Comment the mechanism (per-side % resolution) and the rules (axis, adjacent, destructive-adjacent).</li>
+                <li><strong>Check the other compositions:</strong> any internal composition where an extension would cover another control's visual box (for example Banner actions + dismiss, Toast action + dismiss, CodeBlock copy). If one exists, add a scoped clamp in the same block and list it in the PR notes.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre># coder can run
+bun run typecheck
+bun test src/components/multi-select.test.tsx src/components/dropdown.test.tsx src/components/command-palette.test.tsx test/docs-tokens.test.ts
+bun run test:ssr &amp;&amp; bun run test:hydration
+bun run lint:files src/components/multi-select.tsx src/components/multi-select.test.tsx
+bun run fmt:files src/styles/components/dropdown.css src/styles/components/command-palette.css src/styles/components/_base.css docs/src/components/demos/BadgeDemo.tsx docs/src/components/demos/CheckboxDemo.tsx
+# reviewer runs
+bun run build:css &amp;&amp; grep -c "pointer: coarse" dist/styles.css</pre>
+              <p>Expected:</p>
+              <ul>
+                <li>No <code>border-left</code> remains on <code>.dropdown-item</code> or <code>.command-palette-option</code>, and <code>grep -n "active" src/components/multi-select.tsx</code> shows no class use.</li>
+                <li>The coarse block holds only <code>position</code> and <code>::after</code> declarations.</li>
+                <li>Every <code>var()</code> is a token or a declared hook.</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-4">
+            <header>
+              <h3>Task 1.4: Phase-1 registries, harness cases, docs-shots touch harness + checks</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/index.tsx</code>, <code>docs/src/data/components.ts</code>, <code>test/ssr-cases.tsx</code>, <code>test/hydration-cases.tsx</code>, <code>scripts/docs-shots.ts</code>, <code>docs/src/components/demos/IconDemo.tsx</code> (add <code>pressed</code> to the bookmark), <code>docs/src/components/demos/ButtonDemo.tsx</code> (swap the toolbar glyphs for the exported icons), generated llms/README</dd>
+              <dt>Dependencies</dt>
+              <dd>1.1–1.3 landed (sequential)</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong>Exports:</strong> <code>IconClose</code>, <code>IconSearch</code>, <code>IconMore</code>, <code>IconExternal</code>, <code>IconBookmark</code>, <code>type IconProps</code>.</li>
+                <li><strong>PropsTable:</strong> an Icon entry, and Button <code>pressed</code>.</li>
+                <li><strong>Harness cases:</strong> SSR cases for each icon and for Button pressed. A hydration case for <code>&lt;Button pressed&gt;&lt;IconBookmark filled /&gt;&lt;/Button&gt;</code>.</li>
+                <li><strong>docs-shots harness:</strong>
+                  <ul>
+                    <li><code>Check</code> gains <code>touch?: boolean</code>; <code>openPage</code> passes <code>hasTouch: true, isMobile: true</code> when set.</li>
+                    <li><code>Check</code> also gains <code>compareFine?: boolean</code>. The runner then also runs <code>measure</code> on a fine-pointer page at the same viewport, and passes <code>{ touch, fine }</code> to <code>failures</code>.</li>
+                    <li>Every touch check first records <code>matchMedia("(pointer: coarse)").matches</code> and fails fast if it is false.</li>
+                    <li>Factor shared in-page helpers (rect sampling, <code>hitsSelf(el, x, y)</code> = <code>elementFromPoint</code> is <code>el</code> or inside it) into one place. <code>page.evaluate</code> bodies can't close over Node scope, so pass them as a serialised function or repeat them minimally.</li>
+                  </ul>
+                </li>
+                <li><strong>New CHECKS</strong> (both themes):
+                  <ul>
+                    <li><code>row-states</code> (desktop):
+                      <ul>
+                        <li>Hover item 1 of <code>#dropdown-shortcuts-demo</code>: <code>backgroundColor</code> equals a <code>var(--bg-alt)</code> probe, <code>borderLeftWidth</code> is <code>0px</code> and <code>outlineStyle</code> is <code>none</code>.</li>
+                        <li>ArrowDown from the trigger: the focused item has <code>outlineStyle</code> solid, <code>outlineOffset</code> <code>-2px</code>, <code>outlineColor</code> equal to a <code>var(--focus)</code> probe, and the <code>--bg-alt</code> background.</li>
+                        <li>Open <code>#command-palette-demo</code>: the <code>[aria-selected="true"]</code> option has the same outline and background, and <code>borderLeftWidth</code> <code>0px</code>.</li>
+                        <li>MultiSelect page: focus the input and ArrowDown. Exactly one <code>[data-highlighted]</code> option exists, with the outline.</li>
+                      </ul>
+                    </li>
+                    <li><code>button-pressed</code>: <code>#button-pressed-demo</code>'s pressed buttons have a background equal to the 14% wash probe (<code>color-mix(in oklch, var(--accent) 14%, transparent)</code> for untoned buttons), the unpressed ones are transparent, and the error-toned pressed button's colour equals <code>var(--error-fg)</code>.</li>
+                    <li><code>tap-visual-unchanged-390</code> (<code>touch</code> + <code>compareFine</code>): on the button, segmented-control, checkbox, badge, pagination, nav-list and tabs pages, plus the modal page (basic modal open) and the dropdown page (shortcuts menu open), every <code>.demo-preview</code> interactive control's <code>getBoundingClientRect()</code> width/height under touch equals the fine-pointer value within ±0.5px, and the page <code>scrollHeight</code> is equal. <strong>Visual boxes unchanged.</strong> Use one Check per route from a list.</li>
+                    <li><code>tap-hit-area-coarse</code> (390, <code>touch</code>). For a control of size w × h, ext<sub>y</sub> = max(0, (44 − h) / 2) and ext<sub>x</sub> = max(0, (44 − w) / 2):
+                      <ul>
+                        <li><code>#button-toolbar-demo</code> "settings" (standalone): <code>elementFromPoint</code> 1px inside the 44 × 44 box on all four sides hits it, and 2px outside does not.</li>
+                        <li>The adjacent run:
+                          <ul>
+                            <li>1px inside "bookmark"'s right edge hits "bookmark", and 1px inside "open original"'s left edge hits "open original": no steal.</li>
+                            <li>"bookmark"'s extended top edge (1px inside) hits "bookmark".</li>
+                            <li>"back"'s extended left edge hits "back", because the outer end extends.</li>
+                          </ul>
+                        </li>
+                        <li>The first <code>.segmented-item</code>: the extended top and bottom hit it, and the inline sides aren't extended.</li>
+                        <li><code>#checkbox-stack-demo</code>: each label's extended top and bottom hit that label, and the 44-band of "notify me" never covers "daily digest"'s visual box.</li>
+                        <li><code>#badge-removable-demo</code>: the first remove's extended top hits the remove button. A point 2px inside the chip's left edge (its label) does NOT hit the remove.</li>
+                        <li>The open basic modal: <code>.modal-close</code> is hit across its 44 × 44 box.</li>
+                      </ul>
+                    </li>
+                    <li><code>tap-no-steal-coarse</code> (390, <code>touch</code>; one Check per route: button, pagination, segmented-control, checkbox, toggle, badge, chip-input, banner, code-block, collapsible, and modal with the basic modal open). For every visible interactive control in <code>.demo-preview</code> (<code>button, a[href], [role=tab], [role=radio], .checkbox, .toggle</code>; skip 0 × 0 boxes and the hidden inputs), scroll it into view. Then <code>elementFromPoint</code> at its centre and at its four corners inset by 1px resolves to the control itself, never to a neighbour's extension.</li>
+                    <li><code>tap-opt-out</code> (touch): set <code>--tap-target: 0px</code> on <code>:root</code>; the point 2px above the "settings" box no longer hits it.</li>
+                    <li><code>tap-fine-390</code> (no touch): the same point doesn't hit "settings" either, so there is no extension on fine pointers. Together with the existing <code>button</code> check ([30, 32, 38]), this guards desktop.</li>
+                    <li><code>icon-sizes</code>: <code>#icon-demo svg.icon</code> render at 16 and 20 px, and the open modal's <code>.modal-close svg</code> is 16 × 16.</li>
+                  </ul>
+                </li>
+                <li><strong>Interaction shots:</strong> <code>dropdown__hover</code>, <code>dropdown__keyboard</code>, <code>command-palette__selected</code>. For the reviewer's eyes only, a touch shot of <code>#button-toolbar-demo</code> with a debug style injected (<code>::after { outline: 1px dashed red }</code>) as <code>check-tap-debug__&lt;theme&gt;.png</code>.</li>
+                <li><strong>Generated docs:</strong> <code>bun run build:llm</code>.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre># coder can run
+bun run build:llm
+bun run typecheck
+bun run test:files test/catalog.test.ts
+bun run test:ssr &amp;&amp; bun run test:hydration &amp;&amp; bun run check:docs
+bun run lint:files src/index.tsx test/ssr-cases.tsx test/hydration-cases.tsx scripts/docs-shots.ts
+# reviewer runs
+bun run docs:build &amp;&amp; bun run docs:shots</pre>
+              <p>Expected: all exit 0. The catalog lists the five icons, and every new check passes in both themes.</p>
+            </section>
+          </article>
+
+          <section data-kind="verification">
+            <h4>Phase verification (reviewer)</h4>
+            <pre>bun run gate
+bun run docs:build &amp;&amp; bun run docs:shots</pre>
+            <p>Expected:</p>
+            <ul>
+              <li>Gate exits 0.</li>
+              <li>docs:shots: no console errors, and all checks pass in both themes, including the new ones and the untouched <code>button</code> [30,32,38], <code>dropdown-width</code> and <code>dropdown-keyboard-focus</code> checks.</li>
+              <li>The reviewer compares <code>check-tap-debug</code>, <code>dropdown__keyboard</code> and <code>command-palette__selected</code> with mockup #30 (C) and #33 before committing.</li>
+            </ul>
+          </section>
+
+          <section data-kind="adversary">
+            <h4>Adversary checklist (whole phase)</h4>
+            <div class="adversary">
+              <ul>
+                <li>Nothing is visually bigger on touch: <code>tap-visual-unchanged-390</code> is green for every route. The <code>_base.css</code> coarse block contains no <code>min-*</code>, <code>padding</code>, <code>gap</code>, <code>height</code> or <code>width</code> declaration on a host. <code>width</code>/<code>height</code> on <code>::after</code> are unused, because <code>inset</code> sizes it.</li>
+                <li><code>--tap-target: 0px</code> really removes every extension (<code>tap-opt-out</code>), and no rule writes <code>--btn-icon-size</code>.</li>
+                <li><code>position: relative</code> on <code>.checkbox</code>/<code>.toggle</code> under coarse only re-parents their 0 × 0 hidden input. Confirm by the unchanged rects, and confirm no scroll jump when a checkbox is focused in a long page.</li>
+                <li>Dropdown's <code>.active</code> (selected) still renders as before. MultiSelect no longer uses <code>.active</code>.</li>
+                <li>No inline <code>&lt;svg&gt;</code> remains in modal, badge or command-palette: <code>grep -n "<svg" src/components/{modal,badge,command-palette}.tsx</code> is empty. Banner and Toast keep only their tone icons.</li>
+                <li>The <code>--focus</code> on <code>--bg-alt</code> contrast pair is ≥ 3:1 in both themes.</li>
+              </ul>
+            </div>
+          </section>
+
+          <section data-kind="proof">
+            <h4>Proof</h4>
+            <div class="proof">Committed on <code>feat/0.4.0-anchoring-touch-icons</code>: <code>bb25e64</code> (plan and mockup) and <code>ed09517</code> (work). <code>bun run gate</code>, <code>docs:build</code> and <code>docs:shots</code> are green: all 60 style checks pass with no console errors. Execution learnings, folded into Phase 2:
+              <ul>
+                <li><strong>Coder permissions:</strong> in this session coders are still denied every <code>bun test</code>, <code>test:files</code>, <code>test:ssr</code>, <code>test:hydration</code>, <code>check:docs</code> and <code>build:llm</code> (the permission change needs an OpenCode restart). Coders write tests, and the reviewer or orchestrator runs them.</li>
+                <li><strong><code>settle()</code>:</strong> docs-shots has a <code>settle()</code> helper (two frames + 250ms). Every check that reads computed style or hit-tests after an interaction must call it.</li>
+                <li><strong>Corner probes:</strong> they are 3px inset, because 1px falls outside a 4px radius.</li>
+                <li><strong>noSteal:</strong> it skips disabled and <code>pointer-events: none</code> controls, and it tolerates the later sibling of a stacked Checkbox/Toggle pair (D5 rule 4).</li>
+                <li><strong>Locators:</strong> always id hooks, never <code>nth</code>.</li>
+                <li><strong>Harness fields:</strong> <code>Check</code> has <code>touch</code>, <code>compareFine</code> and <code>prepare</code>.</li>
+                <li><strong>Catalog test:</strong> it needs a <code>docs/src/data/components.ts</code> entry named after the FIRST export of each component module in <code>src/index.tsx</code> (<code>icon.tsx</code> → <code>IconClose</code>).</li>
+                <li><strong>Chevron:</strong> <code>facing</code> is <code>right | down</code> only.</li>
+                <li><strong>MultiSelect demo:</strong> id <code>multi-select-searchable-demo</code>.</li>
+                <li><strong>Known 1px gap:</strong> the coarse <code>::after</code> sits on the padding box, so it stops 1px short of the border. Accepted.</li>
+              </ul>
+            </div>
+          </section>
+        </section>
+
+        <section class="phase" id="phase-2">
+          <header>
+            <h3>Phase 2: Anchoring, ranking, Modal focus and full placement + 0.4.0 release (#29 #31 #34 #35)</h3>
+            <span class="badge todo">todo</span>
+          </header>
+          <p>This phase holds the behavioural changes and the release. The three tasks have disjoint files. <code>command-palette.tsx</code> and <code>modal.tsx</code> were touched in Phase 1 only for the icon swap, which is already committed.</p>
+          <dl class="meta">
+            <dt>Devpad task</dt>
+            <dd><code>task_9a2a857d-b969-49e0-98c8-556e8a86472e</code></dd>
+            <dt>Mode</dt>
+            <dd>2.1, 2.2 and 2.3 run as three parallel background coders in the shared checkout. 2.4 runs after them, sequentially. Feature end: the reviewer opens ONE PR covering both phases.</dd>
+            <dt>Disjoint files</dt>
+            <dd>
+              <ul>
+                <li><strong>2.1:</strong> <code>anchor.*</code>, <code>popover.*</code>, <code>dropdown.*</code> and their docs and demos.</li>
+                <li><strong>2.2:</strong> <code>command-palette.*</code> and its docs and demo.</li>
+                <li><strong>2.3:</strong> <code>modal.*</code>, its docs and demo, and <code>patterns/modals.mdx</code>.</li>
+              </ul>
+              2.2 and 2.3 are Modal-adjacent but share no file: the palette only <em>consumes</em> Modal. 2.2 must not depend on 2.3's default-focus change, because the palette's input is already the first focusable. 2.1's Escape test uses Modal as-is.</dd>
+            <dt>Coder self-checks</dt>
+            <dd><code>bun run typecheck</code>, <code>bun run lint:files &lt;paths&gt;</code> and <code>bun run fmt:files &lt;paths&gt;</code> ONLY. Coders write tests but don't run them, and don't retry denied commands. The "reviewer runs" lines are run by the orchestrator or reviewer.</dd>
+          </dl>
+
+          <article class="task" id="task-2-1">
+            <header>
+              <h3>Task 2.1: <code>anchor.ts</code> + top-layer Popover and Dropdown (#31)</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/components/anchor.ts</code> (new), <code>src/components/anchor.test.ts</code> (new), <code>src/components/popover.tsx</code>, <code>src/styles/components/popover.css</code>, <code>src/components/popover.test.tsx</code>, <code>src/components/dropdown.tsx</code>, <code>src/styles/components/dropdown.css</code>, <code>src/components/dropdown.test.tsx</code>, <code>docs/src/content/docs/components/{popover,dropdown}.mdx</code>, <code>docs/src/components/demos/{PopoverDemo,DropdownDemo}.tsx</code></dd>
+              <dt>Contract</dt>
+              <dd>
+                <ul>
+                  <li><strong>Exports</strong> (consumed by 2.4): <code>avoidCollisions?: boolean</code> on <code>PopoverProps</code> and <code>DropdownProps</code>, and <code>data-side</code> on open panels.</li>
+                  <li><strong><code>#popover-clip-demo</code>:</strong> a 240 × 200 <code>overflow: auto</code> pane with a <code>placement="bottom-end"</code> Popover at the pane's top-left, trigger label "status".</li>
+                  <li><strong><code>#popover-transform-demo</code>:</strong> the same inside a wrapper with <code>container-type: inline-size; transform: translateZ(0)</code>, trigger label "filters".</li>
+                  <li><strong><code>#dropdown-flip-demo</code>:</strong> a ⋯ (<code>IconMore</code>) trigger with label "row actions".</li>
+                  <li><strong><code>#dropdown-modal-demo</code>:</strong> a Dropdown inside a Modal, opened by "open menu modal".</li>
+                </ul>
+              </dd>
+              <dt>Dependencies</dt>
+              <dd>Phase 1 committed. Q1.</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong><code>anchor.ts</code>:</strong> the types and pure <code>place()</code> from D1, then <code>anchorPanel(trigger, panel, { side, align, avoidCollisions }): (() =&gt; void) | undefined</code>. It returns <code>undefined</code> when <code>typeof panel.showPopover !== "function"</code>. Otherwise it:
+                  <ol>
+                    <li>sets <code>popover="manual"</code> and calls <code>showPopover()</code>;</li>
+                    <li>writes <code>--anchor-width</code>;</li>
+                    <li>measures, then writes <code>top</code>/<code>left</code>/<code>data-side</code>/<code>--anchor-available-height</code>/<code>data-anchor-hidden</code>;</li>
+                    <li>subscribes (window <code>scroll</code> capture + passive, <code>resize</code>, <code>ResizeObserver(panel)</code> if defined), rAF-throttled;</li>
+                    <li>returns a cleanup that unsubscribes, cancels the rAF and calls <code>hidePopover()</code> if the panel is still connected and <code>:popover-open</code>.</li>
+                  </ol>
+                  The gap comes from <code>tokens.light["--space-xs"]</code> × the root font size.</li>
+                <li><strong>Popover:</strong> new <code>avoidCollisions</code> prop. The open effect is <code>anchorPanel</code>, <em>then</em> focus, with <code>onCleanup(stop)</code>. Escape is handled by a native keydown listener on the wrapper: close, then <code>stopPropagation()</code>. The document listener stays for Escape from outside (D1, revised).</li>
+                <li><strong>Dropdown:</strong> the same, with <code>align</code> registered by <code>DropdownMenu</code> through the context. The trigger's Escape moves from the delegated <code>onKeyDown</code> to the wrapper listener.</li>
+                <li><strong>CSS:</strong> the mockup's #31 block (the <code>:popover-open</code> reset, <code>--anchor-*</code>, <code>.dropdown-menu { color: var(--fg) }</code>), plus <code>[data-anchor-hidden] { visibility: hidden }</code>. The placement classes stay as the fallback.</li>
+                <li><strong>Docs:</strong> a "Positioning" section on both pages: top layer, flip and shift, <code>avoidCollisions</code>, the <code>--anchor-*</code> hooks, and the fallback.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre># coder runs
+bun run typecheck
+bun run lint:files src/components/anchor.ts src/components/anchor.test.ts src/components/popover.tsx src/components/popover.test.tsx src/components/dropdown.tsx src/components/dropdown.test.tsx docs/src/components/demos/PopoverDemo.tsx docs/src/components/demos/DropdownDemo.tsx
+bun run fmt:files src/styles/components/popover.css src/styles/components/dropdown.css docs/src/content/docs/components/popover.mdx docs/src/content/docs/components/dropdown.mdx
+# reviewer runs
+bun run test:files src/components/anchor.test.ts src/components/popover.test.tsx src/components/dropdown.test.tsx src/components/modal.test.tsx
+bun run test:ssr &amp;&amp; bun run test:hydration</pre>
+              <p>Expected:</p>
+              <ul>
+                <li><strong><code>place()</code> fixtures cover:</strong> fits below; flips to top; neither fits (preferred side kept, <code>availableHeight</code> = space − gap); prefers top and flips to bottom; <code>align: "end"</code> → <code>left = trigger.right − width</code>; the left clamp at both edges; <code>avoidCollisions: false</code> skips the flip and clamp; a zero-size viewport doesn't throw.</li>
+                <li><strong>Fallback path</strong> (happy-dom has no <code>showPopover</code>): an open panel has no <code>popover</code> attribute and keeps its placement class. The existing keyboard and outside-click tests pass unchanged.</li>
+                <li><strong>Escape:</strong> a Popover inside an open Modal closes the Popover and <em>not</em> the Modal, and a second Escape closes the Modal. The same holds for Escape on an open Dropdown's <em>trigger</em> and inside its menu. A Dropdown inside a Popover panel: Escape closes only the menu.</li>
+                <li><strong>SSR:</strong> output is byte-identical for closed Popover and Dropdown.</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-2-2">
+            <header>
+              <h3>Task 2.2: CommandPalette <code>rank</code> + <code>order</code> (#34)</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/components/command-palette.tsx</code>, <code>src/components/command-palette.test.tsx</code>, <code>docs/src/content/docs/components/command-palette.mdx</code>, <code>docs/src/components/demos/CommandPaletteDemo.tsx</code></dd>
+              <dt>Contract</dt>
+              <dd>
+                <ul>
+                  <li><strong>Exports:</strong> <code>type CommandPaletteOrder = "group" | "ranked"</code>; <code>rank?</code> replaces <code>filter?</code>.</li>
+                  <li><strong>Demo <code>#command-palette-ranked-demo</code>:</strong> opened by "open ranked palette", with the mockup's five commands (Actions: Toggle bold, Copy to clipboard; Go to: Bookmarks, Inbox; Items: Boston recap) and the mockup's 0–3 rank.</li>
+                  <li><strong>Its toggle:</strong> a <code>SegmentedControl</code> labelled "order" switches between <code>"group"</code> and <code>"ranked"</code>.</li>
+                </ul>
+              </dd>
+              <dt>Dependencies</dt>
+              <dd>Phase 1 committed. Q6.</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong><code>rank</code>:</strong> <code>rank?: (query: string, command: CommandPaletteCommand) =&gt; number | null</code>. <code>defaultRank</code> = the existing substring test → <code>0 | null</code>.</li>
+                <li><strong>Scoring:</strong> one memo computes <code>{ command, score, index }[]</code>, drops nulls, and sorts by score then index.</li>
+                <li><strong><code>"group"</code></strong> buckets by group (with <code>undefined</code> as its own bucket) and orders the buckets by their best score. Ties go by first appearance, with ungrouped first on ties.</li>
+                <li><strong><code>"ranked"</code></strong> emits runs: a new run each time the group changes. Each run renders its own <code>role="group"</code> and header with id <code>${baseId}-run-${n}</code>. Ungrouped runs have no header.</li>
+                <li><strong>Rendered order:</strong> <code>enabledMatches</code> derives from the rendered order, so the highlight index 0 is the first visible enabled row.</li>
+                <li><strong>Stable nodes:</strong> keep the per-name group registry for <code>"group"</code> so shortcut JSX nodes survive refiltering. <code>For</code> keys stay the command objects.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre># coder runs
+bun run typecheck
+bun run lint:files src/components/command-palette.tsx src/components/command-palette.test.tsx docs/src/components/demos/CommandPaletteDemo.tsx
+bun run fmt:files docs/src/content/docs/components/command-palette.mdx
+# reviewer runs
+bun run test:files src/components/command-palette.test.tsx
+bun run test:ssr</pre>
+              <p>Expected:</p>
+              <ul>
+                <li><strong>Default rank:</strong> it reproduces 0.3.0's order for the existing fixtures, so the existing tests pass with <code>filter</code> → <code>rank</code> rewritten.</li>
+                <li><strong>Mockup query:</strong> with the mockup rank and query "bo", <code>"group"</code> renders the group labels [Go to, Items, Actions] and the rows [Bookmarks, Inbox, Boston recap, Toggle bold, Copy to clipboard]. <code>"ranked"</code> renders the labels [Go to, Items, Actions, Go to, Actions].</li>
+                <li><strong>Highlight:</strong> in both orders, <code>aria-activedescendant</code> points at "Bookmarks", and ArrowDown follows the rendered order, wrapping and skipping disabled rows.</li>
+                <li><strong>Hidden rows:</strong> a <code>null</code> score hides the command, and every-null shows the empty state.</li>
+                <li><strong>Ids:</strong> the <code>"ranked"</code> run ids are unique.</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-2-3">
+            <header>
+              <h3>Task 2.3: Modal <code>initialFocus</code> + <code>placement="full"</code> (#29 #35)</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/components/modal.tsx</code>, <code>src/styles/components/modal.css</code>, <code>src/components/modal.test.tsx</code>, <code>docs/src/content/docs/components/modal.mdx</code>, <code>docs/src/components/demos/ModalDemo.tsx</code>, <code>docs/src/content/docs/patterns/modals.mdx</code></dd>
+              <dt>Contract</dt>
+              <dd>
+                <ul>
+                  <li><strong>Exports:</strong> <code>type ModalInitialFocus = "dialog" | (() =&gt; HTMLElement | null | undefined)</code>; <code>ModalPlacement</code> gains <code>"full"</code>.</li>
+                  <li><strong>Demo <code>#modal-form-demo</code>:</strong> opened by "open form modal", with an <code>Input id="modal-form-url" autofocus</code>.</li>
+                  <li><strong>Demo <code>#modal-readonly-demo</code>:</strong> opened by "open shortcuts", with no focusables besides ×.</li>
+                  <li><strong>Demo <code>#modal-full-demo</code>:</strong> opened by "open full sheet", title "all sources", 40 NavItems.</li>
+                </ul>
+              </dd>
+              <dt>Dependencies</dt>
+              <dd>Phase 1 committed. Q2, Q7.</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong>Prop:</strong> <code>initialFocus</code> is split out with the other Modal props and passed to <code>ModalDialog</code>.</li>
+                <li><strong><code>resolveInitial(root)</code>:</strong>
+                  <ul>
+                    <li><code>"dialog"</code> → root.</li>
+                    <li>A function → its result, else the default.</li>
+                    <li><strong>Default:</strong> <code>root.querySelector("[autofocus]")</code> → the first <code>focusablesIn(root)</code> without <code>.modal-close</code> → root.</li>
+                  </ul>
+                </li>
+                <li><strong>Trap fix:</strong> <code>active === dialog_ref</code> counts as "before first" for Shift+Tab (→ last) and Tab (→ first).</li>
+                <li><strong>Full placement:</strong> <code>"full"</code> → class <code>modal-full</code> and overlay <code>data-placement="full"</code>. The CSS is D7 and the mockup.</li>
+                <li><strong>Docs:</strong> explain the focus order and <code>autofocus</code>. In patterns/modals: confirm dialogs land on cancel, read-only dialogs focus the dialog, and phone navigation uses <code>placement="full"</code>.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre># coder runs
+bun run typecheck
+bun run lint:files src/components/modal.tsx src/components/modal.test.tsx docs/src/components/demos/ModalDemo.tsx
+bun run fmt:files src/styles/components/modal.css docs/src/content/docs/components/modal.mdx docs/src/content/docs/patterns/modals.mdx
+# reviewer runs
+bun run test:files src/components/modal.test.tsx src/components/command-palette.test.tsx
+bun run test:ssr &amp;&amp; bun run test:hydration</pre>
+              <p>Expected (queries via <code>within(baseElement)</code>, because Modal portals):</p>
+              <ul>
+                <li><strong>Default order:</strong> header + Input → focus on the input. Header + footer buttons → the first footer button. Header only → the dialog. An <code>[autofocus]</code> element beats an earlier focusable.</li>
+                <li><strong><code>initialFocus</code>:</strong> <code>"dialog"</code> focuses the dialog. A getter's element wins. A getter returning null falls back to the default.</li>
+                <li><strong>Trap:</strong> Shift+Tab with focus on the dialog moves to the last focusable, never outside.</li>
+                <li><strong>Placement:</strong> <code>placement="full"</code> sets <code>data-placement="full"</code> and <code>.modal-full</code>.</li>
+                <li><strong>Unchanged:</strong> the existing trap, Escape and restore tests pass, and the palette still opens with focus on its combobox.</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-2-4">
+            <header>
+              <h3>Task 2.4: Phase-2 registries, docs-shots checks, CHANGELOG 0.4.0 + migration table, version, AGENTS.md</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/index.tsx</code>, <code>docs/src/data/components.ts</code>, <code>test/ssr-cases.tsx</code>, <code>test/hydration-cases.tsx</code>, <code>src/components/slots.test.tsx</code> (only if a new slot appeared — none is planned), <code>scripts/docs-shots.ts</code>, <code>CHANGELOG.md</code>, <code>package.json</code> (<code>version</code>), <code>AGENTS.md</code>, generated llms/README</dd>
+              <dt>Dependencies</dt>
+              <dd>2.1–2.3 landed (sequential)</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><strong>Exports:</strong> <code>CommandPaletteOrder</code>, <code>ModalInitialFocus</code>. Do not export <code>anchor.ts</code>: it is internal in this release.</li>
+                <li><strong>PropsTable:</strong> Popover and Dropdown <code>avoidCollisions</code>, Modal <code>initialFocus</code> and <code>placement</code> (now three values), CommandPalette <code>rank</code>/<code>order</code> (delete the <code>filter</code> row).</li>
+                <li><strong>SSR cases:</strong> a closed Modal <code>placement="full"</code>, a closed palette with <code>rank</code> and <code>order="ranked"</code>, and a Popover with <code>avoidCollisions={false}</code>.</li>
+                <li><strong>docs-shots CHECKS</strong> (both themes):
+                  <ul>
+                    <li><code>popover-escape-clip</code> (1280): open <code>#popover-clip-demo</code>. The panel <code>matches(":popover-open")</code> and its rect is inside the viewport. <code>document.elementFromPoint(panel.left + 4, panel.top + 4)</code> is inside the panel, so it isn't clipped by the pane.</li>
+                    <li><code>popover-transform</code>: open <code>#popover-transform-demo</code>. |panel.top − (trigger.bottom + 4)| ≤ 1 and |panel.left − trigger.left| ≤ 1.</li>
+                    <li><code>dropdown-flip</code> (1280 × 900): scroll <code>#dropdown-flip-demo</code>'s trigger to 40px above the viewport bottom, then open. The menu has <code>data-side="top"</code>, menu.bottom ≤ trigger.top, and the menu is inside the viewport.</li>
+                    <li><code>dropdown-in-modal</code>: open the modal, open the menu, press Escape. The menu is closed and the dialog is still open.</li>
+                    <li><code>modal-initial-focus</code>: open <code>#modal-form-demo</code>, and <code>document.activeElement.id === "modal-form-url"</code>. Open <code>#modal-readonly-demo</code>, and the active element is the <code>dialog</code>. The basic modal's active element is not <code>.modal-close</code>.</li>
+                    <li><code>modal-full-390</code>: open <code>#modal-full-demo</code>. The dialog box is 0, 0, innerWidth × innerHeight (±1), the border-radius is <code>0px</code>, and <code>.modal-body</code> has scrollHeight &gt; clientHeight while the header top stays at 0 after scrolling the body.</li>
+                    <li><code>command-palette-ranked</code>: open <code>#command-palette-ranked-demo</code> and type "bo". The first option is "Bookmarks" with <code>aria-selected="true"</code>, and the group labels are [Go to, Items, Actions].</li>
+                  </ul>
+                </li>
+                <li><strong>Harness conventions:</strong> every check that reads computed style or hit-tests after an interaction calls <code>settle(page)</code>. Use <code>prepare</code> for set-up. Locate by the contract ids only, never <code>nth</code>. Hit probes are 3px inset.</li>
+                <li><strong>Additional checks:</strong>
+                  <ul>
+                    <li><code>tap-no-steal-dropdown-open</code> (390, touch, <code>prepare</code> = open <code>#dropdown-flip-demo</code>, sampled <code>within</code> the open menu): the items in the top layer are hit-testable as themselves.</li>
+                    <li><code>row-states</code>, <code>dropdown-width</code>, <code>dropdown-keyboard-focus</code> and <code>tap-visual-unchanged-dropdown</code> must stay green now that the menu is in the top layer. Fix the checks only if they encoded the absolute positioning, and say so in the report.</li>
+                  </ul>
+                </li>
+                <li><strong>Interaction shots:</strong> <code>popover__clip-open</code>, <code>dropdown__flip-open</code>, <code>modal__full-open</code> (390), <code>command-palette__ranked</code>.</li>
+                <li><strong>Catalog:</strong> no new component module is exported (<code>anchor.ts</code> stays internal). The new type exports (<code>CommandPaletteOrder</code>, <code>ModalInitialFocus</code>) go into the existing export blocks, so the first-export → <code>components.ts</code> entry rule is unaffected. Verify with <code>test/catalog.test.ts</code>.</li>
+                <li><strong>CHANGELOG:</strong> a 0.4.0 section covering BOTH phases. Phase 1 (#30 #32 #33 #36) has no CHANGELOG entry yet. Sections: Breaking / Added / Fixes / Tests, with a Migration table that has a row for every item in <a href="#breaking">Breaking changes</a>, in the 0.3.0 table format.</li>
+                <li><strong>Version and docs:</strong> <code>"version": "0.4.0"</code>. The reviewer runs <code>bun run build:llm</code> (coders are denied it). Write the <a href="#agents-md-updates">AGENTS.md updates</a> into <code>AGENTS.md</code>.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre># coder runs
+bun run typecheck
+bun run lint:files src/index.tsx test/ssr-cases.tsx test/hydration-cases.tsx scripts/docs-shots.ts docs/src/data/components.ts
+bun run fmt:files CHANGELOG.md AGENTS.md package.json
+# reviewer runs
+bun run build:llm
+bun run test:files test/catalog.test.ts src/components/slots.test.tsx
+bun run test:ssr &amp;&amp; bun run test:hydration &amp;&amp; bun run check:docs
+bun run docs:build &amp;&amp; bun run docs:shots</pre>
+              <p>Expected: all exit 0.</p>
+            </section>
+          </article>
+
+          <section data-kind="verification">
+            <h4>Phase verification + feature end (reviewer)</h4>
+            <pre>bun run gate
+bun run docs:build &amp;&amp; bun run docs:shots
+git fetch &amp;&amp; git rebase origin/main
+~/.config/opencode/tools/ship &lt;pr#&gt; --release v0.4.0</pre>
+            <ol>
+              <li>Gate exits 0.</li>
+              <li>docs:shots: no console errors, and every check passes in both themes, including all of Phase 1's.</li>
+              <li><strong>Critic pass:</strong> an independent taste/IA critic reviews the docs:shots output against <code>visual-ia-guidelines.md</code> and this mockup. This release changes visible chrome on every menu and on touch layouts. The critic should give a binary verdict on "one hover language" across Dropdown, NavList, ListRow and the palette, and on the coarse-pointer density.</li>
+              <li><strong>PR:</strong> rebase on <code>origin/main</code>, then open ONE PR with a title like "Top-layer menus, ranked palette, pressed buttons, touch targets and icons". The body lists <code>Closes #29</code> … <code>Closes #36</code> and the migration table.</li>
+              <li><strong>Ship:</strong> <code>ship</code> merges on green, publishes v0.4.0 and closes the issues.</li>
+            </ol>
+          </section>
+
+          <section data-kind="adversary">
+            <h4>Adversary checklist (whole phase)</h4>
+            <div class="adversary">
+              <ul>
+                <li>Focus after open lands <em>inside</em> the top-layer panel. The order is <code>showPopover</code> before <code>focus()</code>, and <code>dropdown-keyboard-focus</code> stays green.</li>
+                <li>Outside-click: a <code>pointerdown</code> on a top-layer panel item doesn't close it. <code>contains()</code> holds because the DOM is unchanged.</li>
+                <li>Inside a Modal: Tab from the Dropdown trigger still cycles within the dialog, and the Modal overlay's click handler ignores clicks inside the panel.</li>
+                <li>Scroll listeners are removed on close: open and close 10×, and <code>getEventListeners</code> (or a counter in docs-shots) doesn't grow. No rAF stays pending after close.</li>
+                <li>A controlled <code>open</code> Popover rendered on the server keeps its 0.3.0 markup, with no <code>popover</code> attribute in the SSR string. It is promoted only after hydration.</li>
+                <li>CommandPalette: a <code>rank</code> that returns <code>NaN</code> sorts as last, not first. Treat a non-finite score as hidden or as <code>Infinity</code>, decide which, and test it.</li>
+                <li>The 0.4.0 migration table covers every row in Breaking changes, and the <code>filter</code> → <code>rank</code> example compiles.</li>
+              </ul>
+            </div>
+          </section>
+
+          <section data-kind="proof">
+            <h4>Proof</h4>
+            <div class="empty-proof">To be filled by the reviewer: commit SHA(s), gate excerpt, docs:shots summary, critic verdict, PR URL, release tag.</div>
+          </section>
+        </section>
+      </section>
+
+      <section id="breaking">
+        <h2>Breaking changes (0.4.0)</h2>
+        <table>
+          <thead><tr><th>Area</th><th>0.3.x</th><th>0.4.0</th><th>What to do</th></tr></thead>
+          <tbody>
+            <tr><td>Modal initial focus (#29)</td><td>The first focusable, usually the header ×</td><td><code>[autofocus]</code> → the first non-× focusable → the dialog. The × is never the default. New <code>initialFocus</code>.</td><td>Delete the microtask re-focus workarounds and the <code>.modal-body:focus</code> overrides. Add <code>autofocus</code> to the field that should get the caret.</td></tr>
+            <tr><td>Dropdown and palette hover (#30)</td><td>A 2px accent left bar on hover/focus (Dropdown) and on selected (palette), with labels inset 2px</td><td>No accent bar. Hover <code>--bg-alt</code>. The keyboard highlight (Dropdown <code>:focus-visible</code>, palette <code>aria-selected</code>, MultiSelect <code>data-highlighted</code>) is <code>--bg-alt</code> + an inset 2px <code>--focus</code> outline, the NavItem/ListRow recipe. Labels move 2px left. MultiSelect's highlight is no longer <code>.active</code>.</td><td>Delete overrides targeting <code>.dropdown-item { border-left-color }</code>. Selectors on MultiSelect's <code>.dropdown-item.active</code> → <code>[data-highlighted]</code>.</td></tr>
+            <tr><td>Popover/Dropdown positioning (#31)</td><td><code>position: absolute</code> in the wrapper: clipped by overflow ancestors, never flips, z-index <code>--z-dropdown</code></td><td>Open panels render in the top layer (<code>popover="manual"</code>), placed by JS, flipped and shifted at viewport edges. <code>--z-dropdown</code> no longer applies when open. New <code>avoidCollisions</code> and <code>--anchor-*</code> hooks. Without the Popover API, 0.3.x behaviour.</td><td>Delete layout-derived <code>placement</code> logic. Overrides of <code>top</code>/<code>left</code>/<code>right</code> on <code>.popover-*</code>/<code>.dropdown-menu</code> no longer take effect when open: use <code>placement</code>/<code>align</code>.</td></tr>
+            <tr><td>CommandPalette <code>filter</code> (#34, if Q6 = B)</td><td><code>filter?: (q, c) =&gt; boolean</code></td><td>Removed. <code>rank?: (q, c) =&gt; number | null</code>, plus <code>order</code>.</td><td><code>filter={f}</code> → <code>rank={(q, c) =&gt; (f(q, c) ? 0 : null)}</code>. This is a compile error at every site.</td></tr>
+            <tr><td>Touch hit areas (#33)</td><td>Hit area = the visual box</td><td>Under <code>pointer: coarse</code>, invisible <code>::after</code> hit areas reach <code>--tap-target</code> (44px) on Button, SegmentedControl (block axis), Checkbox, Toggle, Clamp toggle and Badge remove (block axis). <strong>No visual size change</strong> on any device. Adjacent buttons don't extend into each other. List rows, Tabs, Inputs, the Tree toggle and inner widths in button runs stay below 44 (D5).</td><td>Phone overrides that <em>grew</em> controls are now a style choice: delete them to get the compact look. Smoke tests asserting ≥ 44px <em>boxes</em> must assert hit areas (<code>elementFromPoint</code> at the extended edge) and drop the D5-flagged controls. Keep adjacent controls ≥ (44 − size) / 2 apart, or accept that the later one wins the overlap. Opt out with <code>--tap-target: 0px</code>.</td></tr>
+            <tr><td>Button <code>aria-pressed</code> (#32)</td><td>Unstyled</td><td>Styled (the latched tone wash), with a new <code>pressed</code> prop</td><td>Delete app <code>.btn[aria-pressed]</code> rules.</td></tr>
+            <tr><td>Chevron (#36)</td><td>No <code>aria-hidden</code></td><td><code>aria-hidden="true"</code> by default (overridable), plus <code>class="icon"</code></td><td>Pass <code>aria-hidden={false}</code> + <code>role="img"</code> + a label if a chevron was meant to be announced.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="out-of-scope">
+        <h2>Out of scope</h2>
+        <ul>
+          <li><strong>#31 follow-ups:</strong> replacing <code>anchorPanel</code>'s measurement with CSS anchor positioning once it is Widely Available (~2029); Tooltip on <code>anchor.ts</code>; RTL; Escape order for nested popovers; left/right sides.</li>
+          <li><strong>Modal:</strong> a side drawer (<code>placement="start" | "end"</code>) for tablet widths, and drag-to-dismiss.</li>
+          <li><strong>Inputs:</strong> 16px input font-size on iOS to stop the focus zoom. This is a visible change, so it needs its own issue.</li>
+          <li><strong>Touch:</strong> growing controls on touch (min-size) was rejected by the owner. Hit-area wrappers for Input/Select, Tabs outside their scroll container, and Tree toggles are left as flagged in D5.</li>
+          <li><strong>Icons:</strong> moving the remaining internal SVGs onto <code>Svg</code> (CodeBlock copy/check, the Pagination and Breadcrumb chevrons, the Stepper check, the Banner and Toast tone icons). More glyphs only when a library component or a reported toolbar needs one.</li>
+          <li><strong>Consumers:</strong> migrating the reader app and devpad to 0.4.0 is their repos' work. The migration table is the brief.</li>
+        </ul>
+      </section>
+
+      <section id="agents-md-updates">
+        <h2>AGENTS.md updates</h2>
+        <p>Written into <code>/Users/tom/dev/ui/AGENTS.md</code> by task 2.4. This section is the audit trail.</p>
+        <ul>
+          <li><strong>Anchored overlays use the top layer:</strong> <code>src/components/anchor.ts</code> has a pure <code>place()</code> (unit-tested) and <code>anchorPanel()</code>, which sets <code>popover="manual"</code> <em>imperatively</em> on open so SSR markup is unchanged. Never use <code>position: fixed</code> for anchoring: transform, filter, <code>contain</code> and <code>container-type</code> ancestors become its containing block. Never portal: Modal's trap and <code>contains()</code> need DOM descent.</li>
+          <li><strong>The UA <code>[popover]</code> sheet</strong> (<code>inset: 0; margin: auto; overflow: auto; padding; border; color: CanvasText</code>) must be reset on <code>:popover-open</code>, and <code>min-width: 100%</code> means the viewport there. Use <code>--anchor-width</code>. This is the same class of bug as <code>&lt;dialog&gt;</code>'s UA padding and colour.</li>
+          <li><strong>happy-dom 21 has no <code>showPopover</code> and no layout:</strong> bun tests exercise the fallback path. Top-layer behaviour is proved only by docs-shots checks (<code>popover-escape-clip</code>, <code>popover-transform</code>, <code>dropdown-flip</code>, <code>dropdown-in-modal</code>).</li>
+          <li><strong>Escape inside Modal:</strong> Modal listens on <code>document</code> (bubble). An overlay that can live in a Modal must hold Escape before it, with a native keydown listener on its own wrapper node (Popover, Dropdown), and call <code>stopPropagation()</code> only when it actually closed something. Never use a capture-phase document listener: it pre-empts overlays nested inside. Solid's delegated <code>onKeyDown</code> can't do this either: it runs at <code>document</code>.</li>
+          <li><strong>Touch targets never change visuals:</strong> the owner wants the compact look on every device. All coarse-pointer rules are ONE block in <code>_base.css</code>: <code>position: relative</code> on the hosts plus a transparent <code>::after { inset: var(--tap-ext) }</code>, where <code>--tap-ext: min(0px, (100% - var(--tap-target)) / 2)</code>. The % resolves per inset side, so each axis grows centred only when it is short. Never add <code>min-*</code>, padding or size under <code>pointer: coarse</code>.
+            <ul>
+              <li><strong>Axis rule:</strong> contiguous rows don't extend along their stacking axis.</li>
+              <li><strong>Adjacent-button rule:</strong> adjacent buttons don't extend into each other, including through Tooltip/Popover/Dropdown wrappers and Pagination <code>li</code>s.</li>
+              <li><strong>Destructive-adjacent rule:</strong> Badge remove never covers its own label.</li>
+              <li><strong>Can't extend:</strong> scroll containers (Tabs) clip extensions, and replaced elements (Input/Select) can't host <code>::after</code>.</li>
+              <li><strong>docs-shots:</strong> touch checks use <code>hasTouch + isMobile</code>, assert <code>matchMedia("(pointer: coarse)")</code> first, compare rects against a fine-pointer run (<code>compareFine</code>), and probe hits with <code>elementFromPoint</code>.</li>
+            </ul>
+          </li>
+          <li><strong>Row-state recipes:</strong> hover = <code>--bg-alt</code>; keyboard highlight or focus on any row (Dropdown <code>:focus-visible</code>, CommandPalette <code>aria-selected</code>, MultiSelect <code>data-highlighted</code>, NavItem, ListRow) = <code>--bg-alt</code> + <code>outline: 2px solid var(--focus); outline-offset: -2px</code>; current/selected = <code>--primary-tint-active</code>. No accent bars anywhere. <code>.dropdown-item.active</code> means "selected" only.</li>
+          <li><strong>Pressed:</strong> <code>.btn[aria-pressed="true"]</code> = the 14% <code>--btn-tone</code> wash, latched, with tone text, and an 18% wash on hover. It keys on the attribute, so raw <code>aria-pressed</code> works.</li>
+          <li><strong>Icons:</strong> every glyph renders through <code>Svg</code> in <code>icon.tsx</code> (24-grid, stroke 2, <code>aria-hidden</code>, <code>class="icon"</code>). Public glyphs are <code>Icon*</code>, with a default size of 16. Don't inline a new <code>&lt;svg&gt;</code> in a component.</li>
+          <li><strong>Modal focus order:</strong> <code>[autofocus]</code> → the first focusable that isn't <code>.modal-close</code> → the dialog. The trap treats the dialog itself as "before first".</li>
+          <li><strong>docs-shots conventions (Phase 1):</strong>
+            <ul>
+              <li>Call <code>settle(page)</code> (two frames + 250ms) before reading computed style or hit-testing after any interaction. <code>reducedMotion</code> shortens transitions, but doesn't remove them.</li>
+              <li>Corner hit probes are 3px inset, because a 1px inset falls outside a 4px <code>border-radius</code> and doesn't hit-test even on fine pointers.</li>
+              <li><code>noSteal</code> skips disabled and <code>pointer-events: none</code> controls, and tolerates the later sibling of a stacked Checkbox/Toggle pair (D5 rule 4; for example a <code>.stack-sm</code> column, whose gap is below the spacing rule).</li>
+              <li>Locate demos by id hooks, never <code>nth</code> locators.</li>
+              <li><code>Check</code> supports <code>touch</code>, <code>compareFine</code> and <code>prepare</code>.</li>
+            </ul>
+          </li>
+          <li><strong>Docs catalog:</strong> <code>test/catalog.test.ts</code> requires a <code>docs/src/data/components.ts</code> entry named after the FIRST capitalised export of each <code>./components/*</code> export block in <code>src/index.tsx</code> (e.g. <code>IconClose</code> for <code>icon.tsx</code>). Order the export blocks with that in mind.</li>
+          <li><strong>Chevron</strong> <code>facing</code> is <code>"right" | "down"</code> only. Use the <code>Icon*</code> set for other glyphs.</li>
+          <li><strong>Known gap:</strong> the coarse <code>::after</code> hit area sits on the host's padding box (it stops 1px short of the border). This is accepted.</li>
+          <li><strong>CommandPalette:</strong> <code>rank</code> is the only matching hook. <code>order="group"</code> orders groups by their best score, and the default rank (all 0) reproduces input order.</li>
+        </ul>
+      </section>
+
+      <section id="open-questions">
+        <h2>Resolved decisions <span class="badge done">resolved</span></h2>
+        <p>The user answered on 2026-12-11. There are no open questions.</p>
+        <ol>
+          <li id="q1"><strong>Q1 (#31) → B:</strong> the top layer via <code>popover="manual"</code> set on open, a pure <code>place()</code> with flip, shift and an available-height cap, <code>avoidCollisions</code> (default true), and today's absolute placement as the fallback.</li>
+          <li id="q2"><strong>Q2 (#29) → C, 0.4.0:</strong> the default focus order is <code>[autofocus]</code> → the first non-× focusable → the dialog (never ×). <code>initialFocus?: "dialog" | (() =&gt; HTMLElement | null | undefined)</code>, and the trap fix for Shift+Tab from the dialog.</li>
+          <li id="q3"><strong>Q3 (#30) → C</strong> (not the recommended A): hover <code>--bg-alt</code>; keyboard highlight = <code>--bg-alt</code> + the inset 2px <code>--focus</code> outline (the NavItem/ListRow recipe), applied to Dropdown, MultiSelect (via <code>data-highlighted</code>) and CommandPalette's selected row. No accent bar anywhere.</li>
+          <li id="q4"><strong>Q4 (#32) → B:</strong> a latched <code>:active</code> wash in the button's tone, and <code>pressed?: boolean</code>.</li>
+          <li id="q5"><strong>Q5 (#33) → invisible hit areas only.</strong> The min-size approach was rejected ("those elements feel too tall. i like the compact/evenness feel"). No visual size change on any device. <code>--tap-target</code> is the hit-area size and the opt-out. The axis, adjacent-button and destructive-adjacent rules apply, and controls that can't reach 44 are flagged and left as-is (D5). SegmentedControl keeps its frame. Input and Select are unchanged (no meaningful hit area is possible).</li>
+          <li id="q6"><strong>Q6 (#34) → B:</strong> <code>rank</code> replaces <code>filter</code>, and <code>order?: "group" | "ranked"</code> with default <code>"group"</code> (groups ordered by their best match).</li>
+          <li id="q7"><strong>Q7 (#35) → A:</strong> <code>placement="full"</code>.</li>
+          <li id="q8"><strong>Q8 (#36) → A:</strong> the <code>Icon*</code> prefix, default size 16, <code>IconBookmark filled</code>, Chevron through <code>Svg</code>, and all four close-icon copies plus the search icon migrated.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

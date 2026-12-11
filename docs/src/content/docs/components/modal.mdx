@@ -90,7 +90,7 @@ The modal can be closed by:
     <ModalTitle>Create New Item</ModalTitle>
   </ModalHeader>
   <ModalBody>
-    <Input placeholder="Name" />
+    <Input placeholder="Name" autofocus />
     <Textarea placeholder="Description" />
   </ModalBody>
   <ModalFooter>
@@ -135,8 +135,46 @@ Pass `placement="sheet"` to anchor the modal to the bottom edge of the viewport 
 
 The default placement is `"center"`.
 
+### Full-Screen Modal
+
+Pass `placement="full"` to cover the viewport edge to edge: the header stays pinned to the top while the body takes the remaining height and scrolls. Safe-area insets keep content clear of notches and home indicators on phones.
+
+```tsx
+<Modal open={fullOpen()} onClose={() => setFullOpen(false)} placement="full">
+  <ModalHeader>
+    <ModalTitle>All sources</ModalTitle>
+  </ModalHeader>
+  <ModalBody>
+    {/* a long scrolling list */}
+  </ModalBody>
+</Modal>
+```
+
+This is the phone-navigation pattern: a full-screen page-like modal for deep navigation that returns to the app on close.
+
+## Focus
+
+When the modal opens, focus lands on the first element with `autofocus` in the body — usually the primary field:
+
+```tsx
+<ModalBody>
+  <Input id="feed-url" autofocus placeholder="https://…" />
+</ModalBody>
+```
+
+Without an `autofocus` element, focus goes to the first focusable element that isn't the header's close button — in a confirm dialog, that is the first footer button, the least destructive action. With nothing focusable at all (a read-only modal), the dialog itself is focused; the × is never the default target.
+
+For anything else, pass `initialFocus`: `"dialog"` to focus the dialog element, or a getter `() => HTMLElement | null | undefined` returning the element to focus (a getter returning null or undefined falls through to the default order):
+
+```tsx
+<Modal open={open()} onClose={() => setOpen(false)} initialFocus={() => searchRef.current}>
+```
+
+While the dialog holds focus itself, Tab and Shift+Tab keep it inside: Tab moves to the first focusable, Shift+Tab to the last. Focus returns to the opener when the modal closes.
+
 ## Accessibility
 
 - Focus is trapped within the modal when open
+- Focus lands on an `autofocus` element, else the first focusable that isn't the close button, else the dialog (`initialFocus` overrides this)
 - Pressing Escape closes the modal
 - The modal is announced to screen readers

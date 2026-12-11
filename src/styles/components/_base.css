@@ -45,3 +45,72 @@
 	text-transform: uppercase;
 	color: var(--fg-faint);
 }
+
+/* #33 Touch targets: invisible hit areas only, under coarse pointers.
+   No box, padding, gap or min-size changes — desktop and touch render identically. The ::after is
+   transparent and only catches taps (a pseudo-element's events target its host).
+   --tap-ext resolves per inset side: top/bottom % resolve against the host height, left/right %
+   against its width, so each axis grows only if it is shorter than --tap-target, centred, and never
+   shrinks. Setting --tap-target: 0px switches the extensions off entirely. */
+@media (pointer: coarse) {
+	:is(.btn, .segmented-item, .checkbox, .toggle, .clamp-toggle, .badge-remove) {
+		position: relative;
+	}
+
+	:is(.btn, .segmented-item, .checkbox, .toggle, .clamp-toggle, .badge-remove)::after {
+		--tap-ext: min(0px, (100% - var(--tap-target)) / 2);
+		content: "";
+		position: absolute;
+		inset: var(--tap-ext);
+	}
+
+	/* Axis rule: items laid out in a row extend along the free (block) axis only. */
+	.segmented-item::after {
+		inset-inline: 0;
+	}
+
+	/* Adjacent rule: between buttons that sit next to each other (direct siblings, trigger
+	   wrappers like Tooltip/Popover/Dropdown, pagination items in sibling <li>s) the shared side
+	   does not extend, so an extension never covers a neighbour's visual box. */
+	.btn:has(+ :is(.btn, .tooltip, .popover, .dropdown))::after {
+		inset-inline-end: 0;
+	}
+
+	:is(.btn, .tooltip, .popover, .dropdown) + .btn::after {
+		inset-inline-start: 0;
+	}
+
+	:is(.tooltip, .popover, .dropdown):has(+ :is(.btn, .tooltip, .popover, .dropdown)) > .btn:first-child::after {
+		inset-inline-end: 0;
+	}
+
+	:is(.btn, .tooltip, .popover, .dropdown) + :is(.tooltip, .popover, .dropdown) > .btn:first-child::after {
+		inset-inline-start: 0;
+	}
+
+	.pagination-list > li:has(+ li) > .btn::after {
+		inset-inline-end: 0;
+	}
+
+	.pagination-list > li + li > .btn::after {
+		inset-inline-start: 0;
+	}
+
+	/* Destructive-adjacent rule: the badge remove grows past its chip end by one space-xs, but
+	   never over its own chip label — a tap there must not delete. After the generic rule. */
+	.badge-remove::after {
+		inset-inline: 0 calc(-1 * var(--space-xs));
+	}
+
+	/* Scoped clamps, for compositions where an extension would cover another control's box:
+	   - ChipInput chips wrap into rows; a remove's 44px band would cover the row below's chips,
+	     so inside .chip-input it grows inline only (its own chip label is still protected above).
+	   - CodeBlock copy: keep the band out of the focusable code area below the header. */
+	.chip-input .badge-remove::after {
+		inset-block: 0;
+	}
+
+	.code-block-copy::after {
+		inset-block-end: 0;
+	}
+}

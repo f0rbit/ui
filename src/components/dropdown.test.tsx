@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { cleanup, fireEvent, render, within } from "@solidjs/testing-library";
-import { createComponent } from "solid-js";
+import { createComponent, createSignal } from "solid-js";
 import { Dropdown, DropdownDivider, DropdownItem, DropdownMenu, type DropdownItemProps } from "./dropdown";
 import { Kbd } from "./kbd";
+import { Modal, ModalBody } from "./modal";
 
 afterEach(cleanup);
 
@@ -12,6 +13,29 @@ const itemOf = (screen: ReturnType<typeof render>, name: string) =>
 	within(screen.baseElement).getByRole("menuitem", { name });
 
 const itemsOf = (screen: ReturnType<typeof render>) => within(screen.baseElement).queryAllByRole("menuitem");
+
+/** A Dropdown inside an open Modal: the Escape-stop contract with Modal. */
+const modalDropdown = () => {
+	const [modalOpen, setModalOpen] = createSignal(false);
+	const screen = render(() => (
+		<>
+			<button type="button" onClick={() => setModalOpen(true)}>
+				open modal
+			</button>
+			<Modal open={modalOpen()} onClose={() => setModalOpen(false)}>
+				<ModalBody>
+					<Dropdown trigger={(p) => <button {...p}>modal actions</button>}>
+						<DropdownMenu>
+							<DropdownItem>rename</DropdownItem>
+							<DropdownItem>duplicate</DropdownItem>
+						</DropdownMenu>
+					</Dropdown>
+				</ModalBody>
+			</Modal>
+		</>
+	));
+	return { base: within(screen.baseElement), setModalOpen };
+};
 
 /** One disabled item in the middle: the roving set is one / three. */
 const dropdownWithDisabled = () => {
@@ -171,5 +195,62 @@ describe("Dropdown", () => {
 
 		expect(shortcut_reads).toBe(1);
 		expect(children_reads).toBe(1);
+	});
+
+	describe("fallback (no Popover API)", () => {
+		test("an open menu has no popover attribute and keeps its placement class", () => {
+			const screen = render(() => (
+				<Dropdown trigger={(p) => <button {...p}>open</button>}>
+					<DropdownMenu align="start">
+						<DropdownItem>one</DropdownItem>
+					</DropdownMenu>
+				</Dropdown>
+			));
+			fireEvent.click(screen.getByRole("button", { name: "open" }));
+			const menu = menuOf(screen);
+			expect(menu).not.toBeNull();
+			expect(menu?.getAttribute("popover")).toBeNull();
+			expect(menu?.classList.contains("dropdown-menu-start")).toBe(true);
+		});
+
+		test("avoidCollisions={false} renders", () => {
+			const screen = render(() => (
+				<Dropdown avoidCollisions={false} trigger={(p) => <button {...p}>open</button>}>
+					<DropdownMenu>
+						<DropdownItem>one</DropdownItem>
+					</DropdownMenu>
+				</Dropdown>
+			));
+			fireEvent.click(screen.getByRole("button", { name: "open" }));
+			expect(menuOf(screen)).not.toBeNull();
+		});
+	});
+
+	describe("Escape next to a Modal", () => {
+		test("Escape on the open trigger closes only the menu", () => {
+			const { base } = modalDropdown();
+			fireEvent.click(base.getByRole("button", { name: "open modal" }));
+			const trigger = base.getByRole("button", { name: "modal actions" });
+			fireEvent.click(trigger);
+			expect(base.queryByRole("menu")).not.toBeNull();
+
+			fireEvent.keyDown(trigger, { key: "Escape" });
+			expect(base.queryByRole("menu")).toBeNull();
+			expect(document.querySelector("dialog")).not.toBeNull();
+		});
+
+		test("Escape inside the menu closes only the menu, and the next Escape closes the Modal", () => {
+			const { base } = modalDropdown();
+			fireEvent.click(base.getByRole("button", { name: "open modal" }));
+			fireEvent.click(base.getByRole("button", { name: "modal actions" }));
+			expect(base.queryByRole("menu")).not.toBeNull();
+
+			fireEvent.keyDown(base.getByRole("menuitem", { name: "rename" }), { key: "Escape" });
+			expect(base.queryByRole("menu")).toBeNull();
+			expect(document.querySelector("dialog")).not.toBeNull();
+
+			fireEvent.keyDown(document, { key: "Escape" });
+			expect(document.querySelector("dialog")).toBeNull();
+		});
 	});
 });

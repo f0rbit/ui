@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { JSX } from "solid-js";
 import { cleanup, fireEvent, render, within } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
-import { CommandPalette, type CommandPaletteCommand } from "./command-palette";
+import { CommandPalette, type CommandPaletteCommand, type CommandPaletteOrder } from "./command-palette";
 import { Kbd } from "./kbd";
 
 afterEach(cleanup);
@@ -27,15 +27,50 @@ const commands = (): CommandPaletteCommand[] => [
 	{ id: "width", label: "Toggle reader width", group: "View", shortcut: <Kbd>W</Kbd> },
 ];
 
+const commandIds = ["search", "mark-read", "refresh", "subscribe", "unsubscribe", "width"];
+
+// The mockup's input order: Actions → Go to → Items.
+const rankedCommands = (): CommandPaletteCommand[] => [
+	{ id: "toggle-bold", label: "Toggle bold", group: "Actions" },
+	{ id: "copy", label: "Copy to clipboard", group: "Actions" },
+	{ id: "bookmarks", label: "Bookmarks", group: "Go to" },
+	{ id: "inbox", label: "Inbox", group: "Go to" },
+	{ id: "boston", label: "Boston recap", group: "Items" },
+];
+
+// The mockup's 0–3 rank: prefix 0, word-prefix 1, substring 2, subsequence 3.
+// Substring is checked against the leading word only — that is what reproduces
+// the mockup's published scores for "bo": Bookmarks 0, Boston recap 0,
+// Toggle bold 1, Inbox 2, Copy to clipboard 3 ("clipboard" also contains "bo",
+// so a whole-label substring check would rank it 2 and reorder the list).
+const mockupRank = (query: string, command: CommandPaletteCommand): number | null => {
+	if (query === "") return 0;
+	const needle = query.toLowerCase();
+	const label = command.label.toLowerCase();
+	const words = label.split(" ");
+	if (label.startsWith(needle)) return 0;
+	if (words.some((word) => word.startsWith(needle))) return 1;
+	if (words.at(0)?.includes(needle)) return 2;
+	let at = 0;
+	for (const ch of needle) {
+		at = label.indexOf(ch, at);
+		if (at === -1) return null;
+		at += 1;
+	}
+	return 3;
+};
+
 type PaletteOverrides = {
-	commands?: readonly CommandPaletteCommand[];
-	filter?: (query: string, command: CommandPaletteCommand) => boolean;
+	commands?: () => readonly CommandPaletteCommand[];
+	rank?: (query: string, command: CommandPaletteCommand) => number | null;
+	order?: CommandPaletteOrder;
 	emptyState?: JSX.Element;
 };
 
 type HarnessProps = {
 	commands: readonly CommandPaletteCommand[];
-	filter?: (query: string, command: CommandPaletteCommand) => boolean;
+	rank?: (query: string, command: CommandPaletteCommand) => number | null;
+	order?: CommandPaletteOrder;
 	emptyState?: JSX.Element;
 	events: string[];
 };
@@ -57,7 +92,8 @@ function PaletteHarness(props: HarnessProps) {
 					props.events.push(`run:${command.id}`);
 				}}
 				commands={props.commands}
-				filter={props.filter}
+				rank={props.rank}
+				order={props.order}
 				emptyState={props.emptyState}
 			/>
 		</>
@@ -68,9 +104,15 @@ const openPalette = (overrides: PaletteOverrides = {}) => {
 	const events: string[] = [];
 	const rendered = render(() => {
 		// Built inside the render root so the fixture's Kbd components get an owner.
-		const fixture = overrides.commands ?? commands();
+		const fixture = (overrides.commands ?? commands)();
 		return (
-			<PaletteHarness commands={fixture} filter={overrides.filter} emptyState={overrides.emptyState} events={events} />
+			<PaletteHarness
+				commands={fixture}
+				rank={overrides.rank}
+				order={overrides.order}
+				emptyState={overrides.emptyState}
+				events={events}
+			/>
 		);
 	});
 	// The palette is portalled to document.body, outside the render container.
@@ -82,6 +124,9 @@ const openPalette = (overrides: PaletteOverrides = {}) => {
 
 const optionIds = (base: HTMLElement) =>
 	Array.from(base.querySelectorAll<HTMLElement>('[role="option"]')).map((el) => el.id);
+
+const groupLabels = (base: HTMLElement) =>
+	Array.from(base.querySelectorAll<HTMLElement>(".command-palette-group-label")).map((el) => el.textContent);
 
 describe("CommandPalette", () => {
 	test("the input is a combobox that points at the labelled listbox", () => {
@@ -95,20 +140,17 @@ describe("CommandPalette", () => {
 
 	test("the input receives focus on open", () => {
 		const { input } = openPalette();
-		expect(document.activeElement).toBe(input);
+		expect(document.activeElement === input).toBe(true);
 	});
 
 	test("an empty query lists everything: ungrouped first, then groups by first appearance", () => {
 		const { screen, base, baseId } = openPalette();
-		expect(optionIds(base)).toEqual(commands().map((command) => `${baseId}-${command.id}`));
-		const groupLabels = Array.from(base.querySelectorAll<HTMLElement>(".command-palette-group-label")).map(
-			(el) => el.textContent,
-		);
-		expect(groupLabels).toEqual(["Feed", "Source", "View"]);
+		expect(optionIds(base)).toEqual(commandIds.map((id) => `${baseId}-${id}`));
+		expect(groupLabels(base)).toEqual(["Feed", "Source", "View"]);
 		const firstGroup = base.querySelector<HTMLElement>('[role="group"]');
 		expect(firstGroup?.getAttribute("aria-labelledby")).toBe(firstGroup?.querySelector(".group-label")?.id);
 		// Group titles are not options.
-		expect(screen.queryByRole("option", { name: "Feed" })).toBeNull();
+		expect(screen.queryByRole("option", { name: "Feed" }) === null).toBe(true);
 	});
 
 	test("typing filters case-insensitively over label and keywords, and empty groups disappear", () => {
@@ -116,10 +158,8 @@ describe("CommandPalette", () => {
 
 		fireEvent.input(input, { target: { value: "MARK" } });
 		expect(screen.getByRole("option", { name: /Mark all read/ })).toBeDefined();
-		expect(screen.queryByRole("option", { name: /Refresh all sources/ })).toBeNull();
-		expect(
-			Array.from(base.querySelectorAll<HTMLElement>(".command-palette-group-label")).map((el) => el.textContent),
-		).toEqual(["Feed"]);
+		expect(screen.queryByRole("option", { name: /Refresh all sources/ }) === null).toBe(true);
+		expect(groupLabels(base)).toEqual(["Feed"]);
 
 		fireEvent.input(input, { target: { value: "add" } });
 		// "add" only appears in Subscribe's keywords, not its label.
@@ -166,7 +206,7 @@ describe("CommandPalette", () => {
 		const { screen, events, input } = openPalette();
 		fireEvent.keyDown(input, { key: "Enter" });
 		expect(events).toEqual(["run:search", "close"]);
-		expect(screen.queryByRole("combobox")).toBeNull();
+		expect(screen.queryByRole("combobox") === null).toBe(true);
 	});
 
 	test("Enter with no matches does nothing", () => {
@@ -195,7 +235,7 @@ describe("CommandPalette", () => {
 		const { screen, input } = openPalette();
 		fireEvent.input(input, { target: { value: "zzz" } });
 		expect(screen.getByText("No matches")).toBeDefined();
-		expect(screen.queryByRole("option")).toBeNull();
+		expect(screen.queryByRole("option") === null).toBe(true);
 		expect(input.getAttribute("aria-activedescendant")).toBeNull();
 	});
 
@@ -203,27 +243,48 @@ describe("CommandPalette", () => {
 		const { screen, input } = openPalette({ emptyState: <div>Nothing here</div> });
 		fireEvent.input(input, { target: { value: "zzz" } });
 		expect(screen.getByText("Nothing here")).toBeDefined();
-		expect(screen.queryByText("No matches")).toBeNull();
+		expect(screen.queryByText("No matches") === null).toBe(true);
 	});
 
-	test("a custom filter replaces the substring match", () => {
+	test("a custom rank replaces the substring match, and null hides", () => {
 		const { screen, input } = openPalette({
-			filter: (query, command) => query !== "" && command.id === query,
+			rank: (query, command) => (query !== "" && command.id === query ? 0 : null),
 		});
 		fireEvent.input(input, { target: { value: "mark-read" } });
 		expect(screen.getAllByRole("option").length).toBe(1);
 		expect(screen.getByRole("option", { name: /Mark all read/ })).toBeDefined();
 
-		// The default substring match is gone: "Mark" matches no id.
+		// The default substring match is gone: "Mark" matches no id, and a null
+		// score hides everything.
 		fireEvent.input(input, { target: { value: "Mark" } });
-		expect(screen.queryByRole("option")).toBeNull();
+		expect(screen.queryByRole("option") === null).toBe(true);
+	});
+
+	test("a null for everything shows the empty state", () => {
+		const { screen, input } = openPalette({ rank: () => null });
+		fireEvent.input(input, { target: { value: "bo" } });
+		expect(screen.getByText("No matches")).toBeDefined();
+		expect(screen.queryByRole("option") === null).toBe(true);
+		expect(input.getAttribute("aria-activedescendant")).toBeNull();
+	});
+
+	test("a non-finite score (NaN) hides the command instead of sorting first", () => {
+		const { screen, input, base, baseId } = openPalette({
+			commands: rankedCommands,
+			rank: (query, command) => (command.id === "bookmarks" ? Number.NaN : mockupRank(query, command)),
+		});
+		fireEvent.input(input, { target: { value: "bo" } });
+		// Bookmarks is dropped, not sorted first: Items (0) before Actions (1) before Go to (2).
+		expect(screen.queryByRole("option", { name: /Bookmarks/ }) === null).toBe(true);
+		expect(groupLabels(base)).toEqual(["Items", "Actions", "Go to"]);
+		expect(optionIds(base)).toEqual(["boston", "toggle-bold", "copy", "inbox"].map((id) => `${baseId}-${id}`));
 	});
 
 	test("Escape closes the palette exactly once — Modal owns it", () => {
 		const { screen, events, input } = openPalette();
 		fireEvent.keyDown(input, { key: "Escape" });
 		expect(events).toEqual(["close"]);
-		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(screen.queryByRole("dialog") === null).toBe(true);
 	});
 
 	test("reopening resets the query and the highlight", () => {
@@ -231,13 +292,100 @@ describe("CommandPalette", () => {
 		const toggle = screen.getByRole("button", { name: "toggle" });
 		fireEvent.input(input, { target: { value: "mark" } });
 		fireEvent.click(toggle);
-		expect(screen.queryByRole("combobox")).toBeNull();
+		expect(screen.queryByRole("combobox") === null).toBe(true);
 		fireEvent.click(toggle);
 		const reopened = screen.getByRole("combobox");
-		expect(document.activeElement).toBe(reopened);
+		expect(document.activeElement === reopened).toBe(true);
 		expect(screen.getAllByRole("option").length).toBe(6);
 		expect(reopened.getAttribute("aria-activedescendant")).toBe(
 			screen.getByRole("option", { name: /Search items/ }).id,
 		);
+	});
+});
+
+describe("CommandPalette ranking (mockup #34, query 'bo')", () => {
+	const openRanked = (overrides: PaletteOverrides = {}) =>
+		openPalette({ commands: rankedCommands, rank: mockupRank, ...overrides });
+
+	test('order "group": buckets by best score, highlight on the best match', () => {
+		const { base, input, baseId } = openRanked({ order: "group" });
+		fireEvent.input(input, { target: { value: "bo" } });
+		// Go to (best 0) and Items (best 0) tie ahead of Actions (best 1); rows
+		// sort by score within the bucket.
+		expect(groupLabels(base)).toEqual(["Go to", "Items", "Actions"]);
+		expect(optionIds(base)).toEqual(
+			["bookmarks", "inbox", "boston", "toggle-bold", "copy"].map((id) => `${baseId}-${id}`),
+		);
+		expect(input.getAttribute("aria-activedescendant")).toBe(`${baseId}-bookmarks`);
+	});
+
+	test('order "ranked": one flat score-ordered list, a header per run', () => {
+		const { base, input, baseId } = openRanked({ order: "ranked" });
+		fireEvent.input(input, { target: { value: "bo" } });
+		expect(groupLabels(base)).toEqual(["Go to", "Items", "Actions", "Go to", "Actions"]);
+		expect(optionIds(base)).toEqual(
+			["bookmarks", "boston", "toggle-bold", "inbox", "copy"].map((id) => `${baseId}-${id}`),
+		);
+		expect(input.getAttribute("aria-activedescendant")).toBe(`${baseId}-bookmarks`);
+		const firstRun = base.querySelector<HTMLElement>('[role="group"]');
+		expect(firstRun?.getAttribute("aria-labelledby")).toBe(firstRun?.querySelector(".group-label")?.id);
+	});
+
+	test('order "ranked": run ids are unique and derived from the base id', () => {
+		const { base, input, baseId } = openRanked({ order: "ranked" });
+		fireEvent.input(input, { target: { value: "bo" } });
+		// [Go to, Items, Actions, Go to, Actions]: five single-command runs.
+		const ids = Array.from(base.querySelectorAll<HTMLElement>(".command-palette-group-label")).map((el) => el.id);
+		expect(ids).toHaveLength(5);
+		expect(new Set(ids).size).toBe(5);
+		for (const id of ids) expect(id.startsWith(`${baseId}-run-`)).toBe(true);
+	});
+
+	test('ArrowDown follows the rendered order and wraps (order "group")', () => {
+		const { input, baseId } = openRanked({ order: "group" });
+		fireEvent.input(input, { target: { value: "bo" } });
+		const descendant = () => input.getAttribute("aria-activedescendant");
+		expect(descendant()).toBe(`${baseId}-bookmarks`);
+		for (let i = 0; i < 4; i += 1) fireEvent.keyDown(input, { key: "ArrowDown" });
+		expect(descendant()).toBe(`${baseId}-copy`);
+		fireEvent.keyDown(input, { key: "ArrowDown" });
+		expect(descendant()).toBe(`${baseId}-bookmarks`);
+	});
+
+	test('ArrowDown follows the rendered order and wraps (order "ranked")', () => {
+		const { input, baseId } = openRanked({ order: "ranked" });
+		fireEvent.input(input, { target: { value: "bo" } });
+		const descendant = () => input.getAttribute("aria-activedescendant");
+		expect(descendant()).toBe(`${baseId}-bookmarks`);
+		for (let i = 0; i < 4; i += 1) fireEvent.keyDown(input, { key: "ArrowDown" });
+		expect(descendant()).toBe(`${baseId}-copy`);
+		fireEvent.keyDown(input, { key: "ArrowDown" });
+		expect(descendant()).toBe(`${baseId}-bookmarks`);
+	});
+
+	test('ArrowDown skips disabled rows in rendered order (order "ranked")', () => {
+		const { input, baseId } = openRanked({
+			order: "ranked",
+			commands: () => [...rankedCommands(), { id: "boulder", label: "Boulder dash", group: "Items", disabled: true }],
+		});
+		fireEvent.input(input, { target: { value: "bo" } });
+		const descendant = () => input.getAttribute("aria-activedescendant");
+		// Rendered: bookmarks, boston, boulder (disabled), toggle-bold, inbox, copy.
+		fireEvent.keyDown(input, { key: "ArrowDown" });
+		expect(descendant()).toBe(`${baseId}-boston`);
+		fireEvent.keyDown(input, { key: "ArrowDown" });
+		expect(descendant()).toBe(`${baseId}-toggle-bold`);
+	});
+
+	test("a null score hides a command", () => {
+		const { screen, base, input, baseId } = openRanked({
+			rank: (query, command) => (command.id === "toggle-bold" ? null : mockupRank(query, command)),
+		});
+		fireEvent.input(input, { target: { value: "bo" } });
+		expect(screen.queryByRole("option", { name: /Toggle bold/ }) === null).toBe(true);
+		expect(screen.getAllByRole("option").length).toBe(4);
+		// Actions now holds only Copy (best 3), so it buckets last.
+		expect(groupLabels(base)).toEqual(["Go to", "Items", "Actions"]);
+		expect(input.getAttribute("aria-activedescendant")).toBe(`${baseId}-bookmarks`);
 	});
 });

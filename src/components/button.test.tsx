@@ -103,3 +103,46 @@ describe("Button", () => {
 		expect(screen.getByRole("button", { name: "large" }).classList.contains("btn-lg")).toBe(true);
 	});
 });
+
+describe("Button pressed", () => {
+	test("pressed={true} renders aria-pressed true", () => {
+		const screen = render(() => (
+			<Button variant="ghost" pressed={true}>
+				follow
+			</Button>
+		));
+		expect(screen.getByRole("button", { name: "follow" }).getAttribute("aria-pressed")).toBe("true");
+	});
+
+	test("pressed={false} renders aria-pressed false", () => {
+		const screen = render(() => (
+			<Button variant="ghost" pressed={false}>
+				follow
+			</Button>
+		));
+		expect(screen.getByRole("button", { name: "follow" }).getAttribute("aria-pressed")).toBe("false");
+	});
+
+	test("no pressed prop renders no aria-pressed attribute", () => {
+		const screen = render(() => <Button variant="secondary">cancel</Button>);
+		expect(screen.getByRole("button", { name: "cancel" }).hasAttribute("aria-pressed")).toBe(false);
+	});
+
+	test("a raw aria-pressed passes through when pressed is omitted", () => {
+		const screen = render(() => (
+			<Button variant="ghost" aria-pressed="true">
+				follow
+			</Button>
+		));
+		expect(screen.getByRole("button", { name: "follow" }).getAttribute("aria-pressed")).toBe("true");
+	});
+
+	test("a pressed prop wins over a raw aria-pressed", () => {
+		const screen = render(() => (
+			<Button variant="ghost" pressed={false} aria-pressed="true">
+				follow
+			</Button>
+		));
+		expect(screen.getByRole("button", { name: "follow" }).getAttribute("aria-pressed")).toBe("false");
+	});
+});

@@ -1,4 +1,4 @@
-import { Button } from "@f0rbit/ui";
+import { Button, IconBookmark, IconClose, IconExternal, IconMore, IconSearch } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 const PlusIcon = () => (
@@ -23,6 +23,12 @@ const SettingsIcon = () => (
 	<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
 		<circle cx="8" cy="8" r="2" />
 		<path d="M8 1v2M8 13v2M1 8h2M13 8h2M2.93 2.93l1.41 1.41M11.66 11.66l1.41 1.41M2.93 13.07l1.41-1.41M11.66 4.34l1.41-1.41" />
+	</svg>
+);
+
+const BookmarkIcon = () => (
+	<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
 	</svg>
 );
 
@@ -89,6 +95,34 @@ export function ButtonDemo() {
 				<div class="cluster">
 					<Button variant="primary" icon label="loading" loading><PlusIcon /></Button>
 					<Button variant="primary" icon label="disabled" disabled><PlusIcon /></Button>
+				</div>
+			</div>
+
+			<div class="demo-section" id="button-pressed-demo">
+				<h4>pressed (toggle)</h4>
+				<div class="cluster">
+					<Button variant="ghost" icon size="sm" label="bookmark icon unpressed" pressed={false}><BookmarkIcon /></Button>
+					<Button variant="ghost" icon size="sm" label="bookmark icon pressed" pressed={true}><BookmarkIcon /></Button>
+					<Button variant="ghost" size="sm" aria-label="unread only unpressed" pressed={false}>unread only</Button>
+					<Button variant="ghost" size="sm" aria-label="unread only pressed" pressed={true}>unread only</Button>
+					<Button variant="secondary" size="sm" aria-label="pin unpressed" pressed={false}>pin</Button>
+					<Button variant="secondary" size="sm" aria-label="pin pressed" pressed={true}>pin</Button>
+					<Button variant="primary" size="sm" aria-label="follow unpressed" pressed={false}>follow</Button>
+					<Button variant="primary" size="sm" aria-label="follow pressed" pressed={true}>follow</Button>
+					<Button variant="ghost" tone="error" size="sm" aria-label="mute unpressed" pressed={false}>mute</Button>
+					<Button variant="ghost" tone="error" size="sm" aria-label="mute pressed" pressed={true}>mute</Button>
+				</div>
+			</div>
+
+			<div class="demo-section" id="button-toolbar-demo">
+				<h4>touch toolbar</h4>
+				<div class="cluster" style={{ gap: "var(--space-xs)" }}>
+					<Button variant="ghost" size="sm" icon label="back"><IconClose /></Button>
+					<Button variant="ghost" size="sm" icon label="bookmark"><IconBookmark /></Button>
+					<Button variant="ghost" size="sm" icon label="open original"><IconExternal /></Button>
+					<Button variant="ghost" size="sm" icon label="more"><IconMore /></Button>
+					<span style={{ flex: "1" }} />
+					<Button variant="ghost" size="sm" icon label="settings"><IconSearch /></Button>
 				</div>
 			</div>
 		</DemoContainer>

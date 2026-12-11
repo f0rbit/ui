@@ -46,7 +46,7 @@ export function MultiSelectDemo() {
 				/>
 			</div>
 
-			<div class="demo-section">
+			<div class="demo-section" id="multi-select-searchable-demo">
 				<h4>searchable</h4>
 				<p class="demo-hint">Type to filter options</p>
 				<MultiSelect

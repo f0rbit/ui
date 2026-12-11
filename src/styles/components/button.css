@@ -154,3 +154,20 @@
 	width: 1.25em;
 	height: 1.25em;
 }
+
+/* pressed = the :active wash, latched, in the button's tone. Untoned buttons resolve
+   --btn-tone to --accent, i.e. exactly --primary-tint-active. The CSS keys on the
+   attribute, so a raw aria-pressed gets the look too. */
+.btn[aria-pressed="true"] {
+	background: color-mix(in oklch, var(--btn-tone, var(--accent)) 14%, transparent);
+	color: var(--btn-tone, var(--accent));
+}
+
+.btn-secondary[aria-pressed="true"] {
+	border-color: var(--btn-tone, var(--accent));
+}
+
+.btn[aria-pressed="true"]:hover:not(:disabled) {
+	background: color-mix(in oklch, var(--btn-tone, var(--accent)) 18%, transparent);
+	color: var(--btn-tone, var(--accent));
+}

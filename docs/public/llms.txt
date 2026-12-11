@@ -1,4 +1,4 @@
-# @f0rbit/ui v0.3.0
+# @f0rbit/ui v0.4.0
 
 > A minimal, composable UI component library for SolidJS
 
@@ -59,6 +59,15 @@ import { Button } from "@f0rbit/ui";
 
 ```tsx
 <Button variant="primary" disabled>Not available</Button>
+```
+
+```tsx
+<Button variant="ghost" pressed={following} onClick={() => setFollowing(!following)}>
+  Follow
+</Button>
+<Button variant="ghost" icon label="Bookmark" pressed={bookmarked}>
+  <BookmarkIcon />
+</Button>
 ```
 
 ```tsx
@@ -592,6 +601,41 @@ const [expanded, setExpanded] = createSignal(false);
 
 ---
 
+### icon
+Stroke glyphs on a shared 24px grid — IconClose, IconSearch, IconMore, IconExternal and IconBookmark
+
+**Exports:** IconClose, IconSearch, IconMore, IconExternal, IconBookmark
+
+**Examples:**
+
+```tsx
+import { IconClose, IconSearch, IconMore, IconExternal, IconBookmark } from "@f0rbit/ui";
+
+<IconClose />
+<IconSearch size={20} />
+```
+
+```tsx
+<Button variant="ghost" icon label="Close">
+  <IconClose />
+</Button>
+```
+
+```tsx
+const [saved, setSaved] = createSignal(false);
+
+<Button
+  variant="ghost"
+  icon
+  label={saved() ? "Remove bookmark" : "Bookmark"}
+  onClick={() => setSaved(!saved())}
+>
+  <IconBookmark filled={saved()} />
+</Button>
+```
+
+---
+
 ### empty
 A placeholder component for empty states with optional icon, message, and actions.
 
@@ -705,7 +749,7 @@ const [open, setOpen] = createSignal(false);
     <ModalTitle>Create New Item</ModalTitle>
   </ModalHeader>
   <ModalBody>
-    <Input placeholder="Name" />
+    <Input placeholder="Name" autofocus />
     <Textarea placeholder="Description" />
   </ModalBody>
   <ModalFooter>
@@ -740,6 +784,27 @@ const [open, setOpen] = createSignal(false);
     <Button variant="primary" onClick={() => setSheetOpen(false)}>Done</Button>
   </ModalFooter>
 </Modal>
+```
+
+```tsx
+<Modal open={fullOpen()} onClose={() => setFullOpen(false)} placement="full">
+  <ModalHeader>
+    <ModalTitle>All sources</ModalTitle>
+  </ModalHeader>
+  <ModalBody>
+    {/* a long scrolling list */}
+  </ModalBody>
+</Modal>
+```
+
+```tsx
+<ModalBody>
+  <Input id="feed-url" autofocus placeholder="https://…" />
+</ModalBody>
+```
+
+```tsx
+<Modal open={open()} onClose={() => setOpen(false)} initialFocus={() => searchRef.current}>
 ```
 
 ---
@@ -1796,7 +1861,7 @@ import { NavList, NavGroup, NavItem } from "@f0rbit/ui";
 ---
 
 ### command-palette
-A searchable command menu in a modal — combobox filtering, grouped commands, keyboard-first running
+A searchable command menu in a modal — combobox ranking, grouped or flat results, keyboard-first running
 
 **Exports:** CommandPalette
 
@@ -1839,9 +1904,20 @@ onMount(() => {
 
 ```tsx
 <CommandPalette
-  filter={(query, command) => command.label.toLowerCase().startsWith(query.toLowerCase())}
+  rank={(query, command) => {
+    if (command.label.toLowerCase().startsWith(query.toLowerCase())) return 0;
+    if (command.keywords?.toLowerCase().includes(query.toLowerCase())) return 1;
+    return null;
+  }}
   …
 />
+```
+
+```tsx
+// 0.3.x
+filter={(query, command) => matches(query, command)}
+// 0.4.0
+rank={(query, command) => (matches(query, command) ? 0 : null)}
 ```
 
 ---

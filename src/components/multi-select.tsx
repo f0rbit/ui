@@ -226,7 +226,8 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 							{(opt, index) => (
 								<button
 									type="button"
-									class={`dropdown-item ${index() === focusedIndex() ? "active" : ""}`}
+									class="dropdown-item"
+									data-highlighted={index() === focusedIndex() ? "" : undefined}
 									onClick={() => {
 										toggleOption(opt);
 									}}

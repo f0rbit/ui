@@ -34,6 +34,7 @@ export const components: ComponentMeta[] = [
 			{ name: "label", type: "string", description: "Accessible label for icon buttons (sets aria-label)" },
 			{ name: "loading", type: "boolean", default: "false", description: "Show loading spinner" },
 			{ name: "disabled", type: "boolean", default: "false", description: "Disable the button" },
+			{ name: "pressed", type: "boolean", description: "Toggle-button state: renders aria-pressed and the 14% pressed wash; omit it to keep a plain button (a raw aria-pressed gets the look too)" },
 		],
 		examples: [
 			{ title: "Basic", code: "<Button variant=\"primary\">Click me</Button>" },
@@ -125,7 +126,8 @@ export const components: ComponentMeta[] = [
 		props: [
 			{ name: "open", type: "boolean", description: "Controls modal visibility" },
 			{ name: "onClose", type: "() => void", description: "Callback when modal is closed" },
-			{ name: "placement", type: '"center" | "sheet"', default: '"center"', description: "sheet anchors the dialog to the bottom edge of the viewport (the mobile pattern)" },
+			{ name: "placement", type: '"center" | "sheet" | "full"', default: '"center"', description: "sheet anchors the dialog to the bottom edge of the viewport (the mobile pattern); full covers the viewport edge to edge, square-cornered" },
+			{ name: "initialFocus", type: 'ModalInitialFocus — "dialog" | (() => HTMLElement | null | undefined)', description: "Where focus lands on open, instead of the default order: an element with autofocus, then the first focusable that isn't the header ×, then the dialog" },
 		],
 		examples: [
 			{
@@ -135,6 +137,7 @@ export const components: ComponentMeta[] = [
 		],
 		accessibilityNotes: [
 			"Focus is trapped inside modal when open",
+			"On open, focus lands on an element with autofocus, then the first focusable that isn't the header ×, then the dialog — the × is never the default target",
 			"ESC key closes the modal",
 			"Clicking backdrop closes the modal",
 			"Uses aria-modal and role='dialog'",
@@ -166,6 +169,12 @@ export const components: ComponentMeta[] = [
 				name: "align",
 				type: '"start" | "end"',
 				description: 'DropdownMenu — which edge of the trigger the menu aligns to (default "end")',
+			},
+			{
+				name: "avoidCollisions",
+				type: "boolean",
+				default: "true",
+				description: "Flip to the other side and shift the menu at the viewport edge (default true); false keeps the exact preferred placement — the menu still renders in the top layer",
 			},
 			{
 				name: "shortcut",
@@ -521,6 +530,31 @@ export const components: ComponentMeta[] = [
 		],
 	},
 	{
+		name: "IconClose",
+		description: "A small stroke glyph rendered through one shared <svg>: close, search, more, external and bookmark.",
+		importStatement: 'import { IconClose, IconSearch, IconMore, IconExternal, IconBookmark } from "@f0rbit/ui";',
+		props: [
+			{ name: "size", type: "number | string", default: "16", description: "Edge length in px (or any CSS length)" },
+			{ name: "IconBookmark filled", type: "boolean", default: "false", description: "Fill the bookmark glyph with the current colour" },
+			{ name: "…svg attrs", type: "JSX.SvgSVGAttributes", description: "class and other svg attributes pass through; class merges onto the base .icon class" },
+		],
+		examples: [
+			{ title: "Basic", code: '<IconClose />\n<IconSearch size={20} />\n<IconBookmark filled />' },
+			{ title: "In a Button", code: '<Button variant="ghost" icon label="bookmark"><IconBookmark /></Button>' },
+		],
+		accessibilityNotes: [
+			"Decorative by default (aria-hidden); put the meaning on the surrounding button's label",
+		],
+		compositionPatterns: [
+			"Icon-only Button: <Button icon label=\"more\"><IconMore /></Button>",
+			"Next to text: <Button variant=\"secondary\">open original <IconExternal /></Button>",
+		],
+		commonMistakes: [
+			"Forgetting label on an icon-only Button - the glyph is aria-hidden, so the button would be unnamed",
+			"Importing the old internal CloseIcon copies - they were deleted in favour of IconClose",
+		],
+	},
+	{
 		name: "Tabs",
 		description: "A tabbed interface for organizing content into separate views.",
 		importStatement: 'import { Tabs, TabList, Tab, TabPanel } from "@f0rbit/ui";',
@@ -861,6 +895,7 @@ export const components: ComponentMeta[] = [
 			{ name: "trigger", type: "(props: PopoverTriggerProps) => JSX.Element", description: "Renders the trigger; spread the props onto it (ref, onClick, aria-*)" },
 			{ name: "label", type: "string", description: "Accessible name of the panel" },
 			{ name: "placement", type: '"bottom-start" | "bottom-end" | "top-start" | "top-end"', default: '"bottom-start"', description: "Panel position" },
+			{ name: "avoidCollisions", type: "boolean", default: "true", description: "Flip to the other side and shift the panel at the viewport edge (default true); false keeps the exact preferred placement — the panel still renders in the top layer" },
 			{ name: "open", type: "boolean", description: "Controlled open state" },
 			{ name: "onOpenChange", type: "(open: boolean) => void", description: "Called when the popover opens or closes" },
 			{ name: "focusOnOpen", type: "boolean", default: "true", description: "Move focus into the panel on open; false keeps focus where it is (a selection-driven panel)" },
@@ -1165,14 +1200,15 @@ export const components: ComponentMeta[] = [
 	},
 	{
 		name: "CommandPalette",
-		description: "A ⌘K-style command palette over a Modal: a combobox filters a flat list of commands.",
+		description: "A ⌘K-style command palette over a Modal: a combobox ranks a list of commands.",
 		importStatement: 'import { CommandPalette } from "@f0rbit/ui";',
 		props: [
 			{ name: "open", type: "boolean", description: "Controls visibility; the query resets every time it opens" },
 			{ name: "onClose", type: "() => void", description: "Escape and backdrop click call this" },
-			{ name: "commands", type: "readonly CommandPaletteCommand[]", description: "{ id, label, group?, shortcut?, keywords?, disabled? }; shortcut is JSX (a Kbd), keywords feed the filter" },
+			{ name: "commands", type: "readonly CommandPaletteCommand[]", description: "{ id, label, group?, shortcut?, keywords?, disabled? }; shortcut is JSX (a Kbd), keywords feed the default rank" },
 			{ name: "onRun", type: "(command: CommandPaletteCommand) => void", description: "Enter or a click on a command; the palette closes afterwards" },
-			{ name: "filter", type: "(query: string, command: CommandPaletteCommand) => boolean", description: "Overrides the default case-insensitive substring match over label + keywords" },
+			{ name: "rank", type: "(query: string, command: CommandPaletteCommand) => number | null", description: "Score per command: lower sorts first, null hides. The default is a case-insensitive substring score over label + keywords (0 for every match, so order follows input)" },
+			{ name: "order", type: 'CommandPaletteOrder — "group" | "ranked"', default: '"group"', description: "group keeps one section per group, ordered by its best score (ties by first appearance, ungrouped first); ranked is one flat score-ordered list with a header re-emitted per run of the same group" },
 			{ name: "placeholder", type: "string", default: '"Type a command…"', description: "Input placeholder" },
 			{ name: "emptyState", type: "JSX.Element", default: '"No matches"', description: "Shown when nothing matches" },
 			{ name: "label", type: "string", default: '"Command palette"', description: "Accessible name of the dialog and listbox" },

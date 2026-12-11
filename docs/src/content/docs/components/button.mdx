@@ -75,6 +75,19 @@ Disable interaction when the action is not available:
 <Button variant="primary" disabled>Not available</Button>
 ```
 
+### Pressed
+
+`pressed` turns a button into a toggle: it renders `aria-pressed` and the pressed look — the same wash as the primary's pressed state, latched, in the button's own tone (`accent` unless `tone` is set). A secondary toggle also takes the tone edge, matching SegmentedControl's active item. Omit the prop and no `aria-pressed` attribute is rendered; the CSS keys on the attribute, so a raw `aria-pressed` gets the pressed look too.
+
+```tsx
+<Button variant="ghost" pressed={following} onClick={() => setFollowing(!following)}>
+  Follow
+</Button>
+<Button variant="ghost" icon label="Bookmark" pressed={bookmarked}>
+  <BookmarkIcon />
+</Button>
+```
+
 ## Icon Button
 
 Use the `icon` prop for square icon-only buttons. Add a `label` prop for accessibility:

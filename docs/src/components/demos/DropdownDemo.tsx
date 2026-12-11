@@ -1,9 +1,10 @@
 import { createSignal } from "solid-js";
-import { Dropdown, DropdownMenu, DropdownItem, DropdownDivider, Button, Kbd } from "@f0rbit/ui";
+import { Dropdown, DropdownMenu, DropdownItem, DropdownDivider, Button, Kbd, IconMore, Modal, ModalBody } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 export function DropdownDemo() {
 	const [selected, setSelected] = createSignal("none");
+	const [modalOpen, setModalOpen] = createSignal(false);
 
 	return (
 		<DemoContainer title="Dropdown">
@@ -78,6 +79,49 @@ export function DropdownDemo() {
 							</DropdownMenu>
 						</Dropdown>
 					</div>
+				</div>
+			</div>
+
+			<div class="demo-section">
+				<div id="dropdown-flip-demo">
+					<h4>ghost icon trigger, flips at the viewport edge</h4>
+					<p class="demo-hint">
+						A row's ⋯ menu: it opens in the top layer anchored to the trigger and flips to the top side when there is
+						no room below.
+					</p>
+					<div class="cluster">
+						<Dropdown trigger={(p) => (
+							<Button variant="ghost" size="sm" icon label="row actions" {...p}>
+								<IconMore />
+							</Button>
+						)}>
+							<DropdownMenu>
+								<DropdownItem onClick={() => console.log("Rename clicked")}>rename</DropdownItem>
+								<DropdownItem onClick={() => console.log("Move clicked")}>move to…</DropdownItem>
+								<DropdownItem onClick={() => console.log("Duplicate clicked")}>duplicate</DropdownItem>
+							</DropdownMenu>
+						</Dropdown>
+					</div>
+				</div>
+			</div>
+
+			<div class="demo-section">
+				<div id="dropdown-modal-demo">
+					<h4>inside a modal</h4>
+					<p class="demo-hint">Escape closes the menu first; a second Escape closes the modal.</p>
+					<div class="cluster">
+						<Button variant="secondary" onClick={() => setModalOpen(true)}>open menu modal</Button>
+					</div>
+					<Modal open={modalOpen()} onClose={() => setModalOpen(false)}>
+						<ModalBody>
+							<Dropdown trigger={(p) => <Button variant="secondary" {...p}>modal actions</Button>}>
+								<DropdownMenu>
+									<DropdownItem onClick={() => setModalOpen(false)}>rename</DropdownItem>
+									<DropdownItem onClick={() => setModalOpen(false)}>duplicate</DropdownItem>
+								</DropdownMenu>
+							</Dropdown>
+						</ModalBody>
+					</Modal>
 				</div>
 			</div>
 		</DemoContainer>

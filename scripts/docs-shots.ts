@@ -18,16 +18,32 @@ import { join, relative, resolve } from "node:path";
 import { type Browser, type Page, chromium } from "playwright";
 
 type Theme = "light" | "dark";
-type Interaction = { slug: string; state: string; run: (page: Page) => Promise<void> };
+type Interaction = {
+	slug: string;
+	state: string;
+	viewport?: Viewport;
+	/** Screenshot this element (locator) instead of the viewport, e.g. the open dialog or demo section. */
+	shot?: string;
+	run: (page: Page) => Promise<void>;
+};
 type Viewport = { width: number; height: number };
 /** `measure` runs in the page and returns what it saw; `failures` turns that into messages (empty = pass). */
+type Prepare = (page: Page) => Promise<void>;
 type Check = {
 	name: string;
 	route: string;
 	viewport: Viewport;
+	/** Open the page with hasTouch + isMobile (a coarse-pointer phone). */
+	touch?: boolean;
+	/** Also run `measure` on a fine-pointer page at the same viewport; failures sees both results. */
+	compareFine?: boolean;
+	/** Optional interaction to set up before measuring (open a modal or menu). */
+	prepare?: Prepare;
 	measure: (page: Page) => Promise<Record<string, unknown>>;
-	failures: (seen: Record<string, unknown>) => string[];
-};
+} & (
+	| { compareFine?: false; failures: (seen: Record<string, unknown>) => string[] }
+	| { compareFine: true; failures: (seen: Record<string, unknown>, fine: Record<string, unknown>) => string[] }
+);
 
 const ROOT = resolve(import.meta.dirname, "..");
 const DIST = join(ROOT, "docs", "dist");
@@ -85,12 +101,14 @@ const origin = `http://localhost:${String(server.port)}`;
 
 const errors: string[] = [];
 
-const openPage = async (browser: Browser, theme: Theme, viewport: Viewport, route: string) => {
+const openPage = async (browser: Browser, theme: Theme, viewport: Viewport, route: string, touch = false) => {
 	const context = await browser.newContext({
 		viewport,
 		deviceScaleFactor: 1,
 		colorScheme: theme,
 		reducedMotion: "reduce",
+		hasTouch: touch,
+		isMobile: touch,
 	});
 	await context.addInitScript((t) => {
 		localStorage.setItem("starlight-theme", t);
@@ -126,6 +144,47 @@ const hoverPlot = async (page: Page, label: string) => {
 	}
 	await page.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.5);
 	await page.locator(".mini-chart-readout").first().waitFor({ state: "visible" });
+};
+
+const openClipPopover: Prepare = async (page) => {
+	const section = page.locator("#popover-clip-demo");
+	await section.scrollIntoViewIfNeeded();
+	await section.getByRole("button", { name: "status" }).click();
+	await section.locator(".popover-panel").waitFor({ state: "visible" });
+};
+
+const openTransformPopover: Prepare = async (page) => {
+	const section = page.locator("#popover-transform-demo");
+	await section.scrollIntoViewIfNeeded();
+	await section.getByRole("button", { name: "filters" }).click();
+	await section.locator(".popover-panel").waitFor({ state: "visible" });
+};
+
+// #31: scroll the flip trigger to ~40px above the viewport bottom, so there is no room below it.
+const openFlipMenu: Prepare = async (page) => {
+	const trigger = page.locator('#dropdown-flip-demo button[aria-label="row actions"]');
+	await trigger.scrollIntoViewIfNeeded();
+	await page.evaluate(() => {
+		const button = document.querySelector<HTMLElement>('#dropdown-flip-demo button[aria-label="row actions"]');
+		if (!button) return;
+		const box = button.getBoundingClientRect();
+		window.scrollBy(0, box.bottom - (window.innerHeight - 40));
+	});
+	await trigger.click();
+	await page.locator("#dropdown-flip-demo .dropdown-menu").waitFor({ state: "visible" });
+};
+
+const openDropdownInModal: Prepare = async (page) => {
+	await page.locator("#dropdown-modal-demo").getByRole("button", { name: "open menu modal" }).click();
+	const dialog = page.locator("dialog[open]");
+	await dialog.waitFor({ state: "visible" });
+	await dialog.getByRole("button", { name: "modal actions" }).click();
+	await dialog.locator(".dropdown-menu").waitFor({ state: "visible" });
+};
+
+const openRankedPalette: Prepare = async (page) => {
+	await page.locator("#command-palette-ranked-demo").getByRole("button", { name: "open ranked palette" }).click();
+	await page.getByRole("listbox").waitFor({ state: "visible" });
 };
 
 const INTERACTIONS: Interaction[] = [
@@ -166,12 +225,139 @@ const INTERACTIONS: Interaction[] = [
 	},
 	{ slug: "mini-chart", state: "hover", run: (page) => hoverPlot(page, "requests and errors") },
 	{ slug: "mini-chart", state: "compact-hover", run: (page) => hoverPlot(page, "requests, compact") },
+	{
+		// #30 recipe C: the hovered row is --bg-alt with no accent bar and no outline.
+		slug: "dropdown",
+		state: "hover",
+		run: async (page) => {
+			const section = page.locator("#dropdown-shortcuts-demo");
+			await section.scrollIntoViewIfNeeded();
+			await section.getByRole("button", { name: "commands" }).click();
+			await section.locator(".dropdown-menu").waitFor({ state: "visible" });
+			await section.locator(".dropdown-item").first().hover();
+		},
+	},
+	{
+		// #30 recipe C: the keyboard-highlighted row adds the inset focus outline.
+		slug: "dropdown",
+		state: "keyboard",
+		run: async (page) => {
+			const section = page.locator("#dropdown-shortcuts-demo");
+			await section.scrollIntoViewIfNeeded();
+			await section.getByRole("button", { name: "commands" }).focus();
+			await page.keyboard.press("ArrowDown");
+			await section.locator(".dropdown-menu").waitFor({ state: "visible" });
+		},
+	},
+	{
+		// #30 recipe C: the palette's selected row shows the same outline over --bg-alt.
+		slug: "command-palette",
+		state: "selected",
+		run: async (page) => {
+			await page.locator("#command-palette-demo").getByRole("button", { name: "open command palette" }).click();
+			await page.getByRole("listbox").waitFor({ state: "visible" });
+		},
+	},
+	{
+		// #31: the popover that escapes the clipping scroll pane, open in the top layer.
+		slug: "popover",
+		state: "clip-open",
+		run: openClipPopover,
+	},
+	{
+		// #31: the flip demo with the trigger near the viewport bottom and the menu open above it.
+		slug: "dropdown",
+		state: "flip-open",
+		run: openFlipMenu,
+	},
+	{
+		// #35: full placement at phone width.
+		slug: "modal",
+		state: "full-open",
+		viewport: MOBILE,
+		run: async (page) => {
+			await page.getByRole("button", { name: "open full sheet" }).click();
+			await page.getByRole("dialog").filter({ hasText: "all sources" }).waitFor({ state: "visible" });
+		},
+	},
+	{
+		// #34: the ranked palette (mockup rank), freshly opened.
+		slug: "command-palette",
+		state: "ranked",
+		run: openRankedPalette,
+	},
+	{
+		// #34: ranked order with a typed query — the SegmentedControl sits outside the
+		// palette, so it must be switched before opening.
+		slug: "command-palette",
+		state: "ranked-query",
+		shot: "dialog.command-palette",
+		run: async (page) => {
+			const section = page.locator("#command-palette-ranked-demo");
+			await section.scrollIntoViewIfNeeded();
+			await section.getByRole("radio", { name: "ranked" }).click();
+			await section.getByRole("button", { name: "open ranked palette" }).click();
+			await page.getByRole("listbox").waitFor({ state: "visible" });
+			await page.keyboard.type("bo");
+			await settle(page);
+		},
+	},
+	{
+		// #29: the form modal freshly opened — autofocus ring on the input, × unfocused.
+		slug: "modal",
+		state: "form-open-focus",
+		shot: "dialog[open]",
+		run: async (page) => {
+			await page.locator("#modal-form-demo").getByRole("button", { name: "open form modal" }).click();
+			await page.getByRole("dialog").filter({ hasText: "subscribe" }).waitFor({ state: "visible" });
+			await settle(page);
+		},
+	},
+	{
+		// #35: the full sheet at the default desktop viewport (full-open is the phone shot).
+		slug: "modal",
+		state: "full-open-desktop",
+		shot: "dialog[open]",
+		run: async (page) => {
+			await page.getByRole("button", { name: "open full sheet" }).click();
+			await page.getByRole("dialog").filter({ hasText: "all sources" }).waitFor({ state: "visible" });
+			await settle(page);
+		},
+	},
+	{
+		// Pressed (toggle) buttons: the latched 14% wash, no hover.
+		slug: "button",
+		state: "pressed",
+		shot: "#button-pressed-demo",
+		run: async (page) => {
+			await page.locator("#button-pressed-demo").scrollIntoViewIfNeeded();
+			await settle(page);
+		},
+	},
+	{
+		// Pressed + hover: the 18% wash on a pressed ghost button.
+		slug: "button",
+		state: "pressed-hover",
+		shot: "#button-pressed-demo",
+		run: async (page) => {
+			const section = page.locator("#button-pressed-demo");
+			await section.scrollIntoViewIfNeeded();
+			await section.getByRole("button", { name: "unread only pressed" }).hover();
+			await settle(page);
+		},
+	},
 ];
 
 const expectEqual = (label: string, actual: unknown, expected: unknown): string[] =>
 	JSON.stringify(actual) === JSON.stringify(expected)
 		? []
 		: [`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`];
+
+/** Failures when a px value drifts more than 1 from its expectation (the viewport-edge checks). */
+const offByOne = (label: string, actual: unknown, expected: number): string[] => {
+	const value = Number(actual);
+	return Math.abs(value - expected) <= 1 ? [] : [`${label} is ${String(value)}, expected ${String(expected)} (±1)`];
+};
 
 /**
  * Per `.stat-strip` in the demo: cells per visual row (e.g. [[4], [3, 3]]) and the px of strip
@@ -215,6 +401,308 @@ const noEmptyCells = (seen: Record<string, unknown>) => {
 		uncovered.map((rows: unknown) => (Array.isArray(rows) ? rows.map(() => 0) : [])),
 	);
 };
+
+// --- #33 touch harness (task 1.4) ------------------------------------------
+
+/** The interactive controls docs-shots samples (hidden inputs are 0×0 and skipped by the samplers). */
+const TAP_CONTROLS = ":is(button, a[href], [role=tab], [role=radio], .checkbox, .toggle)";
+/** The hosts that get an invisible ::after hit area under pointer: coarse (mirrors _base.css). */
+const TAP_HOSTS = ".btn, .segmented-item, .checkbox, .toggle, .clamp-toggle, .badge-remove";
+const TAP_TARGET = 44;
+
+type Rect = { x: number; y: number; w: number; h: number };
+type Probe = { side: string; x: number; y: number };
+
+const openBasicModal: Prepare = async (page) => {
+	await page.getByRole("button", { name: "open basic modal" }).click();
+	await page.getByRole("dialog").filter({ hasText: "basic modal" }).waitFor({ state: "visible" });
+};
+
+const openShortcutsMenu: Prepare = async (page) => {
+	const section = page.locator("#dropdown-shortcuts-demo");
+	await section.scrollIntoViewIfNeeded();
+	await section.getByRole("button", { name: "commands" }).click();
+	await section.locator(".dropdown-menu").waitFor({ state: "visible" });
+};
+
+/** The fine-pointer counterpart of a compareFine check: same viewport and prepare, plain context. */
+const measureFine = async (browser: Browser, check: Check, theme: Theme): Promise<Record<string, unknown>> => {
+	const page = await openPage(browser, theme, check.viewport, check.route, false);
+	if (check.prepare) await check.prepare(page);
+	const seen = await check.measure(page);
+	await page.context().close();
+	return seen;
+};
+
+/**
+ * Let style changes land before sampling computed style: colours and insets can be mid-transition
+ * for a few frames (reducedMotion shortens them, it does not remove them), so a same-tick read
+ * still sees the previous value. Waits two frames, then past the longest --transition.
+ */
+const settle = async (page: Page) => {
+	await page.evaluate(
+		() =>
+			new Promise<void>((done) => {
+				requestAnimationFrame(() => {
+					requestAnimationFrame(() => {
+						done();
+					});
+				});
+			}),
+	);
+	await page.waitForTimeout(250);
+};
+
+/** A coarse-pointer context must actually emulate pointer: coarse, or every touch check is void. */
+const isCoarse = (page: Page) => page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+
+/** Computed colour of one CSS value via a throwaway probe (page scope, no Node closures). */
+const probeColor = (page: Page, value: string) =>
+	page.evaluate((probe_value) => {
+		const probe = document.createElement("span");
+		probe.style.color = probe_value;
+		document.body.append(probe);
+		const colour = getComputedStyle(probe).color;
+		probe.remove();
+		return colour;
+	}, value);
+
+/** Viewport-space rect of the first match, or null. */
+const rectsOf = (page: Page, selector: string) =>
+	page.evaluate((sel) => {
+		const el = document.querySelector(sel);
+		if (!(el instanceof HTMLElement)) return null;
+		const box = el.getBoundingClientRect();
+		return { x: box.x, y: box.y, w: box.width, h: box.height };
+	}, selector);
+
+/**
+ * Does the point resolve to the element (the element itself or something inside it)?
+ * One in-page implementation shared by every hit test, passed the point as an argument.
+ */
+const hits = (page: Page, selector: string, x: number, y: number) =>
+	page.evaluate(
+		({ sel, point }) => {
+			const el = document.querySelector(sel);
+			if (!(el instanceof HTMLElement)) return false;
+			const top = document.elementFromPoint(point.x, point.y);
+			return top !== null && (top === el || el.contains(top));
+		},
+		{ sel: selector, point: { x, y } },
+	);
+
+/**
+ * Probe points just inside (inset > 0) or outside (inset < 0) the extended 44px hit box on the
+ * given axes. ext = max(0, (44 − size) / 2) per axis, matching _base.css's --tap-ext.
+ */
+const edgeProbes = (
+	label: string,
+	rect: Rect,
+	inset: number,
+	axes: Array<"left" | "right" | "top" | "bottom"> = ["left", "right", "top", "bottom"],
+): Probe[] => {
+	const extX = Math.max(0, (TAP_TARGET - rect.w) / 2);
+	const extY = Math.max(0, (TAP_TARGET - rect.h) / 2);
+	const centreX = rect.x + rect.w / 2;
+	const centreY = rect.y + rect.h / 2;
+	return axes.map((axis) => ({
+		side: `${label}.${axis}`,
+		x: axis === "left" ? rect.x - extX + inset : axis === "right" ? rect.x + rect.w + extX - inset : centreX,
+		y: axis === "top" ? rect.y - extY + inset : axis === "bottom" ? rect.y + rect.h + extY - inset : centreY,
+	}));
+};
+
+/** Whether the point 2px above the toolbar's standalone "settings" button resolves to it. */
+const hitsAboveSettings = (page: Page) =>
+	page.evaluate((sel) => {
+		const el = document.querySelector(sel);
+		if (!(el instanceof HTMLElement)) return null;
+		const box = el.getBoundingClientRect();
+		const top = document.elementFromPoint(box.x + box.width / 2, box.y - 2);
+		return top !== null && (top === el || el.contains(top));
+	}, '#button-toolbar-demo button[aria-label="settings"]');
+
+/** Flat boolean expectations: every key seen in the page must equal its expected value. */
+const hitExpectations = (seen: Record<string, unknown>, expected: Record<string, boolean>): string[] =>
+	Object.entries(expected).flatMap(([key, want]) =>
+		seen[key] === want ? [] : [`${key}: expected ${String(want)}, got ${JSON.stringify(seen[key])}`],
+	);
+
+/** Interactive control rects + page scrollHeight, sampled identically under touch and fine pointers. */
+const measureInteractiveRects = (page: Page) =>
+	page.evaluate(
+		(sel) => ({
+			scrollHeight: document.documentElement.scrollHeight,
+			rects: [...document.querySelectorAll<HTMLElement>(sel)]
+				.map((el) => el.getBoundingClientRect())
+				.filter((box) => box.width > 0 && box.height > 0)
+				.map((box) => [box.width, box.height]),
+		}),
+		`.demo-preview ${TAP_CONTROLS}`,
+	);
+
+const rectPairs = (seen: Record<string, unknown>): Array<[number, number]> => {
+	const rects = Array.isArray(seen.rects) ? seen.rects : [];
+	return rects.filter((pair): pair is [number, number] => Array.isArray(pair) && pair.length === 2);
+};
+
+/** Visual boxes must be identical under touch and fine pointers. */
+const rectDrift = (touch: Record<string, unknown>, fine: Record<string, unknown>): string[] => {
+	const messages: string[] = [];
+	const touchRects = rectPairs(touch);
+	const fineRects = rectPairs(fine);
+	if (touchRects.length !== fineRects.length) {
+		messages.push(
+			`interactive control count differs: touch ${String(touchRects.length)}, fine ${String(fineRects.length)}`,
+		);
+	}
+	for (const [index, pair] of touchRects.entries()) {
+		const other = fineRects.at(index);
+		if (!other) break;
+		const drift = Math.max(Math.abs(pair[0] - other[0]), Math.abs(pair[1] - other[1]));
+		if (drift > 0.5) {
+			messages.push(
+				`control ${String(index)} changed size: ${String(pair[0])}x${String(pair[1])} under touch vs ${String(other[0])}x${String(other[1])} under fine`,
+			);
+		}
+	}
+	if (touch.scrollHeight !== fine.scrollHeight) {
+		messages.push(
+			`page scrollHeight differs: ${JSON.stringify(touch.scrollHeight)} under touch vs ${JSON.stringify(fine.scrollHeight)} under fine`,
+		);
+	}
+	return messages;
+};
+
+type HitSample = { name: string; centre: boolean; corners: boolean[] };
+
+const isHitSample = (value: unknown): value is HitSample => {
+	if (typeof value !== "object" || value === null) return false;
+	if (!("name" in value) || !("centre" in value) || !("corners" in value)) return false;
+	return (
+		typeof value.name === "string" &&
+		typeof value.centre === "boolean" &&
+		Array.isArray(value.corners) &&
+		value.corners.every((corner) => typeof corner === "boolean")
+	);
+};
+
+/**
+ * Centre + 3px-inset corners of every interactive control must resolve to the control itself.
+ * One exception, documented in D5 rule 4: stacked Checkbox/Toggle rows may overlap; the later
+ * sibling wins the shared band, so a corner of the earlier control may resolve to the later one.
+ */
+const noSteal = async (page: Page, within?: string): Promise<Record<string, unknown>> => {
+	const selector = within ? `${within} ${TAP_CONTROLS}` : `.demo-preview ${TAP_CONTROLS}`;
+	const count = await page.locator(selector).count();
+	const samples: unknown[] = [];
+	for (let index = 0; index < count; index += 1) {
+		samples.push(
+			await page.evaluate(
+				({ sel, i }) => {
+					const el = [...document.querySelectorAll(sel)].at(i);
+					if (!(el instanceof HTMLElement)) return null;
+					const box = el.getBoundingClientRect();
+					if (box.width === 0 || box.height === 0) return null;
+					const style = getComputedStyle(el);
+					if (style.visibility === "hidden" || style.display === "none") return null;
+					// A disabled control is inert by design (pointer-events: none): nothing to steal or hit.
+					if (el.matches(":disabled, [aria-disabled='true']") || style.pointerEvents === "none") return null;
+					el.scrollIntoView({ block: "center", inline: "center" });
+					const after = el.getBoundingClientRect();
+					const hitSelf = (x: number, y: number): boolean => {
+						const top = document.elementFromPoint(x, y);
+						if (top === null) return false;
+						if (top === el || el.contains(top)) return true;
+						// D5 rule 4: the later sibling of a stacked Checkbox/Toggle pair wins the shared
+						// band, so a corner of the earlier control may resolve to the later one.
+						const stackedPair =
+							el instanceof HTMLElement &&
+							top instanceof HTMLElement &&
+							(el.classList.contains("checkbox") || el.classList.contains("toggle")) &&
+							(top.classList.contains("checkbox") || top.classList.contains("toggle"));
+						return stackedPair && (el.compareDocumentPosition(top) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+					};
+					// 3px in: a 1px inset falls outside a 4px border-radius curve, where even the control's
+					// own border box doesn't hit-test (on fine pointers too), so it would resolve to the parent.
+					const inset = Math.min(3, after.width / 2, after.height / 2);
+					const corners: Array<[number, number]> = [
+						[after.x + inset, after.y + inset],
+						[after.x + after.width - inset, after.y + inset],
+						[after.x + inset, after.y + after.height - inset],
+						[after.x + after.width - inset, after.y + after.height - inset],
+					];
+					return {
+						name: el.getAttribute("aria-label") || (el.textContent || "").trim().slice(0, 24),
+						centre: hitSelf(after.x + after.width / 2, after.y + after.height / 2),
+						corners: corners.map(([corner_x, corner_y]) => hitSelf(corner_x, corner_y)),
+					};
+				},
+				{ sel: selector, i: index },
+			),
+		);
+	}
+	return { samples };
+};
+
+const noStealFailures = (seen: Record<string, unknown>, route: string): string[] => {
+	const samples = Array.isArray(seen.samples) ? seen.samples : [];
+	if (samples.length === 0) return [`no interactive controls found on the ${route} page`];
+	return samples.flatMap((sample, index) => {
+		if (!isHitSample(sample)) return [];
+		const label = sample.name === "" ? `control ${String(index)}` : sample.name;
+		return [
+			...(sample.centre ? [] : [`${label} [${route}]: centre resolves to another element`]),
+			...sample.corners.flatMap((hit, corner) =>
+				hit ? [] : [`${label} [${route}]: corner ${String(corner)} resolves to another element`],
+			),
+		];
+	});
+};
+
+const tapVisualRoutes: Array<{ slug: string; prepare?: Prepare }> = [
+	...["button", "segmented-control", "checkbox", "badge", "pagination", "nav-list", "tabs"].map((slug) => ({ slug })),
+	{ slug: "modal", prepare: openBasicModal },
+	{ slug: "dropdown", prepare: openShortcutsMenu },
+];
+
+const tapVisualChecks: Check[] = tapVisualRoutes.map(({ slug, prepare }) => ({
+	name: `tap-visual-unchanged-${slug}`,
+	route: `${BASE}/components/${slug}/`,
+	viewport: MOBILE,
+	touch: true,
+	compareFine: true,
+	prepare,
+	measure: measureInteractiveRects,
+	failures: (touch, fine) => rectDrift(touch, fine),
+}));
+
+const noStealRoutes: Array<{ slug: string; prepare?: Prepare; within?: string }> = [
+	...[
+		"button",
+		"pagination",
+		"segmented-control",
+		"checkbox",
+		"toggle",
+		"badge",
+		"chip-input",
+		"banner",
+		"code-block",
+		"collapsible",
+	].map((slug) => ({ slug })),
+	// The open basic modal covers the rest of the page, so only the dialog's own controls are sampled.
+	{ slug: "modal", prepare: openBasicModal, within: "dialog[open]" },
+];
+
+const tapNoStealChecks: Check[] = noStealRoutes.map(({ slug, prepare, within }) => ({
+	name: `tap-no-steal-${slug}`,
+	route: `${BASE}/components/${slug}/`,
+	viewport: MOBILE,
+	touch: true,
+	prepare,
+	measure: (page) => noSteal(page, within),
+	failures: (seen) => noStealFailures(seen, slug),
+}));
 
 const CHECKS: Check[] = [
 	{
@@ -391,10 +879,9 @@ const CHECKS: Check[] = [
 		name: "modal-text-colour",
 		route: `${BASE}/components/modal/`,
 		viewport: DESKTOP,
-		measure: async (page) => {
-			await page.getByRole("button", { name: "open basic modal" }).click();
-			await page.getByRole("dialog").filter({ hasText: "basic modal" }).waitFor({ state: "visible" });
-			return page.evaluate(() => {
+		prepare: openBasicModal,
+		measure: (page) =>
+			page.evaluate(() => {
 				const body = document.querySelector(".modal .modal-body");
 				const probe = document.createElement("span");
 				probe.style.color = "var(--fg)";
@@ -402,8 +889,7 @@ const CHECKS: Check[] = [
 				const fg = getComputedStyle(probe).color;
 				probe.remove();
 				return { body: body ? getComputedStyle(body).color : null, fg };
-			});
-		},
+			}),
 		failures: (seen) => expectEqual("modal body colour is --fg", seen.body, seen.fg),
 	},
 	{
@@ -658,12 +1144,9 @@ const CHECKS: Check[] = [
 		name: "dropdown-width",
 		route: `${BASE}/components/dropdown/`,
 		viewport: DESKTOP,
-		measure: async (page) => {
-			const section = page.locator("#dropdown-shortcuts-demo");
-			await section.scrollIntoViewIfNeeded();
-			await section.getByRole("button", { name: "commands" }).click();
-			await section.locator(".dropdown-menu").waitFor({ state: "visible" });
-			return page.evaluate(() => {
+		prepare: openShortcutsMenu,
+		measure: (page) =>
+			page.evaluate(() => {
 				const menu = document.querySelector<HTMLElement>("#dropdown-shortcuts-demo .dropdown-menu");
 				const items = [...document.querySelectorAll<HTMLElement>("#dropdown-shortcuts-demo .dropdown-item")];
 				return {
@@ -678,8 +1161,7 @@ const CHECKS: Check[] = [
 						};
 					}),
 				};
-			});
-		},
+			}),
 		failures: (seen) => {
 			const items = Array.isArray(seen.items) ? seen.items : [];
 			const oneLine = items.every((item) => {
@@ -898,6 +1380,707 @@ const CHECKS: Check[] = [
 				: [`palette dialog top ${String(seen.top)} is not in the upper third of the viewport`]),
 		],
 	},
+	{
+		// #30 recipe C on the dropdown: hover is --bg-alt with no accent bar and no outline; the
+		// keyboard highlight adds the inset focus outline in --focus.
+		name: "row-states-dropdown",
+		route: `${BASE}/components/dropdown/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const [bgAlt, focusColour] = await Promise.all([
+				probeColor(page, "var(--bg-alt)"),
+				probeColor(page, "var(--focus)"),
+			]);
+			const section = page.locator("#dropdown-shortcuts-demo");
+			await section.scrollIntoViewIfNeeded();
+			await section.getByRole("button", { name: "commands" }).click();
+			await section.locator(".dropdown-menu").waitFor({ state: "visible" });
+			await section.locator(".dropdown-item").first().hover();
+			await settle(page);
+			const hover = await page.evaluate(() => {
+				const item = document.querySelector<HTMLElement>("#dropdown-shortcuts-demo .dropdown-item");
+				if (!item) return null;
+				const style = getComputedStyle(item);
+				return { bg: style.backgroundColor, borderLeft: style.borderLeftWidth, outline: style.outlineStyle };
+			});
+			await page.keyboard.press("Escape");
+			await section.locator(".dropdown-menu").waitFor({ state: "hidden" });
+			await section.getByRole("button", { name: "commands" }).focus();
+			await page.keyboard.press("ArrowDown");
+			await section.locator(".dropdown-menu").waitFor({ state: "visible" });
+			await settle(page);
+			const keyboard = await page.evaluate(() => {
+				const el = document.activeElement;
+				if (!el) return null;
+				const style = getComputedStyle(el);
+				return {
+					role: el.getAttribute("role"),
+					text: el.textContent,
+					outline: style.outlineStyle,
+					offset: style.outlineOffset,
+					colour: style.outlineColor,
+					bg: style.backgroundColor,
+				};
+			});
+			return {
+				bgAlt,
+				focus: focusColour,
+				"hover.bg": hover ? hover.bg : null,
+				"hover.borderLeft": hover ? hover.borderLeft : null,
+				"hover.outline": hover ? hover.outline : null,
+				"keyboard.role": keyboard ? keyboard.role : null,
+				"keyboard.text": keyboard ? keyboard.text : null,
+				"keyboard.outline": keyboard ? keyboard.outline : null,
+				"keyboard.offset": keyboard ? keyboard.offset : null,
+				"keyboard.colour": keyboard ? keyboard.colour : null,
+				"keyboard.bg": keyboard ? keyboard.bg : null,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual("hovered item background is --bg-alt", seen["hover.bg"], seen.bgAlt),
+			...expectEqual("hovered item has no left accent bar", seen["hover.borderLeft"], "0px"),
+			...expectEqual("hovered item has no outline", seen["hover.outline"], "none"),
+			...expectEqual("ArrowDown focuses a menu item", seen["keyboard.role"], "menuitem"),
+			...expectEqual("the focused item is the first enabled one", seen["keyboard.text"], "new file⌘N"),
+			...expectEqual("keyboard highlight outline is solid", seen["keyboard.outline"], "solid"),
+			...expectEqual("keyboard highlight outline offset is -2px", seen["keyboard.offset"], "-2px"),
+			...expectEqual("keyboard highlight outline colour is --focus", seen["keyboard.colour"], seen.focus),
+			...expectEqual("keyboard highlight background is --bg-alt", seen["keyboard.bg"], seen.bgAlt),
+		],
+	},
+	{
+		// #30 recipe C on the palette: the selected row shows the same outline over --bg-alt.
+		name: "row-states-palette",
+		route: `${BASE}/components/command-palette/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const [bgAlt, focusColour] = await Promise.all([
+				probeColor(page, "var(--bg-alt)"),
+				probeColor(page, "var(--focus)"),
+			]);
+			await page.locator("#command-palette-demo").getByRole("button", { name: "open command palette" }).click();
+			await page.getByRole("listbox").waitFor({ state: "visible" });
+			const selected = await page.evaluate(() => {
+				const option = document.querySelector<HTMLElement>('[role="listbox"] [aria-selected="true"]');
+				if (!option) return null;
+				const style = getComputedStyle(option);
+				return {
+					bg: style.backgroundColor,
+					outline: style.outlineStyle,
+					offset: style.outlineOffset,
+					colour: style.outlineColor,
+					borderLeft: style.borderLeftWidth,
+				};
+			});
+			return {
+				bgAlt,
+				focus: focusColour,
+				"selected.bg": selected ? selected.bg : null,
+				"selected.outline": selected ? selected.outline : null,
+				"selected.offset": selected ? selected.offset : null,
+				"selected.colour": selected ? selected.colour : null,
+				"selected.borderLeft": selected ? selected.borderLeft : null,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual("selected option background is --bg-alt", seen["selected.bg"], seen.bgAlt),
+			...expectEqual("selected option outline is solid", seen["selected.outline"], "solid"),
+			...expectEqual("selected option outline offset is -2px", seen["selected.offset"], "-2px"),
+			...expectEqual("selected option outline colour is --focus", seen["selected.colour"], seen.focus),
+			...expectEqual("selected option has no left accent bar", seen["selected.borderLeft"], "0px"),
+		],
+	},
+	{
+		// MultiSelect's keyboard highlight lives on [data-highlighted], styled like :focus-visible.
+		name: "row-states-multiselect",
+		route: `${BASE}/components/multi-select/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const [bgAlt, focusColour] = await Promise.all([
+				probeColor(page, "var(--bg-alt)"),
+				probeColor(page, "var(--focus)"),
+			]);
+			const demo = page.locator("#multi-select-searchable-demo .multi-select");
+			await demo.scrollIntoViewIfNeeded();
+			await demo.getByRole("button", { name: "Add" }).click();
+			await page.keyboard.press("ArrowDown");
+			await settle(page);
+			const highlighted = await page.evaluate(() => {
+				const option = document.querySelector<HTMLElement>(".demo-preview [data-highlighted]");
+				if (!option) return null;
+				const style = getComputedStyle(option);
+				return {
+					count: document.querySelectorAll(".demo-preview [data-highlighted]").length,
+					outline: style.outlineStyle,
+					offset: style.outlineOffset,
+					colour: style.outlineColor,
+					bg: style.backgroundColor,
+				};
+			});
+			return {
+				bgAlt,
+				focus: focusColour,
+				"highlight.count": highlighted ? highlighted.count : 0,
+				"highlight.outline": highlighted ? highlighted.outline : null,
+				"highlight.offset": highlighted ? highlighted.offset : null,
+				"highlight.colour": highlighted ? highlighted.colour : null,
+				"highlight.bg": highlighted ? highlighted.bg : null,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual("exactly one highlighted option", seen["highlight.count"], 1),
+			...expectEqual("highlight outline is solid", seen["highlight.outline"], "solid"),
+			...expectEqual("highlight outline offset is -2px", seen["highlight.offset"], "-2px"),
+			...expectEqual("highlight outline colour is --focus", seen["highlight.colour"], seen.focus),
+			...expectEqual("highlight background is --bg-alt", seen["highlight.bg"], seen.bgAlt),
+		],
+	},
+	{
+		// #32 pressed look: the latched 14% wash on pressed buttons, transparent when unpressed,
+		// and the tone's foreground on a toned pressed button.
+		name: "button-pressed",
+		route: `${BASE}/components/button/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const [wash, errorFg] = await Promise.all([
+				probeColor(page, "color-mix(in oklch, var(--accent) 14%, transparent)"),
+				probeColor(page, "var(--error-fg)"),
+			]);
+			const read = (label: string) =>
+				page.evaluate((aria_label) => {
+					const el = document.querySelector<HTMLElement>(`#button-pressed-demo button[aria-label="${aria_label}"]`);
+					if (!el) return null;
+					const style = getComputedStyle(el);
+					return { bg: style.backgroundColor, colour: style.color };
+				}, label);
+			const [unreadPressed, unread, mutePressed] = await Promise.all([
+				read("unread only pressed"),
+				read("unread only unpressed"),
+				read("mute pressed"),
+			]);
+			return {
+				wash,
+				errorFg,
+				"pressed.bg": unreadPressed ? unreadPressed.bg : null,
+				"unpressed.bg": unread ? unread.bg : null,
+				"errorPressed.colour": mutePressed ? mutePressed.colour : null,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual("pressed button background is the 14% wash", seen["pressed.bg"], seen.wash),
+			...expectEqual("unpressed button background is transparent", seen["unpressed.bg"], "rgba(0, 0, 0, 0)"),
+			...expectEqual("error-toned pressed colour is --error-fg", seen["errorPressed.colour"], seen.errorFg),
+		],
+	},
+	...tapVisualChecks,
+	{
+		// #33 within #31: the open menu renders in the top layer, so nothing overlays its items and
+		// every item hit-tests as itself.
+		name: "tap-no-steal-dropdown-open",
+		route: `${BASE}/components/dropdown/`,
+		viewport: MOBILE,
+		touch: true,
+		prepare: openFlipMenu,
+		measure: (page) => noSteal(page, "#dropdown-flip-demo .dropdown-menu"),
+		failures: (seen) => noStealFailures(seen, "dropdown"),
+	},
+	...tapNoStealChecks,
+	{
+		// #33: the standalone "settings" button grows to exactly 44×44 under coarse; the adjacent
+		// run keeps the shared sides closed, outer ends and block axis extend.
+		name: "tap-hit-area-toolbar",
+		route: `${BASE}/components/button/`,
+		viewport: MOBILE,
+		touch: true,
+		measure: async (page) => {
+			await page.locator("#button-toolbar-demo").scrollIntoViewIfNeeded();
+			const seen: Record<string, unknown> = {};
+			const test = async (label: string, rect: Rect | null, probes: (name: string, box: Rect) => Probe[]) => {
+				seen[`${label}.found`] = rect !== null;
+				if (!rect) return;
+				for (const probe of probes(label, rect)) {
+					seen[probe.side] = await hits(page, `#button-toolbar-demo button[aria-label="${label}"]`, probe.x, probe.y);
+				}
+			};
+			await test(
+				"settings",
+				await rectsOf(page, '#button-toolbar-demo button[aria-label="settings"]'),
+				(label, rect) => [...edgeProbes(`${label}.inside`, rect, 1), ...edgeProbes(`${label}.outside`, rect, -2)],
+			);
+			await test(
+				"bookmark",
+				await rectsOf(page, '#button-toolbar-demo button[aria-label="bookmark"]'),
+				(label, rect) => [
+					...edgeProbes(`${label}.extended`, rect, 1, ["top"]),
+					{ side: "bookmark.rightEdge", x: rect.x + rect.w - 1, y: rect.y + rect.h / 2 },
+				],
+			);
+			await test(
+				"open original",
+				await rectsOf(page, '#button-toolbar-demo button[aria-label="open original"]'),
+				(_label, rect) => [{ side: "openOriginal.leftEdge", x: rect.x + 1, y: rect.y + rect.h / 2 }],
+			);
+			await test("back", await rectsOf(page, '#button-toolbar-demo button[aria-label="back"]'), (label, rect) => [
+				...edgeProbes(`${label}.extended`, rect, 1, ["left"]),
+			]);
+			return seen;
+		},
+		failures: (seen) =>
+			hitExpectations(seen, {
+				"settings.found": true,
+				"settings.inside.left": true,
+				"settings.inside.right": true,
+				"settings.inside.top": true,
+				"settings.inside.bottom": true,
+				"settings.outside.left": false,
+				"settings.outside.right": false,
+				"settings.outside.top": false,
+				"settings.outside.bottom": false,
+				"bookmark.found": true,
+				"bookmark.extended.top": true,
+				"bookmark.rightEdge": true,
+				"open original.found": true,
+				"openOriginal.leftEdge": true,
+				"back.found": true,
+				"back.extended.left": true,
+			}),
+	},
+	{
+		// #33 axis rule: a segmented item extends on the block axis only.
+		name: "tap-hit-area-segmented",
+		route: `${BASE}/components/segmented-control/`,
+		viewport: MOBILE,
+		touch: true,
+		measure: async (page) => {
+			await page.locator(".demo-preview .segmented").first().scrollIntoViewIfNeeded();
+			const selector = ".demo-preview .segmented-item";
+			const rect = await rectsOf(page, selector);
+			const seen: Record<string, unknown> = { found: rect !== null };
+			if (!rect) return seen;
+			for (const probe of edgeProbes("item.extended", rect, 1, ["top", "bottom"])) {
+				seen[probe.side] = await hits(page, selector, probe.x, probe.y);
+			}
+			const centreY = rect.y + rect.h / 2;
+			seen["item.leftOutside"] = await hits(page, selector, rect.x - 2, centreY);
+			seen["item.rightOutside"] = await hits(page, selector, rect.x + rect.w + 2, centreY);
+			return seen;
+		},
+		failures: (seen) =>
+			hitExpectations(seen, {
+				found: true,
+				"item.extended.top": true,
+				"item.extended.bottom": true,
+				"item.leftOutside": false,
+				"item.rightOutside": false,
+			}),
+	},
+	{
+		// #33: stacked checkboxes grow to 44 on both axes; a band never covers the label below's box.
+		name: "tap-hit-area-checkbox",
+		route: `${BASE}/components/checkbox/`,
+		viewport: MOBILE,
+		touch: true,
+		measure: async (page) => {
+			await page.locator("#checkbox-stack-demo").scrollIntoViewIfNeeded();
+			const notifySel = "#checkbox-stack-demo .checkbox:has(#checkbox-notify-me)";
+			const digestSel = "#checkbox-stack-demo .checkbox:has(#checkbox-daily-digest)";
+			const seen: Record<string, unknown> = {};
+			const notify = await rectsOf(page, notifySel);
+			const digest = await rectsOf(page, digestSel);
+			if (notify) {
+				const centreX = notify.x + notify.w / 2;
+				const extY = Math.max(0, (TAP_TARGET - notify.h) / 2);
+				seen["notify.extended.top"] = await hits(page, notifySel, centreX, notify.y - extY + 1);
+				// Both bands overlap in the stack gap; D5 rule 4: the later sibling ("daily digest")
+				// wins the shared strip, so the lower band point resolves to it, not to "notify me".
+				const bandY = notify.y + notify.h + extY - 1;
+				seen["notify.bottomBand.hitsNotify"] = await hits(page, notifySel, centreX, bandY);
+				seen["notify.bottomBand.hitsDigest"] = digest ? await hits(page, digestSel, centreX, bandY) : null;
+			}
+			if (digest) {
+				for (const probe of edgeProbes("digest.extended", digest, 1, ["top", "bottom"])) {
+					seen[probe.side] = await hits(page, digestSel, probe.x, probe.y);
+				}
+				const centreX = digest.x + digest.w / 2;
+				const centreY = digest.y + digest.h / 2;
+				const corners: Array<[string, number, number]> = [
+					["digest.topLeft", digest.x + 1, digest.y + 1],
+					["digest.topRight", digest.x + digest.w - 1, digest.y + 1],
+					["digest.centre", centreX, centreY],
+					["digest.bottomLeft", digest.x + 1, digest.y + digest.h - 1],
+					["digest.bottomRight", digest.x + digest.w - 1, digest.y + digest.h - 1],
+				];
+				for (const [key, x, y] of corners) {
+					seen[key] = await hits(page, notifySel, x, y);
+				}
+			}
+			return seen;
+		},
+		failures: (seen) =>
+			hitExpectations(seen, {
+				"notify.extended.top": true,
+				"notify.bottomBand.hitsNotify": false,
+				"notify.bottomBand.hitsDigest": true,
+				"digest.extended.top": true,
+				"digest.extended.bottom": true,
+				"digest.topLeft": false,
+				"digest.topRight": false,
+				"digest.centre": false,
+				"digest.bottomLeft": false,
+				"digest.bottomRight": false,
+			}),
+	},
+	{
+		// #33 destructive-adjacent rule: the remove grows upward but never over its own chip label.
+		name: "tap-hit-area-badge",
+		route: `${BASE}/components/badge/`,
+		viewport: MOBILE,
+		touch: true,
+		measure: async (page) => {
+			await page.locator("#badge-removable-demo").scrollIntoViewIfNeeded();
+			const removeSel = "#badge-removable-demo button.badge-remove";
+			const chipSel = "#badge-removable-demo .badge";
+			const seen: Record<string, unknown> = {};
+			const remove = await rectsOf(page, removeSel);
+			if (remove) {
+				const centreX = remove.x + remove.w / 2;
+				const extY = Math.max(0, (TAP_TARGET - remove.h) / 2);
+				seen["remove.extended.top"] = await hits(page, removeSel, centreX, remove.y - extY + 1);
+			}
+			const chip = await rectsOf(page, chipSel);
+			if (chip) {
+				seen["chipLabel.left"] = await hits(page, removeSel, chip.x + 2, chip.y + chip.h / 2);
+			}
+			return seen;
+		},
+		failures: (seen) => hitExpectations(seen, { "remove.extended.top": true, "chipLabel.left": false }),
+	},
+	{
+		// #33: the modal's × hits across its full 44×44 box; D8: its icon renders 16×16.
+		name: "tap-hit-area-modal",
+		route: `${BASE}/components/modal/`,
+		viewport: MOBILE,
+		touch: true,
+		prepare: openBasicModal,
+		measure: async (page) => {
+			const selector = "dialog[open] .modal-close";
+			const rect = await rectsOf(page, selector);
+			const seen: Record<string, unknown> = { found: rect !== null };
+			if (!rect) return seen;
+			for (const probe of edgeProbes("modalClose.inside", rect, 1)) {
+				seen[probe.side] = await hits(page, selector, probe.x, probe.y);
+			}
+			seen.closeSvg = await page.evaluate((sel) => {
+				const el = document.querySelector(sel);
+				if (!el) return null;
+				const box = el.getBoundingClientRect();
+				return `${String(Math.round(box.width))}x${String(Math.round(box.height))}`;
+			}, "dialog[open] .modal-close svg");
+			return seen;
+		},
+		failures: (seen) => [
+			...hitExpectations(seen, {
+				found: true,
+				"modalClose.inside.left": true,
+				"modalClose.inside.right": true,
+				"modalClose.inside.top": true,
+				"modalClose.inside.bottom": true,
+			}),
+			...expectEqual("modal close icon renders 16×16", seen.closeSvg, "16x16"),
+		],
+	},
+	{
+		// #33 opt-out: --tap-target: 0px switches every extension off.
+		name: "tap-opt-out",
+		route: `${BASE}/components/button/`,
+		viewport: MOBILE,
+		touch: true,
+		measure: async (page) => {
+			await page.locator("#button-toolbar-demo").scrollIntoViewIfNeeded();
+			const before = await hitsAboveSettings(page);
+			await page.evaluate(() => {
+				document.documentElement.style.setProperty("--tap-target", "0px");
+			});
+			await settle(page);
+			const after = await hitsAboveSettings(page);
+			return { before, after };
+		},
+		failures: (seen) => [
+			...expectEqual("2px above settings hits it at the default --tap-target", seen.before, true),
+			...expectEqual("2px above settings misses at --tap-target: 0px", seen.after, false),
+		],
+	},
+	{
+		// #33: no extension at all on fine pointers, so the same point misses on a desktop context.
+		name: "tap-fine-390",
+		route: `${BASE}/components/button/`,
+		viewport: MOBILE,
+		measure: async (page) => {
+			await page.locator("#button-toolbar-demo").scrollIntoViewIfNeeded();
+			return { hit: await hitsAboveSettings(page) };
+		},
+		failures: (seen) => expectEqual("no hit area on fine pointers: 2px above settings misses", seen.hit, false),
+	},
+	{
+		// #36: the glyphs render at 16 and 20 px in #icon-demo.
+		name: "icon-sizes",
+		route: `${BASE}/components/icon/`,
+		viewport: DESKTOP,
+		measure: (page) =>
+			page.evaluate(() => ({
+				sizes: [...document.querySelectorAll("#icon-demo svg.icon")].map((svg) =>
+					Math.round(svg.getBoundingClientRect().width),
+				),
+			})),
+		failures: (seen) =>
+			expectEqual("icon glyph sizes (five at 16, five at 20)", seen.sizes, [16, 16, 16, 16, 16, 20, 20, 20, 20, 20]),
+	},
+	{
+		// #31: the panel escapes the clipping scroll pane — it is in the top layer (the UA [popover]
+		// state), sits fully inside the viewport, and its corner hit-tests to itself.
+		name: "popover-escape-clip",
+		route: `${BASE}/components/popover/`,
+		viewport: DESKTOP,
+		prepare: openClipPopover,
+		measure: async (page) => {
+			await settle(page);
+			return page.evaluate(() => {
+				const panel = document.querySelector<HTMLElement>("#popover-clip-demo .popover-panel");
+				if (!panel) return { found: false, open: false, inside: false, hit: false };
+				const box = panel.getBoundingClientRect();
+				const top = document.elementFromPoint(box.left + 4, box.top + 4);
+				return {
+					found: true,
+					open: panel.matches(":popover-open"),
+					inside: box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight,
+					hit: top !== null && (top === panel || panel.contains(top)),
+				};
+			});
+		},
+		failures: (seen) => [
+			...expectEqual("a panel is open", seen.found, true),
+			...expectEqual("the panel matches(:popover-open)", seen.open, true),
+			...expectEqual("the panel rect is inside the viewport", seen.inside, true),
+			...expectEqual("the panel's top-left corner hit-tests to itself", seen.hit, true),
+		],
+	},
+	{
+		// #31: a transform/container-type ancestor must not offset the panel: in viewport space the
+		// bottom-end panel's right edge tracks the trigger's right edge, one --space-xs below.
+		name: "popover-transform",
+		route: `${BASE}/components/popover/`,
+		viewport: DESKTOP,
+		prepare: openTransformPopover,
+		measure: async (page) => {
+			const gap = await page.evaluate(() => {
+				const probe = document.createElement("div");
+				probe.style.width = "var(--space-xs)";
+				document.body.append(probe);
+				const width = Number.parseFloat(getComputedStyle(probe).width);
+				probe.remove();
+				return width;
+			});
+			await settle(page);
+			return page.evaluate((gap_value) => {
+				const panel = document.querySelector<HTMLElement>("#popover-transform-demo .popover-panel");
+				const trigger = document.querySelector<HTMLElement>("#popover-transform-demo button");
+				if (!panel || !trigger) return { found: false, topOffset: 0, rightOffset: 0 };
+				const panelBox = panel.getBoundingClientRect();
+				const triggerBox = trigger.getBoundingClientRect();
+				return {
+					found: true,
+					topOffset: panelBox.top - (triggerBox.bottom + gap_value),
+					rightOffset: panelBox.right - triggerBox.right,
+				};
+			}, gap);
+		},
+		failures: (seen) => [
+			...expectEqual("a panel is open", seen.found, true),
+			...(Math.abs(Number(seen.topOffset)) <= 1
+				? []
+				: [`panel top is ${String(seen.topOffset)}px off trigger.bottom + --space-xs`]),
+			...(Math.abs(Number(seen.rightOffset)) <= 1
+				? []
+				: [`panel right edge is ${String(seen.rightOffset)}px off the trigger's right edge (bottom-end)`]),
+		],
+	},
+	{
+		// #31: with no room below, the menu flips to the top side and stays inside the viewport.
+		name: "dropdown-flip",
+		route: `${BASE}/components/dropdown/`,
+		viewport: DESKTOP,
+		prepare: openFlipMenu,
+		measure: async (page) => {
+			await settle(page);
+			return page.evaluate(() => {
+				const menu = document.querySelector<HTMLElement>("#dropdown-flip-demo .dropdown-menu");
+				const trigger = document.querySelector<HTMLElement>('#dropdown-flip-demo button[aria-label="row actions"]');
+				if (!menu || !trigger) return { found: false, side: null, flipped: false, inside: false };
+				const menuBox = menu.getBoundingClientRect();
+				const triggerBox = trigger.getBoundingClientRect();
+				return {
+					found: true,
+					side: menu.dataset.side ?? null,
+					flipped: menuBox.bottom <= triggerBox.top,
+					inside:
+						menuBox.left >= 0 &&
+						menuBox.top >= 0 &&
+						menuBox.right <= window.innerWidth &&
+						menuBox.bottom <= window.innerHeight,
+				};
+			});
+		},
+		failures: (seen) => [
+			...expectEqual("a menu is open", seen.found, true),
+			...expectEqual("the menu flipped above the trigger", seen.side, "top"),
+			...expectEqual("the menu bottom sits at or above the trigger top", seen.flipped, true),
+			...expectEqual("the menu is inside the viewport", seen.inside, true),
+		],
+	},
+	{
+		// #31: Escape inside a menu inside a Modal closes only the menu; a second Escape closes it.
+		name: "dropdown-in-modal",
+		route: `${BASE}/components/dropdown/`,
+		viewport: DESKTOP,
+		prepare: openDropdownInModal,
+		measure: async (page) => {
+			await settle(page);
+			await page.keyboard.press("Escape");
+			await settle(page);
+			const first = await page.evaluate(() => ({
+				menu: document.querySelector("dialog[open] .dropdown-menu") !== null,
+				dialog: document.querySelector("dialog[open]") !== null,
+			}));
+			await page.keyboard.press("Escape");
+			await settle(page);
+			const second = await page.evaluate(() => document.querySelector("dialog[open]") !== null);
+			return { menuAfterFirst: first.menu, dialogAfterFirst: first.dialog, dialogAfterSecond: second };
+		},
+		failures: (seen) => [
+			...expectEqual("the first Escape closed the menu", seen.menuAfterFirst, false),
+			...expectEqual("the first Escape kept the dialog open", seen.dialogAfterFirst, true),
+			...expectEqual("the second Escape closed the dialog", seen.dialogAfterSecond, false),
+		],
+	},
+	{
+		// #29: autofocus wins; a read-only modal keeps focus on the dialog; × is never the default.
+		name: "modal-initial-focus",
+		route: `${BASE}/components/modal/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const read = () =>
+				page.evaluate(() => {
+					const active = document.activeElement;
+					return {
+						id: active instanceof HTMLElement && active.id !== "" ? active.id : null,
+						dialog: active instanceof HTMLDialogElement,
+						close: active !== null && active.closest(".modal-close") !== null,
+					};
+				});
+			await page.locator("#modal-readonly-demo").getByRole("button", { name: "open shortcuts" }).click();
+			await page.getByRole("dialog").filter({ hasText: "keyboard shortcuts" }).waitFor({ state: "visible" });
+			await settle(page);
+			const readonly = await read();
+			await page.keyboard.press("Escape");
+			await page.getByRole("button", { name: "open basic modal" }).click();
+			await page.getByRole("dialog").filter({ hasText: "basic modal" }).waitFor({ state: "visible" });
+			await settle(page);
+			const basic = await read();
+			await page.keyboard.press("Escape");
+			// The form modal stays open so the check's own screenshot shows the autofocus state.
+			await page.locator("#modal-form-demo").getByRole("button", { name: "open form modal" }).click();
+			await page.getByRole("dialog").filter({ hasText: "subscribe" }).waitFor({ state: "visible" });
+			await settle(page);
+			const form = await read();
+			return { "form.id": form.id, "readonly.dialog": readonly.dialog, "basic.close": basic.close };
+		},
+		failures: (seen) => [
+			...expectEqual("the form modal focuses the autofocus field", seen["form.id"], "modal-form-url"),
+			...expectEqual("the read-only modal focuses the dialog itself", seen["readonly.dialog"], true),
+			...expectEqual("the basic modal does not pre-activate ×", seen["basic.close"], false),
+		],
+	},
+	{
+		// #35: full placement covers the viewport edge to edge, square-cornered, with the body
+		// scrolling under a header pinned at the top.
+		name: "modal-full-390",
+		route: `${BASE}/components/modal/`,
+		viewport: MOBILE,
+		measure: async (page) => {
+			await page.getByRole("button", { name: "open full sheet" }).click();
+			await page.getByRole("dialog").filter({ hasText: "all sources" }).waitFor({ state: "visible" });
+			await settle(page);
+			const before = await page.evaluate(() => {
+				const dialog = document.querySelector<HTMLElement>(".modal.modal-full");
+				const body = document.querySelector<HTMLElement>(".modal.modal-full .modal-body");
+				if (!dialog || !body)
+					return { found: false, left: 0, top: 0, width: 0, height: 0, radius: null, scrolls: false };
+				const box = dialog.getBoundingClientRect();
+				return {
+					found: true,
+					left: box.left,
+					top: box.top,
+					width: box.width,
+					height: box.height,
+					innerWidth: window.innerWidth,
+					innerHeight: window.innerHeight,
+					radius: getComputedStyle(dialog).borderRadius,
+					scrolls: body.scrollHeight > body.clientHeight,
+				};
+			});
+			await page.evaluate(() => {
+				const body = document.querySelector<HTMLElement>(".modal.modal-full .modal-body");
+				if (body) body.scrollTop = body.scrollHeight;
+			});
+			await settle(page);
+			const headerTop = await page.evaluate(() => {
+				const header = document.querySelector<HTMLElement>(".modal.modal-full .modal-header");
+				return header ? header.getBoundingClientRect().top : null;
+			});
+			return { ...before, headerTop };
+		},
+		failures: (seen) => {
+			if (seen.found !== true) return ["no open .modal.modal-full dialog"];
+			return [
+				...offByOne("dialog left", seen.left, 0),
+				...offByOne("dialog top", seen.top, 0),
+				...offByOne("dialog width", seen.width, Number(seen.innerWidth)),
+				...offByOne("dialog height", seen.height, Number(seen.innerHeight)),
+				...expectEqual("dialog border-radius", seen.radius, "0px"),
+				...expectEqual("the modal body scrolls", seen.scrolls, true),
+				...(Math.abs(Number(seen.headerTop)) <= 1
+					? []
+					: [`header top after scrolling the body is ${String(seen.headerTop)}, expected 0 (±1)`]),
+			];
+		},
+	},
+	{
+		// #34: the mockup rank over the demo commands, in the default group order: groups ordered by
+		// their best score (ties by first appearance), highlight on the best match.
+		name: "command-palette-ranked",
+		route: `${BASE}/components/command-palette/`,
+		viewport: DESKTOP,
+		prepare: openRankedPalette,
+		measure: async (page) => {
+			await page.keyboard.type("bo");
+			await settle(page);
+			return page.evaluate(() => {
+				const options = [...document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')];
+				const first = options.at(0);
+				const labels = [...document.querySelectorAll<HTMLElement>('[role="listbox"] .command-palette-group-label')];
+				return {
+					firstLabel: first ? first.textContent.trim() : null,
+					firstSelected: first?.getAttribute("aria-selected") === "true",
+					groups: labels.map((label) => label.textContent.trim()),
+				};
+			});
+		},
+		failures: (seen) => [
+			...expectEqual("the best match ('Bookmarks') leads", seen.firstLabel, "Bookmarks"),
+			...expectEqual("the leading option is aria-selected", seen.firstSelected, true),
+			...expectEqual("groups are ordered by their best score", seen.groups, ["Go to", "Items", "Actions"]),
+		],
+	},
 ];
 
 const wanted = (slug: string) => !only || only.includes(slug);
@@ -930,9 +2113,18 @@ const main = async () => {
 			}
 
 			for (const interaction of INTERACTIONS.filter((i) => i.slug === slug)) {
-				const active = await openPage(browser, theme, DESKTOP, route);
+				const active = await openPage(browser, theme, interaction.viewport ?? DESKTOP, route);
 				await interaction.run(active);
-				await shoot(active, `${slug}__${interaction.state}__${theme}.png`, false);
+				const name = `${slug}__${interaction.state}__${theme}.png`;
+				if (interaction.shot) {
+					await active
+						.locator(interaction.shot)
+						.first()
+						.screenshot({ path: join(outDir, name), animations: "disabled" });
+					shots.push(name);
+				} else {
+					await shoot(active, name, false);
+				}
 				await active.context().close();
 			}
 		}
@@ -941,11 +2133,42 @@ const main = async () => {
 	const failedChecks: string[] = [];
 	for (const check of only ? [] : CHECKS) {
 		for (const theme of THEMES) {
-			const page = await openPage(browser, theme, check.viewport, check.route);
-			const seen = await check.measure(page);
-			log(`check ${check.name} [${theme}]: ${JSON.stringify(seen)}`);
-			failedChecks.push(...check.failures(seen).map((failure) => `${check.name} [${theme}]: ${failure}`));
+			const page = await openPage(browser, theme, check.viewport, check.route, check.touch);
+			const prefix = `${check.name} [${theme}]`;
+			const misses: string[] = [];
+			// Fail fast when the touch context doesn't actually emulate a coarse pointer.
+			const coarse = check.touch ? await isCoarse(page) : true;
+			if (!coarse) {
+				misses.push("pointer: coarse was not active; touch emulation failed");
+			} else {
+				if (check.prepare) await check.prepare(page);
+				const seen = await check.measure(page);
+				log(`check ${prefix}: ${JSON.stringify(seen)}`);
+				const messages = check.compareFine
+					? check.failures(seen, await measureFine(browser, check, theme))
+					: check.failures(seen);
+				misses.push(...messages);
+			}
+			failedChecks.push(...misses.map((failure) => `${prefix}: ${failure}`));
 			await shoot(page, `check-${check.name}__${theme}.png`, false);
+			if (check.touch && check.name === "tap-hit-area-toolbar") {
+				// For the reviewer's eyes: outline the invisible hit areas on the toolbar.
+				// TAP_HOSTS is a comma list, so it must go through :is() — `a, b::after` would
+				// style only the last host.
+				await page.addStyleTag({ content: `:is(${TAP_HOSTS})::after { outline: 1px dashed red; }` });
+				await page.locator("#button-toolbar-demo").scrollIntoViewIfNeeded();
+				await shoot(page, `check-tap-debug__${theme}.png`, false);
+				// A broken debug style must fail loudly, not produce a passing screenshot.
+				const outlineStyle = await page.evaluate(() => {
+					const button = document.querySelector<HTMLElement>('#button-toolbar-demo button[aria-label="settings"]');
+					return button ? getComputedStyle(button, "::after").outlineStyle : null;
+				});
+				if (outlineStyle !== "dashed") {
+					failedChecks.push(
+						`${prefix}: tap debug outline did not apply (::after outlineStyle is ${JSON.stringify(outlineStyle)})`,
+					);
+				}
+			}
 			await page.context().close();
 		}
 	}

@@ -11,6 +11,7 @@ import {
 } from "solid-js";
 import { Portal, isServer } from "solid-js/web";
 import { Button } from "./button";
+import { IconClose } from "./icon";
 
 type ModalContextValue = {
 	onClose: () => void;
@@ -18,12 +19,21 @@ type ModalContextValue = {
 };
 const ModalContext = createContext<ModalContextValue>();
 
-export type ModalPlacement = "center" | "sheet";
+export type ModalPlacement = "center" | "sheet" | "full";
+
+/**
+ * Where focus lands when the modal opens. `"dialog"` focuses the dialog element itself;
+ * a getter focuses its result, falling through to the default when it returns null or
+ * undefined. The default order is an element with `autofocus`, then the first focusable
+ * that isn't the header's ×, then the dialog — the × is never the default target.
+ */
+export type ModalInitialFocus = "dialog" | (() => HTMLElement | null | undefined);
 
 export type ModalProps = {
 	open: boolean;
 	onClose: () => void;
 	placement?: ModalPlacement;
+	initialFocus?: ModalInitialFocus;
 } & JSX.DialogHtmlAttributes<HTMLDialogElement>;
 
 export type ModalHeaderProps = JSX.HTMLAttributes<HTMLDivElement>;
@@ -44,10 +54,24 @@ const FOCUSABLE = [
 const focusablesIn = (root: HTMLElement): HTMLElement[] =>
 	Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.closest("[hidden]") === null);
 
+const resolveInitial = (root: HTMLElement, initial_focus: ModalInitialFocus | undefined): HTMLElement => {
+	if (initial_focus === "dialog") return root;
+	if (typeof initial_focus === "function") {
+		const target = initial_focus();
+		if (target) return target;
+	}
+	return (
+		root.querySelector<HTMLElement>("[autofocus]") ??
+		focusablesIn(root).find((el) => !el.classList.contains("modal-close")) ??
+		root
+	);
+};
+
 type DialogProps = {
 	onClose: () => void;
 	labelledBy: () => string | undefined;
 	class: string;
+	initialFocus?: ModalInitialFocus;
 	rest: JSX.DialogHtmlAttributes<HTMLDialogElement>;
 	children: JSX.Element;
 };
@@ -71,19 +95,21 @@ function ModalDialog(props: DialogProps) {
 			return;
 		}
 
-		const first = focusables[0];
-		const last = focusables[focusables.length - 1];
+		const first = focusables.at(0);
+		const last = focusables.at(-1);
 		const active = document.activeElement;
 		const outside = !(active instanceof Node) || !dialog_ref.contains(active);
+		// Focus on the dialog itself is "before first": without this, Shift+Tab escapes the trap.
+		const beforeFirst = outside || active === dialog_ref;
 
-		if (e.shiftKey && (outside || active === first)) {
+		if (e.shiftKey && (beforeFirst || active === first)) {
 			e.preventDefault();
-			last.focus();
+			last?.focus();
 			return;
 		}
-		if (!e.shiftKey && (outside || active === last)) {
+		if (!e.shiftKey && (beforeFirst || active === last)) {
 			e.preventDefault();
-			first.focus();
+			first?.focus();
 		}
 	};
 
@@ -91,8 +117,7 @@ function ModalDialog(props: DialogProps) {
 		if (!dialog_ref) return;
 		opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		document.addEventListener("keydown", handleKeyDown);
-		const focusables = focusablesIn(dialog_ref);
-		(focusables.length > 0 ? focusables[0] : dialog_ref).focus();
+		resolveInitial(dialog_ref, props.initialFocus).focus();
 	});
 
 	onCleanup(() => {
@@ -117,13 +142,15 @@ function ModalDialog(props: DialogProps) {
 }
 
 /**
- * A modal dialog. While open, Tab and Shift+Tab cycle inside it, the first focusable
- * element receives focus, and focus returns to the opener on close. Escape and a click
- * on the scrim call `onClose`. The dialog is labelled by its `ModalTitle`. With
- * `placement="sheet"` it anchors to the bottom edge of the viewport.
+ * A modal dialog. While open, Tab and Shift+Tab cycle inside it, focus lands on an
+ * element with `autofocus`, else the first focusable that isn't the header ×, else the
+ * dialog (see {@link ModalInitialFocus}), and focus returns to the opener on close.
+ * Escape and a click on the scrim call `onClose`. The dialog is labelled by its
+ * `ModalTitle`. With `placement="sheet"` it anchors to the bottom edge of the viewport;
+ * with `placement="full"` it covers the viewport edge to edge.
  */
 export function Modal(props: ModalProps) {
-	const [local, rest] = splitProps(props, ["open", "onClose", "placement", "class", "children"]);
+	const [local, rest] = splitProps(props, ["open", "onClose", "placement", "initialFocus", "class", "children"]);
 	const [titleId, setTitleId] = createSignal<string>();
 	const placement = () => local.placement ?? "center";
 
@@ -133,7 +160,12 @@ export function Modal(props: ModalProps) {
 		}
 	};
 
-	const classes = () => `modal${placement() === "sheet" ? " modal-sheet" : ""} ${local.class ?? ""}`.trim();
+	const placementClasses = () => {
+		if (placement() === "sheet") return " modal-sheet";
+		if (placement() === "full") return " modal-full";
+		return "";
+	};
+	const classes = () => `modal${placementClasses()} ${local.class ?? ""}`.trim();
 	const labelledBy = () => rest["aria-labelledby"] ?? titleId();
 
 	return (
@@ -154,6 +186,7 @@ export function Modal(props: ModalProps) {
 							}}
 							labelledBy={labelledBy}
 							class={classes()}
+							initialFocus={local.initialFocus}
 							rest={rest}
 						>
 							{local.children}
@@ -162,26 +195,6 @@ export function Modal(props: ModalProps) {
 				</ModalContext.Provider>
 			</Portal>
 		</Show>
-	);
-}
-
-function CloseIcon() {
-	return (
-		<svg
-			xmlns="http://www.w3.org/2000/svg"
-			width="16"
-			height="16"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"
-		>
-			<line x1="18" y1="6" x2="6" y2="18" />
-			<line x1="6" y1="6" x2="18" y2="18" />
-		</svg>
 	);
 }
 
@@ -205,7 +218,7 @@ export function ModalHeader(props: ModalHeaderProps) {
 							modal().onClose();
 						}}
 					>
-						<CloseIcon />
+						<IconClose />
 					</Button>
 				)}
 			</Show>

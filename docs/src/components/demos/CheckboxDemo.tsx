@@ -89,6 +89,13 @@ export function CheckboxDemo() {
 					<Checkbox label="disabled checked" disabled checked />
 				</div>
 			</div>
+			<div class="demo-section">
+				<h4>stacked checkboxes</h4>
+				<div class="stack" id="checkbox-stack-demo">
+					<Checkbox label="notify me" />
+					<Checkbox label="daily digest" />
+				</div>
+			</div>
 		</DemoContainer>
 	);
 }

@@ -1,0 +1,58 @@
+---
+title: Icon
+description: Stroke glyphs on a shared 24px grid — IconClose, IconSearch, IconMore, IconExternal and IconBookmark
+---
+
+import { IconDemo } from '../../../components/demos/IconDemo';
+
+<IconDemo client:load />
+
+## Usage
+
+```tsx
+import { IconClose, IconSearch, IconMore, IconExternal, IconBookmark } from "@f0rbit/ui";
+
+<IconClose />
+<IconSearch size={20} />
+```
+
+## The glyphs
+
+| Component | Glyph | Typical use |
+|---|---|---|
+| `IconClose` | × | dismiss and remove buttons |
+| `IconSearch` | magnifier | search inputs (the CommandPalette uses it) |
+| `IconMore` | ⋯ | overflow menus |
+| `IconExternal` | arrow out of a box | external links |
+| `IconBookmark` | bookmark | saved state; `filled` renders `fill="currentColor"` |
+
+## Icon buttons
+
+Use them inside a `<Button icon label=…>` — the `label` becomes the button's accessible name:
+
+```tsx
+<Button variant="ghost" icon label="Close">
+  <IconClose />
+</Button>
+```
+
+## Bookmark toggle
+
+```tsx
+const [saved, setSaved] = createSignal(false);
+
+<Button
+  variant="ghost"
+  icon
+  label={saved() ? "Remove bookmark" : "Bookmark"}
+  onClick={() => setSaved(!saved())}
+>
+  <IconBookmark filled={saved()} />
+</Button>
+```
+
+## Props
+
+- `size?: number | string` — sets `width`/`height`. Default `16` (Chevron keeps its `1em` default).
+- `IconBookmark` adds `filled?: boolean` — switches `fill` from `none` to `currentColor`.
+- Everything else forwards to the `<svg>`. The shared defaults are `viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`, `stroke-width="2"`, round caps and joins, and `aria-hidden="true"`. A `class` merges after `icon`, and later props win over the defaults, so you can override `aria-hidden`.

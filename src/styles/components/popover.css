@@ -42,3 +42,21 @@
 	bottom: calc(100% + var(--space-xs));
 	right: 0;
 }
+
+/* Top layer (#31): the UA [popover] sheet sets position: fixed; inset: 0; margin: auto; overflow:
+   auto; plus padding, border, background and CanvasText colour. Author declarations in
+   .popover-panel already override every UA one they set (author origin beats the UA sheet, whatever
+   the specificity), so only position/inset/margin need resetting. Coordinates and --anchor-* are
+   written by anchor.ts on open; without them (no Popover API) the placement classes above apply. */
+.popover-panel:popover-open {
+	position: fixed;
+	inset: auto;
+	margin: 0;
+	overflow-y: auto;
+	max-height: var(--anchor-available-height, none);
+}
+
+/* The trigger scrolled entirely out of the viewport: hide instead of closing. */
+.popover-panel[data-anchor-hidden] {
+	visibility: hidden;
+}

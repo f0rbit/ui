@@ -42,23 +42,23 @@
 	padding: var(--space-ms) var(--space-md) var(--space-2xs);
 }
 
-/* Same recipe as a highlighted DropdownItem: the palette is the keyboard path to the same verbs. */
+/* Same recipe as a highlighted DropdownItem — bg-alt tint plus an inset focus outline;
+   the palette is the keyboard path to the same verbs. */
 .command-palette-option {
 	display: flex;
 	align-items: center;
 	gap: var(--space-sm);
 	padding: var(--space-sm) var(--space-md);
-	padding-left: calc(var(--space-md) - 2px);
 	font-size: var(--text-sm);
 	color: var(--fg-muted);
-	border-left: 2px solid transparent;
 	cursor: pointer;
 }
 
 .command-palette-option[aria-selected="true"] {
-	background: var(--primary-tint-hover);
-	border-left-color: var(--accent);
+	background: var(--bg-alt);
 	color: var(--fg);
+	outline: 2px solid var(--focus);
+	outline-offset: -2px;
 }
 
 .command-palette-option[aria-disabled="true"] {

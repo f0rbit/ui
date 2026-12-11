@@ -1,0 +1,76 @@
+import { type JSX, splitProps } from "solid-js";
+
+export type IconProps = { size?: number | string } & JSX.SvgSVGAttributes<SVGSVGElement>;
+
+export function Svg(props: IconProps) {
+	const [local, rest] = splitProps(props, ["size", "class", "children"]);
+
+	const size = () => local.size ?? 16;
+	const classes = () => `icon${local.class ? ` ${local.class}` : ""}`;
+
+	return (
+		<svg
+			xmlns="http://www.w3.org/2000/svg"
+			viewBox="0 0 24 24"
+			width={size()}
+			height={size()}
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+			class={classes()}
+			{...rest}
+		>
+			{local.children}
+		</svg>
+	);
+}
+
+export function IconClose(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<path d="M18 6 6 18M6 6l12 12" />
+		</Svg>
+	);
+}
+
+export function IconSearch(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<circle cx="11" cy="11" r="8" />
+			<path d="m21 21-4.3-4.3" />
+		</Svg>
+	);
+}
+
+export function IconMore(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<circle cx="5" cy="12" r="1" />
+			<circle cx="12" cy="12" r="1" />
+			<circle cx="19" cy="12" r="1" />
+		</Svg>
+	);
+}
+
+export function IconExternal(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+		</Svg>
+	);
+}
+
+export type IconBookmarkProps = IconProps & { filled?: boolean };
+
+export function IconBookmark(props: IconBookmarkProps) {
+	const [local, rest] = splitProps(props, ["filled"]);
+
+	return (
+		<Svg {...rest} fill={local.filled ? "currentColor" : "none"}>
+			<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+		</Svg>
+	);
+}
