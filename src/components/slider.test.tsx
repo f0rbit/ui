@@ -107,6 +107,45 @@ describe("Slider (single)", () => {
 	});
 });
 
+describe("Slider formatted value display", () => {
+	test("formatValue renders the formatted value in the head row", () => {
+		const screen = render(() => (
+			<Slider
+				label="brightness"
+				min={0}
+				max={1}
+				step={0.05}
+				value={0.5}
+				formatValue={(value) => `${String(Math.round(value * 100))}%`}
+				onChange={noop}
+			/>
+		));
+		const head = screen.container.querySelector(".slider-head");
+		expect(head === null).toBe(false);
+		expect(head?.querySelector(".slider-label")?.textContent).toBe("brightness");
+		expect(head?.querySelector(".slider-value")?.textContent).toBe("50%");
+	});
+
+	test("without formatValue the markup keeps a bare label row", () => {
+		const screen = render(() => <Slider label="deploy size" value={40} onChange={noop} />);
+		expect(screen.container.querySelector(".slider-head") === null).toBe(true);
+		expect(screen.container.querySelector(".slider-value") === null).toBe(true);
+		expect(screen.container.querySelector(".slider-label")?.textContent).toBe("deploy size");
+	});
+
+	test("range formatValue joins both formatted thumbs", () => {
+		const screen = render(() => (
+			<Slider label="price" range value={[20, 80]} formatValue={(value) => `$${String(value)}`} onChange={noop} />
+		));
+		expect(screen.container.querySelector(".slider-value")?.textContent).toBe("$20–$80");
+	});
+
+	test("a range without formatValue renders no head row", () => {
+		const screen = render(() => <Slider label="price" range value={[20, 80]} onChange={noop} />);
+		expect(screen.container.querySelector(".slider-head") === null).toBe(true);
+	});
+});
+
 describe("Slider (range)", () => {
 	test("renders two thumbs labelled minimum and maximum", () => {
 		const screen = render(() => <Slider label="price" range value={[20, 80]} onChange={noop} />);

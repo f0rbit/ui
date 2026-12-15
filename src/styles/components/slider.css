@@ -13,6 +13,25 @@
 	margin-bottom: var(--space-xs);
 }
 
+/* Same header pattern as .progress-head: label left, formatted value right. */
+.slider-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: var(--space-ms);
+	margin-bottom: var(--space-xs);
+	font-size: var(--text-sm);
+}
+
+.slider-head .slider-label {
+	margin-bottom: 0;
+}
+
+.slider-value {
+	color: var(--fg-muted);
+	font-variant-numeric: tabular-nums;
+}
+
 .slider-disabled {
 	opacity: var(--opacity-disabled);
 }

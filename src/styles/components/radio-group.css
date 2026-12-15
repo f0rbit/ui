@@ -74,7 +74,11 @@
 	border-color: var(--fg-subtle);
 }
 
-.radio-group-error .radio-box {
+/* The error edge covers every ring, selected included — :checked and :hover would
+   otherwise out-rank the plain group rule. */
+.radio-group-error .radio-box,
+.radio-group-error .radio:hover:not(.radio-disabled) .radio-box,
+.radio-group-error .radio-input:checked + .radio-box {
 	border-color: var(--error-fg);
 }
 

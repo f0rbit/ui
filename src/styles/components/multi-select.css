@@ -53,3 +53,9 @@
 	text-align: center;
 	color: var(--fg-faint);
 }
+
+/* The empty-state placeholder sits beside the selected badges, so it ranks below them. */
+.multi-select .cluster > .text-muted {
+	font-size: var(--text-sm);
+	color: var(--fg-faint);
+}

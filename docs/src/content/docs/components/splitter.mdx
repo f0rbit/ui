@@ -19,7 +19,10 @@ import { Splitter } from "@f0rbit/ui";
 
 The first pane is the resizable one: `value` is its percentage of the container.
 The gutter is a fixed 6px outside that percentage. The root has no frame of its
-own — frame it yourself (a `--border-card` border with `--radius-lg` works well).
+own and fills its container's height (`block-size: 100%`) — frame it yourself
+and give the frame a height (a `--border-card` border with `--radius-lg` over a
+fixed height works well). Without a definite frame height the panes size to
+their content.
 
 ## Keyboard
 
