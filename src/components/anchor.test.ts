@@ -14,6 +14,17 @@ const trigger = (over: Partial<AnchorRect> = {}): AnchorRect => ({
 
 const panel = (over: Partial<AnchorSize> = {}): AnchorSize => ({ width: 200, height: 80, ...over });
 
+/** happy-dom 21 has no Popover API; patch a panel so anchorPanel takes the top-layer path. */
+const withPopoverApi = (panel_element: HTMLElement): (() => void) => {
+	const record = panel_element as unknown as Record<string, unknown>;
+	const original = record.showPopover;
+	record.showPopover = () => {};
+	return () => {
+		if (original === undefined) delete record.showPopover;
+		else record.showPopover = original;
+	};
+};
+
 describe("place", () => {
 	test("fits below: opens under the trigger at the full remaining space", () => {
 		const result = place({
@@ -186,5 +197,78 @@ describe("anchorPanel", () => {
 		expect(
 			anchorPanel(virtual, document.createElement("div"), { side: "bottom", align: "start", avoidCollisions: true }),
 		).toBeUndefined();
+	});
+});
+
+describe("place with flip", () => {
+	const FLIP_INPUT = {
+		trigger: trigger({ top: 410, bottom: 420, height: 10 }),
+		panel: panel({ width: 60, height: 200 }),
+		viewport: { width: 800, height: 600 },
+		side: "bottom",
+		align: "start",
+		gap: 4,
+	} as const;
+
+	test("flip false keeps the requested side when it doesn't fit, capped by the space left", () => {
+		const result = place({ ...FLIP_INPUT, avoidCollisions: true, flip: false });
+		expect(result.side).toBe("bottom");
+		expect(result.availableHeight).toBe(600 - 420 - 8 - 4);
+		expect(result.top).toBe(424);
+	});
+
+	test("flip defaults to avoidCollisions: it still flips when omitted", () => {
+		const result = place({ ...FLIP_INPUT, avoidCollisions: true });
+		expect(result.side).toBe("top");
+	});
+
+	test("flip false still clamps horizontally", () => {
+		const result = place({
+			trigger: trigger({ left: 780, right: 830, width: 50 }),
+			panel: panel({ width: 60, height: 80 }),
+			viewport: { width: 800, height: 600 },
+			side: "bottom",
+			align: "start",
+			gap: 4,
+			avoidCollisions: true,
+			flip: false,
+		});
+		expect(result.left).toBe(800 - 60 - 4);
+	});
+});
+
+describe("anchorPanel keepSide", () => {
+	test("keeps the first resolved side and stops flipping on later updates", async () => {
+		const restoreHeight = window.innerHeight;
+		window.innerHeight = 760;
+		const triggerEl = document.createElement("button");
+		triggerEl.getBoundingClientRect = () => new DOMRect(0, 410, 200, 10);
+		const panelEl = document.createElement("div");
+		const heights = [280, 400];
+		panelEl.getBoundingClientRect = () => new DOMRect(0, 0, 224, heights.shift() ?? 400);
+		document.body.append(triggerEl, panelEl);
+		const restorePopover = withPopoverApi(panelEl);
+
+		// Inline cleanup, ordered: anchorPanel's teardown calls matches(":popover-open"), which
+		// happy-dom cannot parse — the isConnected guard must short-circuit before it. The test
+		// sits last in its file, so a failure skips only its own cleanup.
+		const stop = anchorPanel(triggerEl, panelEl, {
+			side: "bottom",
+			align: "start",
+			avoidCollisions: true,
+			keepSide: true,
+		});
+		expect(panelEl.dataset.side).toBe("bottom");
+
+		// The 6-row month no longer fits below and would flip without keepSide.
+		window.dispatchEvent(new Event("scroll"));
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(panelEl.dataset.side).toBe("bottom");
+
+		panelEl.remove();
+		triggerEl.remove();
+		stop?.();
+		restorePopover();
+		window.innerHeight = restoreHeight;
 	});
 });
