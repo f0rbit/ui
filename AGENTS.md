@@ -64,6 +64,12 @@ CHANGELOG.md           # per-release notes + migration table
 - **Docs catalog:** `test/catalog.test.ts` requires a `docs/src/data/components.ts` entry named after the FIRST capitalised export of each `./components/*` export block in `src/index.tsx` (e.g. `IconClose` for `icon.tsx`). Order the export blocks with that in mind.
 - **Known gap:** the coarse `::after` hit area sits on the host's padding box (it stops 1px short of the border). Accepted.
 
+## 0.4.1 patterns — tooltip anchoring, optical centring
+
+- **Tooltip is anchored like Popover:** `anchorPanel()` on open, `align: "center"` added to `AnchorAlign` for the trigger-centred bubble (`place()` clamps it like start/end). The UA `[popover]` sheet reset lives in `tooltip.css` (`:popover-open` resets position/inset/margin **and `transform: none`** — the fallback's `translateX(-50%)` would offset the pinned bubble); the closed bubble is hidden by the `hidden` attribute plus the UA's not-open popover rule.
+- **Font-fallback gotcha for metric work:** `document.fonts.check()` reports `true` for uninstalled families — use CDP `CSS.getPlatformFontsForNode` for the truth. On a stock mac the `--font` stack resolves to **Helvetica** (neue-haas-grotesk-text/Inter are not installed), whose hhea metrics put cap-height ink ~0.3px above the line-box centre.
+- **Optical text centring pattern:** `text-box: trim-both cap alphabetic` on the label span behind `@supports`, with the item's `min-height` set to `line-height + vertical padding + border` so trimming the line box does not shrink the control (`align-items: center` then centres the cap-height band). Measure with a playwright ink-bounds pixel scan (`measureText` canvas metrics lie about what renders); Chrome's flex containers do NOT apply `text-box` to their anonymous text — it must target a real element (`.segmented-label`), so Badge (text is an anonymous flex item) cannot use this pattern without a markup change.
+
 ## Scripts
 
 ```bash

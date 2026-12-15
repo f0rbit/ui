@@ -27,3 +27,8 @@ import { Tooltip, Button } from "@f0rbit/ui";
 
 - Opens on hover and keyboard focus, closes on blur, mouse leave and Escape.
 - Never put interactive content in a tooltip; use a `Popover` instead.
+
+## Behaviour
+
+- While open, the bubble renders in the top layer (`popover="manual"`, set imperatively on open) and is pinned to the trigger by the same anchor logic as `Popover`: `placement` is the preferred side, and the bubble flips to the other side when it doesn't fit and shifts inward at the viewport edges, so a tooltip on a control at the top of the screen opens below it instead of off-screen.
+- Without the Popover API (older browsers, happy-dom) the bubble keeps the CSS-placed fallback at the preferred side.

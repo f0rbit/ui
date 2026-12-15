@@ -137,6 +137,86 @@ describe("place", () => {
 		expect(result.top).toBe(6);
 	});
 
+	test("align center centres the panel on the trigger when it fits", () => {
+		const result = place({
+			trigger: trigger({ left: 100, right: 150, width: 50 }),
+			panel: panel({ width: 60 }),
+			viewport: { width: 800, height: 600 },
+			side: "top",
+			align: "center",
+			gap: 4,
+			avoidCollisions: true,
+		});
+		expect(result.left).toBe(100 + (50 - 60) / 2);
+	});
+
+	test("tooltip prefers top and flips to bottom when the trigger sits at the viewport top (center align)", () => {
+		const result = place({
+			trigger: trigger({ top: 10, bottom: 60, height: 50, left: 100, right: 150, width: 50 }),
+			panel: panel({ width: 60, height: 80 }),
+			viewport: { width: 800, height: 600 },
+			side: "top",
+			align: "center",
+			gap: 4,
+			avoidCollisions: true,
+		});
+		expect(result.side).toBe("bottom");
+		expect(result.top).toBe(64);
+		expect(result.left).toBe(95);
+	});
+
+	test("tooltip stays bottom when both the trigger and the flipped space are tight", () => {
+		const result = place({
+			trigger: trigger({ top: 10, bottom: 60, height: 50 }),
+			panel: panel({ height: 80 }),
+			viewport: { width: 800, height: 100 },
+			side: "top",
+			align: "center",
+			gap: 4,
+			avoidCollisions: true,
+		});
+		expect(result.side).toBe("top");
+	});
+
+	test("tooltip near the left edge is clamped so its left edge moves right (center align)", () => {
+		const result = place({
+			trigger: trigger({ left: 10, right: 60, width: 50 }),
+			panel: panel({ width: 200 }),
+			viewport: { width: 800, height: 600 },
+			side: "top",
+			align: "center",
+			gap: 4,
+			avoidCollisions: true,
+		});
+		expect(result.left).toBe(4);
+	});
+
+	test("tooltip near the right edge is clamped so its right edge stays inside (center align)", () => {
+		const result = place({
+			trigger: trigger({ left: 750, right: 790, width: 40 }),
+			panel: panel({ width: 200 }),
+			viewport: { width: 800, height: 600 },
+			side: "top",
+			align: "center",
+			gap: 4,
+			avoidCollisions: true,
+		});
+		expect(result.left).toBe(800 - 200 - 4);
+	});
+
+	test("a center-aligned panel wider than the viewport clamps to the left gap", () => {
+		const result = place({
+			trigger: trigger(),
+			panel: panel({ width: 900 }),
+			viewport: { width: 800, height: 600 },
+			side: "bottom",
+			align: "center",
+			gap: 4,
+			avoidCollisions: true,
+		});
+		expect(result.left).toBe(4);
+	});
+
 	test("a zero-size viewport never throws", () => {
 		const result = place({
 			trigger: trigger(),

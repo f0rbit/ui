@@ -1,7 +1,7 @@
 import { tokens } from "../styles/tokens";
 
 export type AnchorSide = "top" | "bottom";
-export type AnchorAlign = "start" | "end";
+export type AnchorAlign = "start" | "end" | "center";
 
 export type AnchorRect = {
 	top: number;
@@ -61,7 +61,12 @@ export function place(input: PlaceInput): AnchorPlacement {
 			? input.trigger.bottom + input.gap
 			: input.trigger.top - input.gap - Math.min(input.panel.height, availableHeight);
 
-	let left = input.align === "start" ? input.trigger.left : input.trigger.right - input.panel.width;
+	let left =
+		input.align === "start"
+			? input.trigger.left
+			: input.align === "end"
+				? input.trigger.right - input.panel.width
+				: input.trigger.left + (input.trigger.width - input.panel.width) / 2;
 	if (input.avoidCollisions) {
 		const max = input.viewport.width - input.panel.width - input.gap;
 		left = max < input.gap ? input.gap : Math.min(Math.max(left, input.gap), max);
