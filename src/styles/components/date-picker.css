@@ -1,0 +1,61 @@
+.date-picker {
+	position: relative;
+	display: inline-flex;
+}
+
+.date-picker-field {
+	display: inline-flex;
+	align-items: stretch;
+}
+
+.date-picker-input {
+	border-top-right-radius: 0;
+	border-bottom-right-radius: 0;
+}
+
+.date-picker-trigger {
+	border-top-left-radius: 0;
+	border-bottom-left-radius: 0;
+}
+
+/* Adjacent-button rule: the trigger's coarse-pointer extension never covers the entry input. */
+.date-picker-trigger::after {
+	inset-inline-start: 0;
+}
+
+.date-picker-panel {
+	position: absolute;
+	top: calc(100% + var(--space-xs));
+	left: 0;
+	width: max-content;
+	max-width: min(20rem, calc(100vw - 2 * var(--space-md)));
+	background: var(--bg);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-lg);
+	z-index: var(--z-dropdown);
+	color: var(--fg);
+}
+
+/* The panel is the calendar's chrome: one border, one radius, one surface. */
+.date-picker-panel .calendar {
+	border: none;
+	border-radius: 0;
+	background: transparent;
+}
+
+/* Top layer: the UA [popover] sheet sets position: fixed; inset: 0; margin: auto; overflow: auto;
+   plus padding, border, background and CanvasText colour — the panel's own declarations override
+   everything but position/inset/margin, so only those need resetting. Coordinates, --anchor-width
+   and --anchor-available-height are written by anchor.ts on open. */
+.date-picker-panel:popover-open {
+	position: fixed;
+	inset: auto;
+	margin: 0;
+	overflow-y: auto;
+	max-height: var(--anchor-available-height, none);
+}
+
+.date-picker-panel[data-anchor-hidden] {
+	visibility: hidden;
+}

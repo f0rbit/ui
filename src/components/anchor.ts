@@ -29,6 +29,12 @@ export type PlaceInput = {
 	align: AnchorAlign;
 	gap: number;
 	avoidCollisions: boolean;
+	/**
+	 * Whether a side flip may happen when the preferred side doesn't fit and the other does.
+	 * Defaults to `avoidCollisions`; `false` keeps the requested side while horizontal clamping
+	 * and the availableHeight cap still apply (DatePicker's `keepSide`).
+	 */
+	flip?: boolean;
 };
 
 /**
@@ -51,7 +57,8 @@ export function place(input: PlaceInput): AnchorPlacement {
 	const otherSpace = space(input.side === "bottom" ? "top" : "bottom");
 	const preferredFits = input.panel.height <= preferredSpace;
 	const otherFits = input.panel.height <= otherSpace;
-	if (input.avoidCollisions && !preferredFits && otherFits) side = input.side === "bottom" ? "top" : "bottom";
+	if ((input.flip ?? input.avoidCollisions) && !preferredFits && otherFits)
+		side = input.side === "bottom" ? "top" : "bottom";
 
 	const chosenSpace = side === input.side ? preferredSpace : otherSpace;
 	const availableHeight = input.panel.height <= chosenSpace ? chosenSpace : Math.max(0, chosenSpace - input.gap);
@@ -94,6 +101,12 @@ export type AnchorPanelOptions = {
 	side: AnchorSide;
 	align: AnchorAlign;
 	avoidCollisions: boolean;
+	/**
+	 * Choose the side on the first placement and keep it until close: later updates pass
+	 * `flip: false` with the first resolved side, so a height change (DatePicker paging months)
+	 * can never flip the panel under the pointer. Horizontal clamping and the height cap remain.
+	 */
+	keepSide?: boolean;
 };
 
 /**
@@ -121,6 +134,7 @@ export function anchorPanel(
 
 	const gap = remToPx(tokens.light["--space-xs"], rootFontSize());
 	let frame: number | null = null;
+	let kept_side: AnchorSide | undefined;
 
 	const update = () => {
 		const rect = trigger.getBoundingClientRect();
@@ -138,11 +152,13 @@ export function anchorPanel(
 			},
 			panel: { width: panelRect.width, height: panelRect.height },
 			viewport: { width: window.innerWidth, height: window.innerHeight },
-			side: options.side,
+			side: options.keepSide && kept_side !== undefined ? kept_side : options.side,
 			align: options.align,
 			gap,
 			avoidCollisions: options.avoidCollisions,
+			flip: options.keepSide && kept_side !== undefined ? false : undefined,
 		});
+		kept_side ??= placement.side;
 		panel.style.top = `${String(placement.top)}px`;
 		panel.style.left = `${String(placement.left)}px`;
 		panel.dataset.side = placement.side;

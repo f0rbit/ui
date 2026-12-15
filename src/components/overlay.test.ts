@@ -129,3 +129,47 @@ describe("useElementListener", () => {
 		dispose();
 	});
 });
+
+describe("useAnchoredPanel keepSide", () => {
+	test("threads keepSide: later placements keep the first resolved side", async () => {
+		const restoreHeight = window.innerHeight;
+		window.innerHeight = 760;
+		const [open, setOpen] = createSignal(false);
+		const triggerEl = document.createElement("button");
+		triggerEl.getBoundingClientRect = () => new DOMRect(0, 410, 200, 10);
+		const panelEl = document.createElement("div");
+		const heights = [280, 400];
+		panelEl.getBoundingClientRect = () => new DOMRect(0, 0, 224, heights.shift() ?? 400);
+		document.body.append(triggerEl, panelEl);
+		MOUNTED_NODES.push(triggerEl);
+		const popover = (panelEl as unknown as Record<string, unknown>).showPopover;
+		// happy-dom 21 has no Popover API; patch the panel so anchorPanel takes the top-layer path.
+		(panelEl as unknown as Record<string, unknown>).showPopover = () => {};
+
+		const dispose = mount(() => {
+			useAnchoredPanel({
+				open,
+				trigger: () => triggerEl,
+				panel: () => panelEl,
+				side: () => "bottom",
+				align: () => "start",
+				keepSide: () => true,
+			});
+		});
+
+		setOpen(true);
+		expect(panelEl.dataset.side).toBe("bottom");
+
+		window.dispatchEvent(new Event("scroll"));
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(panelEl.dataset.side).toBe("bottom");
+
+		// Inline cleanup, ordered: anchorPanel's teardown calls matches(":popover-open"), which
+		// happy-dom cannot parse — the isConnected guard must short-circuit before it. The test
+		// sits last in its file, so a failure skips only its own cleanup.
+		panelEl.remove();
+		dispose();
+		if (popover === undefined) delete (panelEl as unknown as Record<string, unknown>).showPopover;
+		window.innerHeight = restoreHeight;
+	});
+});

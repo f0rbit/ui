@@ -28,6 +28,12 @@ export type AnchoredPanelOptions = {
 	align: Accessor<AnchorAlign>;
 	/** Flip and shift when the preferred placement overflows the viewport. Default true. */
 	avoidCollisions?: Accessor<boolean>;
+	/**
+	 * Keep the first resolved side until close (DatePicker): paging months changes the panel's
+	 * height, and a flip would move the panel under the pointer. Horizontal clamping and the
+	 * `--anchor-available-height` cap still apply. Default false.
+	 */
+	keepSide?: Accessor<boolean>;
 	/** Called after the panel is anchored, while open — focus the panel or its search input here. */
 	onShown?: (panel: HTMLElement) => void;
 };
@@ -47,6 +53,7 @@ export function useAnchoredPanel(options: AnchoredPanelOptions): void {
 			side: options.side(),
 			align: options.align(),
 			avoidCollisions: (options.avoidCollisions ?? (() => true))(),
+			keepSide: (options.keepSide ?? (() => false))(),
 		});
 		onCleanup(() => {
 			stop?.();
