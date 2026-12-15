@@ -3,6 +3,11 @@
 	flex-direction: column;
 }
 
+/* Neutralise the browser's default heading size; the trigger's own font-size rules. */
+.collapsible-heading {
+	font-size: 1em;
+}
+
 .collapsible-trigger {
 	display: flex;
 	align-items: center;

@@ -1,0 +1,93 @@
+---
+title: Accordion
+description: Grouped disclosures with single or multiple open mode, built on Collapsible.
+---
+
+import { AccordionDemo } from '../../../components/demos/AccordionDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<AccordionDemo client:load />
+
+## Usage
+
+```tsx
+import { Accordion, AccordionItem } from "@f0rbit/ui";
+
+<Accordion type="single" collapsible>
+  <AccordionItem value="deploy" trigger="deploy">
+    Content revealed when the item opens.
+  </AccordionItem>
+  <AccordionItem value="rollback" trigger="rollback">
+    Another disclosure.
+  </AccordionItem>
+</Accordion>
+```
+
+## Single mode
+
+`type="single"` keeps one item open at a time; opening an item closes the others. By default the
+last open item can be closed (all items shut); pass `collapsible={false}` to always keep one open:
+
+```tsx
+<Accordion type="single" collapsible={false}>
+  <AccordionItem value="a" trigger="Always something open">…</AccordionItem>
+  <AccordionItem value="b" trigger="Other">…</AccordionItem>
+</Accordion>
+```
+
+## Multiple mode
+
+`type="multiple"` lets any number of items be open at once. The value is an array of open item
+values:
+
+```tsx
+<Accordion type="multiple" defaultValue={["a"]}>
+  <AccordionItem value="a" trigger="Open by default">…</AccordionItem>
+  <AccordionItem value="b" trigger="Closed by default">…</AccordionItem>
+</Accordion>
+```
+
+## Controlled Mode
+
+`value`/`onValueChange` follow the mode's value type — `string | null` for single, `string[]` for
+multiple:
+
+```tsx
+const [open, setOpen] = createSignal<string | null>(null);
+
+<Accordion type="single" value={open()} onValueChange={setOpen}>
+  <AccordionItem value="a" trigger="Item A">…</AccordionItem>
+</Accordion>
+```
+
+## Disabled items
+
+`disabled` disables an item's trigger and skips it in keyboard navigation:
+
+```tsx
+<AccordionItem value="c" trigger="Unavailable" disabled>…</AccordionItem>
+```
+
+## Keyboard
+
+| Key | Action |
+| --- | --- |
+| Enter / Space | Toggle the focused trigger |
+| ArrowDown / ArrowUp | Move focus to the next / previous trigger (wrapping) |
+| Home / End | Move focus to the first / last trigger |
+
+Arrow keys skip disabled items.
+
+## Heading levels
+
+Each item's trigger is wrapped in an `<h3>` by default. Set `headingLevel` on the Accordion (or
+`headingLevel` on a standalone `Collapsible`) to match the surrounding document outline:
+
+```tsx
+<Accordion headingLevel={2}>…</Accordion>
+```
+
+## Props
+
+<PropsTable props={getComponent("Accordion").props} client:load />

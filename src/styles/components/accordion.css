@@ -1,0 +1,9 @@
+.accordion {
+	display: flex;
+	flex-direction: column;
+}
+
+/* Hairline dividers between stacked items. */
+.accordion-item + .accordion-item {
+	border-top: 1px solid var(--border);
+}
