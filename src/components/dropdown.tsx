@@ -1,18 +1,6 @@
-import {
-	type JSX,
-	Show,
-	createContext,
-	createEffect,
-	createSignal,
-	createUniqueId,
-	onCleanup,
-	onMount,
-	splitProps,
-	useContext,
-} from "solid-js";
-import { isServer } from "solid-js/web";
-import { anchorPanel } from "./anchor";
+import { type JSX, Show, createContext, createSignal, createUniqueId, splitProps, useContext } from "solid-js";
 import { slot } from "./slot";
+import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
 
 export type DropdownMenuAlign = "start" | "end";
 
@@ -68,6 +56,7 @@ export function Dropdown(props: DropdownProps) {
 	const menuId = `dropdown-${createUniqueId()}`;
 	let container_ref: HTMLDivElement | undefined;
 	let menu_ref: HTMLDivElement | undefined;
+	// HTMLElement satisfies AnchorTarget; kept concrete for the focus-restore below.
 	let trigger_ref: HTMLElement | undefined;
 	let menu_align: DropdownMenuAlign = "end";
 
@@ -169,31 +158,22 @@ export function Dropdown(props: DropdownProps) {
 		close(false);
 	};
 
-	onMount(() => {
-		if (isServer) return;
-		document.addEventListener("pointerdown", handlePointerDown);
-		container_ref?.addEventListener("keydown", handleContainerKeyDown);
-	});
+	useDocumentListener("pointerdown", handlePointerDown);
+	useElementListener(() => container_ref, "keydown", handleContainerKeyDown);
 
-	onCleanup(() => {
-		if (isServer) return;
-		document.removeEventListener("pointerdown", handlePointerDown);
-		container_ref?.removeEventListener("keydown", handleContainerKeyDown);
-	});
-
-	// Anchor first: a display:none menu can't take focus, so the menu must be shown and measured
-	// before the focus logic below runs.
-	createEffect(() => {
-		if (isServer || !open() || !menu_ref || !trigger_ref) return;
-		const stop = anchorPanel(trigger_ref, menu_ref, {
-			side: "bottom",
-			align: menu_align,
-			avoidCollisions: local.avoidCollisions ?? true,
-		});
-		onCleanup(() => stop?.());
-		const mode = focusMode();
-		if (mode === "menu") menu_ref.focus();
-		else focusMenuItem(mode);
+	useAnchoredPanel({
+		open,
+		trigger: () => trigger_ref,
+		panel: () => menu_ref,
+		side: () => "bottom",
+		align: () => menu_align,
+		avoidCollisions: () => local.avoidCollisions ?? true,
+		// Focus logic runs after the menu is anchored: a display:none menu can't take focus.
+		onShown: (menu) => {
+			const mode = focusMode();
+			if (mode === "menu") menu.focus();
+			else focusMenuItem(mode);
+		},
 	});
 
 	return (

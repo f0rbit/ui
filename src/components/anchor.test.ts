@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { place, remToPx } from "./anchor";
+import { anchorPanel, place, remToPx, type AnchorTarget } from "./anchor";
 import type { AnchorRect, AnchorSize } from "./anchor";
 
 const trigger = (over: Partial<AnchorRect> = {}): AnchorRect => ({
@@ -256,5 +256,15 @@ describe("remToPx", () => {
 	test("returns 0 for non-rem values and junk", () => {
 		expect(remToPx("4px", 16)).toBe(0);
 		expect(remToPx("bogus", 16)).toBe(0);
+	});
+});
+
+describe("anchorPanel", () => {
+	test("accepts a virtual (non-element) anchor target", () => {
+		const virtual: AnchorTarget = { getBoundingClientRect: () => new DOMRect(20, 10, 100, 40) };
+		// Without the Popover API (happy-dom) the helper declines and the CSS fallback stays in place.
+		expect(
+			anchorPanel(virtual, document.createElement("div"), { side: "bottom", align: "start", avoidCollisions: true }),
+		).toBeUndefined();
 	});
 });

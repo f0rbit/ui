@@ -1,8 +1,8 @@
-import { type JSX, splitProps, createSignal, createEffect, For, Show, onMount, onCleanup } from "solid-js";
-import { isServer } from "solid-js/web";
+import { type JSX, For, Show, createSignal, splitProps } from "solid-js";
 import { Badge } from "./badge";
 import { Button } from "./button";
 import { Input } from "./input";
+import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
 
 export type MultiSelectOption<T = string> = {
 	value: T;
@@ -56,7 +56,9 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 	const [focusedIndex, setFocusedIndex] = createSignal(-1);
 
 	let container_ref: HTMLDivElement | undefined;
+	let trigger_ref: HTMLButtonElement | undefined;
 	let search_input_ref: HTMLInputElement | undefined;
+	let panel_ref: HTMLDivElement | undefined;
 
 	const selectedSet = () => new Set(local.value);
 	const isMaxReached = () => local.max !== undefined && local.value.length >= local.max;
@@ -97,49 +99,52 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 		setFocusedIndex(-1);
 	};
 
-	const handleClickOutside = (e: MouseEvent) => {
-		if (!container_ref?.contains(e.target as Node)) {
-			setOpen(false);
-			setSearch("");
-		}
+	const close = () => {
+		setOpen(false);
+		setSearch("");
 	};
 
-	const handleKeyDown = (e: KeyboardEvent) => {
+	const handlePointerDown = (event: PointerEvent) => {
 		if (!open()) return;
-		if (e.key === "Escape") {
-			setOpen(false);
-			setSearch("");
+		if (container_ref?.contains(event.target as Node)) return;
+		close();
+	};
+
+	const handleKeyDown = (event: KeyboardEvent) => {
+		if (!open()) return;
+		if (event.key === "Escape") {
+			close();
+			// Hold Escape here so a Modal's document listener doesn't close itself too.
+			event.stopPropagation();
 			return;
 		}
 		const opts = availableOptions();
 		if (opts.length === 0) return;
-		if (e.key === "ArrowDown") {
-			e.preventDefault();
+		if (event.key === "ArrowDown") {
+			event.preventDefault();
 			setFocusedIndex((i) => (i + 1) % opts.length);
-		} else if (e.key === "ArrowUp") {
-			e.preventDefault();
+		} else if (event.key === "ArrowUp") {
+			event.preventDefault();
 			setFocusedIndex((i) => (i - 1 + opts.length) % opts.length);
-		} else if (e.key === "Enter") {
-			e.preventDefault();
+		} else if (event.key === "Enter") {
+			event.preventDefault();
 			const idx = focusedIndex();
 			if (idx >= 0 && idx < opts.length) toggleOption(opts[idx]);
 		}
 	};
 
-	createEffect(() => {
-		if (open() && local.searchable && search_input_ref) search_input_ref.focus();
-	});
+	useDocumentListener("pointerdown", handlePointerDown);
+	useElementListener(() => container_ref, "keydown", handleKeyDown);
 
-	onMount(() => {
-		if (isServer) return;
-		document.addEventListener("click", handleClickOutside);
-		document.addEventListener("keydown", handleKeyDown);
-	});
-
-	onCleanup(() => {
-		if (isServer) return;
-		document.removeEventListener("click", handleClickOutside);
-		document.removeEventListener("keydown", handleKeyDown);
+	useAnchoredPanel({
+		open,
+		trigger: () => trigger_ref,
+		panel: () => panel_ref,
+		side: () => "bottom",
+		align: () => "start",
+		onShown: () => {
+			if (local.searchable && search_input_ref) search_input_ref.focus();
+		},
 	});
 
 	const containerClass = () => {
@@ -179,6 +184,7 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 
 	const button = () => (
 		<Button
+			ref={(el) => (trigger_ref = el)}
 			variant="secondary"
 			size="sm"
 			onClick={handleToggleClick}
@@ -206,7 +212,7 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 			<Show when={layout() === "below"}>{button()}</Show>
 
 			<Show when={open()}>
-				<div class="dropdown-menu multi-select-menu">
+				<div ref={(el) => (panel_ref = el)} class="dropdown-menu multi-select-menu">
 					<Show when={local.searchable}>
 						<Input
 							ref={(el) => (search_input_ref = el)}
