@@ -16,7 +16,7 @@ import { Progress, Meter } from "@f0rbit/ui";
 
 <Progress value={62} max={100} label="deploy" />
 <Progress indeterminate label="uploading" />
-<Meter value={84} min={0} max={100} low={50} high={80} optimum={80} label="score" />
+<Meter value={84} min={0} max={100} low={50} high={80} optimum={100} label="score" />
 ```
 
 ## Determinate Progress
@@ -44,11 +44,11 @@ Use `indeterminate` when the duration is unknown. A `value` cannot be combined w
 
 ## Meter
 
-`Meter` measures a value in a known range and derives its tone from the HTML meter algorithm: values in the region containing `optimum` render success, the adjacent region warning, and the far region (only when `optimum` sits outside `low`..`high`) error:
+`Meter` measures a value in a known range and derives its tone from the HTML meter algorithm: values in the region containing `optimum` render success, the adjacent region warning, and the far region (only when `optimum` sits outside `low`..`high`) error. The default `optimum` is the range midpoint, per the HTML `<meter>` rules — set it explicitly when "good" lives at an end of the range:
 
 ```tsx
-<Meter value={84} min={0} max={100} low={50} high={80} optimum={80} label="exam score" />
-<Meter value={0.12} label="battery" />
+<Meter value={84} min={0} max={100} low={50} high={80} optimum={100} label="exam score" />
+<Meter value={12} min={0} max={100} low={20} high={50} optimum={100} label="battery" />
 ```
 
 ## Compact rows

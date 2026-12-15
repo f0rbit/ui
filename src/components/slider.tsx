@@ -59,7 +59,14 @@ function SingleSlider(props: SliderSingleProps) {
 
 	return (
 		<div class="slider slider-single" classList={{ "slider-disabled": props.disabled }}>
-			<span class="slider-label">{props.label}</span>
+			{props.formatValue ? (
+				<div class="slider-head">
+					<span class="slider-label">{props.label}</span>
+					<span class="slider-value">{props.formatValue(value())}</span>
+				</div>
+			) : (
+				<span class="slider-label">{props.label}</span>
+			)}
 			<input
 				type="range"
 				class="slider-input"
@@ -125,7 +132,16 @@ function RangeSlider(props: SliderRangeProps) {
 
 	return (
 		<div class="slider slider-range" classList={{ "slider-disabled": props.disabled }}>
-			<span class="slider-label">{props.label}</span>
+			{props.formatValue ? (
+				<div class="slider-head">
+					<span class="slider-label">{props.label}</span>
+					<span class="slider-value">
+						{props.formatValue(values().start)}–{props.formatValue(values().end)}
+					</span>
+				</div>
+			) : (
+				<span class="slider-label">{props.label}</span>
+			)}
 			<div
 				class="slider-zone"
 				style={{

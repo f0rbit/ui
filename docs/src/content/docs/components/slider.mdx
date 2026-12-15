@@ -35,7 +35,9 @@ const [price, setPrice] = createSignal<[number, number]>([20, 80]);
 ## Formatting Values
 
 `formatValue` renders each thumb's `aria-valuetext`, so screen readers announce
-something more useful than the raw number:
+something more useful than the raw number. When given, it is also displayed
+right-aligned in the label row (`20–70` for a range); without `formatValue` the
+markup stays a bare label row.
 
 ```tsx
 <Slider

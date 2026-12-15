@@ -23,6 +23,7 @@ export function SliderDemo() {
 					max={100}
 					minGap={10}
 					value={range_value()}
+					formatValue={(value) => `$${String(value)}`}
 					onChange={setRangeValue}
 				/>
 			</div>

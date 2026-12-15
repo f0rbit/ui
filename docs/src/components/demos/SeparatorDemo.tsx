@@ -6,7 +6,11 @@ export function SeparatorDemo() {
 		<DemoContainer title="Separator">
 			<div class="demo-section">
 				<h4>default (horizontal)</h4>
-				<Separator />
+				<div class="stack stack-sm">
+					<p style="margin: 0">The first part of the page.</p>
+					<Separator />
+					<p style="margin: 0">A new section continues after the rule.</p>
+				</div>
 			</div>
 
 			<div class="demo-section">
@@ -20,7 +24,7 @@ export function SeparatorDemo() {
 
 			<div class="demo-section">
 				<h4>vertical</h4>
-				<div class="cluster" style="align-items: stretch; height: 3rem">
+				<div class="cluster">
 					<Button variant="secondary">Save</Button>
 					<Separator orientation="vertical" />
 					<Button variant="secondary">Cancel</Button>
@@ -33,7 +37,11 @@ export function SeparatorDemo() {
 
 			<div class="demo-section">
 				<h4>non-decorative (kept by screen readers)</h4>
-				<Separator decorative={false} />
+				<div class="stack stack-sm">
+					<p style="margin: 0">A region this rule divides.</p>
+					<Separator decorative={false} />
+					<p style="margin: 0">A second region after it.</p>
+				</div>
 			</div>
 
 			<div class="demo-section">

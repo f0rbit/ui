@@ -1,8 +1,10 @@
 /* Splitter — two panes around a 6px gutter bar (look 5:C).
    The gutter's --focus edges are its focus indicator: no outline, no ring.
-   The root has no frame of its own; the consumer frames it. */
+   The root has no frame of its own; the consumer frames it. It fills the
+   frame's block size, so the frame must set one (auto height = content panes). */
 .splitter {
 	display: grid;
+	block-size: 100%;
 	grid-template-columns: minmax(0, calc(var(--split) * 1%)) 6px minmax(0, 1fr);
 }
 
