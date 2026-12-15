@@ -1,0 +1,91 @@
+---
+title: Combobox
+description: An input with a filtered list of options — pick a value (select mode) or type free text with suggestions (free mode)
+---
+
+import { ComboboxDemo } from '../../../components/demos/ComboboxDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<ComboboxDemo client:load />
+
+## Usage (select mode)
+
+```tsx
+import { Combobox, type ComboboxOption } from "@f0rbit/ui";
+
+const repos: ComboboxOption<string>[] = [
+  { value: "atlas", label: "Atlas", description: "Infra dashboards" },
+  { value: "pulse", label: "Pulse" },
+];
+
+const [repo, setRepo] = createSignal<string | null>(null);
+
+<Combobox label="repo" options={repos} value={repo()} onChange={setRepo} clearable />
+```
+
+The `mode` discriminant decides the value's type: `T | null` in select mode, the typed string in
+free mode — so the compiler rejects a free-text handler on a select combobox and vice versa.
+While editing, the input holds the typed query; on blur or Escape (while closed) the text reverts
+to the selected option's label, so a half-typed value never becomes the value.
+
+## Props
+
+<PropsTable props={getComponent("Combobox").props} client:load />
+
+## Free-text mode
+
+The typed text IS the value; the options are suggestions. Every keystroke calls `onChange`, and
+Enter with nothing highlighted calls `onCommit` (search fields) — with the panel closed too.
+
+```tsx
+const [query, setQuery] = createSignal("");
+const [committed, setCommitted] = createSignal("");
+
+<Combobox
+  mode="free"
+  label="search runs"
+  options={recentQueries}
+  value={query()}
+  onChange={setQuery}
+  onCommit={setCommitted}
+/>
+```
+
+Nothing is highlighted until an arrow key, so Enter keeps what was typed. No matches close the
+panel while typing continues, and blur or Escape never changes or clears the text.
+
+## Ranking
+
+Options are ranked with the same contract as `CommandPalette`: lower is better, `null` hides the
+option. The default is a case-insensitive substring over `label` + `keywords`.
+
+```tsx
+<Combobox
+  label="repo"
+  options={repos}
+  value={repo()}
+  onChange={setRepo}
+  rank={(query, option) => (option.value === "pulse" ? -1 : 0)}
+/>
+```
+
+## Empty state
+
+Select mode shows `emptyState` when nothing matches; free mode closes the panel instead.
+
+```tsx
+<Combobox
+  label="repo"
+  options={repos}
+  value={repo()}
+  onChange={setRepo}
+  emptyState={<span>No repo matches</span>}
+/>
+```
+
+## Keyboard
+
+- <kbd>↓</kbd> / <kbd>Alt</kbd>+<kbd>↓</kbd> open the list; <kbd>↑</kbd>/<kbd>↓</kbd> move the highlight, wrapping and skipping disabled options.
+- <kbd>Enter</kbd> selects the highlighted option (select) or the highlighted suggestion (free); with nothing highlighted it commits the typed text in free mode.
+- <kbd>Escape</kbd> closes the open list — and stops there, so a Modal containing the combobox stays open. While closed it reverts the text (select mode) or bubbles (free mode).
