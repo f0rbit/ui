@@ -30,6 +30,7 @@ scripts/
 ├── generate-llm-docs.js  # writes llms.txt, llms-full.txt, llms.mdx and README's component list; --check diffs
 ├── gate.sh            # `bun run gate`
 ├── lint-files.sh      # `bun run lint:files <paths…>`
+├── typecheck-files.sh # `bun run typecheck:files <paths…>`
 ├── test-files.sh      # `bun run test:files <paths…>`
 └── fmt-files.sh       # `bun run fmt:files <paths…>`
 CHANGELOG.md           # per-release notes + migration table
@@ -71,6 +72,28 @@ CHANGELOG.md           # per-release notes + migration table
 - **Font-fallback gotcha for metric work:** `document.fonts.check()` reports `true` for uninstalled families — use CDP `CSS.getPlatformFontsForNode` for the truth. On a stock mac the `--font` stack resolves to **Helvetica** (neue-haas-grotesk-text/Inter are not installed), whose hhea metrics put cap-height ink ~0.3px above the line-box centre.
 - **Optical text centring pattern:** `text-box: trim-both cap alphabetic` on the label span behind `@supports`, with the item's `min-height` set to `line-height + vertical padding + border` so trimming the line box does not shrink the control (`align-items: center` then centres the cap-height band). Measure with a playwright ink-bounds pixel scan (`measureText` canvas metrics lie about what renders); Chrome's flex containers do NOT apply `text-box` to their anonymous text — it must target a real element (`.segmented-label`), so Badge (text is an anonymous flex item) cannot use this pattern without a markup change.
 
+
+## Trailing-control fields (NumberInput / Combobox / DatePicker)
+
+One recipe: the field wrapper (`.number-input`, `.combobox-field`, `.date-picker-field`) owns the
+chrome — `--field-bg`, 1px `--field-border`, `--radius`, `overflow: hidden`, edges via
+`:focus-within` and hover/error — and every trailing control (steppers, clear ×, calendar trigger)
+is a full-height inner `.btn` with `border-inline-start: 1px solid var(--border)`, `width: 1.75rem`,
+`height: 100%`, radius 0. The inner input is bare (`border: 0; background: transparent`).
+
+- **input.css concatenates after combobox.css and date-picker.css** (alphabetical), so bare-input
+  overrides need raised specificity (`.combobox-field > .input`, `.date-picker-field .date-picker-input`);
+  a same-specificity `.date-picker-input` rule silently loses — the all-four-corners bug the
+  DatePicker critic crop showed.
+- **Coarse-pointer tap bands for the inner buttons need no `_base.css` rule**: the inline-start band
+  is clamped by a PLAIN (non-media) rule in the component css
+  (`.combobox-clear::after, .date-picker-trigger::after { inset-inline-start: 0 }`) that beats `_base.css`'s earlier coarse
+  block by source order, and the outer band is clipped by the wrapper's `overflow: hidden`.
+- Panels of Combobox/DatePicker anchor to the field WRAPPER (`trigger: () => field_ref`), so the
+  panel aligns with the field's start edge, not a trailing control inside it.
+- `label` on these fields is the accessible name only; demos wrap them in `FormField` for a visible
+  label (the `<label>` has no `for`, so nothing is double-labelled).
+
 ## Scripts
 
 ```bash
@@ -87,6 +110,9 @@ bun run dev               # tsup --watch
 bun run lint              # oxlint . && eslint .
 bun run lint:fix          # oxlint --fix . && eslint --fix .
 bun run lint:files a.tsx b.ts  # oxlint + eslint + oxfmt --check on just those files
+bun run typecheck:files a.tsx b.ts  # run every tsc project and keep only the diagnostics for
+                           #   those paths — exits non-zero only when they have errors (tsc has
+                           #   no per-file mode; unrelated project errors are filtered out)
 bun run test:files a.test.tsx  # bun test on just those files
 bun run fmt:files a.tsx        # oxfmt on just those files
 bun run fmt               # oxfmt .
@@ -142,7 +168,7 @@ Harness gotchas:
 - **happy-dom fires no `change` when a disabled native input is clicked** — so "disabled option is skipped" can be asserted behaviourally (click, expect no `onChange`), not just via the attribute.
 - **Solid's DOM-build `ref` runs before the element's children are inserted.** A ref callback that needs the children (e.g. Toolbar's initial roving tabindex) re-applies once via `queueMicrotask`, and tests `await Promise.resolve()` before asserting.
 - **happy-dom 21 throws on `matches(":popover-open")`.** Tests that exercise `anchorPanel`'s top-layer path patch `showPopover` on the instance and detach the panel before teardown, so the `isConnected` guard short-circuits. With no layout there are no `ResizeObserver` callbacks: trigger re-placement with `window.dispatchEvent(new Event("scroll"))`. `window.innerWidth`/`innerHeight` are settable.
-- **`functional/*` lint bans `try/finally` and `throw` in tests too.** Put patch-and-restore tests last in the file, with ordered inline cleanup.
+- **`functional/*` lint bans `try`/`catch`/`finally` and `throw` everywhere, including tests and scripts** (`functional/no-try-statements`, `no-throw-statements`). Handle a rejected promise with a two-argument `.then(onFulfilled, onRejected)`. Put patch-and-restore tests last in the file, with ordered inline cleanup.
 - **happy-dom's `focus()` fires no bubbling `focusin`.** Focus logic that relies on `focusin` also needs a capture-phase `focus` listener on the wrapper; real browsers fire both.
 - **Pointer handlers that call `setPointerCapture`** need the type `(event: PointerEvent & { currentTarget: HTMLElement })`. Otherwise `currentTarget` is `EventTarget` and typed lint flags `no-unsafe-call`.
 - **Read range/number inputs with `Number(input.value)`**, not `valueAsNumber` (unreliable in happy-dom). A `let` captured from a callback narrows to its initial `null` under TS control-flow analysis — push into an array instead.
@@ -187,7 +213,7 @@ Bumped `@f0rbit/lint` 0.1.4 → 0.3.0 (spans the 0.2.0 and 0.3.0 rule waves in o
 - Every Button in docs/demos must pass `variant` (it's required); destructive = `variant="secondary" tone="error"`; a raw primary is `class="btn btn-primary"`.
 - Light/dark: demos render inside `DemoContainer` and follow the site's theme toggle (`data-theme`).
 - Demos for controlled components must wire every close path (`onCancel`/`onClose`/`onConfirm`) back into their `open` signal. Demos are neither typechecked nor run by `gate`, so a missing import or a demo that never closes only surfaces in docs-shots.
-- docs-shots conventions: call `settle(page)` (two frames + 250ms) before reading computed style or hit-testing after any interaction — `reducedMotion` shortens transitions, it doesn't remove them. Corner hit probes are 3px inset (a 1px inset falls outside a 4px border-radius and doesn't hit-test even on fine pointers). `noSteal` skips disabled and `pointer-events: none` controls, and tolerates the later sibling of a stacked Checkbox/Toggle pair (D5 rule 4; e.g. a `.stack-sm` column, whose gap is below the spacing rule). Locate demos by id hooks, never `nth` locators. `--only <name>` selects pages, interaction shots AND checks by name (0.5.0). `Check` supports `touch`, `compareFine` and `prepare`.
+- docs-shots conventions: call `settle(page)` (two frames + 250ms) before reading computed style or hit-testing after any interaction — `reducedMotion` shortens transitions, it doesn't remove them. Corner hit probes are 3px inset (a 1px inset falls outside a 4px border-radius and doesn't hit-test even on fine pointers). `noSteal` skips disabled and `pointer-events: none` controls, and tolerates the later sibling of a stacked Checkbox/Toggle pair (D5 rule 4; e.g. a `.stack-sm` column, whose gap is below the spacing rule). Locate demos by id hooks, never `nth` locators. `--only <name>` selects pages, interaction shots AND checks by name (0.5.0), and `--keep-going` runs every selected check and reports all failures at the end instead of stopping at the first crashed one (measure failures were always collected; `--keep-going` is about a Playwright timeout inside `prepare`/`measure`, reported as `crashed:`). `Check` supports `touch`, `compareFine` and `prepare`.
 
 ## CI
 
