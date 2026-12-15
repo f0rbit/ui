@@ -1,0 +1,1858 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Plan: basics + new components (0.5.0)</title>
+    <style>
+      :root {
+        --bg: #0d1117;
+        --panel: #161b22;
+        --border: #30363d;
+        --text: #c9d1d9;
+        --muted: #8b949e;
+        --accent: #58a6ff;
+        --todo: #6e7681;
+        --doing: #d29922;
+        --done: #2ea043;
+        --blocked: #f85149;
+        --decision: #db61a2;
+      }
+      html, body {
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        margin: 0;
+        padding: 2rem;
+      }
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+      }
+      h1, h2, h3 {
+        color: var(--text);
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 0.3em;
+      }
+      h1 { font-size: 1.8rem; }
+      h2 { font-size: 1.4rem; margin-top: 2.5rem; }
+      h3 { font-size: 1.1rem; border: none; padding: 0; margin-top: 1.5rem; }
+      h4 {
+        font-size: 0.8em;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+        margin: 0 0 0.3em 0;
+      }
+      code, pre {
+        font-family: "SF Mono", Menlo, monospace;
+        font-size: 0.9em;
+      }
+      code {
+        background: var(--panel);
+        padding: 1px 6px;
+        border-radius: 4px;
+      }
+      pre {
+        background: var(--panel);
+        padding: 12px;
+        border-radius: 6px;
+        overflow-x: auto;
+        border: 1px solid var(--border);
+      }
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.75em;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .badge.todo { background: var(--todo); color: #fff; }
+      .badge.doing { background: var(--doing); color: #000; }
+      .badge.done { background: var(--done); color: #fff; }
+      .badge.blocked { background: var(--blocked); color: #fff; }
+      .badge.decision { background: var(--decision); color: #fff; }
+      .badge.recommended { background: var(--accent); color: #000; }
+      .root-cause {
+        background: var(--panel);
+        border-left: 3px solid var(--accent);
+        padding: 0.75rem 1rem;
+        border-radius: 0 6px 6px 0;
+        margin: 1rem 0;
+      }
+      .root-cause p {
+        margin: 0.4em 0;
+      }
+      .option {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 1rem 1.25rem;
+        margin: 1rem 0;
+        opacity: 0.85;
+      }
+      .option.recommended {
+        opacity: 1;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent) inset;
+      }
+      .option > header {
+        display: flex;
+        gap: 0.75rem;
+        align-items: center;
+        margin-bottom: 0.5rem;
+      }
+      .option h3 {
+        margin: 0;
+        flex: 1;
+      }
+      .option h4 {
+        margin-top: 0.9rem;
+      }
+      .philosophy-score th:first-child,
+      .philosophy-score td:first-child {
+        width: 35%;
+      }
+      .philosophy-score td:nth-child(2) {
+        font-family: "SF Mono", Menlo, monospace;
+        font-weight: 600;
+        width: 60px;
+        text-align: center;
+      }
+      .recommendation {
+        background: rgba(88, 166, 255, 0.08);
+        border-left: 3px solid var(--accent);
+        padding: 0.75rem 1rem;
+        border-radius: 0 6px 6px 0;
+        margin: 1.5rem 0;
+      }
+      .recommendation h3 {
+        margin-top: 0;
+        border: none;
+        padding: 0;
+      }
+      .task {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 1rem 1.25rem;
+        margin: 1rem 0;
+      }
+      .task > header {
+        display: flex;
+        gap: 0.75rem;
+        align-items: center;
+        margin-bottom: 0.75rem;
+      }
+      .task h3 {
+        margin: 0;
+        flex: 1;
+      }
+      .meta {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 0.4em 1em;
+        font-size: 0.85em;
+        color: var(--muted);
+        margin: 0 0 0.75rem 0;
+      }
+      .meta dt {
+        font-weight: 600;
+        color: var(--text);
+      }
+      .meta dd {
+        margin: 0;
+      }
+      .task section {
+        margin-top: 0.75rem;
+      }
+      .proof {
+        background: rgba(46, 160, 67, 0.08);
+        border-left: 3px solid var(--done);
+        padding: 0.5rem 0.75rem;
+        border-radius: 0 6px 6px 0;
+      }
+      .empty-proof {
+        background: rgba(110, 118, 129, 0.08);
+        border-left: 3px solid var(--todo);
+        padding: 0.5rem 0.75rem;
+        color: var(--muted);
+        font-style: italic;
+        border-radius: 0 6px 6px 0;
+      }
+      .adversary {
+        background: rgba(219, 97, 162, 0.08);
+        border-left: 3px solid var(--decision);
+        padding: 0.5rem 0.75rem;
+        border-radius: 0 6px 6px 0;
+      }
+      .adversary ul {
+        margin: 0.3em 0;
+        padding-left: 1.5em;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1em 0;
+      }
+      th, td {
+        padding: 0.5em 0.75em;
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+      }
+      th {
+        font-weight: 600;
+        color: var(--muted);
+        font-size: 0.8em;
+        text-transform: uppercase;
+      }
+      a { color: var(--accent); }
+      .phase {
+        margin: 2rem 0;
+        padding-left: 1rem;
+        border-left: 3px solid var(--accent);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Plan: basics + new components (0.5.0)</h1>
+        <span class="badge doing">approved, devpad tasks created</span>
+        <p>Fill the "basic primitives" gap in <code>@f0rbit/ui</code> on Solid 1, hand-rolled like the existing components, so the dense data/devtool apps that consume it stop reaching for one-off widgets. Tier 1 (RadioGroup, Combobox with select and free-text modes, Slider, Progress/Meter, Accordion, side-sheet Modal, AlertDialog + <code>confirmDialog()</code>, Separator) and a trimmed Tier 2 (Calendar/DatePicker, NumberInput, FileDrop, ContextMenu, Toolbar, Splitter) land as new components. Where an existing component already owns the behaviour, it's extended instead: Drawer becomes Modal placements, Accordion builds on Collapsible, ContextMenu reuses Dropdown's menu, Combobox shares CommandPalette's ranking. Popover, Dropdown and MultiSelect move onto one shared overlay helper, which also fixes MultiSelect's Escape-in-Modal bug. All of Tier 3 is deferred to a follow-up after the Solid 2 migration. All new code follows Solid-2-friendly tripwires so that migration has less to do. One static-HTML demo round settles the six open looks before those components are built. The whole feature ships as ONE PR and ONE release, 0.5.0.</p>
+      </header>
+
+      <section id="root-cause">
+        <h2>Root cause</h2>
+        <div class="root-cause">
+          <p><strong>Stated goal:</strong> add a batch of missing components (radio group, combobox, slider, progress, accordion, drawer, alert dialog, separator, then tier-2/3 extras) to @f0rbit/ui on Solid 1.</p>
+          <p><strong>Underlying need:</strong> consuming apps (devpad, chamber, pipelines UI) hand-roll or skip these controls, or reach for native widgets that don't match the system. The library is meant to be the one packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps. Right now it has gaps that push consumers off it. Behind that is a second need: anything built now will have to move to Solid 2 next, so it should be cheap to migrate.</p>
+          <p><strong>Why this matters:</strong> adding components one at a time, each with its own copy of dialog, anchoring, ranking and roving-focus logic, would grow the Solid 2 migration surface and duplicate the 0.4.0 overlay rules (top layer, Escape-in-Modal) that just cost a release to get right. A wide batch that ignores existing components also clutters the catalog. Example: a <code>Drawer</code> export next to Modal's existing <code>sheet</code> placement, or a <code>Sparkline</code> next to <code>MiniChart size="inline"</code>, which already is one.</p>
+        </div>
+      </section>
+
+      <section id="alternatives">
+        <h2>Alternatives considered</h2>
+        <p>The headless-dependency route (Kobalte/Ark/UI SDK) was ruled out by the user's sequencing decision. It is scored below so the record shows why, not reopened.</p>
+
+        <article class="option recommended" id="option-1">
+          <header>
+            <h3>Option 1: Hand-rolled, native-first, extend-before-add, with a few shared internals</h3>
+            <span class="badge recommended">recommended</span>
+          </header>
+          <p>Build every component in-house, following the existing file and CSS conventions. Use native elements wherever they bring semantics and keyboard support for free: <code>&lt;input type="radio"&gt;</code> for RadioGroup, <code>&lt;input type="range"&gt;</code> for Slider, <code>&lt;input type="file"&gt;</code> for FileDrop. Extend an existing component wherever it already owns the job: Modal gets <code>start</code>/<code>end</code> side-sheet placements (the Drawer), Collapsible gets <code>headingLevel</code> (the base for Accordion), and Dropdown's menu core is reused by ContextMenu. Extract three small internal modules so no logic is written twice:</p>
+          <ul>
+            <li><code>rank.ts</code>: CommandPalette's scoring, reused by Combobox.</li>
+            <li><code>overlay.ts</code>: the one anchored-panel effect plus document-listener lifecycle.</li>
+            <li><code>calendar-date.ts</code>: pure date maths.</li>
+          </ul>
+          <h4>Real-world examples</h4>
+          <ul>
+            <li><strong>GOV.UK Design System</strong>: radios, checkboxes and file upload are styled native inputs, which gets accessibility and progressive enhancement for free. <a href="https://design-system.service.gov.uk/components/radios/">source</a></li>
+            <li><strong>Pico CSS</strong>: a plain-CSS system that styles native <code>range</code>, <code>progress</code>, radio and switch instead of re-implementing them. <a href="https://picocss.com/docs">source</a></li>
+            <li><strong>@f0rbit/ui 0.4.0 itself</strong>: Popover/Dropdown share <code>anchor.ts</code>, and <code>mini-chart-scale.ts</code> is the pure helper behind MiniChart. This option extends that precedent.</li>
+          </ul>
+          <h4>Pros</h4>
+          <ul>
+            <li>Zero new runtime deps. The Solid 2 migration stays fully under the owner's control.</li>
+            <li>Native inputs cut the number of effects and the keyboard code (radio roving, range arrows) that would otherwise have to be written, tested and later migrated.</li>
+            <li>One overlay helper means the Escape-in-Modal and top-layer rules live in one place. Combobox, DatePicker and ContextMenu can't regress them independently.</li>
+            <li>Extending Modal/Collapsible/Dropdown keeps the catalog lean. A user looks for a drawer on the Modal page, where sheets already live.</li>
+          </ul>
+          <h4>Cons</h4>
+          <ul>
+            <li>Touches stable 0.4.0 files (Popover, Dropdown, MultiSelect, CommandPalette, Modal, Collapsible). That carries regression risk, offset by their existing tests and docs-shots checks.</li>
+            <li>Styling native range thumbs needs vendor pseudo-elements (<code>::-webkit-slider-thumb</code>, <code>::-moz-range-thumb</code>). A native range input also can't host the coarse-pointer <code>::after</code> hit area (see decisions).</li>
+            <li>Largest hand-written surface: Calendar keyboard grid, Combobox and Splitter are each a few hundred lines.</li>
+          </ul>
+          <h4>Philosophy alignment</h4>
+          <table class="philosophy-score">
+            <thead>
+              <tr>
+                <th>Principle</th>
+                <th>Score</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Single source of truth</td>
+                <td>5/5</td>
+                <td>Ranking, anchoring/Escape, dialog focus trap, disclosure markup and progress value maths each have one home. No component duplicates another's behaviour.</td>
+              </tr>
+              <tr>
+                <td>Strictest types possible</td>
+                <td>4/5</td>
+                <td>Discriminated props (Slider single|range, Accordion single|multiple, Combobox select|free, Progress value|indeterminate), generic option values <code>T</code>, a template-literal <code>IsoDate</code>, and a rejection-reason union on FileDrop. Only free-text Combobox values are plain <code>string</code>, by nature.</td>
+              </tr>
+              <tr>
+                <td>Compiler catches bugs</td>
+                <td>4/5</td>
+                <td>Invalid prop combos (a range value on a single slider, a label on a vertical separator) are compile errors. DOM queries in roving code are still runtime.</td>
+              </tr>
+              <tr>
+                <td>Inferred types propagate</td>
+                <td>4/5</td>
+                <td><code>Combobox&lt;T&gt;</code> and <code>RadioGroup&lt;T&gt;</code> infer <code>T</code> from <code>options</code>, so a wrong <code>onChange</code> handler errors at the call site.</td>
+              </tr>
+              <tr>
+                <td>In-memory repositories</td>
+                <td>4/5</td>
+                <td>No I/O. The "outside world" is the clock and the file system, injected as <code>today</code> on Calendar and as plain <code>File</code> objects in FileDrop. Pure helpers get unit tests; components are tested through happy-dom.</td>
+              </tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="option" id="option-2">
+          <header>
+            <h3>Option 2: Adopt a headless Solid library (Kobalte / Ark UI) and skin it</h3>
+          </header>
+          <p>Wrap Kobalte or Ark UI primitives for the new components and style them with this repo's CSS. The behaviour (focus, ARIA, collision handling) comes from upstream.</p>
+          <h4>Real-world examples</h4>
+          <ul>
+            <li><strong>solid-ui</strong>: the shadcn port for Solid, built on Kobalte primitives. <a href="https://www.solid-ui.com">source</a></li>
+            <li><strong>Park UI</strong>: styled components over Ark UI's state machines. <a href="https://park-ui.com">source</a></li>
+          </ul>
+          <h4>Pros</h4>
+          <ul><li>Fastest route to Calendar, Combobox, Slider and Splitter behaviour. Upstream handles edge cases like IME and RTL.</li></ul>
+          <h4>Cons</h4>
+          <ul>
+            <li>Contradicts the agreed sequence. The user chose to hand-roll now, migrate to Solid 2, then reconsider UI SDK.</li>
+            <li>The Solid 2 migration becomes hostage to upstream release timing.</li>
+            <li>Two overlay systems would coexist with <code>anchor.ts</code> and Modal's trap, which breaks the 0.4.0 top-layer and Escape guarantees.</li>
+            <li>Adds a runtime dependency to a deliberately dependency-free package.</li>
+          </ul>
+          <h4>Philosophy alignment</h4>
+          <table class="philosophy-score">
+            <thead><tr><th>Principle</th><th>Score</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>Single source of truth</td><td>2/5</td><td>Overlay, focus and dismissal logic split between upstream and the existing in-house components.</td></tr>
+              <tr><td>Strictest types possible</td><td>3/5</td><td>Upstream prop types are broad (string values, polymorphic <code>as</code>).</td></tr>
+              <tr><td>Compiler catches bugs</td><td>3/5</td><td>Behaviour lives behind library contracts the compiler can't see into.</td></tr>
+              <tr><td>Inferred types propagate</td><td>3/5</td><td>Wrapper types re-declare upstream shapes.</td></tr>
+              <tr><td>In-memory repositories</td><td>3/5</td><td>Tests exercise third-party internals under happy-dom, which tends to be brittle.</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="option" id="option-3">
+          <header>
+            <h3>Option 3: Fully standalone components, no shared refactors</h3>
+          </header>
+          <p>Each new component is self-contained in its own file. No edits to existing components, no extracted helpers. Drawer is its own export with its own copy of the focus trap, Combobox carries its own ranking, and ContextMenu its own menu keyboard model. This gives maximum parallelism and zero regression risk to 0.4.0 code.</p>
+          <h4>Real-world examples</h4>
+          <ul>
+            <li><strong>shadcn/ui</strong>: copy-paste components, each owning its full implementation. <a href="https://ui.shadcn.com/docs">source</a></li>
+            <li><strong>daisyUI</strong>: one self-contained CSS block per component, with no shared behaviour layer. <a href="https://daisyui.com">source</a></li>
+          </ul>
+          <h4>Pros</h4>
+          <ul><li>Every component task is fully disjoint. No foundation wave and no risk to Popover/Dropdown/Modal.</li></ul>
+          <h4>Cons</h4>
+          <ul>
+            <li>Duplicates the Escape-in-Modal and top-layer logic three more times: exactly the bug class 0.4.0 fixed.</li>
+            <li>Catalog bloat: Drawer next to <code>Modal placement="sheet"</code>, Sparkline next to <code>MiniChart size="inline"</code>.</li>
+            <li>Roughly doubles the number of <code>createEffect</code> sites to migrate to Solid 2.</li>
+          </ul>
+          <h4>Philosophy alignment</h4>
+          <table class="philosophy-score">
+            <thead><tr><th>Principle</th><th>Score</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>Single source of truth</td><td>1/5</td><td>The same behaviour exists 2–4 times by design.</td></tr>
+              <tr><td>Strictest types possible</td><td>4/5</td><td>Same type rigour per component is possible.</td></tr>
+              <tr><td>Compiler catches bugs</td><td>3/5</td><td>Divergent copies drift silently. The compiler can't see that two traps disagree.</td></tr>
+              <tr><td>Inferred types propagate</td><td>4/5</td><td>Unaffected.</td></tr>
+              <tr><td>In-memory repositories</td><td>4/5</td><td>Unaffected.</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="option" id="option-4">
+          <header>
+            <h3>Option 4: Contrarian: defer, and build the batch directly on Solid 2</h3>
+          </header>
+          <p>Skip new components on Solid 1. Do the Solid 2 migration first, then build the batch once, either hand-rolled or on UI SDK, which is Solid-2-only.</p>
+          <h4>Real-world examples</h4>
+          <ul>
+            <li><strong>Bits UI</strong>: v1 shipped only for Svelte 5 runes rather than adding components to the Svelte 4 line. <a href="https://bits-ui.com">source</a></li>
+            <li><strong>Skeleton v3</strong>: new component work held until the Svelte 5 rewrite. <a href="https://www.skeleton.dev">source</a></li>
+          </ul>
+          <h4>Pros</h4>
+          <ul><li>Nothing gets built twice. Solid 2 primitives are used natively from day one.</li></ul>
+          <h4>Cons</h4>
+          <ul>
+            <li>Consumers keep hand-rolling these controls for the whole migration window, which leaves the underlying need unsolved.</li>
+            <li>The user already chose the opposite order.</li>
+            <li>The Solid 2 migration plan would then have to cover new behaviour as well as a port, which makes it a riskier change.</li>
+          </ul>
+          <h4>Philosophy alignment</h4>
+          <table class="philosophy-score">
+            <thead><tr><th>Principle</th><th>Score</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>Single source of truth</td><td>4/5</td><td>One build of each component.</td></tr>
+              <tr><td>Strictest types possible</td><td>4/5</td><td>Same rigour is possible later.</td></tr>
+              <tr><td>Compiler catches bugs</td><td>4/5</td><td>Same.</td></tr>
+              <tr><td>Inferred types propagate</td><td>4/5</td><td>Same.</td></tr>
+              <tr><td>In-memory repositories</td><td>3/5</td><td>Consumers keep hand-rolled, untested controls in the meantime.</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <section class="recommendation">
+          <h3>Recommendation: Option 1</h3>
+          <p>Option 1 averages 4.2/5. It is the only option that keeps the 0.4.0 overlay/Escape rules in one place, and it holds down the Solid 2 migration surface: native inputs plus one overlay helper means fewer effects. Option 3 (3.2) buys parallelism with duplication that already caused a release's worth of bugs. Option 4 (3.8) scores fine on the principles but fails the root cause and the user's sequencing. Option 2 (2.8) is excluded by decision. The regression risk of touching Popover/Dropdown/Modal/Collapsible is contained: the existing unit tests and the 0.4.0 docs-shots checks (<code>popover-escape-clip</code>, <code>dropdown-in-modal</code>, <code>modal-initial-focus</code>, …) gate those edits.</p>
+          <p><strong>Scope</strong> (owner-confirmed, see <a href="#owner-answers">owner answers</a>). This release: Tier 1 in full and Tier 2 minus ScrollArea. No Tier 3. Cuts:</p>
+          <ul>
+            <li>ScrollArea: native scrollbars already follow the theme. A custom scrollbar would fight the platform for little value in dense apps.</li>
+            <li>Sparkline: <code>MiniChart size="inline"</code> is already a sparkline.</li>
+            <li>All of Tier 3 is deferred to a post-Solid-2 plan (see <a href="#out-of-scope">Deferred</a>).</li>
+          </ul>
+        </section>
+
+        <h3>Page-vs-integrate gate (docs IA)</h3>
+        <p>The docs sidebar autogenerates one page per <code>components/*.mdx</code>, and one reference page per exported component is the site's established IA. Each answer below says whether a component gets its own page or joins an existing one.</p>
+        <table>
+          <thead><tr><th>Surface</th><th>Distinct job?</th><th>Answer</th></tr></thead>
+          <tbody>
+            <tr><td>Drawer</td><td>No: a placement of a modal dialog</td><td>Integrate. New <code>start</code>/<code>end</code> placements documented on the existing Modal page, with a "Drawer / side sheet" heading so search finds it. No <code>Drawer</code> export.</td></tr>
+            <tr><td>Meter</td><td>No: a sibling of Progress (value vs measurement)</td><td>Integrate on the new Progress page.</td></tr>
+            <tr><td><code>confirmDialog()</code> / AlertDialogHost</td><td>No: the imperative face of AlertDialog</td><td>Integrate on the AlertDialog page (mirrors toast() on the Toast page).</td></tr>
+            <tr><td>Calendar vs DatePicker</td><td>Partly: Calendar is an inline grid, DatePicker a field</td><td>One page, <code>date-picker.mdx</code>, documents both (DatePicker first, Calendar second). Both exports get a components.ts entry.</td></tr>
+            <tr><td>Accordion</td><td>Yes: grouped disclosures with single/multiple mode</td><td>Own page, cross-linked from Collapsible.</td></tr>
+            <tr><td>ContextMenu</td><td>Yes: pointer-anchored, different trigger model</td><td>Own page, cross-linked from Dropdown ("same items").</td></tr>
+            <tr><td>RadioGroup, Combobox, Slider, Separator, NumberInput, FileDrop, Toolbar, Splitter, AlertDialog, Progress</td><td>Yes: each is a distinct control</td><td>Own pages (autogenerated sidebar; no nav edits).</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="affected-areas">
+        <h2>Affected areas</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Path</th>
+              <th>Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>src/components/rank.ts</code> (+ test)</td><td>new: <code>defaultRank</code>, <code>rankItems()</code> pulled out of CommandPalette</td></tr>
+            <tr><td><code>src/components/command-palette.tsx</code></td><td>modify: consume <code>rank.ts</code> (no API change)</td></tr>
+            <tr><td><code>src/components/overlay.ts</code> (+ test)</td><td>new: <code>useAnchoredPanel()</code> and <code>useDocumentListener()</code>, the one home of the anchored-panel effect</td></tr>
+            <tr><td><code>src/components/anchor.ts</code></td><td>modify: <code>anchorPanel</code> accepts any <code>{ getBoundingClientRect(): DOMRect }</code> target (virtual anchors for ContextMenu)</td></tr>
+            <tr><td><code>src/components/popover.tsx</code>, <code>dropdown.tsx</code></td><td>modify: move to <code>overlay.ts</code>. Dropdown's menu controller and context become reusable by ContextMenu (phase 2).</td></tr>
+            <tr><td><code>src/components/tree.tsx</code>, <code>tree.test.tsx</code>, <code>tree.css</code>, <code>tree.mdx</code>, <code>TreeDemo.tsx</code></td><td>modify (task 1.12, #38): <code>renderBody</code>, a <code>state</code> argument for <code>renderNode</code>/<code>renderActions</code>, <code>--tree-indent</code>/<code>--tree-row-height</code>, full-height guides, scoped line-height, <code>role="group"</code> nesting, interactive-content-safe keyboard, and a threaded-discussion demo</td></tr>
+            <tr><td><code>src/components/multi-select.tsx</code>, <code>multi-select.css</code>, <code>multi-select.test.tsx</code></td><td>modify: panel moves to the top layer via <code>useAnchoredPanel</code>; Escape moves to a native wrapper listener (fixes Escape-in-Modal); outside-click goes through <code>useDocumentListener</code></td></tr>
+            <tr><td><code>src/components/modal.tsx</code>, <code>modal.css</code></td><td>modify: <code>placement</code> adds <code>"start" | "end"</code> (side sheets); new <code>dismissOnScrim?: boolean</code></td></tr>
+            <tr><td><code>src/components/collapsible.tsx</code></td><td>modify: <code>headingLevel?</code> wraps the trigger in <code>h2–h6</code></td></tr>
+            <tr><td><code>src/components/progress-ring.tsx</code></td><td>modify: <code>ProgressRingTone</code> becomes an alias of the new <code>ProgressTone</code>; value text from a shared helper</td></tr>
+            <tr><td><code>.plans/basics-components-demo.html</code></td><td>new (task 1.0): one demo round for the six open looks; kept as the review reference</td></tr>
+            <tr><td><code>src/components/{separator,progress,radio-group,slider,accordion,alert-dialog,combobox}.tsx</code></td><td>new (phase 1), each with <code>.test.tsx</code> and <code>src/styles/components/&lt;name&gt;.css</code></td></tr>
+            <tr><td><code>src/components/{calendar-date.ts,calendar,date-picker,number-input,file-drop,context-menu,toolbar,splitter}.tsx</code></td><td>new (phase 2), each with test and CSS</td></tr>
+            <tr><td><code>src/index.tsx</code></td><td>hotspot: new export blocks (registration task only)</td></tr>
+            <tr><td><code>test/ssr-cases.tsx</code>, <code>test/hydration-cases.tsx</code></td><td>hotspot: one SSR case per new export; a hydration case per component with JSX slots or native checked/value state</td></tr>
+            <tr><td><code>docs/src/data/components.ts</code></td><td>hotspot: one entry per new primary export (catalog test), updated Modal/Collapsible/Dropdown/MultiSelect entries</td></tr>
+            <tr><td><code>src/styles/components/_base.css</code></td><td>hotspot: coarse-pointer list gains <code>.radio</code>, plus scoped clamps (NumberInput steppers, Toolbar)</td></tr>
+            <tr><td><code>scripts/docs-shots.ts</code></td><td>hotspot: new CHECKS/INTERACTIONS per phase</td></tr>
+            <tr><td><code>docs/src/content/docs/components/*.mdx</code>, <code>docs/src/components/demos/*Demo.tsx</code></td><td>new pages and demos per component. Modal/Collapsible/Dropdown pages updated.</td></tr>
+            <tr><td><code>README.md</code>, <code>docs/public/llms*.txt</code>, <code>llms.mdx</code></td><td>regenerated by <code>bun run build:llm</code> (never hand-edited)</td></tr>
+            <tr><td><code>src/styles/tokens.ts</code>, <code>tokens.contrast.test.ts</code></td><td>only if a new token or pair is unavoidable (target: zero new tokens)</td></tr>
+            <tr><td><code>package.json</code>, <code>CHANGELOG.md</code>, <code>AGENTS.md</code></td><td>release phase: 0.5.0 bump, changelog section, AGENTS.md patterns</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="architecture-decisions">
+        <h2>Architecture decisions</h2>
+
+        <h3>D1: Solid-2 tripwires (apply to every new or edited line)</h3>
+        <ul>
+          <li>No <code>solid-js/store</code>, no <code>createResource</code>, no <code>createRenderEffect</code>/<code>createComputed</code>, no <code>Suspense</code>/<code>ErrorBoundary</code>.</li>
+          <li>Prefer derived accessors and <code>createMemo</code> for state, and event handlers for transitions. A <code>createEffect</code> is allowed only inside <code>overlay.ts</code>'s <code>useAnchoredPanel</code>; every new overlay uses that helper.</li>
+          <li><code>onMount</code>/<code>onCleanup</code> pairs for document listeners go through <code>useDocumentListener</code>. A justified <code>onMount</code> (e.g. Toolbar's initial tab stop) is a single isolated function per component, named for what it does.</li>
+          <li>Module-level signals are allowed only for imperative hosts, following the <code>toast()</code> precedent (<code>confirmDialog()</code>).</li>
+          <li>Keep <code>splitProps</code> and <code>createUniqueId</code> (codemod-able, consistent with the repo). Don't add new <code>on()</code> chains where a handler can do the work.</li>
+          <li>Reviewer grep, per phase: <code>rg -n "solid-js/store|createResource|createRenderEffect|createComputed" src/</code> is empty, and <code>rg -n "createEffect" src/components</code> lists only <code>overlay.ts</code> plus the pre-existing sites.</li>
+        </ul>
+
+        <h3>D2: Shared-file hotspot protocol</h3>
+        <p>Component coders run in parallel in the shared checkout and never edit these files: <code>src/index.tsx</code>, <code>test/ssr-cases.tsx</code>, <code>test/hydration-cases.tsx</code>, <code>docs/src/data/components.ts</code>, <code>src/styles/components/_base.css</code>, <code>scripts/docs-shots.ts</code>, <code>src/styles/tokens.ts</code>, <code>tokens.contrast.test.ts</code>. Each coder ends its handoff with a <strong>registration block</strong> containing:</p>
+        <ol>
+          <li>the exact <code>src/index.tsx</code> export block;</li>
+          <li>the SSR case;</li>
+          <li>the hydration case, if the component has JSX slots or native checked/value state;</li>
+          <li>the full <code>components.ts</code> entry;</li>
+          <li>any <code>_base.css</code> coarse-pointer addition;</li>
+          <li>the docs-shots check spec (name, route, viewport, touch/compareFine, what to measure, failure rule).</li>
+        </ol>
+        <p>Each phase then runs two parallel integration tasks: a <em>Registration</em> coder (index, ssr, hydration, components.ts, _base.css, then <code>bun run build:llm</code>) and a <em>docs-shots</em> coder (<code>scripts/docs-shots.ts</code> only). Catalog rule: <code>test/catalog.test.ts</code> needs a components.ts entry named after the <em>first capitalised export</em> of each export block. Order every block primary-first (<code>Progress, Meter</code>; <code>AlertDialog, AlertDialogHost, confirmDialog</code>; <code>DatePicker, Calendar</code> as two blocks from two files).</p>
+
+        <h3>D3: Native-first controls</h3>
+        <ul>
+          <li><strong>RadioGroup</strong>: <code>&lt;fieldset&gt;</code> + <code>&lt;legend&gt;</code> + native radios sharing a <code>name</code>. The browser provides arrow-key roving, form participation and SSR. Visuals copy Checkbox's box/check approach (<code>.radio</code>).</li>
+          <li><strong>Slider</strong>: native <code>&lt;input type="range"&gt;</code>. Range mode is two overlaid range inputs with <code>pointer-events</code> only on the thumbs, values clamped so start ≤ end, and the thumb nearer the pointer on top. Fill comes from CSS vars <code>--slider-start</code>/<code>--slider-end</code> computed in a memo and set via <code>style</code>, with no effect.</li>
+          <li><strong>FileDrop</strong>: a <code>&lt;label&gt;</code> zone wrapping a visually-hidden native file input. Drag handlers on the zone; a pure <code>partitionFiles()</code> applies <code>accept</code>/<code>maxSize</code>/<code>maxFiles</code>.</li>
+          <li><strong>Progress/Meter</strong>: a <code>div</code> with <code>role="progressbar"</code>/<code>role="meter"</code>, consistent with ProgressRing. Native <code>&lt;progress&gt;</code>/<code>&lt;meter&gt;</code> pseudo-element styling is too inconsistent across browsers.</li>
+        </ul>
+
+        <h3>D4: Extend, don't add</h3>
+        <ul>
+          <li>Drawer = <code>Modal placement="start" | "end"</code>. Logical sides, so RTL flips for free; same trap, focus order and Escape. <code>dismissOnScrim</code> (default <code>true</code>) lets AlertDialog keep scrim clicks from closing it.</li>
+          <li>Accordion = <code>Accordion</code> + <code>AccordionItem</code>. Each item renders a controlled <code>Collapsible</code> with <code>headingLevel</code> (APG requires the button inside a heading). Up/Down/Home/End between triggers is one keydown handler on the root.</li>
+          <li>ContextMenu reuses <code>DropdownMenu</code>/<code>DropdownItem</code>/<code>DropdownDivider</code> through Dropdown's menu context, which is extracted into a shared internal controller in phase 2. It is anchored to a virtual rect at the pointer (or to the target element for Shift+F10 / the ContextMenu key).</li>
+          <li>Combobox ranks with <code>rank.ts</code>, using the same <code>rank?: (query, option) =&gt; number | null</code> contract as CommandPalette.</li>
+          <li>MultiSelect moves onto <code>overlay.ts</code> in the same task as Popover/Dropdown (see D9).</li>
+        </ul>
+
+        <h3>D5: Row states and overlays</h3>
+        <p>Combobox, DatePicker and ContextMenu follow the 0.4.0 recipes:</p>
+        <ul>
+          <li>Highlight = <code>[data-highlighted]</code> → <code>--bg-alt</code> + inset 2px <code>--focus</code> outline. Selected = <code>aria-selected="true"</code> → <code>--primary-tint-active</code>. No accent bars.</li>
+          <li>Panels render in the top layer via <code>useAnchoredPanel</code>.</li>
+          <li>Escape is held by a native keydown listener on the component's own wrapper, with <code>stopPropagation()</code> only when it closed something.</li>
+          <li>No <code>position: fixed</code> and no portal to body.</li>
+        </ul>
+
+        <h3>D6: Dates are <code>IsoDate</code> strings</h3>
+        <p><code>type IsoDate = `${number}-${number}-${number}`</code> with <code>parseIsoDate(s): IsoDate | null</code>. All date maths in <code>calendar-date.ts</code> runs on UTC-midnight <code>Date</code>s, which keeps it DST-safe. Day and month names come from <code>Intl.DateTimeFormat(locale)</code>, so there's no date library. "Today" is injected as a <code>today?: IsoDate</code> prop, defaulted through one helper. That keeps tests deterministic and satisfies <code>no-ambient-effects</code>. Single dates only; range picking is deferred.</p>
+
+        <h3>D7: Slider touch hit area (resolved)</h3>
+        <p>A native range input can't host the coarse <code>::after</code> hit area: a pseudo-element's events target its host, so a wrapper <code>::after</code> would swallow the drag. The input box is <code>1.25rem</code> tall on every pointer (transparent box, thin visual track), and Slider is listed under AGENTS.md's "Can't extend" alongside Input/Select. Owner-confirmed.</p>
+
+        <h3>D8: Imperative confirm</h3>
+        <p><code>confirmDialog(options): Promise&lt;boolean&gt;</code> plus a once-mounted <code>&lt;AlertDialogHost /&gt;</code>, mirroring <code>toast()</code>/<code>&lt;Toaster /&gt;</code>. It is named <code>confirmDialog</code>, not <code>confirm</code>, to avoid shadowing <code>window.confirm</code> and tripping lint. On the server it resolves <code>false</code>. Calls are queued, one dialog at a time. Owner-confirmed.</p>
+
+        <h3>D9: MultiSelect moves onto overlay.ts in this release (recommended: fix now)</h3>
+        <p>It is the same refactor as Popover/Dropdown (about 30 lines), it fixes a real bug (inside a Modal, one Escape closes both the MultiSelect and the Modal), and it removes one more <code>createEffect</code> from the Solid 2 migration. The changes:</p>
+        <ul>
+          <li>The <code>.multi-select-menu</code> panel opens in the top layer via <code>useAnchoredPanel</code> (side bottom, align start, <code>--anchor-width</code> min-width).</li>
+          <li>Escape and the arrow/Enter keys move from the <code>document</code> keydown listener to a native listener on the MultiSelect wrapper, with <code>stopPropagation()</code> only when Escape closed it.</li>
+          <li>The outside <code>click</code> listener becomes a <code>pointerdown</code> through <code>useDocumentListener</code>, matching Popover.</li>
+          <li>The search-input focus effect becomes the helper's <code>onShown</code> callback.</li>
+        </ul>
+        <p>The public API is unchanged. The one behavioural note mirrors 0.4.0's Popover note: overrides of <code>top</code>/<code>left</code> on <code>.multi-select-menu</code> stop applying while it is open. Deliberately not in scope: rebuilding MultiSelect on the Combobox listbox core, or fixing its container-level <code>role="listbox"</code>. Those stay deferred.</p>
+
+        <h3>D10: Combobox select and free-text modes</h3>
+        <p>One component with a <code>mode</code> discriminant. <code>mode</code> beats an <code>allowCustomValue</code> boolean because it changes the value's <em>type</em>: <code>T | null</code> in select mode, <code>string</code> in free mode. The compiler then rejects a free-text handler on a select combobox and vice versa.</p>
+        <pre>type ComboboxOption&lt;T&gt; = { value: T; label: string; description?: string; keywords?: string; disabled?: boolean };
+
+type ComboboxBase&lt;T&gt; = {
+  options: readonly ComboboxOption&lt;T&gt;[];
+  label: string;                        // accessible name (required)
+  rank?: Rank&lt;ComboboxOption&lt;T&gt;&gt;;      // rank.ts contract, shared with CommandPalette
+  placeholder?: string;
+  emptyState?: JSX.Element;             // select mode only renders it; free mode closes the list instead
+  disabled?: boolean;
+  error?: boolean;
+};
+
+type ComboboxSelectProps&lt;T&gt; = ComboboxBase&lt;T&gt; &amp; {
+  mode?: "select";
+  value: T | null;
+  onChange: (value: T | null) =&gt; void;
+  clearable?: boolean;
+};
+
+type ComboboxFreeProps = ComboboxBase&lt;string&gt; &amp; {
+  mode: "free";
+  value: string;                        // the input text IS the value; options are suggestions
+  onChange: (value: string) =&gt; void;    // every keystroke, and on accepting a suggestion
+  onCommit?: (value: string) =&gt; void;   // Enter with no suggestion highlighted (search fields)
+};
+
+type ComboboxProps&lt;T&gt; = ComboboxSelectProps&lt;T&gt; | ComboboxFreeProps;</pre>
+        <p>Both modes render the APG list-autocomplete markup: an input with <code>role="combobox"</code>, <code>aria-autocomplete="list"</code>, <code>aria-expanded</code>, <code>aria-controls</code> → the <code>role="listbox"</code> panel, and <code>aria-activedescendant</code> → the highlighted option (absent when nothing is highlighted).</p>
+        <table>
+          <thead><tr><th>Behaviour</th><th>select</th><th>free</th></tr></thead>
+          <tbody>
+            <tr><td>Typing</td><td>Text is a query: filters options, never a value</td><td>Text is the value: <code>onChange(text)</code> per keystroke, and it filters suggestions</td></tr>
+            <tr><td>Auto-highlight</td><td>First enabled match is highlighted ("list autocomplete with automatic selection")</td><td>Nothing highlighted until ArrowDown/Up ("without automatic selection"), so Enter keeps what was typed</td></tr>
+            <tr><td>Enter</td><td>Highlighted option → <code>onChange(option.value)</code>, text = its label, close</td><td>Highlighted suggestion → <code>onChange(option.value)</code>, close. Otherwise <code>onCommit?.(text)</code>, close.</td></tr>
+            <tr><td>Escape</td><td>Open → close (wrapper listener, <code>stopPropagation</code>). Closed and text ≠ selected label → revert text. Otherwise bubble.</td><td>Open → close (<code>stopPropagation</code>). Closed → bubble. The text is never cleared: APG makes clearing optional, and here it would destroy input.</td></tr>
+            <tr><td>Blur</td><td>Close; text reverts to the selected label (no partial values)</td><td>Close; text kept exactly as typed. <strong>No forced selection.</strong></td></tr>
+            <tr><td><code>aria-selected</code></td><td>Option whose value equals <code>value</code></td><td>Option whose value equals the current text (exact match), else none</td></tr>
+            <tr><td>No matches</td><td>Panel shows <code>emptyState</code></td><td>Panel closes (<code>aria-expanded="false"</code>); typing continues</td></tr>
+            <tr><td>Clear</td><td><code>clearable</code> × button → <code>onChange(null)</code></td><td>Consumer-owned (the value is just a string)</td></tr>
+          </tbody>
+        </table>
+        <p>Multi-value stays deferred; MultiSelect covers it.</p>
+
+        <h3>D11: One demo round for the genuinely open looks</h3>
+        <p>Existing tokens and recipes already settle most looks:</p>
+        <ul>
+          <li>RadioGroup: the Checkbox box/check recipe, circular.</li>
+          <li>Accordion: Collapsible's trigger + chevron, with hairline dividers between items.</li>
+          <li>Separator: <code>--border</code> hairline.</li>
+          <li>Combobox, DatePicker and ContextMenu panels: dropdown chrome plus the D5 row states.</li>
+          <li>Toolbar: Button runs.</li>
+          <li>Modal side sheets and AlertDialog: modal chrome and the Button recipes.</li>
+          <li>Meter: the tone triplets.</li>
+        </ul>
+        <p>Six looks have no precedent in the library and more than one reasonable answer, so they got one <code>demo-driven-development</code> round (task 1.0) before they're built. <strong>Resolved:</strong> see <a href="#owner-answers">Owner answers</a>. The list below is the original option space.</p>
+        <ol>
+          <li><strong>Slider thumb + track</strong>: e.g. solid accent disc / ring thumb (bg fill, accent edge) / square-ish <code>--radius-sm</code> thumb / slim bar thumb. Track thickness 2 vs 4px.</li>
+          <li><strong>Progress bar</strong>: height (4 / 6 / 8px, inline label or not) and indeterminate motion (sweeping segment / pulse / striped). Reduced motion stops it either way.</li>
+          <li><strong>NumberInput steppers</strong>: −/+ flanking the field / −/+ pair trailing / stacked chevrons trailing / no buttons (keyboard and scroll only).</li>
+          <li><strong>Calendar grid</strong>: cell size (28 / 32 / 36px), today marker (outline / dot / weight), outside-month days (hidden / faint / omitted rows). 390px pane included.</li>
+          <li><strong>Splitter handle</strong>: hairline that thickens on hover/focus / hairline + grip dots / 4px gutter bar.</li>
+          <li><strong>FileDrop zone</strong>: dashed <code>--border-card</code> panel / solid card with icon + copy / compact inline row ("Choose file or drop here"). Each shown in the dragging state too. 390px pane included.</li>
+        </ol>
+        <p>Every option must be buildable from existing tokens. Any option that needs a new token must say so in its label, so the owner sees the contrast-test cost.</p>
+      </section>
+
+      <section id="owner-answers">
+        <h2>Owner answers</h2>
+        <p>Round 0 (plan open questions), relayed by build:</p>
+        <ol>
+          <li>Tier 3: none in 0.5.0. DataTable sort/select and the Tier 3 phase are dropped; all of Tier 3 is deferred to after the Solid 2 migration.</li>
+          <li>Tier 2: keep Toolbar and Splitter; ScrollArea stays cut.</li>
+          <li>Drawer: <code>Modal placement="start" | "end"</code>, no Drawer export.</li>
+          <li><code>confirmDialog()</code> + <code>&lt;AlertDialogHost /&gt;</code>: yes.</li>
+          <li>Combobox: also support free-text in 0.5.0 (D10). Multi-value deferred (MultiSelect covers it).</li>
+          <li>Slider: "can't extend" at 1.25rem, like Input/Select (D7).</li>
+          <li>Dates: <code>IsoDate</code> strings, today as a prop, single dates only (D6).</li>
+          <li>Popover/Dropdown onto <code>overlay.ts</code> in this release: yes. MultiSelect too: the planner recommends yes (D9).</li>
+        </ol>
+        <p>Demo round 1 (task 1.0, <code>.plans/basics-components-demo.html</code>), owner's line verbatim:</p>
+        <pre>0.5.0 looks round 1 — 1:B | 2:D | 3:B | 4:D | 5:C | 6:C || follow-ups: none</pre>
+        <table>
+          <thead><tr><th>#</th><th>Look</th><th>Chosen</th><th>vs recommendation</th><th>Task</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Slider</td><td>B: ring thumb (bg fill, 2px accent edge), 14px, 4px track</td><td>as recommended</td><td><a href="#task-1-6">1.6</a></td></tr>
+            <tr><td>2</td><td>Progress</td><td>D: 6px bar, label + value above, moving stripes when indeterminate</td><td>changed (rec A)</td><td><a href="#task-1-4">1.4</a></td></tr>
+            <tr><td>3</td><td>NumberInput</td><td>B: trailing −/+ pair inside the field</td><td>as recommended</td><td><a href="#task-2-2">2.2</a></td></tr>
+            <tr><td>4</td><td>Calendar</td><td>D: 32px cells, inset-ring today, faint outside days, only the month's weeks (4–6 rows)</td><td>changed (rec A)</td><td><a href="#task-2-1">2.1</a></td></tr>
+            <tr><td>5</td><td>Splitter</td><td>C: 6px gutter bar</td><td>changed (rec B)</td><td><a href="#task-2-6">2.6</a></td></tr>
+            <tr><td>6</td><td>FileDrop</td><td>C: compact inline row, boxed only while dragging</td><td>changed (rec A)</td><td><a href="#task-2-3">2.3</a></td></tr>
+          </tbody>
+        </table>
+        <p>No follow-ups were picked.</p>
+        <p>Q1 (raised by answer 6; should a window-wide file drag reveal the FileDrop row?): <strong>No.</strong> The row stays unboxed until a file is over it, exactly as in the demo. There are no document-level drag listeners.</p>
+        <p><strong>Plan approved by the owner</strong> (relayed by build). Devpad tasks are created per phase; the IDs are in each phase's meta.</p>
+      </section>
+
+      <section id="phases">
+        <h2>Phases</h2>
+        <p>Executed by the build stage: background coders write diffs only, with no commits, builds or full-suite runs. Disjoint-file tasks share the checkout; overlapping work uses per-coder worktrees, integrated linearly by the reviewer. Sequential execution is for true ordering dependencies. The reviewer runs the full gate per unit, fixes failures, and commits. Verification, the adversary checklist and proof are captured ONCE per phase, after all of the phase's tasks land. The PR is ONE large PR at the end of phase 3, released as 0.5.0.</p>
+        <p><strong>Every component task owns these files and nothing else:</strong></p>
+        <ul>
+          <li><code>src/components/&lt;name&gt;.tsx</code> and <code>&lt;name&gt;.test.tsx</code></li>
+          <li><code>src/styles/components/&lt;name&gt;.css</code></li>
+          <li><code>docs/src/content/docs/components/&lt;name&gt;.mdx</code> (frontmatter <code>description:</code>)</li>
+          <li><code>docs/src/components/demos/&lt;Name&gt;Demo.tsx</code> (every Button passes <code>variant</code>)</li>
+        </ul>
+        <p>It ends with the registration block (D2). Behaviour references for every component: the WAI-ARIA APG pattern linked in the task, and UI SDK's Solid docs at <code>https://ui-sdk.dev/docs/solid/components/&lt;name&gt;</code> (behaviour only — don't import it).</p>
+        <p><strong>Standard component acceptance</strong> (coders implement to it; the reviewer proves it):</p>
+        <pre>bun run test:files src/components/&lt;name&gt;.test.tsx
+bun run lint:files src/components/&lt;name&gt;.tsx src/components/&lt;name&gt;.test.tsx
+bun run typecheck</pre>
+        <p>Expected: tests green and covering open/close/keyboard/controlled/uncontrolled/disabled/empty where they apply; lint and typecheck clean. Registration block present in the handoff.</p>
+
+        <section class="phase" id="phase-1">
+          <header>
+            <h3>Phase 1: Shared internals + Tier 1 basics</h3>
+            <span class="badge todo">todo</span>
+          </header>
+          <p>Runs the one demo round for all six open looks (both phases), extracts <code>rank.ts</code> and <code>overlay.ts</code> (with Popover, Dropdown and MultiSelect moved onto it), extends Modal and Collapsible, and adds Separator, Progress/Meter, RadioGroup, Slider, Accordion, AlertDialog + <code>confirmDialog()</code> and Combobox (select + free).</p>
+          <dl class="meta">
+            <dt>Devpad task</dt>
+            <dd><code>task_1b5a5a62-7008-4a30-b2cc-bdb3d7743797</code></dd>
+            <dt>Mode</dt>
+            <dd>
+              <p><strong>Task 1.0</strong> (the demo round) starts first and ends in an owner stop. It blocks only the components whose look it decides: 1.4 Progress and 1.6 Slider in this phase, and 2.1, 2.2, 2.3 and 2.6 in phase 2.</p>
+              <p>The rest is three waves of background coders, all on disjoint files in the shared checkout:</p>
+              <ul>
+                <li><strong>Wave A</strong> (parallel, starts alongside 1.0): 1.1, 1.2, 1.3, 1.5, 1.7, 1.8, 1.12 (Tree #38, added after approval). Then 1.4 and 1.6 once the demo answer is recorded.</li>
+                <li><strong>Wave B</strong>: 1.9 Combobox. It needs 1.1 (<code>rank.ts</code>) and 1.2 (<code>overlay.ts</code>), a true ordering dependency.</li>
+                <li><strong>Wave C</strong> (parallel): 1.10 registration + 1.11 docs-shots, after all component diffs exist.</li>
+              </ul>
+            </dd>
+          </dl>
+
+          <article class="task" id="task-1-0">
+            <header>
+              <h3>Task 1.0: Demo round 1: the six open looks</h3>
+              <span class="badge done">answered</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>.plans/basics-components-demo.html</code> (new); this plan's <code>#owner-answers</code> section (answer line recorded verbatim)</dd>
+              <dt>Dependencies</dt>
+              <dd>none</dd>
+              <dt>Owner</dt>
+              <dd>The plan agent: build re-enters this plan session by <code>sessionID</code>, because only plan writes <code>.plans/</code>. Build relays the demo path to the owner and the pasted answer line back.</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <p>Follow the <code>demo-driven-development</code> skill and its <code>template.html</code>. Cover the six decisions in D11 (Slider, Progress, NumberInput steppers, Calendar grid, Splitter handle, FileDrop zone):</p>
+              <ul>
+                <li>3–4 rendered options each, built from <code>tokens.ts</code> values (v0.4.0, light and dark) and realistic content (deploy progress, a pipeline log split view, a CSV import zone).</li>
+                <li>The recommended option is pre-selected and badged, with a one-line why and a one-line pick.</li>
+                <li>A 390px pane for Calendar and FileDrop; every option shown in its hover/focus/dragging state where relevant.</li>
+                <li>One follow-ups section, unchecked by default.</li>
+              </ul>
+              <p>Screenshot it once via the <code>visual-review</code> flow before handing over. Then STOP for the owner's answer line.</p>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <p>Expected:</p>
+              <ul>
+                <li>The demo opens with no console errors and no network requests.</li>
+                <li><strong>copy answers</strong> yields one line with all six decisions.</li>
+                <li>The owner's line is recorded verbatim under <code>#owner-answers</code>, and tasks 1.4, 1.6, 2.1, 2.2, 2.3 and 2.6 gain a "Look: &lt;n&gt;:&lt;letter&gt;" line in their scope.</li>
+              </ul>
+            </section>
+            <section data-kind="proof">
+              <h4>Progress</h4>
+              <div class="proof">Demo written at <code>.plans/basics-components-demo.html</code> (6 decisions, 3–4 options each, recommendations pre-selected, 4 unchecked follow-ups). Checked headless in Chromium, light and dark: no console errors, no network requests, and <strong>copy answers</strong> builds one line covering all six decisions. Screenshots reviewed; a collapsed progress bar and an overflowing flanked NumberInput were fixed. <strong>Answered:</strong> <code>1:B | 2:D | 3:B | 4:D | 5:C | 6:C || follow-ups: none</code>, recorded under <a href="#owner-answers">Owner answers</a>. Tasks 1.4, 1.6, 2.1, 2.2, 2.3 and 2.6 now carry a "Look" line and look-specific acceptance.</div>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-1">
+            <header>
+              <h3>Task 1.1: Extract ranking into rank.ts</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/components/rank.ts</code>, <code>src/components/rank.test.ts</code>, <code>src/components/command-palette.tsx</code></dd>
+              <dt>Dependencies</dt>
+              <dd>none</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <p>Move <code>defaultRank</code> and the score → filter (null/non-finite hides) → stable sort pass out of CommandPalette into generic exports:</p>
+              <ul>
+                <li><code>rankItems&lt;T&gt;(items: readonly T[], query: string, rank: Rank&lt;T&gt;): Ranked&lt;T&gt;[]</code></li>
+                <li><code>substringRank(text: (item: T) =&gt; string)</code></li>
+              </ul>
+              <p>CommandPalette's <code>matches</code> memo calls <code>rankItems</code>, and its behaviour stays byte-identical. Internal module: not exported from <code>index.tsx</code>.</p>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun run test:files src/components/rank.test.ts src/components/command-palette.test.tsx</pre>
+              <p>Expected: existing palette tests pass unchanged. rank.test covers a happy path, null-hides, NaN/Infinity-hides, stable ties and empty input.</p>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-2">
+            <header>
+              <h3>Task 1.2: overlay.ts helpers; Popover/Dropdown on them; virtual anchors</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/components/overlay.ts</code>, <code>src/components/overlay.test.ts</code>, <code>src/components/anchor.ts</code>, <code>src/components/anchor.test.ts</code>, <code>src/components/popover.tsx</code>, <code>src/components/dropdown.tsx</code></dd>
+              <dt>Dependencies</dt>
+              <dd>none</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><code>useAnchoredPanel({ open, trigger, panel, side, align, avoidCollisions, onShown })</code> wraps the single <code>createEffect</code> that today is copy-pasted in Popover and Dropdown: anchor, then focus via <code>onShown</code>.</li>
+                <li><code>useDocumentListener(type, handler)</code> wraps <code>onMount</code>/<code>onCleanup</code> with <code>isServer</code> guards.</li>
+                <li><code>anchorPanel</code>'s <code>trigger</code> param widens to <code>AnchorTarget = { getBoundingClientRect(): DOMRect }</code>. Element-only checks stay inside.</li>
+                <li>Popover and Dropdown switch to the helpers with no behavioural change.</li>
+                <li>MultiSelect switches to the helpers per D9. The panel keeps its <code>dropdown-menu multi-select-menu</code> classes, so it inherits Dropdown's <code>:popover-open</code> UA-sheet reset. Keydown handling moves from <code>document</code> to a native wrapper listener. The search focus moves into <code>onShown</code>, deleting its <code>createEffect</code>. Props and markup outside the panel are unchanged.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun run test:files src/components/overlay.test.ts src/components/anchor.test.ts src/components/popover.test.tsx src/components/dropdown.test.tsx src/components/multi-select.test.tsx</pre>
+              <p>Expected:</p>
+              <ul>
+                <li>All existing Popover/Dropdown/MultiSelect tests (Escape-next-to-Modal, fallback path, <code>data-highlighted</code>) pass unchanged.</li>
+                <li>New MultiSelect tests: inside an open Modal, one Escape closes only the MultiSelect and the second closes the Modal; arrow keys pressed in another MultiSelect on the page don't move this one's highlight.</li>
+                <li><code>createEffect</code> no longer appears in popover.tsx, dropdown.tsx or multi-select.tsx.</li>
+                <li>The reviewer reruns docs-shots <code>popover-escape-clip,popover-transform,dropdown-flip,dropdown-in-modal,row-states-multiselect</code>.</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-3">
+            <header>
+              <h3>Task 1.3: Separator</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>separator.tsx/.test.tsx/.css</code>, <code>separator.mdx</code>, <code>SeparatorDemo.tsx</code></dd>
+              <dt>Dependencies</dt>
+              <dd>none</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <p>Props are a discriminated union: <code>{ orientation?: "horizontal"; children?: JSX.Element } | { orientation: "vertical" }</code>, plus <code>decorative?: boolean</code> (default true).</p>
+              <ul>
+                <li>Decorative renders <code>aria-hidden</code> / <code>role="none"</code>; otherwise <code>role="separator"</code> + <code>aria-orientation</code>.</li>
+                <li>A horizontal separator may carry a centred label ("or").</li>
+                <li>Uses <code>--border</code>. Ref: <a href="https://www.w3.org/WAI/ARIA/apg/practices/structural-roles/">APG structural roles</a>.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <p>Standard component acceptance. A type-level test (<code>// @ts-expect-error</code>) proves children on a vertical separator don't compile.</p>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-4">
+            <header>
+              <h3>Task 1.4: Progress + Meter</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>progress.tsx/.test.tsx/.css</code>, <code>progress-ring.tsx</code>, <code>progress.mdx</code>, <code>ProgressDemo.tsx</code></dd>
+              <dt>Dependencies</dt>
+              <dd>1.0 answer: <strong>Look 2:D</strong></dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <p><strong>Look: 2:D.</strong> A 6px bar with label and value above it, and moving stripes when indeterminate. The reference is the D panes in <code>.plans/basics-components-demo.html</code>.</p>
+              <ul>
+                <li><code>Progress</code>: linear <code>role="progressbar"</code>, props <code>{ value: number; max?: number } | { indeterminate: true }</code>, <code>tone?: ProgressTone</code>, <code>label</code> (required), <code>valueText?: string</code>, <code>hideLabel?: boolean</code>.
+                  <ul>
+                    <li><strong>No <code>size</code> prop.</strong> The chosen look is a single 6px height; the earlier <code>"sm" | "md"</code> idea is dropped.</li>
+                    <li>The label and value are rendered visibly in a header row above the bar. The bar is <code>aria-labelledby</code> the label span.</li>
+                    <li><code>hideLabel</code> hides the header row and puts the label in <code>aria-label</code> instead, for table cells.</li>
+                    <li>The value shows <code>valueText ?? "62%"</code>-style text from <code>progressValue()</code> when determinate. When indeterminate it shows <code>valueText</code> only if given, and <code>aria-valuenow</code> is omitted.</li>
+                  </ul>
+                </li>
+                <li><code>Meter</code>: <code>role="meter"</code> with <code>min/max/low/high/optimum</code>. Tone is derived from the HTML meter algorithm (optimum region → success, adjacent → warning, far → error). Same header row and same 6px bar; never striped.</li>
+                <li>Move ProgressRing's clamp/value-text logic into an exported-internal <code>progressValue()</code> used by all three. <code>ProgressRingTone</code> becomes <code>= ProgressTone</code>.</li>
+                <li>Refs: <a href="https://www.w3.org/WAI/ARIA/apg/patterns/meter/">APG meter</a>, ui-sdk <code>progress</code>/<code>meter</code>.</li>
+              </ul>
+              <h4>Look spec (2:D)</h4>
+              <table>
+                <thead><tr><th>Part</th><th>Spec</th></tr></thead>
+                <tbody>
+                  <tr><td>Root</td><td>column, <code>gap: var(--space-xs)</code></td></tr>
+                  <tr><td>Header row</td><td><code>display: flex; justify-content: space-between; gap: var(--space-ms)</code>, <code>font-size: var(--text-xs)</code>. Label <code>--fg-muted</code>; value <code>--fg-faint</code> with <code>font-variant-numeric: tabular-nums</code>.</td></tr>
+                  <tr><td>Track</td><td><code>height: 6px</code>, <code>background: var(--border)</code>, <code>border-radius: var(--radius-full)</code>, <code>overflow: hidden</code>. Not <code>--bg-alt</code>, which is invisible on <code>--bg</code> in light mode (96% vs 97%).</td></tr>
+                  <tr><td>Determinate fill</td><td><code>width: &lt;fraction × 100&gt;%</code> via an inline custom property (<code>--progress-value</code>), <code>background: var(--progress-fill)</code> where <code>--progress-fill</code> = <code>--accent</code>, or <code>--{tone}-fg</code> with a tone. Radius inherited. <code>transition: width var(--transition)</code>.</td></tr>
+                  <tr><td>Indeterminate fill</td><td>Full width, <code>background: repeating-linear-gradient(135deg, var(--progress-fill) 0 6px, color-mix(in oklch, var(--progress-fill) 45%, transparent) 6px 12px)</code>, <code>background-size: 17px 100%</code> (one 12px period along 135°), <code>animation: progress-stripes 0.8s linear infinite</code> moving <code>background-position</code> 0 → 17px.</td></tr>
+                  <tr><td>Reduced motion</td><td><code>@media (prefers-reduced-motion: reduce)</code>: <code>animation: none</code>. The stripes stay visible and static, so indeterminate still reads differently from a full bar. This is an a11y plus of D over the sweep.</td></tr>
+                  <tr><td>Tokens</td><td>No new tokens. <code>color-mix</code> is written in <code>progress.css</code> against <code>var(--progress-fill)</code>, with no colour literal.</td></tr>
+                </tbody>
+              </table>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <p>Standard component acceptance, plus ProgressRing's existing tests still pass. Tests:</p>
+              <ul>
+                <li>Meter tone-derivation table (8 cases).</li>
+                <li>The header row renders the label and the value text.</li>
+                <li><code>hideLabel</code> moves the label to <code>aria-label</code>.</li>
+                <li>Indeterminate omits <code>aria-valuenow</code> and sets the indeterminate class/attribute that the stripe CSS keys on.</li>
+                <li>A type test: <code>indeterminate</code> together with <code>value</code> doesn't compile.</li>
+              </ul>
+              <p>The handoff's registration block adds contrast pairs at the 3:1 UI threshold, both themes: <code>--accent vs --border</code> and <code>--{success,warning,error,info,neutral}-fg vs --border</code> (fill against track). The value text is already covered by <code>--fg-faint on --bg</code>. Docs-shots spec: see <code>progress-stripes</code> in 1.11.</p>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-5">
+            <header>
+              <h3>Task 1.5: RadioGroup</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>radio-group.tsx/.test.tsx/.css</code>, <code>radio-group.mdx</code>, <code>RadioGroupDemo.tsx</code></dd>
+              <dt>Dependencies</dt>
+              <dd>none</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <p><code>RadioGroup&lt;T extends string&gt;</code> with these props:</p>
+              <ul>
+                <li><code>options: readonly RadioOption&lt;T&gt;[]</code>, where each option is <code>{ value, label, description?, disabled? }</code></li>
+                <li><code>value: T | undefined</code>, <code>onChange(value: T)</code></li>
+                <li><code>label</code> (legend), <code>name?</code> (defaults to <code>createUniqueId</code>), <code>orientation?</code>, <code>disabled?</code>, <code>error?</code></li>
+              </ul>
+              <p>It renders native radios in a fieldset (D3). Checked is bound as a property, so it survives hydration (see #13 for the Select precedent). Ref: <a href="https://www.w3.org/WAI/ARIA/apg/patterns/radio/">APG radio</a>.</p>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <p>Standard component acceptance. Tests cover controlled change, disabled option skipped, label/description association, and <code>name</code> shared. Registration block includes a hydration case with a pre-selected value and <code>.radio</code> for the coarse list in <code>_base.css</code>.</p>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-6">
+            <header>
+              <h3>Task 1.6: Slider (single + range)</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>slider.tsx/.test.tsx/.css</code>, <code>slider.mdx</code>, <code>SliderDemo.tsx</code></dd>
+              <dt>Dependencies</dt>
+              <dd>1.0 answer: <strong>Look 1:B</strong> (as recommended)</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <p><code>SliderProps = SliderSingle | SliderRange</code>, discriminated by <code>range?: true</code>:</p>
+              <ul>
+                <li>Single: <code>value: number</code>, <code>onChange(number)</code>.</li>
+                <li>Range: <code>value: readonly [number, number]</code>, <code>onChange([number, number])</code>, <code>minGap?</code>.</li>
+                <li>Shared: <code>min/max/step</code>, <code>label</code> (required; range thumbs get "&lt;label&gt; minimum"/"maximum"), <code>formatValue?</code> → <code>aria-valuetext</code>, <code>disabled</code>.</li>
+              </ul>
+              <p><strong>Look: 1:B.</strong> A 14px ring thumb (<code>background: var(--bg)</code>, <code>border: 2px solid var(--accent)</code>, <code>--radius-full</code>, border-box) on a 4px track: <code>--accent</code> fill and <code>--border</code> remainder, <code>--radius-full</code>. The fill comes from a gradient on the track for single mode, and from a wrapper <code>::before</code> between <code>--slider-start</code>/<code>--slider-end</code> for range mode. Focus is <code>var(--focus-ring)</code> on the thumb. Disabled is <code>opacity: var(--opacity-disabled)</code>. Styles cover both <code>::-webkit-slider-*</code> and <code>::-moz-range-*</code>, in separate rules.</p>
+              <p>Implementation per D3. A pure <code>clampRange()</code> helper is unit-tested. Touch per D7: the 1.25rem box with no coarse extension, so add a "can't extend" note to the handoff rather than a <code>_base.css</code> rule. Refs: <a href="https://www.w3.org/WAI/ARIA/apg/patterns/slider/">APG slider</a>, <a href="https://www.w3.org/WAI/ARIA/apg/patterns/slider-multithumb/">multithumb</a>.</p>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <p>Standard component acceptance. Tests: input events call <code>onChange</code>, range thumbs never cross, <code>aria-valuetext</code> uses <code>formatValue</code>, and a type test shows a tuple value without <code>range</code> doesn't compile. The thumb uses <code>--accent</code> (documented ≥ 4.5:1 on <code>--bg</code>).</p>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-7">
+            <header>
+              <h3>Task 1.7: Accordion (+ Collapsible headingLevel)</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>accordion.tsx/.test.tsx/.css</code>, <code>collapsible.tsx</code>, <code>collapsible.test.tsx</code>, <code>collapsible.css</code>, <code>accordion.mdx</code>, <code>collapsible.mdx</code>, <code>AccordionDemo.tsx</code></dd>
+              <dt>Dependencies</dt>
+              <dd>none</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li>Collapsible gains <code>headingLevel?: 2 | 3 | 4 | 5 | 6</code>, which wraps the trigger button in that heading. Without it, markup is unchanged.</li>
+                <li><code>Accordion</code> props are <code>{ type: "single"; value?: string | null; defaultValue?; onValueChange?; collapsible? } | { type: "multiple"; value?: string[]; … }</code>.</li>
+                <li><code>AccordionItem { value, trigger, disabled?, children }</code> reads context and renders a controlled Collapsible.</li>
+                <li>Root keydown moves focus across triggers with ArrowUp/Down/Home/End. Stacked rows don't extend hit areas (axis rule).</li>
+                <li>Ref: <a href="https://www.w3.org/WAI/ARIA/apg/patterns/accordion/">APG accordion</a>.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <p>Standard component acceptance, plus Collapsible's existing tests unchanged. Accordion tests cover:</p>
+              <ul>
+                <li>single closes others;</li>
+                <li><code>collapsible=false</code> keeps one open;</li>
+                <li>multiple;</li>
+                <li>controlled;</li>
+                <li>arrow navigation skips disabled items;</li>
+                <li>heading level rendered.</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-8">
+            <header>
+              <h3>Task 1.8: Dialog family: Modal side sheets, dismissOnScrim, AlertDialog, confirmDialog()</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>modal.tsx</code>, <code>modal.test.tsx</code>, <code>modal.css</code>, <code>alert-dialog.tsx/.test.tsx/.css</code>, <code>modal.mdx</code>, <code>ModalDemo.tsx</code>, <code>alert-dialog.mdx</code>, <code>AlertDialogDemo.tsx</code></dd>
+              <dt>Dependencies</dt>
+              <dd>none</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <p><strong>Modal:</strong></p>
+              <ul>
+                <li><code>ModalPlacement</code> adds <code>"start" | "end"</code>: full-height side sheets, logical inset, width <code>min(28rem, 100vw)</code>, reduced-motion-safe slide.</li>
+                <li><code>dismissOnScrim?: boolean</code> (default true).</li>
+              </ul>
+              <p><strong>AlertDialog</strong> (Modal with <code>role="alertdialog"</code>, <code>aria-describedby</code>, <code>dismissOnScrim={false}</code>, initial focus on Cancel):</p>
+              <ul>
+                <li>Props: <code>open</code>, <code>title</code>, <code>description</code>, <code>confirmLabel</code>, <code>cancelLabel</code>, <code>tone?: "default" | "destructive"</code>, <code>onConfirm: () =&gt; void | Promise&lt;void&gt;</code> (shows a loading state while the promise runs), <code>onCancel</code>.</li>
+                <li>Destructive confirm is <code>variant="secondary" tone="error"</code>.</li>
+                <li>Escape cancels.</li>
+              </ul>
+              <p><strong>Imperative API:</strong> <code>confirmDialog()</code> + <code>AlertDialogHost</code> per D8.</p>
+              <p>Refs: <a href="https://www.w3.org/WAI/ARIA/apg/patterns/alertdialog/">APG alertdialog</a>, ui-sdk <code>drawer</code>/<code>alert-dialog</code>.</p>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun run test:files src/components/modal.test.tsx src/components/alert-dialog.test.tsx</pre>
+              <p>Expected:</p>
+              <ul>
+                <li>Existing Modal tests unchanged and green.</li>
+                <li>New Modal tests: <code>start</code>/<code>end</code> classes; a scrim click with <code>dismissOnScrim=false</code> doesn't close.</li>
+                <li>AlertDialog: Cancel focused on open; Escape → <code>onCancel</code>; confirm awaits its promise; <code>confirmDialog()</code> resolves true/false and queues a second call.</li>
+              </ul>
+              <p>The handoff flags the type-level breaking change: <code>ModalPlacement</code> widens (see Breaking).</p>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-9">
+            <header>
+              <h3>Task 1.9: Combobox (select + free-text modes)</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>combobox.tsx/.test.tsx/.css</code>, <code>combobox.mdx</code>, <code>ComboboxDemo.tsx</code></dd>
+              <dt>Dependencies</dt>
+              <dd>1.1 (<code>rank.ts</code>), 1.2 (<code>overlay.ts</code>)</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <p>Implement the D10 API and behaviour table exactly: <code>ComboboxProps&lt;T&gt; = ComboboxSelectProps&lt;T&gt; | ComboboxFreeProps</code>, discriminated by <code>mode</code> (default <code>"select"</code>). Narrow on <code>props.mode</code> inside the handlers, not with a cast.</p>
+              <p>Shared across both modes:</p>
+              <ul>
+                <li>Markup: an input with <code>role="combobox"</code>, <code>aria-autocomplete="list"</code>, <code>aria-expanded</code> and <code>aria-controls</code>, plus <code>aria-activedescendant</code> only while an option is highlighted.</li>
+                <li>The listbox renders in the top layer via <code>useAnchoredPanel</code>, with <code>--anchor-width</code> as its min-width.</li>
+                <li>Keys: Down/Alt+Down open; Up/Down move the highlight, wrapping and skipping disabled options.</li>
+                <li>Escape is held by a native wrapper listener with <code>stopPropagation</code> only when it closed the list.</li>
+                <li>Row states per D5.</li>
+              </ul>
+              <p>Per-mode behaviour (auto-highlight, Enter, Escape when closed, blur, <code>aria-selected</code>, no-match, clear) follows the D10 table. The input <code>value</code> is bound as a property. In free mode the prop is the text, so it survives hydration (registration block carries a free-mode hydration case).</p>
+              <p>The docs page shows both modes: select (pick a repo) and free (a search field with recent-query suggestions plus <code>onCommit</code>). Refs: <a href="https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-autocomplete-list/">APG combobox list autocomplete</a>, ui-sdk <code>combobox</code>.</p>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <p>Standard component acceptance. Tests cover:</p>
+              <ul>
+                <li><strong>Both modes:</strong>
+                  <ul>
+                    <li>typing filters via the default rank, and a custom rank orders results;</li>
+                    <li><code>aria-autocomplete="list"</code> is present and <code>aria-activedescendant</code> tracks the highlight;</li>
+                    <li>Escape inside a Modal closes only the listbox (mirrors <code>dropdown.test</code>);</li>
+                    <li>the no-Popover-API fallback path.</li>
+                  </ul>
+                </li>
+                <li><strong>Select mode:</strong> the first match auto-highlights; Enter selects; blur reverts the text; clear → <code>onChange(null)</code>; the empty state shows.</li>
+                <li><strong>Free mode:</strong>
+                  <ul>
+                    <li>every keystroke calls <code>onChange(text)</code>;</li>
+                    <li>nothing is highlighted until ArrowDown;</li>
+                    <li>Enter with no highlight calls <code>onCommit(text)</code> and not <code>onChange</code> with a suggestion;</li>
+                    <li>ArrowDown + Enter accepts a suggestion;</li>
+                    <li>blur keeps the typed text and closes;</li>
+                    <li>Escape when closed doesn't clear;</li>
+                    <li>no matches closes the panel.</li>
+                  </ul>
+                </li>
+                <li><strong>Types:</strong> <code>// @ts-expect-error</code> proves <code>mode="free"</code> with numeric option values, and <code>onCommit</code> on a select combobox, don't compile.</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-10">
+            <header>
+              <h3>Task 1.10: Phase-1 registration</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/index.tsx</code>, <code>test/ssr-cases.tsx</code>, <code>test/hydration-cases.tsx</code>, <code>docs/src/data/components.ts</code>, <code>src/styles/components/_base.css</code>, <code>src/styles/tokens.contrast.test.ts</code> (pairs only), <code>src/components/icon.tsx</code>, <code>icon.test.tsx</code>, <code>icon.mdx</code>, generated <code>README.md</code>/<code>docs/public/llms*</code>/<code>llms.mdx</code></dd>
+              <dt>Dependencies</dt>
+              <dd>1.2–1.9 and 1.12 diffs present (their registration blocks are the input)</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li>Apply every registration block. New index blocks go primary-first (catalog rule), inside the right section comment:
+                  <ul>
+                    <li>Separator, RadioGroup, Slider, Combobox, Accordion under Components;</li>
+                    <li>AlertDialog under Feedback;</li>
+                    <li>Progress under Data display.</li>
+                  </ul>
+                </li>
+                <li>Apply the Tree (1.12) block: <code>type TreeNodeState</code> in the existing Tree export block, the Tree <code>components.ts</code> entry, and the hydration and SSR cases with <code>renderBody</code>.</li>
+                <li>Update the Modal and Collapsible components.ts entries for the new props, and the MultiSelect entry's accessibility notes (Escape inside a Modal; top-layer panel).</li>
+                <li>Add <code>.radio</code> to the coarse list.</li>
+                <li>Add the glyphs phase 2 needs to <code>icon.tsx</code>, all through <code>Svg</code> on the 24-grid: <code>IconMinus</code>, <code>IconPlus</code> (NumberInput), <code>IconChevronLeft</code>, <code>IconChevronRight</code> and <code>IconCalendar</code> (Calendar/DatePicker). Add them to <code>icon.test.tsx</code>, the existing <code>IconClose, …</code> export block (it stays primary-first) and the Icon docs page. They're done here so the parallel phase-2 coders never share <code>icon.tsx</code>.</li>
+                <li>Add documented contrast pairs from the handoffs, including Progress/Meter fill vs track at 3:1 UI: <code>--accent vs --border</code> and <code>--{success,warning,error,info,neutral}-fg vs --border</code>.</li>
+                <li>Run <code>bun run build:llm</code>.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun run typecheck
+bun run test:files test/catalog.test.ts src/styles/tokens.contrast.test.ts</pre>
+              <p>Expected: the catalog test is green (README/llms list == exports, every primary has an entry, no generated drift), and contrast is green in both themes.</p>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-11">
+            <header>
+              <h3>Task 1.11: Phase-1 docs-shots checks</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>scripts/docs-shots.ts</code></dd>
+              <dt>Dependencies</dt>
+              <dd>1.2–1.9 and 1.12 diffs present (check specs from their handoffs)</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <p>Add checks, both themes. Follow the existing conventions: <code>settle(page)</code>, id-hook locators, 3px-inset corner probes, <code>touch</code> + <code>compareFine</code> for hit areas.</p>
+              <ul>
+                <li><code>combobox-in-modal</code>: Escape closes only the listbox.</li>
+                <li><code>combobox-flip</code>: panel flips near the viewport bottom.</li>
+                <li><code>combobox-transform</code>: not clipped under a transformed ancestor.</li>
+                <li><code>combobox-free-blur</code>: in free mode, typed text survives a blur and the panel closes.</li>
+                <li><code>multi-select-in-modal</code>: one Escape closes only the MultiSelect; the Modal stays open.</li>
+                <li><code>multi-select-clip</code>: the panel isn't clipped by an <code>overflow: hidden</code> ancestor (top layer).</li>
+                <li><code>modal-end-390</code>: side sheet full height, within the viewport.</li>
+                <li><code>alert-dialog-focus</code>: Cancel focused; scrim click doesn't close.</li>
+                <li><code>radio-group-touch</code>: hit area reaches the tap target; <code>compareFine</code> shows visuals unchanged.</li>
+                <li><code>tap-no-steal-radio-group</code></li>
+                <li><code>slider-range-thumbs</code>: both thumbs draggable, start ≤ end.</li>
+                <li><code>slider-box-height</code>: the input box is 1.25rem on both fine and coarse pointers (<code>compareFine</code>); no coarse extension.</li>
+                <li><code>accordion-heading</code>: trigger inside the heading.</li>
+                <li><code>progress-stripes</code> (look 2:D):
+                  <ul>
+                    <li>the track computes to 6px high with <code>--border</code> background;</li>
+                    <li>a determinate fill's width equals its value %;</li>
+                    <li>the indeterminate fill's <code>background-image</code> contains <code>repeating-linear-gradient</code>;</li>
+                    <li>under <code>reducedMotion: "reduce"</code>, its <code>animation-name</code> is <code>none</code> while the stripes are still painted.</li>
+                  </ul>
+                </li>
+                <li><code>progress-label-above</code>: the label/value row's bottom edge sits above the track's top edge; with <code>hideLabel</code> no row renders.</li>
+                <li><code>separator-vertical</code>: 1px, full height in a <code>.cluster</code>.</li>
+                <li>Tree (1.12, specs from U12): <code>tree-file-unchanged</code>, <code>tree-thread-rails</code>, <code>tree-thread-body-links</code>. Keep <code>tree-long-rows-390</code>, updating its row query only if the <code>role="group"</code> nesting requires it.</li>
+              </ul>
+              <p>Add interaction shots <code>combobox__open</code>, <code>modal__end-open</code> and <code>alert-dialog__open</code>.</p>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun run typecheck</pre>
+              <p>Expected: typecheck clean (<code>tsc -p scripts</code>). The checks run in phase verification.</p>
+            </section>
+          </article>
+
+          <article class="task" id="task-1-12">
+            <header>
+              <h3>Task 1.12: Tree rich, tall rows (header + body) for threaded content (#38)</h3>
+              <span class="badge doing">in progress (U12)</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>src/components/tree.tsx</code>, <code>tree.test.tsx</code>, <code>src/styles/components/tree.css</code>, <code>docs/src/content/docs/components/tree.mdx</code>, <code>docs/src/components/demos/TreeDemo.tsx</code> (plus any new Tree demo file)</dd>
+              <dt>Dependencies</dt>
+              <dd>none. Wave A, unit U12, already dispatched. Returns a registration block for U10 and docs-shots specs for U11, like U2–U9.</dd>
+              <dt>Source</dt>
+              <dd><a href="https://github.com/f0rbit/ui/issues/38">f0rbit/ui#38</a>, folded into phase 1 by the owner. The consumer is hackertui's HN comment thread (today a hand-rolled view with <code>[–]/[+]</code> toggles, rails, an OP badge, hidden-reply counts and a depth cap of 8).</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Gaps (from the issue, against 0.4.0)</h4>
+              <ol>
+                <li>Guides stop after 24px: <code>.tree-guides</code> is fixed at <code>height: 24px</code>, so rails and the corner/tee don't continue through tall rows.</li>
+                <li><code>.tree { line-height: 0 }</code> leaks into <code>renderNode</code> content and collapses multi-paragraph text.</li>
+                <li>The indent is hard-coded at 20px per level.</li>
+                <li>Only single-line rows are supported (<code>align-items: center</code>, <code>.truncate</code>). There's no header + body shape with the chevron aligned to the header line and the body under the content column.</li>
+                <li>Children aren't nested in a <code>role="group"</code> inside the parent treeitem.</li>
+                <li>Roving-focus arrow handling hijacks events from links and buttons inside node content.</li>
+                <li><code>renderNode</code> doesn't get the expanded state or a toggle, so there's no collapsed summary ("N replies hidden").</li>
+                <li>(minor) Every focus move runs an O(n) <code>querySelectorAll</code>.</li>
+              </ol>
+              <h4>API (non-breaking for props)</h4>
+              <ul>
+                <li><code>renderBody?(node, depth, state)</code>: an optional block zone below the header, inside the same treeitem, aligned to the content column. Without it, rows render as today.</li>
+                <li><code>renderNode(node, depth, state)</code> and <code>renderActions</code> receive <code>state: TreeNodeState = { expanded: boolean; toggle: () =&gt; void; childCount: number }</code>. This is an additive third argument; export the <code>TreeNodeState</code> type.</li>
+                <li><code>--tree-indent</code> (default 20px) and <code>--tree-row-height</code> (default 24px, the elbow offset) are <strong>component-scoped custom properties</strong>. They're defaulted on <code>.tree</code> in <code>tree.css</code>, like the <code>--btn-tone</code>/<code>--anchor-width</code> hooks, and are <em>not</em> new <code>tokens.ts</code> entries, so there are no contrast-pair changes.</li>
+                <li>Guides stretch the full row height and continue through tall siblings, with the corner/tee elbow pinned to the header-line centre (<code>--tree-row-height / 2</code>). <code>line-height: 0</code> is scoped to the guide and chevron chrome only.</li>
+                <li>Children are nested in <code>role="group"</code> inside the parent treeitem, keeping <code>aria-level</code>/<code>aria-setsize</code>/<code>aria-posinset</code>.</li>
+                <li>The keyboard handler ignores events whose target is an interactive descendant (<code>a</code>, <code>button</code>, <code>input</code>, <code>[contenteditable]</code>) inside content or body. Body links stay tabbable and clickable.</li>
+                <li>Focus moves look rows up through an id → element map maintained by row refs (no per-keypress <code>querySelectorAll</code>). This follows the D1 tripwires: refs and handlers, with no new <code>createEffect</code>.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun run test:files src/components/tree.test.tsx
+bun run lint:files src/components/tree.tsx src/components/tree.test.tsx
+bun run typecheck</pre>
+              <p>Expected:</p>
+              <ul>
+                <li>Existing Tree tests pass unchanged, apart from queries that must now look inside the <code>role="group"</code> nesting.</li>
+                <li>New tests cover:
+                  <ul>
+                    <li>guide stretch (the rail element spans the row, not 24px);</li>
+                    <li>line-height scoped to the chrome (content inherits normal line-height);</li>
+                    <li><code>--tree-indent</code> drives the indent;</li>
+                    <li>the <code>renderBody</code> zone renders inside the same treeitem;</li>
+                    <li><code>role="group"</code> nesting with correct <code>aria-level/setsize/posinset</code>;</li>
+                    <li>a link in a body keeps focus, and its arrow keys don't move tree focus;</li>
+                    <li><code>state.toggle</code>/<code>expanded</code>/<code>childCount</code> drive a collapsed "N replies hidden" hint;</li>
+                    <li>controlled <code>expanded</code>/<code>onExpandedChange</code> still works.</li>
+                  </ul>
+                </li>
+                <li>Docs: a new "threaded discussion" example: 3–4 levels, multi-paragraph bodies with links, rails continuous through tall rows, and a collapsed node showing a hidden-replies hint.</li>
+                <li>Existing file-tree examples render pixel-identical (proved by U11's docs-shots check).</li>
+              </ul>
+              <p><strong>Registration block for U10:</strong></p>
+              <ul>
+                <li>add <code>type TreeNodeState</code> to the existing <code>Tree</code> export block (it stays primary-first);</li>
+                <li>update the <code>Tree</code> <code>components.ts</code> entry: <code>renderBody</code>, the <code>state</code> argument, the two custom properties, and the a11y notes for group nesting and interactive content;</li>
+                <li>add a hydration case: Tree with <code>renderNode</code> + <code>renderBody</code> JSX slots, one collapsed node;</li>
+                <li>add an SSR case: Tree with <code>renderBody</code>.</li>
+              </ul>
+              <p><strong>Docs-shots specs for U11:</strong></p>
+              <ul>
+                <li><code>tree-file-unchanged</code>: the existing file-tree demo's row rects, guide rects and computed indent match the 0.4.0 values recorded by U12 (row height 24px, 20px per level), in both themes.</li>
+                <li><code>tree-thread-rails</code>: in the threaded demo, each ancestor rail's rect spans its descendants' full tall rows with no gap. The elbow's centre is within 1px of the header-line centre.</li>
+                <li><code>tree-thread-body-links</code>: Tab reaches a body link, and ArrowDown on it doesn't move the tree's tab stop.</li>
+                <li>The existing <code>tree-long-rows-390</code> check still passes.</li>
+              </ul>
+            </section>
+          </article>
+
+          <section data-kind="verification">
+            <h4>Phase verification</h4>
+            <pre>bun run gate
+bun run docs:build
+bun run docs:shots --only combobox,modal,alert-dialog,radio-group,slider,accordion,progress,separator,popover,dropdown,multi-select,command-palette,collapsible,tree
+rg -n "solid-js/store|createResource|createRenderEffect|createComputed" src/
+rg -n "createEffect" src/components</pre>
+            <p>Expected:</p>
+            <ul>
+              <li>gate exits 0;</li>
+              <li>docs-shots reports no console errors and no failed checks, including the 0.4.0 Popover/Dropdown/MultiSelect checks and the Tree file-tree pixel-identity check (<code>tree-file-unchanged</code>);</li>
+              <li>the first rg is empty;</li>
+              <li><code>createEffect</code> appears only in <code>overlay.ts</code> and pre-existing sites (checkbox, command-palette, tabs, …). None in new files, popover, dropdown or multi-select.</li>
+            </ul>
+            <p>Run once by the REVIEWER after all coders' diffs land, before committing the unit.</p>
+          </section>
+
+          <section data-kind="adversary">
+            <h4>Adversary checklist (whole phase)</h4>
+            <div class="adversary">
+              <ul>
+                <li>No <code>any</code>, no <code>as</code> casts beyond DOM narrowing that already has precedent. Generic <code>T</code> is inferred from <code>options</code> at the call site, never widened to <code>string</code>.</li>
+                <li>Combobox/AlertDialog/MultiSelect inside a Modal: one Escape closes only the inner overlay; the second closes the Modal. No capture-phase document listener and no delegated <code>onKeyDown</code> for Escape.</li>
+                <li>Hydration: a RadioGroup with a selected value, a Slider with a non-default value and a free-mode Combobox with text render the same checked/value on server and client (hydration cases present).</li>
+                <li>Empty <code>options</code>: RadioGroup renders an empty fieldset without throwing. Select-mode Combobox shows <code>emptyState</code> and Enter is a no-op. Free-mode Combobox never opens, and Enter commits the text.</li>
+                <li>Free-mode Combobox never rewrites the user's text on blur or Escape, and never calls <code>onChange</code> with a suggestion the user didn't pick.</li>
+                <li>Popover/Dropdown/MultiSelect refactor: no behavioural diff beyond D9. Existing tests weren't edited to pass, except for import paths.</li>
+                <li>Tree (#38): file-tree demos are pixel-identical to 0.4.0. Arrow keys typed on a link or button inside a node's content or body never move tree focus. Rows without <code>renderBody</code> render no body wrapper.</li>
+                <li>Every look built from the demo round matches the owner's chosen option (reviewer compares the docs shot to <code>.plans/basics-components-demo.html</code>).</li>
+                <li>No new token unless a contrast test documents it. Touch rules add no <code>min-*</code>/padding/size under <code>pointer: coarse</code>.</li>
+              </ul>
+            </div>
+          </section>
+
+          <section data-kind="proof">
+            <h4>Proof</h4>
+            <div class="empty-proof">To be filled by the reviewer at unit close: commit SHA(s), gate output excerpt, docs-shots summary.</div>
+          </section>
+        </section>
+
+        <section class="phase" id="phase-2">
+          <header>
+            <h3>Phase 2: Tier 2: Calendar/DatePicker, NumberInput, FileDrop, ContextMenu, Toolbar, Splitter</h3>
+            <span class="badge todo">todo</span>
+          </header>
+          <p>Adds the richer form and layout controls. ContextMenu reuses Dropdown's menu core, which is extracted in this phase. ScrollArea is cut (see Out of scope).</p>
+          <dl class="meta">
+            <dt>Devpad task</dt>
+            <dd><code>task_6a341021-b905-4598-9dba-61c36aa45281</code></dd>
+            <dt>Mode</dt>
+            <dd>Two waves. <strong>Wave A</strong> (parallel, disjoint files): 2.1–2.6. <strong>Wave B</strong> (parallel): 2.7 registration + 2.8 docs-shots. Phase 2 starts only after phase 1 is committed (Hard Rule 4): it depends on <code>overlay.ts</code> and the virtual <code>AnchorTarget</code>.</dd>
+          </dl>
+
+          <article class="task" id="task-2-1">
+            <header>
+              <h3>Task 2.1: calendar-date.ts + Calendar + DatePicker</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>calendar-date.ts/.test.ts</code>, <code>calendar.tsx/.test.tsx/.css</code>, <code>date-picker.tsx/.test.tsx/.css</code>, <code>date-picker.mdx</code>, <code>DatePickerDemo.tsx</code>, plus <code>anchor.ts</code>, <code>anchor.test.ts</code>, <code>overlay.ts</code> and <code>overlay.test.ts</code> for <code>keepSide</code>. No other phase-2 task edits these four; ContextMenu only imports them.</dd>
+              <dt>Dependencies</dt>
+              <dd>phase 1 (<code>overlay.ts</code>); 1.0 answer: <strong>Look 4:D</strong></dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <p><strong>Look: 4:D.</strong> 32px cells, today as an inset ring, faint outside-month days, and <strong>only the weeks that contain the month's days (4–6 rows)</strong>. The reference is the D panes in the demo.</p>
+              <p><strong>calendar-date.ts</strong> (pure, per D6):</p>
+              <ul>
+                <li><code>IsoDate</code>, <code>parseIsoDate</code>, <code>addDays</code>, <code>addMonths</code> (clamps the day), <code>compareIso</code>, <code>todayIso(now: Date)</code>.</li>
+                <li><code>monthWeeks(year, month, weekStartsOn): readonly (readonly IsoDate[])[]</code>: weeks of 7 from the week containing day 1 through the week containing the last day. That is 4–6 rows, not a fixed 6×7.</li>
+              </ul>
+              <p><strong>Calendar</strong>: <code>role="grid"</code> with a roving tabindex.</p>
+              <ul>
+                <li>Arrows move ±1/±7 days; PageUp/PageDown change month; Shift+PageUp/PageDown change year; Home/End go to the start/end of the week.</li>
+                <li>Moving onto a date outside the visible month switches the visible month to that date's month. The row count may change, and focus lands on the same date in the new grid.</li>
+                <li>Outside-month days in partial rows are real, focusable, selectable cells, styled faint.</li>
+                <li>Props: <code>value</code>, <code>onChange</code>, <code>min</code>, <code>max</code>, <code>isDateDisabled</code>, <code>today</code>, <code>locale</code>, <code>weekStartsOn</code>.</li>
+              </ul>
+              <p><strong>DatePicker</strong>: the APG date-picker-dialog pattern.</p>
+              <ul>
+                <li>A text Input (ISO entry, validated on blur) plus a calendar icon Button.</li>
+                <li>The button opens an anchored <code>role="dialog"</code> panel via <code>useAnchoredPanel</code>; focus goes to the selected date (or today).</li>
+                <li>Enter selects and closes; Escape closes (wrapper listener rule); focus returns to the button.</li>
+                <li><strong>The panel's height changes between months under 4:D</strong> (4 rows ↔ 6 rows ≈ 64px). The DatePicker therefore opens with <code>keepSide: true</code>: the side (top/bottom) is chosen on the first placement and kept until close, so paging months never flips the panel under the pointer. Horizontal clamping and the <code>--anchor-available-height</code> cap still apply; if a 6-row month doesn't fit on the kept side, the panel scrolls.</li>
+                <li>Implementation: <code>place()</code> gains <code>flip?: boolean</code> (defaults to <code>avoidCollisions</code>). <code>anchorPanel</code> gains <code>keepSide?: boolean</code>, which passes the first resolved side and <code>flip: false</code> on every later update. <code>useAnchoredPanel</code> passes it through. Popover/Dropdown/Combobox behaviour is unchanged.</li>
+              </ul>
+              <h4>Look spec (4:D)</h4>
+              <table>
+                <thead><tr><th>Part</th><th>Spec</th></tr></thead>
+                <tbody>
+                  <tr><td>Root <code>.calendar</code></td><td><code>display: inline-flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-ms)</code>, <code>border: 1px solid var(--border-card)</code>, <code>border-radius: var(--radius-lg)</code>, <code>background: var(--bg)</code>. Inside DatePicker the panel <em>is</em> the calendar root, with no second border. The popover UA-sheet reset comes from the panel's dropdown chrome.</td></tr>
+                  <tr><td>Header</td><td>Month + year in <code>--text-sm</code> weight 600 <code>--fg</code>, centred between prev/next ghost icon Buttons (<code>size="sm"</code>, <code>IconChevronLeft</code>/<code>IconChevronRight</code>, added in 1.10). <code>Chevron</code>'s <code>facing</code> is right/down only, so it can't be used here.</td></tr>
+                  <tr><td>Weekday row</td><td><code>height: 1.5rem</code>, <code>--text-2xs</code>, weight 600, uppercase, <code>letter-spacing: 0.05em</code>, <code>--fg-faint</code>. These are <code>columnheader</code>s with the full weekday name as <code>abbr</code>/<code>aria-label</code>.</td></tr>
+                  <tr><td>Day cell</td><td>2rem × 2rem (<code>grid-template-columns: repeat(7, 2rem)</code>, so 224px wide), <code>border-radius: var(--radius)</code>, <code>--text-sm</code>, <code>--fg-muted</code>, tabular numerals.</td></tr>
+                  <tr><td>Hover</td><td><code>background: var(--bg-alt)</code></td></tr>
+                  <tr><td>Outside month</td><td><code>color: var(--fg-faint)</code> (text pair already documented at 4.5:1)</td></tr>
+                  <tr><td>Today</td><td><code>box-shadow: inset 0 0 0 1px var(--fg-faint)</code>; combines with selected and focus.</td></tr>
+                  <tr><td>Selected</td><td><code>background: var(--primary-tint-active)</code>, <code>color: var(--fg)</code>, weight 600, <code>aria-selected="true"</code></td></tr>
+                  <tr><td>Keyboard focus</td><td>Row-state recipe: <code>background: var(--bg-alt)</code>, <code>outline: 2px solid var(--focus); outline-offset: -2px</code></td></tr>
+                  <tr><td>Disabled</td><td><code>opacity: var(--opacity-disabled)</code>, <code>aria-disabled="true"</code>, skipped by arrows</td></tr>
+                  <tr><td>Rows</td><td>4–6 per month. There is no fixed min-height; the height change is intended (see <code>keepSide</code>).</td></tr>
+                  <tr><td>Tokens</td><td>No new tokens.</td></tr>
+                  <tr><td>Touch</td><td>The cells are a contiguous grid, so the axis rule applies on both axes and nothing extends. 32px &lt; <code>--tap-target</code> is an accepted gap, recorded in AGENTS.md like list rows.</td></tr>
+                </tbody>
+              </table>
+              <p>Refs: <a href="https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/datepicker-dialog/">APG datepicker dialog</a>, ui-sdk <code>calendar</code>/<code>date-picker</code>.</p>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun run test:files src/components/calendar-date.test.ts src/components/calendar.test.tsx src/components/date-picker.test.tsx src/components/anchor.test.ts src/components/overlay.test.ts</pre>
+              <p>Expected:</p>
+              <ul>
+                <li>Pure helpers cover month-end clamping (31 Jan + 1 month), leap years, <code>weekStartsOn</code> 0/1, and a DST-boundary date in a fixed TZ via UTC.</li>
+                <li><code>monthWeeks</code> row counts with <code>weekStartsOn: 1</code>: Feb 2027 → 4 (1 Feb 2027 is a Monday, 28 days); Dec 2026 → 5; Aug 2026 → 6 (1 Aug is a Saturday, 31 days). With <code>weekStartsOn: 0</code>, Feb 2026 → 4 (1 Feb 2026 is a Sunday).</li>
+                <li>Grid keyboard: every key, plus min/max and disabled skipping. ArrowDown from the last row lands on the right date in the next month's grid even when the row count changes.</li>
+                <li><code>place()</code> with <code>flip: false</code> keeps the requested side when it doesn't fit, but still clamps horizontally. Existing <code>place()</code> cases are unchanged.</li>
+                <li>DatePicker: open, select, Escape inside a Modal, invalid typed input keeps the previous value, and paging from a 4-row to a 6-row month keeps <code>data-side</code>.</li>
+                <li>No <code>Date.now()</code>/<code>new Date()</code> outside the single defaulting helper.</li>
+              </ul>
+              <p>The handoff's registration block adds the contrast pair <code>today ring: --fg-faint vs --bg + --primary-tint-active</code> at 3:1 UI (today that is also selected).</p>
+            </section>
+          </article>
+
+          <article class="task" id="task-2-2">
+            <header>
+              <h3>Task 2.2: NumberInput</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>number-input.tsx/.test.tsx/.css</code>, <code>number-input.mdx</code>, <code>NumberInputDemo.tsx</code></dd>
+              <dt>Dependencies</dt>
+              <dd>1.0 answer: <strong>Look 3:B</strong> (as recommended); <code>IconMinus</code>/<code>IconPlus</code> from 1.10</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <p><strong>Look: 3:B.</strong> A trailing −/+ pair inside the field:</p>
+              <ul>
+                <li>The root reuses Input's field chrome (<code>--field-bg</code>, <code>1px --field-border</code>, <code>--radius</code>, Input's height and focus/hover/error edges via <code>:focus-within</code>).</li>
+                <li>The steppers sit in a trailing group with <code>border-inline-start: 1px solid var(--border)</code>: two ghost icon Buttons, full field height, <code>1.75rem</code> wide, radius 0, with a <code>1px --border</code> divider between them, using <code>IconMinus</code>/<code>IconPlus</code> at 16px.</li>
+                <li>The text is left-aligned with tabular numerals.</li>
+              </ul>
+              <ul>
+                <li>The input is <code>type="text" inputmode="decimal" role="spinbutton"</code> with <code>aria-valuenow/min/max/valuetext</code>.</li>
+                <li>Props: <code>value: number | null</code>, <code>onChange</code>, <code>min/max/step</code>, <code>format?</code>/<code>parse?</code> (default <code>Intl.NumberFormat</code>), <code>label</code>.</li>
+                <li>Up/Down step, PageUp/PageDown step ×10, Home/End go to min/max. The value commits on blur/Enter with clamp + step-snap via a pure <code>stepValue()</code>.</li>
+                <li>Stepper buttons have <code>tabIndex={-1}</code> and <code>aria-label</code>s "Decrease"/"Increase". They're disabled at min/max.</li>
+                <li>Touch: the pair's shared side is already covered by the adjacent-button rule. The handoff adds one scoped <code>_base.css</code> clamp so the − button's extension never covers the text field: <code>.number-input-steppers .btn:first-child::after { inset-inline-start: 0 }</code>. The block axis extends normally.</li>
+                <li>Ref: <a href="https://www.w3.org/WAI/ARIA/apg/patterns/spinbutton/">APG spinbutton</a>.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <p>Standard component acceptance. <code>stepValue</code> covers float steps (0.1 + 0.2), clamping and null. Typing garbage then blurring reverts.</p>
+            </section>
+          </article>
+
+          <article class="task" id="task-2-3">
+            <header>
+              <h3>Task 2.3: FileDrop</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>file-drop.tsx/.test.tsx/.css</code>, <code>file-drop.mdx</code>, <code>FileDropDemo.tsx</code></dd>
+              <dt>Dependencies</dt>
+              <dd>1.0 answer: <strong>Look 6:C</strong>; Q1 answered No (no window-wide reveal)</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <p><strong>Look: 6:C.</strong> A compact inline row: a "Choose files" secondary button with a faint hint beside it. There is no box at rest; the row is boxed only while a file is dragged over it. The reference is the C panes in the demo.</p>
+              <ul>
+                <li>Props: <code>accept?</code>, <code>multiple?</code>, <code>maxSize?</code>, <code>maxFiles?</code>, <code>onFiles(accepted: File[], rejected: FileRejection[])</code> where <code>FileRejection = { file: File; reason: "type" | "size" | "count" }</code>, <code>disabled</code>, <code>buttonLabel?: string</code> (default "Choose files"), <code>hint?: JSX.Element</code> (e.g. "or drop .csv here · up to 10 MB"), <code>dropHint?: JSX.Element</code> (default "release to import"). These replace the earlier free-form <code>children</code>, because 6:C fixes the row's anatomy.</li>
+                <li>Markup: <code>&lt;label class="file-drop"&gt;</code> wrapping a visually-hidden native <code>&lt;input type="file"&gt;</code>, then a <code>&lt;span class="btn" aria-hidden="true"&gt;</code> styled as a secondary Button, then the hint span. The <code>.btn</code> is a span, not a <code>&lt;button&gt;</code>, because a button inside a label doesn't activate the input. The input is the only focusable element and carries the accessible name (<code>buttonLabel</code> + the hint via <code>aria-describedby</code>).</li>
+                <li><code>data-dragging</code> is driven by a drag-depth counter in <code>dragenter</code>/<code>dragleave</code>/<code>drop</code> handlers on the label, with no effect. It is set only when <code>dataTransfer.types</code> includes <code>"Files"</code>.</li>
+                <li>A pure <code>partitionFiles()</code> matches <code>accept</code> by MIME wildcard and extension.</li>
+                <li><a id="q-file-drop-reveal"></a><strong>Q1, answered No:</strong> there is no window-wide drag reveal. The row stays unboxed until a file is dragged over the row itself, exactly as in the demo. Don't add document-level drag listeners or a <code>data-drag-active</code> state. All drag handling stays on the label.</li>
+              </ul>
+              <h4>Look spec (6:C)</h4>
+              <table>
+                <thead><tr><th>Part</th><th>Spec</th></tr></thead>
+                <tbody>
+                  <tr><td>Row (rest)</td><td><code>display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-ms); padding: var(--space-xs)</code>, <code>border: 1px dashed transparent</code> (reserved so dragging causes no layout shift), <code>border-radius: var(--radius-lg)</code>, no background.</td></tr>
+                  <tr><td>Button</td><td>Exactly the secondary Button recipe (<code>.btn</code> chrome: <code>1px --border</code>, <code>--fg-muted</code>, <code>--text-sm</code>, weight 500, hover <code>--bg-alt</code>). Its label is <code>buttonLabel</code>.</td></tr>
+                  <tr><td>Hint</td><td><code>--text-xs</code>, <code>--fg-faint</code> (documented on <code>--bg</code>)</td></tr>
+                  <tr><td>Dragging over the row</td><td><code>border-color: var(--accent)</code> (still dashed), <code>background: var(--primary-tint-hover)</code>. The hint swaps to <code>dropHint</code> and is announced through an <code>aria-live="polite"</code> span.</td></tr>
+                  <tr><td>Focus</td><td><code>.file-drop-input:focus-visible + .btn { box-shadow: var(--focus-ring) }</code>: the ring is on the button, never on the row.</td></tr>
+                  <tr><td>Disabled</td><td><code>opacity: var(--opacity-disabled)</code>, input disabled, drag handlers ignore drops</td></tr>
+                  <tr><td>Tokens</td><td>No new tokens. The <code>--fg-faint</code> hint on <code>--bg + --primary-tint-hover</code> while dragging needs a documented TEXT pair, added in 2.7.</td></tr>
+                  <tr><td>Touch</td><td>The <code>.btn</code> span is already a coarse-list host, so it gets the block-axis extension. Its inline-end extension covers only the hint, which is inside the same label and does the same action, so no clamp is needed. Note in the docs that the button is the touch path: dragging rarely happens on phones.</td></tr>
+                </tbody>
+              </table>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <p>Standard component acceptance. Tests use real happy-dom <code>File</code>/<code>DataTransfer</code> objects (no mocks):</p>
+              <ul>
+                <li><code>partitionFiles</code> cases cover <code>image/*</code>, <code>.csv</code>, the size boundary and the count overflow.</li>
+                <li><code>data-dragging</code> toggles on a Files drag and stays set while the drag moves over the child span (depth counter). A non-file drag (text) never sets it.</li>
+                <li>The live region carries <code>dropHint</code> while dragging.</li>
+                <li>Only the input is focusable, and it is labelled and described.</li>
+                <li>A Files drag over the document outside the row leaves the row unboxed (no <code>data-dragging</code>, transparent border). FileDrop uses no <code>useDocumentListener</code> (Q1 = No).</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-2-4">
+            <header>
+              <h3>Task 2.4: ContextMenu on Dropdown's menu core</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>dropdown.tsx</code>, <code>dropdown.test.tsx</code>, <code>context-menu.tsx/.test.tsx/.css</code>, <code>context-menu.mdx</code>, <code>dropdown.mdx</code>, <code>ContextMenuDemo.tsx</code></dd>
+              <dt>Dependencies</dt>
+              <dd>phase 1 (overlay.ts, <code>AnchorTarget</code>)</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li>Extract Dropdown's menu controller (open state, roving items, menu keyboard, Escape wrapper rule, registerMenu) into an internal <code>createMenu({ anchor })</code>. The <code>DropdownContext</code> it provides is what DropdownMenu/DropdownItem/DropdownDivider consume. Dropdown is unchanged externally.</li>
+                <li><code>ContextMenu { menu: JSX.Element; children: JSX.Element; disabled? }</code> wraps a target region:
+                  <ul>
+                    <li><code>contextmenu</code> → <code>preventDefault</code> and open at a virtual rect at the pointer;</li>
+                    <li>Shift+F10 or the ContextMenu key on the focused target → open anchored to the target;</li>
+                    <li>focus goes to the first item and returns to the target on close.</li>
+                  </ul>
+                </li>
+                <li>Ref: <a href="https://www.w3.org/WAI/ARIA/apg/patterns/menubar/">APG menu</a>, ui-sdk <code>context-menu</code>.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun run test:files src/components/dropdown.test.tsx src/components/context-menu.test.tsx</pre>
+              <p>Expected: Dropdown tests unchanged and green. ContextMenu tests cover opening at the pointer, the keyboard open path, item click closes and restores focus, Escape inside a Modal, and <code>disabled</code> lets the native menu through.</p>
+            </section>
+          </article>
+
+          <article class="task" id="task-2-5">
+            <header>
+              <h3>Task 2.5: Toolbar</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>toolbar.tsx/.test.tsx/.css</code>, <code>toolbar.mdx</code>, <code>ToolbarDemo.tsx</code></dd>
+              <dt>Dependencies</dt>
+              <dd>none (within phase)</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><code>role="toolbar"</code>, <code>aria-label</code> (required), <code>orientation?</code>.</li>
+                <li>Roving tabindex over enabled <code>button, [role="button"], a[href]</code> descendants, including inside Tooltip/Popover/Dropdown wrappers.</li>
+                <li>Arrows (orientation-aware), Home and End move focus.</li>
+                <li>One isolated initial-tab-stop function on mount. Subsequent tab stops update in a <code>focusin</code> handler.</li>
+                <li>Optional <code>ToolbarSeparator</code> renders a vertical <code>Separator</code>.</li>
+                <li>Button runs already obey the adjacent-button rule.</li>
+                <li>Ref: <a href="https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/">APG toolbar</a>.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <p>Standard component acceptance. Tests:</p>
+              <ul>
+                <li>a single tab stop;</li>
+                <li>arrows wrap and skip disabled items;</li>
+                <li>vertical orientation uses Up/Down;</li>
+                <li>a Dropdown trigger inside the toolbar still opens on ArrowDown (the toolbar ignores Up/Down in horizontal mode).</li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="task" id="task-2-6">
+            <header>
+              <h3>Task 2.6: Splitter (two-pane, resizable)</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>splitter.tsx/.test.tsx/.css</code>, <code>splitter.mdx</code>, <code>SplitterDemo.tsx</code></dd>
+              <dt>Dependencies</dt>
+              <dd>1.0 answer: <strong>Look 5:C</strong></dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <p><strong>Look: 5:C.</strong> A 6px gutter bar between the panes. The reference is the C panes in the demo.</p>
+              <ul>
+                <li>Props: <code>start</code>, <code>end</code> (JSX), <code>orientation?</code>, <code>value</code> (first pane %), <code>onChange</code>, <code>defaultValue</code>, <code>min</code>/<code>max</code> (%), <code>label</code>.</li>
+                <li>The handle is <code>role="separator"</code>, <code>tabIndex=0</code>, <code>aria-valuenow/min/max</code>, <code>aria-controls</code> the start pane.</li>
+                <li>Arrows step 2%, Shift+arrow 10%, Home/End go to min/max, and Enter toggles collapse to min.</li>
+                <li>Pointer drag uses <code>setPointerCapture</code> in handlers, with no effect. <code>data-dragging</code> is set on the gutter while captured.</li>
+                <li>Layout is a CSS grid. Horizontal: <code>grid-template-columns: minmax(0, calc(var(--split) * 1%)) 6px minmax(0, 1fr)</code>; vertical uses rows. The fixed 6px gutter is outside the percentage. Pointer → % is computed from the container rect minus the gutter, in a pure <code>splitFromPointer(rect, point, orientation)</code> next to <code>clampSplit()</code>.</li>
+                <li>The root has no frame of its own (the consumer frames it). The docs demo wraps it in a <code>--border-card</code>, <code>--radius-lg</code> frame to match the demo.</li>
+                <li>Ref: <a href="https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/">APG window splitter</a>.</li>
+              </ul>
+              <h4>Look spec (5:C)</h4>
+              <table>
+                <thead><tr><th>Part</th><th>Spec</th></tr></thead>
+                <tbody>
+                  <tr><td>Gutter (rest)</td><td><code>box-sizing: border-box</code>, 6px across the split axis (width when horizontal, height when vertical), full length along it. <code>background: var(--bg-alt)</code>. <code>border-inline: 1px solid var(--border-card)</code> (horizontal) or <code>border-block</code> (vertical). <code>cursor: col-resize</code> / <code>row-resize</code>. In light mode the bar reads through its two <code>--border-card</code> edges, because <code>--bg-alt</code> barely differs from <code>--bg</code>; that's intended.</td></tr>
+                  <tr><td>Hover / focus-visible / dragging</td><td><code>background: var(--primary-tint-active)</code> (over <code>--bg-alt</code>), <code>border-color: var(--focus)</code>. The two <code>--focus</code> edges <em>are</em> the focus indicator, so there's no extra ring and no <code>outline</code> on <code>:focus-visible</code>. One recipe for all three states, as in the demo.</td></tr>
+                  <tr><td>Disabled / collapsed</td><td>No look change. A collapsed pane is just <code>--split</code> at <code>min</code>.</td></tr>
+                  <tr><td>Tokens</td><td>No new tokens. Contrast pair added in 2.7: <code>--focus vs --bg-alt + --primary-tint-active</code> at 3:1 UI, both themes (the active edge against its own fill). <code>--focus vs --bg</code> covers the pane side.</td></tr>
+                  <tr><td>Touch</td><td>The gutter joins the coarse host list in <code>_base.css</code> (<code>.splitter-gutter</code>). It is a drag target, and a pseudo-element's events go to its host, so the extension works, unlike the range input. Axis rule: it extends <em>across</em> the gutter only (<code>inset-block: 0</code> when horizontal, <code>inset-inline: 0</code> when vertical), to <code>--tap-target</code>, which is about 19px into each pane. That overlaps pane-edge content on coarse pointers only (overlay scrollbars there aren't grabbable anyway). Record it in AGENTS.md as an accepted overlap.</td></tr>
+                </tbody>
+              </table>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <p>Standard component acceptance. Tests:</p>
+              <ul>
+                <li>keyboard steps, clamping, controlled vs uncontrolled;</li>
+                <li>a simulated drag via pointer events computing % through <code>splitFromPointer</code> from a fake rect (injected through a <code>measure</code> prop default), including the 6px gutter offset;</li>
+                <li><code>data-dragging</code> set during capture and cleared on <code>pointerup</code>/<code>pointercancel</code>;</li>
+                <li>vertical orientation swaps the cursor, border axis and arrow keys.</li>
+              </ul>
+              <p>The registration block carries the <code>.splitter-gutter</code> coarse-host rule and the contrast pair.</p>
+            </section>
+          </article>
+
+          <article class="task" id="task-2-7">
+            <header>
+              <h3>Task 2.7: Phase-2 registration</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd>same hotspot set as 1.10</dd>
+              <dt>Dependencies</dt>
+              <dd>2.1–2.6 diffs present</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li>Apply the registration blocks. Export blocks:
+                  <ul>
+                    <li><code>DatePicker</code> (from <code>date-picker</code>);</li>
+                    <li><code>Calendar, parseIsoDate, type IsoDate</code> (from <code>calendar</code>; it re-exports from <code>calendar-date.ts</code>, so <code>calendar.tsx</code> is the block's file);</li>
+                    <li><code>NumberInput</code>, <code>FileDrop</code>, <code>ContextMenu</code>, <code>Toolbar, ToolbarSeparator</code>, <code>Splitter</code>.</li>
+                  </ul>
+                </li>
+                <li>Update the Dropdown components.ts entry (cross-link).</li>
+                <li><code>_base.css</code>:
+                  <ul>
+                    <li>add <code>.splitter-gutter</code> to the coarse host list, with its across-only axis rule (5:C);</li>
+                    <li>add the NumberInput clamp <code>.number-input-steppers .btn:first-child::after { inset-inline-start: 0 }</code> (3:B).</li>
+                  </ul>
+                </li>
+                <li>Contrast pairs, both themes:
+                  <ul>
+                    <li><code>--focus vs --bg-alt + --primary-tint-active</code> at 3:1 UI (Splitter active edge);</li>
+                    <li><code>--fg-faint vs --bg + --primary-tint-active</code> at 3:1 UI (Calendar today ring on a selected cell);</li>
+                    <li><code>--fg-faint on --bg + --primary-tint-hover</code> at 4.5:1 TEXT (FileDrop hint while dragging).</li>
+                  </ul>
+                </li>
+                <li>Run <code>bun run build:llm</code>.</li>
+              </ul>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun run typecheck
+bun run test:files test/catalog.test.ts src/styles/tokens.contrast.test.ts</pre>
+              <p>Expected: catalog and contrast green.</p>
+            </section>
+          </article>
+
+          <article class="task" id="task-2-8">
+            <header>
+              <h3>Task 2.8: Phase-2 docs-shots checks</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>scripts/docs-shots.ts</code></dd>
+              <dt>Dependencies</dt>
+              <dd>2.1–2.6 diffs present; the 1.0 demo is the visual reference for the 5:C, 4:D and 6:C checks</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <ul>
+                <li><code>date-picker-in-modal</code>: Escape closes the panel only.</li>
+                <li><code>date-picker-flip</code></li>
+                <li><code>date-picker-paging-keeps-side</code> (4:D):
+                  <ul>
+                    <li>open near the viewport bottom so the panel resolves to <code>top</code>;</li>
+                    <li>page from Feb 2027 (4 rows) to Aug 2026 (6 rows);</li>
+                    <li><code>data-side</code> never changes and the panel stays inside the viewport.</li>
+                  </ul>
+                </li>
+                <li><code>calendar-rows</code> (4:D): with <code>weekStartsOn: 1</code>, Feb 2027 renders 4 week rows, Dec 2026 5, Aug 2026 6.</li>
+                <li><code>calendar-cells</code> (4:D):
+                  <ul>
+                    <li>day cells are 32×32 and the grid 224px wide;</li>
+                    <li>the today cell's computed <code>box-shadow</code> is an inset 1px ring in <code>--fg-faint</code>;</li>
+                    <li>outside-month cells use <code>--fg-faint</code>;</li>
+                    <li>the selected cell's background is <code>--primary-tint-active</code>.</li>
+                  </ul>
+                </li>
+                <li><code>calendar-390</code>: 7 columns fit at 390px.</li>
+                <li><code>context-menu-at-pointer</code>: panel top-left within 4px of the click point, clamped at the viewport edge.</li>
+                <li><code>number-input-tap-no-steal</code>: <code>elementFromPoint</code> on the field edge hits the input, not a stepper.</li>
+                <li><code>toolbar-roving</code></li>
+                <li><code>splitter-drag</code>: dragging the gutter by 100px changes <code>--split</code> proportionally (gutter offset included).</li>
+                <li><code>splitter-gutter</code> (5:C):
+                  <ul>
+                    <li>the gutter computes to 6px across the split, with <code>--bg-alt</code> background and <code>--border-card</code> edges at rest;</li>
+                    <li>on <code>:focus-visible</code> (Tab) and while dragging, the background is <code>--primary-tint-active</code> and both edges are <code>--focus</code>;</li>
+                    <li>same in vertical orientation, on the block axis.</li>
+                  </ul>
+                </li>
+                <li><code>splitter-touch</code> (5:C): <code>touch</code> + <code>compareFine</code>. The gutter's visual width is unchanged (6px), and <code>elementFromPoint</code> 18px either side of its centre hits the gutter on coarse pointers only.</li>
+                <li><code>file-drop-focus</code> (6:C): Tab focuses the hidden input and the <code>.btn</code> span shows <code>--focus-ring</code>. The row itself has no outline.</li>
+                <li><code>file-drop-dragging</code> (6:C): a synthetic <code>dragenter</code> with a Files <code>DataTransfer</code> sets a dashed <code>--accent</code> border and a <code>--primary-tint-hover</code> background. The row's bounding rect is identical at rest and while dragging (no layout shift). At rest the border colour is transparent.</li>
+                <li><code>file-drop-no-window-reveal</code> (Q1 = No): a Files drag over the document body, outside the row, leaves the row's border transparent and its background unset.</li>
+              </ul>
+              <p>Interaction shots <code>date-picker__open</code> and <code>context-menu__open</code>.</p>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun run typecheck</pre>
+              <p>Expected: clean. The checks run in phase verification.</p>
+            </section>
+          </article>
+
+          <section data-kind="verification">
+            <h4>Phase verification</h4>
+            <pre>bun run gate
+bun run docs:build
+bun run docs:shots --only date-picker,number-input,file-drop,context-menu,dropdown,toolbar,splitter
+rg -n "solid-js/store|createResource|createRenderEffect|createComputed" src/</pre>
+            <p>Expected: gate exits 0; docs-shots clean, including the 0.4.0 Dropdown checks; rg empty; no <code>createEffect</code> in phase-2 files.</p>
+          </section>
+
+          <section data-kind="adversary">
+            <h4>Adversary checklist (whole phase)</h4>
+            <div class="adversary">
+              <ul>
+                <li>Calendar: no off-by-one across DST or month ends (<code>addMonths("2024-01-31", 1) === "2024-02-29"</code>). <code>weekStartsOn</code> shifts headers and grid together. Disabled dates are never focusable targets of arrow keys.</li>
+                <li>ContextMenu: the Dropdown extraction changed no Dropdown behaviour. Right-click inside an open ContextMenu doesn't spawn a second menu.</li>
+                <li>NumberInput: <code>null</code> round-trips (clearing the field calls <code>onChange(null)</code>); <code>format</code>/<code>parse</code> are inverse for the default locale.</li>
+                <li>FileDrop: a drag leaving through a child element doesn't flicker <code>data-dragging</code> (depth counter). The hidden input stays keyboard-reachable through the label.</li>
+                <li>Splitter: the value is clamped to [min, max] for every input path, and pointer capture is released on <code>pointercancel</code>.</li>
+                <li>Every new overlay passes the Escape-in-Modal rule and renders in the top layer.</li>
+                <li><code>keepSide</code>/<code>flip</code> are opt-in. Popover, Dropdown, Combobox and ContextMenu placement is byte-identical; the existing <code>dropdown-flip</code> check still passes.</li>
+                <li>Built looks match the owner's demo answers: 4:D (variable rows), 5:C (6px gutter) and 6:C (inline row). The reviewer compares docs shots to the chosen demo panes.</li>
+              </ul>
+            </div>
+          </section>
+
+          <section data-kind="proof">
+            <h4>Proof</h4>
+            <div class="empty-proof">To be filled by the reviewer at unit close: commit SHA(s), gate output excerpt, docs-shots summary.</div>
+          </section>
+        </section>
+
+        <section class="phase" id="phase-3">
+          <header>
+            <h3>Phase 3: Release 0.5.0: changelog, full visual pass, one PR, ship</h3>
+            <span class="badge todo">todo</span>
+          </header>
+          <p>Closes the feature: version, changelog, AGENTS.md, a full docs-shots run, an independent taste/IA critic, and ONE PR shipped as <code>v0.5.0</code>.</p>
+          <dl class="meta">
+            <dt>Devpad task</dt>
+            <dd><code>task_29b31278-d4f9-4a92-a86a-0d720404c955</code></dd>
+            <dt>Mode</dt>
+            <dd>3.1 (coder) and 3.2 (independent critic, fresh agent) in parallel; 3.3 reviewer last. 3.3 depends on both.</dd>
+          </dl>
+
+          <article class="task" id="task-3-1">
+            <header>
+              <h3>Task 3.1: Version, CHANGELOG, AGENTS.md</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd><code>package.json</code>, <code>CHANGELOG.md</code>, <code>AGENTS.md</code></dd>
+              <dt>Dependencies</dt>
+              <dd>phases 1–2 committed</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <p>Bump to <code>0.5.0</code>. Add a <code>## 0.5.0</code> section in 0.4.0's shape: intro, Breaking (the <code>ModalPlacement</code> widening, the MultiSelect top-layer panel, and Tree's <code>role="group"</code> nesting), Migration table, Added (every new export, including both Combobox modes), Fixes (MultiSelect Escape inside a Modal; Tree rich, tall rows, closes #38), and Tests (every new docs-shots check by name). Write the agents-md-updates below into <code>AGENTS.md</code> as a "0.5.0 patterns" section.</p>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun run fmt:check</pre>
+              <p>Expected: clean. The changelog names every export that <code>src/index.tsx</code> added since 0.4.0.</p>
+            </section>
+          </article>
+
+          <article class="task" id="task-3-2">
+            <header>
+              <h3>Task 3.2: Independent taste/IA critic pass</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd>none written. The report goes to <code>docs/.shots/critic-0.5.0.md</code> (gitignored with the shots).</dd>
+              <dt>Dependencies</dt>
+              <dd>phases 1–2 committed; <code>bun run docs:build</code> + full <code>bun run docs:shots</code> output</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <p>A fresh agent that didn't build the feature loads <code>visual-review</code> and <code>context/visual-ia-guidelines.md</code>, then reviews the new and changed pages from screenshots (1280 + 390, both themes) plus the diff.</p>
+              <ul>
+                <li>Binary page-vs-integrate answer per new docs page.</li>
+                <li>Consistency with existing components: field heights match Input; panel chrome matches Dropdown; row states follow the recipes.</li>
+                <li>Clutter in demos.</li>
+                <li>Aesthetic calls are flagged "owner's eye".</li>
+              </ul>
+              <p>Verdict: ship / revise.</p>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <p>Expected: the report exists with a verdict. Any "revise" item becomes a coder fix-forward before 3.3.</p>
+            </section>
+          </article>
+
+          <article class="task" id="task-3-3">
+            <header>
+              <h3>Task 3.3: ONE PR + ship</h3>
+              <span class="badge todo">todo</span>
+            </header>
+            <dl class="meta">
+              <dt>Files</dt>
+              <dd>none (reviewer)</dd>
+              <dt>Dependencies</dt>
+              <dd>3.1, 3.2</dd>
+            </dl>
+            <section data-kind="scope">
+              <h4>Scope</h4>
+              <p>The reviewer runs the full gate and the full docs-shots, then opens one PR. Title, with no phase/plan wording: <code>feat: radio, combobox, slider, date picker and more basics (0.5.0)</code>. The body carries the changelog section, the devpad task IDs and the line <code>Closes #38</code>, so the merge closes the Tree issue (task 1.12). Ship with the sanctioned fallback in one blocking call: <code>~/.config/opencode/tools/ship &lt;pr#&gt; --release v0.5.0</code>.</p>
+            </section>
+            <section data-kind="acceptance">
+              <h4>Acceptance</h4>
+              <pre>bun run gate
+bun run docs:build &amp;&amp; bun run docs:shots
+~/.config/opencode/tools/ship &lt;pr#&gt; --release v0.5.0</pre>
+              <p>Expected: gate 0; docs-shots clean across every page; the PR is merged and the v0.5.0 publish is observed by <code>ship</code>.</p>
+            </section>
+          </article>
+
+          <section data-kind="verification">
+            <h4>Phase verification</h4>
+            <pre>~/.config/opencode/tools/ship &lt;pr#&gt; --release v0.5.0</pre>
+            <p>Expected: exits 0 after the publish lands.</p>
+          </section>
+
+          <section data-kind="adversary">
+            <h4>Adversary checklist (whole phase)</h4>
+            <div class="adversary">
+              <ul>
+                <li>README and llms lists equal the exports (catalog test). No hand edits to generated files.</li>
+                <li>The changelog's Breaking section matches the plan's Breaking section exactly. Nothing unlisted changed a public type.</li>
+                <li>No commit or PR title contains "phase", "task" or the plan name.</li>
+              </ul>
+            </div>
+          </section>
+
+          <section data-kind="proof">
+            <h4>Proof</h4>
+            <div class="empty-proof">To be filled by the reviewer: PR URL, merge SHA, published version.</div>
+          </section>
+        </section>
+      </section>
+
+      <section id="breaking">
+        <h2>Breaking changes</h2>
+        <ul>
+          <li><strong>BREAKING (type-level):</strong> <code>ModalPlacement</code> widens from <code>"center" | "sheet" | "full"</code> to also include <code>"start" | "end"</code>. Runtime behaviour is unchanged for existing values. Consumers with an exhaustive <code>switch</code> over <code>ModalPlacement</code> (with a <code>never</code> default) get a compile error until they handle the new members. Pre-1.0 minor bump.</li>
+          <li><strong>BREAKING (behavioural, CSS):</strong> MultiSelect's open panel now renders in the top layer, placed by JS (D9). This is the same change 0.4.0 made to Popover/Dropdown. Overrides of <code>top</code>/<code>left</code>/<code>right</code> on <code>.multi-select-menu</code> stop applying while it is open, and <code>--z-dropdown</code> no longer applies. MultiSelect also stops reacting to keys pressed outside it, which was a bug. Props are unchanged.</li>
+          <li><strong>BREAKING (markup):</strong> Tree's child rows now sit inside a <code>role="group"</code> element within their parent treeitem, instead of being sibling rows (#38). Props are unchanged and the file-tree look stays pixel-identical. Consumer CSS or tests that rely on flat sibling <code>.tree-node</code>s, or on <code>.tree { line-height: 0 }</code> reaching custom content, must be updated.</li>
+          <li>Not breaking, but worth a changelog note:
+            <ul>
+              <li><code>ProgressRingTone</code> becomes an alias of <code>ProgressTone</code> (identical union).</li>
+              <li>Popover, Dropdown and CommandPalette are internally refactored onto <code>overlay.ts</code>/<code>rank.ts</code>, with no API or markup change.</li>
+              <li>Collapsible's markup changes only when <code>headingLevel</code> is passed.</li>
+            </ul>
+          </li>
+        </ul>
+      </section>
+
+      <section id="out-of-scope">
+        <h2>Out of scope / deferred</h2>
+
+        <h3>Deferred: Tier 3, after the Solid 2 migration (owner decision)</h3>
+        <p>No Tier 3 work in 0.5.0. Everything below becomes its own plan once the Solid 2 migration has landed, so these effect-heavy components (scroll/resize observers, windowing) are written once, against Solid 2 primitives:</p>
+        <ul>
+          <li>DataTable sorting + row selection (dropped from this plan; the design notes from the earlier draft are a starting point: controlled <code>sort</code>/<code>selection</code>, <code>aria-sort</code>, a pure <code>sortRows()</code>)</li>
+          <li>DataTable virtualisation</li>
+          <li>Waterfall/trace view</li>
+          <li>LogViewer</li>
+          <li>DiffView</li>
+          <li>JSON tree (likely on <code>Tree</code> + <code>renderNode</code>)</li>
+          <li>calendar Heatmap (reuses <code>calendar-date.ts</code>)</li>
+        </ul>
+
+        <h3>Cut</h3>
+        <ul>
+          <li>Sparkline: <code>MiniChart size="inline"</code> already is one.</li>
+          <li>ScrollArea: native, theme-coloured scrollbars stay.</li>
+        </ul>
+
+        <h3>Out of scope</h3>
+        <ul>
+          <li>Adopting UI SDK, Kobalte, Ark or any headless dependency. Revisit after the Solid 2 migration (the user's chosen sequence).</li>
+          <li>The Solid 2 migration itself (separate future plan). This plan only reduces its surface (D1).</li>
+          <li>Multi-value Combobox (MultiSelect covers it), date-range picker, time picker, N-pane Splitter, ContextMenu submenus.</li>
+          <li>Rebuilding MultiSelect on the Combobox listbox core, and its container-level <code>role="listbox"</code>. This release only moves it onto <code>overlay.ts</code> (D9).</li>
+          <li>Migrating the remaining older <code>createEffect</code> sites (Checkbox indeterminate, Tabs, CommandPalette's reset effects) onto helpers. That belongs to the Solid 2 plan.</li>
+        </ul>
+      </section>
+
+      <section id="agents-md-updates">
+        <h2>AGENTS.md updates</h2>
+        <p>Patterns or gotchas worth capturing in the project's <code>AGENTS.md</code>. The coder writes these straight into the project file at phase close; this section is the audit trail.</p>
+        <ul>
+          <li><strong>Solid-2 tripwires:</strong>
+            <ul>
+              <li>No <code>solid-js/store</code>, <code>createResource</code>, <code>createRenderEffect</code> or <code>createComputed</code>.</li>
+              <li>The only new <code>createEffect</code> is inside <code>overlay.ts</code>'s <code>useAnchoredPanel</code>.</li>
+              <li>Document listeners go through <code>useDocumentListener</code>.</li>
+              <li>Prefer memos and handlers to effects.</li>
+            </ul>
+          </li>
+          <li><strong>Overlays:</strong> every anchored panel (Popover, Dropdown, MultiSelect, Combobox, DatePicker, ContextMenu) uses <code>useAnchoredPanel</code> and holds Escape with a native wrapper listener. <code>anchorPanel</code> accepts any <code>{ getBoundingClientRect }</code> target (virtual pointer anchors).</li>
+          <li><strong>Ranking:</strong> <code>rank.ts</code> is the only scoring implementation. CommandPalette and Combobox share the <code>rank?: (query, item) =&gt; number | null</code> contract.</li>
+          <li><strong>Native-first:</strong> RadioGroup, Slider and FileDrop wrap native inputs. Bind <code>checked</code>/<code>value</code> as properties and add a hydration case (the #13 Select precedent).</li>
+          <li><strong>Hotspot protocol:</strong> component coders never edit <code>index.tsx</code>, <code>ssr-cases</code>, <code>hydration-cases</code>, <code>components.ts</code>, <code>_base.css</code>, <code>docs-shots.ts</code> or the token files. They hand off a registration block, and one registration coder per phase applies them and runs <code>build:llm</code>.</li>
+          <li><strong>Extend, don't add:</strong> Drawer = <code>Modal placement="start" | "end"</code>; Accordion composes a controlled <code>Collapsible headingLevel</code>; ContextMenu reuses <code>DropdownMenu</code>/<code>DropdownItem</code> via the shared menu controller; the sparkline is <code>MiniChart size="inline"</code>.</li>
+          <li><strong>Dates:</strong> <code>IsoDate</code> strings only. All date maths lives in <code>calendar-date.ts</code> on UTC-midnight Dates. "Today" is injected (<code>today</code> prop), never read ambiently.</li>
+          <li><strong>Touch:</strong>
+            <ul>
+              <li>Slider joins the "can't extend" list at a 1.25rem box (native range input; a wrapper <code>::after</code> would swallow the drag).</li>
+              <li><code>.radio</code> and <code>.splitter-gutter</code> are coarse hosts. The gutter extends across its axis only and overlaps about 19px of each pane on coarse pointers, an accepted overlap.</li>
+              <li>The NumberInput − button never extends over the text field.</li>
+              <li>Calendar day cells (32px, a contiguous grid) don't extend; that's an accepted gap like list rows.</li>
+            </ul>
+          </li>
+          <li><strong>Anchoring:</strong> <code>anchorPanel({ keepSide: true })</code> locks the side resolved at open for panels whose height changes while open (DatePicker's 4–6-row months). <code>place({ flip: false })</code> keeps clamping horizontally.</li>
+          <li><strong>Imperative hosts:</strong> <code>toast()</code>/<code>Toaster</code> and <code>confirmDialog()</code>/<code>AlertDialogHost</code> are the only module-level signals. Both no-op (or resolve <code>false</code>) on the server.</li>
+          <li><strong>Combobox modes:</strong> <code>mode: "select"</code> (value <code>T | null</code>, first match auto-highlighted, blur reverts) vs <code>mode: "free"</code> (the text is the value, nothing auto-highlighted, blur and Escape never rewrite text, <code>onCommit</code> on Enter). Both use <code>aria-autocomplete="list"</code>. Narrow on <code>mode</code>, never cast.</li>
+          <li><strong>Look decisions</strong> (round 1: <code>1:B | 2:D | 3:B | 4:D | 5:C | 6:C</code>): <code>.plans/basics-components-demo.html</code> is the reference, and screenshots of the built components are reviewed against it.
+            <ul>
+              <li>Slider: 14px ring thumb on a 4px track.</li>
+              <li>Progress: 6px with the label above; indeterminate = 135° stripes, static under reduced motion. No <code>size</code> prop.</li>
+              <li>NumberInput: trailing −/+ pair.</li>
+              <li>Calendar: 32px cells, the month's weeks only.</li>
+              <li>Splitter: 6px <code>--bg-alt</code> gutter with <code>--border-card</code> edges that turn <code>--focus</code> when active.</li>
+              <li>FileDrop: inline button + hint row, boxed only while dragging.</li>
+              <li>Progress and Slider tracks are <code>--border</code>, never <code>--bg-alt</code> (invisible on <code>--bg</code> in light mode).</li>
+            </ul>
+          </li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>
