@@ -1,0 +1,46 @@
+---
+title: Splitter
+description: Two resizable panes around a 6px gutter bar, with pointer drag and full keyboard support.
+---
+
+import { SplitterDemo } from '../../../components/demos/SplitterDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<SplitterDemo client:load />
+
+## Usage
+
+```tsx
+import { Splitter } from "@f0rbit/ui";
+
+<Splitter label="Runs and logs" value={38} onChange={setSplit} start={<Runs />} end={<Logs />} />
+```
+
+The first pane is the resizable one: `value` is its percentage of the container.
+The gutter is a fixed 6px outside that percentage. The root has no frame of its
+own — frame it yourself (a `--border-card` border with `--radius-lg` works well).
+
+## Keyboard
+
+The gutter is a focusable `role="separator"`. Arrow keys step 2% (10% with
+Shift), Home and End jump to `min` and `max`, and Enter collapses the first pane
+to `min`; pressing Enter again restores the previous split. Arrows follow the
+orientation: Left/Right for horizontal, Up/Down for vertical.
+
+## Pointer Drag
+
+Dragging the gutter sets pointer capture and computes the split from the
+container rect minus the 6px gutter, through the exported pure helper
+`splitFromPointer`. The gutter carries `data-dragging` while captured.
+
+## Controlled Mode
+
+Pass `value` and `onChange` for a fully controlled splitter; `onChange` fires
+with the clamped percentage on every step and pointer move. Omit `value` (and
+optionally set `defaultValue`) for an uncontrolled splitter that tracks itself.
+`min`/`max` clamp the percentage in both modes.
+
+## Props
+
+<PropsTable props={getComponent("Splitter").props} client:load />
