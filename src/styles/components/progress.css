@@ -1,0 +1,85 @@
+.progress {
+	--progress-fill: var(--accent);
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-xs);
+	min-width: 0;
+}
+
+.progress-head {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--space-ms);
+	font-size: var(--text-xs);
+}
+
+.progress-label {
+	color: var(--fg-muted);
+}
+
+.progress-value {
+	color: var(--fg-faint);
+	font-variant-numeric: tabular-nums;
+}
+
+.progress-track {
+	height: 6px;
+	background: var(--border);
+	border-radius: var(--radius-full);
+	overflow: hidden;
+}
+
+.progress-fill {
+	width: var(--progress-value, 0%);
+	height: 100%;
+	background: var(--progress-fill);
+	border-radius: inherit;
+	transition: width var(--transition);
+}
+
+.progress-indeterminate .progress-fill {
+	width: 100%;
+	background: repeating-linear-gradient(
+		135deg,
+		var(--progress-fill) 0 6px,
+		color-mix(in oklch, var(--progress-fill) 45%, transparent) 6px 12px
+	);
+	background-size: 17px 100%;
+	animation: progress-stripes 0.8s linear infinite;
+}
+
+@keyframes progress-stripes {
+	to {
+		background-position: 17px 0;
+	}
+}
+
+.progress-success {
+	--progress-fill: var(--success-fg);
+}
+
+.progress-warning {
+	--progress-fill: var(--warning-fg);
+}
+
+.progress-error {
+	--progress-fill: var(--error-fg);
+}
+
+.progress-info {
+	--progress-fill: var(--info-fg);
+}
+
+.progress-neutral {
+	--progress-fill: var(--neutral-fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.progress-indeterminate .progress-fill {
+		animation: none;
+	}
+
+	.progress-fill {
+		transition: none;
+	}
+}
