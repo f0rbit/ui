@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>0.5.0 looks round 1 · decisions</title>
+<style>
+	:root { color-scheme: light dark; --page-bg: oklch(97% 0.02 290); --page-fg: oklch(1% 0.02 290); --page-muted: oklch(35% 0.02 290); --page-line: oklch(91% 0.01 290); --page-accent: oklch(46% 0.015 300); --page-ok: oklch(35% 0.15 150); }
+	@media (prefers-color-scheme: dark) { :root { --page-bg: oklch(21% 0.015 280); --page-fg: oklch(100% 0 0); --page-muted: oklch(75% 0.02 290); --page-line: oklch(32% 0.02 290); --page-accent: oklch(80% 0.04 280); --page-ok: oklch(85% 0.1 150); } }
+	* { box-sizing: border-box; }
+	body { margin: 0; font-family: "neue-haas-grotesk-text", Inter, Helvetica, sans-serif; background: var(--page-bg); color: var(--page-fg); line-height: 1.5; }
+	main { max-width: 1240px; margin: 0 auto; padding: 48px 24px 160px; }
+	h1 { font-size: 1.6rem; font-weight: 500; margin: 0 0 6px; }
+	h2 { font-size: 1.1rem; font-weight: 600; margin: 0; }
+	.lede { color: var(--page-muted); margin: 0 0 32px; max-width: 80ch; }
+	.decision { border: 1px solid var(--page-line); border-radius: 0.5rem; padding: 20px; margin: 0 0 28px; }
+	.decision > header { display: flex; gap: 12px; align-items: baseline; margin-bottom: 6px; }
+	.num { font: 0.8rem ui-monospace, Menlo, monospace; color: var(--page-muted); }
+	.why { color: var(--page-muted); font-size: 0.9rem; margin: 0 0 14px; max-width: 90ch; }
+	.pick { font-size: 0.85rem; color: var(--page-ok); margin: 10px 0 0; }
+	.options { display: grid; gap: 14px; }
+	.option { border: 1px solid var(--page-line); border-radius: 0.5rem; overflow: hidden; }
+	.option > label { display: flex; gap: 10px; align-items: center; padding: 10px 14px; cursor: pointer; border-bottom: 1px solid var(--page-line); font-size: 0.9rem; }
+	.option > label:has(input:checked) { background: color-mix(in oklch, var(--page-accent) 10%, transparent); }
+	.option > label b { font-weight: 600; }
+	.rec-badge { margin-left: auto; font-size: 0.7rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--page-ok); color: var(--page-ok); white-space: nowrap; }
+	.panes { display: grid; grid-template-columns: 1fr 1fr; }
+	.panes.with-mobile { grid-template-columns: 1fr 1fr 390px; }
+	@media (max-width: 1100px) { .panes, .panes.with-mobile { grid-template-columns: 1fr; } }
+	.fu { display: grid; gap: 8px; }
+	.fu label { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--page-line); border-radius: 0.5rem; padding: 10px 14px; cursor: pointer; font-size: 0.9rem; }
+	.fu label:has(input:checked) { background: color-mix(in oklch, var(--page-accent) 10%, transparent); }
+	.fu small { display: block; color: var(--page-muted); font-size: 0.8rem; }
+	.answers { position: sticky; bottom: 16px; margin-top: 24px; border: 1px solid var(--page-accent); border-radius: 0.5rem; padding: 14px 16px; background: var(--page-bg); box-shadow: 0 6px 24px oklch(0% 0 0 / 0.12); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; z-index: 5; }
+	.answers code { font-size: 0.8rem; flex: 1; min-width: 260px; white-space: pre-wrap; }
+	.answers button { font: inherit; font-weight: 600; font-size: 0.85rem; padding: 6px 14px; border-radius: 0.25rem; cursor: pointer; background: transparent; border: 1px solid var(--page-line); color: var(--page-fg); }
+	.answers button.primary { border-color: var(--page-accent); color: var(--page-accent); }
+	.progress { font-size: 0.75rem; color: var(--page-muted); }
+
+	/* ---- theme panes: REAL token values from @f0rbit/ui v0.4.0 src/styles/tokens.ts ---- */
+	.t {
+		--primary-tint-hover: color-mix(in oklch, var(--accent) 8%, transparent);
+		--primary-tint-active: color-mix(in oklch, var(--accent) 14%, transparent);
+		--focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus);
+		--font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+		--text-2xs: 0.6875rem; --text-xs: 0.75rem; --text-sm: 0.875rem; --text-sm-lh: 1.25rem;
+		--space-2xs: 0.125rem; --space-xs: 0.25rem; --space-sm: 0.375rem; --space-ms: 0.5rem; --space-md: 0.75rem; --space-ml: 1rem; --space-lg: 1.5rem;
+		--radius-sm: 0.125rem; --radius: 0.25rem; --radius-lg: 0.5rem; --radius-full: 9999px;
+		--transition: 150ms ease;
+		padding: 18px; min-height: 90px; background: var(--bg); color: var(--fg); position: relative; display: flex; flex-direction: column; gap: 14px; font-size: var(--text-sm);
+	}
+	.t::after { content: attr(data-theme); position: absolute; right: 8px; top: 6px; font: 0.65rem ui-monospace, Menlo, monospace; color: var(--fg-faint); }
+	.light { --bg: oklch(97% 0.02 290); --bg-alt: oklch(96% 0.01 290); --border: oklch(91% 0.01 290); --border-card: oklch(85% 0.01 290); --field-bg: transparent; --field-border: oklch(62% 0.02 290); --fg: oklch(1% 0.02 290); --fg-muted: oklch(25% 0.02 290); --fg-subtle: oklch(35% 0.02 290); --fg-faint: oklch(50% 0.03 290); --accent: oklch(46% 0.015 300); --focus: oklch(55% 0.12 280); --code-bg: oklch(94% 0.012 290); --success-fg: oklch(0.35 0.15 150); --warning-fg: oklch(0.45 0.15 85); --error-fg: oklch(0.45 0.15 20); }
+	.dark { --bg: oklch(21% 0.015 280); --bg-alt: oklch(27% 0.02 290); --border: oklch(32% 0.02 290); --border-card: oklch(32% 0.02 290); --field-bg: oklch(27% 0.02 290); --field-border: oklch(32% 0.02 290); --fg: oklch(100% 0 0); --fg-muted: oklch(85% 0.02 290); --fg-subtle: oklch(75% 0.02 290); --fg-faint: oklch(68% 0.03 290); --accent: oklch(80% 0.04 280); --focus: oklch(80% 0.09 280); --code-bg: oklch(17% 0.015 280); --success-fg: oklch(0.85 0.1 150); --warning-fg: oklch(0.85 0.12 85); --error-fg: oklch(0.85 0.1 20); }
+
+	/* ---- shared fragment styles: only var(--token) ---- */
+	.cap { font-size: var(--text-2xs); color: var(--fg-faint); letter-spacing: 0.05em; text-transform: uppercase; font-weight: 600; }
+	.lbl { font-size: var(--text-xs); color: var(--fg-muted); display: flex; justify-content: space-between; gap: var(--space-ms); }
+	.lbl .v { color: var(--fg-faint); font-variant-numeric: tabular-nums; }
+	.stack { display: flex; flex-direction: column; gap: var(--space-xs); }
+	.row { display: flex; gap: var(--space-ms); align-items: center; flex-wrap: wrap; }
+	.btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-sm); padding: var(--space-sm) var(--space-md); padding-bottom: calc(var(--space-sm) - 2px); font: inherit; font-size: var(--text-sm); font-weight: 500; line-height: var(--text-sm-lh); border-radius: var(--radius); border: 1px solid var(--border); background: transparent; color: var(--fg-muted); cursor: pointer; white-space: nowrap; }
+	.btn.ghost { border-color: transparent; }
+	.btn.icon { padding: var(--space-xs); width: 1.75rem; height: 1.75rem; }
+	.btn.icon.sm { width: 1.5rem; height: 1.5rem; padding: 0; }
+	.btn:hover { background: var(--bg-alt); }
+	.btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+	.icon-svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+	.mono { font-family: var(--font-mono); }
+
+	/* ---- 01 slider: native range, one class per option ---- */
+	.rng { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 1.25rem; margin: 0; background: transparent; cursor: pointer; --p: 50%; }
+	.rng:focus { outline: none; }
+	.rng::-webkit-slider-runnable-track { height: var(--track); border-radius: var(--radius-full); background: linear-gradient(to right, var(--accent) 0 var(--p), var(--border) var(--p) 100%); }
+	.rng::-moz-range-track { height: var(--track); border-radius: var(--radius-full); background: linear-gradient(to right, var(--accent) 0 var(--p), var(--border) var(--p) 100%); }
+	.rng::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; box-sizing: border-box; width: var(--tw); height: var(--th); margin-top: calc((var(--track) - var(--th)) / 2); border-radius: var(--tr); background: var(--tbg); border: var(--tb); transition: box-shadow var(--transition); }
+	.rng::-moz-range-thumb { box-sizing: border-box; width: var(--tw); height: var(--th); border-radius: var(--tr); background: var(--tbg); border: var(--tb); }
+	.rng:focus-visible::-webkit-slider-thumb { box-shadow: var(--focus-ring); }
+	.rng:focus-visible::-moz-range-thumb { box-shadow: var(--focus-ring); }
+	.rng2 { position: relative; height: 1.25rem; --a: 20%; --b: 70%; }
+	.rng2::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--track); transform: translateY(-50%); border-radius: var(--radius-full); background: linear-gradient(to right, var(--border) 0 var(--a), var(--accent) var(--a) var(--b), var(--border) var(--b) 100%); }
+	.rng2 .rng { position: absolute; inset: 0; pointer-events: none; }
+	.rng2 .rng::-webkit-slider-runnable-track { background: transparent; }
+	.rng2 .rng::-moz-range-track { background: transparent; }
+	.rng2 .rng::-webkit-slider-thumb { pointer-events: auto; }
+	.rng2 .rng::-moz-range-thumb { pointer-events: auto; }
+	.s-a { --track: 4px; --tw: 14px; --th: 14px; --tr: var(--radius-full); --tbg: var(--accent); --tb: 0 solid transparent; }
+	.s-b { --track: 4px; --tw: 14px; --th: 14px; --tr: var(--radius-full); --tbg: var(--bg); --tb: 2px solid var(--accent); }
+	.s-c { --track: 2px; --tw: 12px; --th: 12px; --tr: var(--radius-sm); --tbg: var(--accent); --tb: 0 solid transparent; }
+	.s-d { --track: 2px; --tw: 4px; --th: 16px; --tr: var(--radius-sm); --tbg: var(--accent); --tb: 0 solid transparent; }
+
+	/* ---- 02 progress ---- */
+	.pg { position: relative; height: var(--h); flex: none; background: var(--border); border-radius: var(--radius-full); overflow: hidden; min-width: 0; }
+	.row > .pg { flex: 1; }
+	.pg > i { position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); background: var(--accent); border-radius: inherit; }
+	.pg.ind > i { width: 30%; animation: sweep 1.4s ease-in-out infinite; }
+	.pg.pulse > i { width: 100%; animation: pulse 1.4s ease-in-out infinite; }
+	.pg.stripe > i { width: 100%; background: repeating-linear-gradient(135deg, var(--accent) 0 6px, color-mix(in oklch, var(--accent) 45%, transparent) 6px 12px); background-size: 17px 100%; animation: stripe 0.8s linear infinite; }
+	@keyframes sweep { from { left: -30%; } to { left: 100%; } }
+	@keyframes pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+	@keyframes stripe { to { background-position: 17px 0; } }
+	@media (prefers-reduced-motion: reduce) { .pg > i { animation: none !important; } .pg.ind > i { left: 0; } .pg.pulse > i { opacity: 0.6; } }
+	.p-a { --h: 4px; } .p-b { --h: 6px; } .p-c { --h: 2px; } .p-d { --h: 6px; }
+	.pv { font-size: var(--text-xs); color: var(--fg-faint); font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
+
+	/* ---- 03 number input ---- */
+	.nfield { display: grid; gap: var(--space-xs); }
+	.nfield > span { font-size: var(--text-xs); color: var(--fg-muted); font-weight: 500; }
+	.field { display: flex; align-items: center; min-width: 0; height: 2rem; border: 1px solid var(--field-border); border-radius: var(--radius); background: var(--field-bg); color: var(--fg); overflow: hidden; }
+	.field:focus-within { border-color: var(--accent); box-shadow: var(--focus-ring); }
+	.field input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: inherit; font: inherit; font-size: var(--text-sm); font-variant-numeric: tabular-nums; padding: 0 var(--space-sm); outline: none; }
+	.field .suffix { color: var(--fg-faint); font-size: var(--text-xs); padding-right: var(--space-sm); }
+	.field .grp { display: flex; align-self: stretch; border-left: 1px solid var(--border); }
+	.field .grp .btn { border-radius: 0; height: 100%; width: 1.75rem; padding: 0; }
+	.field .grp .btn + .btn { border-left: 1px solid var(--border); }
+	.field .stk { display: flex; flex-direction: column; align-self: stretch; border-left: 1px solid var(--border); }
+	.field .stk .btn { flex: 1; border-radius: 0; height: auto; width: 1.25rem; padding: 0; }
+	.field .stk .btn + .btn { border-top: 1px solid var(--border); }
+	.field .stk .icon-svg { width: 10px; height: 10px; }
+	.flank { display: flex; gap: var(--space-xs); align-items: center; min-width: 0; }
+	.nfield { min-width: 0; }
+	.flank .field { flex: 1; }
+	.flank .field input { text-align: center; }
+	.ngrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); }
+
+	/* ---- 04 calendar ---- */
+	.cal { display: inline-flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-ms); border: 1px solid var(--border-card); border-radius: var(--radius-lg); background: var(--bg); align-self: flex-start; }
+	.cal-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: var(--text-sm); padding: 0 var(--space-2xs); }
+	.cal-grid { display: grid; grid-template-columns: repeat(7, var(--cell)); }
+	.cal-grid .wd { height: 1.5rem; display: grid; place-items: center; font-size: var(--text-2xs); color: var(--fg-faint); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+	.cal-grid .d { position: relative; height: var(--cell); display: grid; place-items: center; border-radius: var(--radius); font-size: var(--fs); color: var(--fg-muted); font-variant-numeric: tabular-nums; cursor: pointer; }
+	.cal-grid .d:hover { background: var(--bg-alt); }
+	.cal-grid .d.out { color: var(--fg-faint); }
+	.cal-grid .d.blank { visibility: hidden; }
+	.cal-grid .d.sel { background: var(--primary-tint-active); color: var(--fg); font-weight: 600; }
+	.cal-grid .d.kbd { background: var(--bg-alt); outline: 2px solid var(--focus); outline-offset: -2px; }
+	.cal[data-today="ring"] .d.today { box-shadow: inset 0 0 0 1px var(--fg-faint); }
+	.cal[data-today="dot"] .d.today::after { content: ""; position: absolute; bottom: 3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: var(--radius-full); background: var(--accent); }
+	.cal[data-today="bold"] .d.today { color: var(--accent); font-weight: 700; }
+	.c-a { --cell: 2rem; --fs: var(--text-sm); } .c-b { --cell: 1.75rem; --fs: var(--text-xs); } .c-c { --cell: 2.25rem; --fs: var(--text-sm); } .c-d { --cell: 2rem; --fs: var(--text-sm); }
+	.legend { font-size: var(--text-xs); color: var(--fg-faint); }
+	.picker { display: flex; flex-direction: column; gap: var(--space-xs); }
+
+	/* ---- 05 splitter ---- */
+	.split { display: grid; grid-template-columns: 38% auto 1fr; height: 128px; border: 1px solid var(--border-card); border-radius: var(--radius-lg); overflow: hidden; }
+	.split .pane { overflow: hidden; padding: var(--space-ms); display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; }
+	.split .runs div { font-size: var(--text-xs); color: var(--fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius); }
+	.split .runs div.cur { background: var(--primary-tint-active); color: var(--fg); }
+	.split .log { font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--fg-subtle); background: var(--code-bg); }
+	.split .log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.split .log .ok { color: var(--success-fg); } .split .log .warn { color: var(--warning-fg); }
+	.hdl { position: relative; cursor: col-resize; display: flex; align-items: center; justify-content: center; }
+	.h-a .hdl { width: 1px; background: var(--border-card); }
+	.h-a.active .hdl { width: 2px; background: var(--focus); }
+	.h-b .hdl { width: 1px; background: var(--border-card); }
+	.h-b .hdl i { position: absolute; display: flex; flex-direction: column; gap: 3px; padding: 4px 3px; border-radius: var(--radius-full); background: var(--bg); border: 1px solid var(--border-card); }
+	.h-b .hdl i b { width: 3px; height: 3px; border-radius: var(--radius-full); background: var(--fg-faint); display: block; }
+	.h-b.active .hdl { width: 2px; background: var(--focus); }
+	.h-b.active .hdl i { border-color: var(--focus); }
+	.h-b.active .hdl i b { background: var(--focus); }
+	.h-c .hdl { width: 6px; background: var(--bg-alt); border-inline: 1px solid var(--border-card); }
+	.h-c.active .hdl { background: var(--primary-tint-active); border-color: var(--focus); }
+	.h-d .pane:first-child { background: var(--bg-alt); }
+	.h-d .hdl { width: 0; }
+	.h-d.active .hdl { width: 2px; background: var(--focus); }
+	.state { font-size: var(--text-2xs); color: var(--fg-faint); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; margin-bottom: calc(-1 * var(--space-ms)); }
+
+	/* ---- 06 file drop ---- */
+	.drop { border-radius: var(--radius-lg); color: var(--fg-muted); font-size: var(--text-sm); }
+	.drop .hint { font-size: var(--text-xs); color: var(--fg-faint); }
+	.drop .link { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+	.d-a { border: 1px dashed var(--border-card); padding: var(--space-lg) var(--space-ml); display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); text-align: center; }
+	.d-a .icon-svg { width: 20px; height: 20px; color: var(--fg-faint); margin-bottom: var(--space-2xs); }
+	.d-a.drag { border-color: var(--accent); background: var(--primary-tint-hover); }
+	.d-a.drag .icon-svg { color: var(--accent); }
+	.d-b { border: 1px solid var(--border-card); padding: var(--space-md); display: flex; align-items: center; gap: var(--space-md); }
+	.d-b .tile { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--radius); background: var(--bg-alt); color: var(--fg-faint); flex-shrink: 0; }
+	.d-b .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+	.d-b.drag { border-color: var(--accent); background: var(--primary-tint-hover); }
+	.d-b.drag .tile { color: var(--accent); }
+	.d-c { display: flex; align-items: center; gap: var(--space-ms); flex-wrap: wrap; padding: var(--space-xs); border: 1px dashed transparent; }
+	.d-c.drag { border-color: var(--accent); background: var(--primary-tint-hover); }
+</style>
+</head>
+<body>
+<main>
+	<h1>0.5.0 looks · round 1</h1>
+	<p class="lede">These are the six looks in <code>.plans/basics-components.html</code> (D11) that have no precedent in the library. Every other new component follows an existing recipe. Each option is drawn with the live <b>@f0rbit/ui v0.4.0</b> tokens from <code>src/styles/tokens.ts</code>, light and dark, and the sliders and fields are real inputs, so try them. My pick is pre-selected. Change anything, tick any follow-ups, then press <b>copy answers</b> and paste the line back, or say "approve as selected".</p>
+
+	<!-- 01 slider -->
+	<section class="decision" data-q="1" data-title="slider">
+		<header><span class="num">01</span><h2>Slider: thumb and track</h2></header>
+		<p class="why">A native range input, 1.25rem tall on every pointer (no coarse extension, per D7). The thumb has to read clearly at rest in both themes and carry the focus ring. Tab to a thumb to see the ring.</p>
+		<div class="options">
+			<div class="option"><label><input type="radio" name="q1" value="A solid-disc" /> <b>A</b> solid accent disc, 14px, 4px track: most familiar, slightly heavier on dense forms</label>
+				<div class="panes"><div class="t light s-a" data-theme="light"></div><div class="t dark s-a" data-theme="dark"></div></div></div>
+			<div class="option"><label><input type="radio" name="q1" value="B ring" checked /> <b>B</b> ring thumb (bg fill, 2px accent edge), 14px, 4px track: echoes the primary button recipe, and the value shows on the fill, not the knob <span class="rec-badge">recommended</span></label>
+				<div class="panes"><div class="t light s-b" data-theme="light"></div><div class="t dark s-b" data-theme="dark"></div></div></div>
+			<div class="option"><label><input type="radio" name="q1" value="C square" /> <b>C</b> square-ish thumb (radius-sm), 12px, 2px track: technical and compact, but smaller to grab</label>
+				<div class="panes"><div class="t light s-c" data-theme="light"></div><div class="t dark s-c" data-theme="dark"></div></div></div>
+			<div class="option"><label><input type="radio" name="q1" value="D bar" /> <b>D</b> slim bar thumb, 4×16px, 2px track: devtool-dense, the hardest to grab</label>
+				<div class="panes"><div class="t light s-d" data-theme="light"></div><div class="t dark s-d" data-theme="dark"></div></div></div>
+		</div>
+		<p class="pick">My pick: B. The transparent-with-accent-edge thumb matches how primary buttons look. A 14px ring is still easy to grab inside the 1.25rem box, and a 4px track keeps the fill legible in light mode, where accent is a near-grey violet.</p>
+	</section>
+
+	<!-- 02 progress -->
+	<section class="decision" data-q="2" data-title="progress">
+		<header><span class="num">02</span><h2>Progress: bar height, label placement, indeterminate motion</h2></header>
+		<p class="why">The linear progress bar for deploy and upload rows. The track is <code>--border</code>, because <code>--bg-alt</code> is invisible on <code>--bg</code> in light mode. Reduced motion stops every animation. Check the light pane for how strong the fill reads.</p>
+		<div class="options">
+			<div class="option"><label><input type="radio" name="q2" value="A 4px-label-above" checked /> <b>A</b> 4px, label + value above, sweeping segment: quiet and dense, and the text keeps documented contrast <span class="rec-badge">recommended</span></label>
+				<div class="panes"><div class="t light p-a" data-theme="light" data-pg="above:ind"></div><div class="t dark p-a" data-theme="dark" data-pg="above:ind"></div></div></div>
+			<div class="option"><label><input type="radio" name="q2" value="B 6px-value-inline" /> <b>B</b> 6px, value inline at the right, sweeping segment: reads at a glance in table cells, but heavier</label>
+				<div class="panes"><div class="t light p-b" data-theme="light" data-pg="inline:ind"></div><div class="t dark p-b" data-theme="dark" data-pg="inline:ind"></div></div></div>
+			<div class="option"><label><input type="radio" name="q2" value="C 2px-hairline-pulse" /> <b>C</b> 2px hairline, label above, pulsing indeterminate: minimal, but easy to miss in light mode</label>
+				<div class="panes"><div class="t light p-c" data-theme="light" data-pg="above:pulse"></div><div class="t dark p-c" data-theme="dark" data-pg="above:pulse"></div></div></div>
+			<div class="option"><label><input type="radio" name="q2" value="D 6px-striped" /> <b>D</b> 6px, label above, moving stripes when indeterminate: most "busy" signal, and the most visual noise</label>
+				<div class="panes"><div class="t light p-d" data-theme="light" data-pg="above:stripe"></div><div class="t dark p-d" data-theme="dark" data-pg="above:stripe"></div></div></div>
+		</div>
+		<p class="pick">My pick: A. 4px matches the 1px-hairline density of the rest of the system. Keeping the label and value outside the bar means no new contrast pairs. A sweep is the clearest "working" signal that still stops cleanly under reduced motion.</p>
+	</section>
+
+	<!-- 03 number input -->
+	<section class="decision" data-q="3" data-title="number-input">
+		<header><span class="num">03</span><h2>NumberInput: stepper layout</h2></header>
+		<p class="why">The field is a spinbutton, so arrows, PageUp/Down and Home/End always work. The question is which pointer affordance it gets. The stepper buttons are <code>tabIndex=-1</code>, so they never add tab stops.</p>
+		<div class="options">
+			<div class="option"><label><input type="radio" name="q3" value="A flanking" /> <b>A</b> −/+ flanking the field: big, obvious targets, but the field gets wider and the value is centred</label>
+				<div class="panes"><div class="t light" data-theme="light" data-num="flank"></div><div class="t dark" data-theme="dark" data-num="flank"></div></div></div>
+			<div class="option"><label><input type="radio" name="q3" value="B trailing-pair" checked /> <b>B</b> trailing −/+ pair inside the field: same footprint as Input, and matches Combobox's trailing control <span class="rec-badge">recommended</span></label>
+				<div class="panes"><div class="t light" data-theme="light" data-num="pair"></div><div class="t dark" data-theme="dark" data-num="pair"></div></div></div>
+			<div class="option"><label><input type="radio" name="q3" value="C stacked-chevrons" /> <b>C</b> stacked chevrons, trailing: native-spinner feel, but half-height targets</label>
+				<div class="panes"><div class="t light" data-theme="light" data-num="stack"></div><div class="t dark" data-theme="dark" data-num="stack"></div></div></div>
+			<div class="option"><label><input type="radio" name="q3" value="D no-buttons" /> <b>D</b> no buttons (keyboard and typing only) with a unit suffix: cleanest, but no pointer stepping</label>
+				<div class="panes"><div class="t light" data-theme="light" data-num="none"></div><div class="t dark" data-theme="dark" data-num="none"></div></div></div>
+		</div>
+		<p class="pick">My pick: B. It drops into forms and table cells at exactly Input's size. The two full-height buttons keep a fair target, and the adjacent-button rule plus one scoped clamp keep their touch extensions off the field.</p>
+	</section>
+
+	<!-- 04 calendar -->
+	<section class="decision" data-q="4" data-title="calendar">
+		<header><span class="num">04</span><h2>Calendar: cell density, today marker, outside-month days</h2></header>
+		<p class="why">The grid inside DatePicker's anchored panel, and on its own as Calendar. Today is Mon 14 Dec 2026, 18 Dec is selected, and 22 Dec has the keyboard focus. Selected and focus use the existing row-state recipes, so only density and markers are open. The third pane is a 390px phone in light mode.</p>
+		<div class="options">
+			<div class="option"><label><input type="radio" name="q4" value="A 32-ring-faint" checked /> <b>A</b> 32px cells, today = inset ring, outside days faint, always 6 rows: stable panel height <span class="rec-badge">recommended</span></label>
+				<div class="panes with-mobile"><div class="t light" data-theme="light" data-cal="c-a:ring:faint:6"></div><div class="t dark" data-theme="dark" data-cal="c-a:ring:faint:6"></div><div class="t light" data-theme="light · 390" data-cal="c-a:ring:faint:6:picker"></div></div></div>
+			<div class="option"><label><input type="radio" name="q4" value="B 28-dot-hidden" /> <b>B</b> 28px compact, today = accent dot, outside days hidden: densest, but the dot is small</label>
+				<div class="panes with-mobile"><div class="t light" data-theme="light" data-cal="c-b:dot:blank:6"></div><div class="t dark" data-theme="dark" data-cal="c-b:dot:blank:6"></div><div class="t light" data-theme="light · 390" data-cal="c-b:dot:blank:6:picker"></div></div></div>
+			<div class="option"><label><input type="radio" name="q4" value="C 36-bold-faint" /> <b>C</b> 36px roomy, today = bold accent number, outside days faint: easiest to tap, and a 268px-wide panel</label>
+				<div class="panes with-mobile"><div class="t light" data-theme="light" data-cal="c-c:bold:faint:6"></div><div class="t dark" data-theme="dark" data-cal="c-c:bold:faint:6"></div><div class="t light" data-theme="light · 390" data-cal="c-c:bold:faint:6:picker"></div></div></div>
+			<div class="option"><label><input type="radio" name="q4" value="D 32-ring-month-rows" /> <b>D</b> 32px, today = ring, only the month's weeks (4–6 rows): tighter, but the panel height jumps between months</label>
+				<div class="panes with-mobile"><div class="t light" data-theme="light" data-cal="c-d:ring:faint:month"></div><div class="t dark" data-theme="dark" data-cal="c-d:ring:faint:month"></div><div class="t light" data-theme="light · 390" data-cal="c-d:ring:faint:month:picker"></div></div></div>
+		</div>
+		<p class="pick">My pick: A. 7×32px is 224px, which fits a dropdown-width panel and a 390px phone. A fixed 6 rows keeps the anchored panel from changing height, and possibly re-flipping, while paging months. An inset ring for today never collides with the selected wash or the focus outline.</p>
+	</section>
+
+	<!-- 05 splitter -->
+	<section class="decision" data-q="5" data-title="splitter">
+		<header><span class="num">05</span><h2>Splitter: the handle</h2></header>
+		<p class="why">A two-pane split (runs list | log) in a pipeline view. Each pane shows the rest state and the hover/focus/drag state. The hit area is a transparent band in every option, so this only decides what you see.</p>
+		<div class="options">
+			<div class="option"><label><input type="radio" name="q5" value="A hairline" /> <b>A</b> hairline that becomes a 2px focus line on hover/focus: zero chrome, but there's no hint it's draggable until you hover</label>
+				<div class="panes"><div class="t light" data-theme="light" data-split="h-a"></div><div class="t dark" data-theme="dark" data-split="h-a"></div></div></div>
+			<div class="option"><label><input type="radio" name="q5" value="B hairline-grip" checked /> <b>B</b> hairline + small grip pill: discoverable without hover (touch), still 1px of layout <span class="rec-badge">recommended</span></label>
+				<div class="panes"><div class="t light" data-theme="light" data-split="h-b"></div><div class="t dark" data-theme="dark" data-split="h-b"></div></div></div>
+			<div class="option"><label><input type="radio" name="q5" value="C gutter-bar" /> <b>C</b> 6px gutter bar: IDE-like and obvious, and costs 6px plus a visible band</label>
+				<div class="panes"><div class="t light" data-theme="light" data-split="h-c"></div><div class="t dark" data-theme="dark" data-split="h-c"></div></div></div>
+			<div class="option"><label><input type="radio" name="q5" value="D surface-seam" /> <b>D</b> no line: the panes meet as two surfaces, with a 2px focus line on hover/focus: softest, but it depends on the panes having different backgrounds</label>
+				<div class="panes"><div class="t light" data-theme="light" data-split="h-d"></div><div class="t dark" data-theme="dark" data-split="h-d"></div></div></div>
+		</div>
+		<p class="pick">My pick: B. The grip is the only resize hint that works without hover, which matters on touch where there's no cursor. It adds no width, and its active state reuses <code>--focus</code> like every other focus treatment.</p>
+	</section>
+
+	<!-- 06 file drop -->
+	<section class="decision" data-q="6" data-title="file-drop">
+		<header><span class="num">06</span><h2>FileDrop: the zone</h2></header>
+		<p class="why">A CSV import on a pipeline settings page. Each pane shows idle, then dragging. The third pane is a 390px phone in light mode, where dragging rarely happens and "choose files" is the real path.</p>
+		<div class="options">
+			<div class="option"><label><input type="radio" name="q6" value="A dashed-panel" checked /> <b>A</b> dashed panel, centred icon + copy + inline "choose files": instantly recognisable as a drop target <span class="rec-badge">recommended</span></label>
+				<div class="panes with-mobile"><div class="t light" data-theme="light" data-drop="d-a"></div><div class="t dark" data-theme="dark" data-drop="d-a"></div><div class="t light" data-theme="light · 390" data-drop="d-a:idle"></div></div></div>
+			<div class="option"><label><input type="radio" name="q6" value="B solid-card" /> <b>B</b> solid card, icon tile + copy + secondary button: tidy in settings forms, but reads less like a drop target</label>
+				<div class="panes with-mobile"><div class="t light" data-theme="light" data-drop="d-b"></div><div class="t dark" data-theme="dark" data-drop="d-b"></div><div class="t light" data-theme="light · 390" data-drop="d-b:idle"></div></div></div>
+			<div class="option"><label><input type="radio" name="q6" value="C inline-row" /> <b>C</b> compact inline row ("Choose files" or drop here), boxed only while dragging: densest, and the drop target is invisible until you drag</label>
+				<div class="panes with-mobile"><div class="t light" data-theme="light" data-drop="d-c"></div><div class="t dark" data-theme="dark" data-drop="d-c"></div><div class="t light" data-theme="light · 390" data-drop="d-c:idle"></div></div></div>
+		</div>
+		<p class="pick">My pick: A. A dashed edge is the convention people recognise as "drop here". The whole zone is the label, so "choose files" works by tap and by keyboard. Dragging reuses the 8% primary wash and the accent edge, so there are no new tokens.</p>
+	</section>
+
+	<!-- follow-ups -->
+	<section class="decision" data-q="fu" data-title="follow-ups">
+		<header><span class="num">FU</span><h2>Follow-ups to pick up in 0.5.0 (optional)</h2></header>
+		<div class="fu">
+			<label><input type="checkbox" value="slider-marks" /> <span>Slider step marks<small>Optional tick marks and labels under the track for small discrete ranges (e.g. 1–5). It's a <code>marks</code> prop; the native <code>&lt;datalist&gt;</code> stays unstyled.</small></span></label>
+			<label><input type="checkbox" value="number-input-suffix" /> <span>NumberInput unit suffix<small>A <code>suffix</code> slot (s, ms, %, /min) inside the field for every stepper layout, not just option D.</small></span></label>
+			<label><input type="checkbox" value="calendar-week-numbers" /> <span>Calendar ISO week numbers<small>An optional leading column of week numbers, useful for release and sprint planning.</small></span></label>
+			<label><input type="checkbox" value="file-drop-list-recipe" /> <span>FileDrop accepted-files recipe<small>A docs-only pattern: accepted and rejected files rendered as ListRows with size and remove, under the zone.</small></span></label>
+		</div>
+	</section>
+
+	<div class="answers">
+		<code id="out"></code>
+		<span class="progress" id="progress"></span>
+		<button id="reset">reset to recommended</button>
+		<button id="copy" class="primary">copy answers</button>
+	</div>
+</main>
+<script>
+	/* ---------- fragment builders (static markup, no network) ---------- */
+	const svg = (d, cls = "icon-svg") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+	const ICON = { minus: "M5 12h14", plus: "M12 5v14M5 12h14", up: "m18 15-6-6-6 6", down: "m6 9 6 6 6-6", left: "m15 18-6-6 6-6", right: "m9 18 6-6-6-6", upload: "M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4", file: "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6" };
+
+	// 01 slider: one single + one range per pane
+	for (const pane of document.querySelectorAll('[data-q="1"] .t')) {
+		pane.innerHTML = `
+			<div class="stack"><div class="lbl"><span>cpu alert threshold</span><span class="v" data-out>62%</span></div>
+				<input class="rng" type="range" min="0" max="100" value="62" aria-label="cpu alert threshold" data-single /></div>
+			<div class="stack"><div class="lbl"><span>latency window</span><span class="v" data-out2>120–480 ms</span></div>
+				<div class="rng2"><input class="rng" type="range" min="0" max="600" step="10" value="120" aria-label="latency window minimum" data-lo /><input class="rng" type="range" min="0" max="600" step="10" value="480" aria-label="latency window maximum" data-hi /></div></div>
+			<div class="stack"><div class="lbl"><span>disabled</span><span class="v">30%</span></div>
+				<input class="rng" type="range" min="0" max="100" value="30" disabled style="opacity:0.5;cursor:not-allowed" aria-label="disabled example" data-single /></div>`;
+	}
+	const syncSingle = (r) => { const p = ((r.value - r.min) / (r.max - r.min)) * 100; r.style.setProperty("--p", `${p}%`); const out = r.closest(".stack").querySelector("[data-out]"); if (out) out.textContent = `${r.value}%`; };
+	const syncRange = (wrap, moved) => {
+		const lo = wrap.querySelector("[data-lo]"); const hi = wrap.querySelector("[data-hi]");
+		if (+lo.value > +hi.value) { if (moved === lo) lo.value = hi.value; else hi.value = lo.value; }
+		const pct = (v) => (v / 600) * 100;
+		wrap.style.setProperty("--a", `${pct(+lo.value)}%`); wrap.style.setProperty("--b", `${pct(+hi.value)}%`);
+		lo.style.zIndex = +lo.value > 500 ? 2 : 1; // the thumb nearer the end stays grabbable when they meet
+		wrap.closest(".stack").querySelector("[data-out2]").textContent = `${lo.value}–${hi.value} ms`;
+	};
+	document.querySelectorAll("[data-single]").forEach(syncSingle);
+	document.querySelectorAll(".rng2").forEach((w) => syncRange(w, null));
+	document.addEventListener("input", (e) => {
+		const t = e.target;
+		if (t.matches("[data-single]")) syncSingle(t);
+		else if (t.closest(".rng2")) syncRange(t.closest(".rng2"), t);
+	});
+
+	// 02 progress: determinate + indeterminate per pane
+	for (const pane of document.querySelectorAll("[data-pg]")) {
+		const [layout, ind] = pane.dataset.pg.split(":");
+		const bar = (v, cls = "") => `<div class="pg ${cls}" role="progressbar"${v ? ` aria-valuenow="${v}"` : ""}><i style="--v:${v ?? 0}%"></i></div>`;
+		const item = (label, v, cls) => layout === "inline"
+			? `<div class="stack"><div class="lbl"><span>${label}</span></div><div class="row" style="flex-wrap:nowrap">${bar(v, cls)}<span class="pv">${v === null ? "…" : `${v}%`}</span></div></div>`
+			: `<div class="stack"><div class="lbl"><span>${label}</span><span class="v">${v === null ? "working…" : `${v}%`}</span></div>${bar(v, cls)}</div>`;
+		pane.innerHTML = item("deploy · devpad-pipelines · wave2 (50%)", 62, "") + item("uploading version-set artifacts", null, ind) + item("corpus snapshot", 100, "");
+	}
+
+	// 03 number input: three realistic fields per pane
+	const numField = (kind, label, value, unit) => {
+		const input = `<input value="${value}" inputmode="decimal" role="spinbutton" aria-label="${label}" />`;
+		const ghost = (d, l, extra = "") => `<button class="btn ghost icon ${extra}" tabindex="-1" aria-label="${l}">${svg(ICON[d])}</button>`;
+		if (kind === "flank") return `<label class="nfield"><span>${label}</span><div class="flank">${ghost("minus", "decrease", "sm")}<div class="field">${input}</div>${ghost("plus", "increase", "sm")}</div></label>`;
+		if (kind === "pair") return `<label class="nfield"><span>${label}</span><div class="field">${input}<div class="grp">${ghost("minus", "decrease")}${ghost("plus", "increase")}</div></div></label>`;
+		if (kind === "stack") return `<label class="nfield"><span>${label}</span><div class="field">${input}<div class="stk">${ghost("up", "increase")}${ghost("down", "decrease")}</div></div></label>`;
+		return `<label class="nfield"><span>${label}</span><div class="field">${input}<span class="suffix">${unit}</span></div></label>`;
+	};
+	for (const pane of document.querySelectorAll("[data-num]")) {
+		const k = pane.dataset.num;
+		pane.innerHTML = `<div class="ngrid">${numField(k, "replicas", "3", "")}${numField(k, "timeout", "30", "s")}${numField(k, "rate limit", "1,200", "/min")}</div>`;
+	}
+
+	// 04 calendar: December 2026, weeks start Monday. 1 Dec 2026 is a Tuesday, so the grid starts Mon 30 Nov.
+	const start = Date.UTC(2026, 10, 30);
+	const cells = Array.from({ length: 42 }, (_, i) => { const d = new Date(start + i * 864e5); return { n: d.getUTCDate(), inMonth: d.getUTCMonth() === 11 }; });
+	for (const pane of document.querySelectorAll("[data-cal]")) {
+		const [variant, today, outside, rows, picker] = pane.dataset.cal.split(":");
+		const count = rows === "month" ? 35 : 42; // Dec 2026 spans 5 weeks
+		const wd = ["mo", "tu", "we", "th", "fr", "sa", "su"].map((w) => `<div class="wd">${w}</div>`).join("");
+		const days = cells.slice(0, count).map((c) => {
+			const cls = ["d"];
+			if (!c.inMonth) cls.push(outside === "blank" ? "blank" : "out");
+			if (c.inMonth && c.n === 14) cls.push("today");
+			if (c.inMonth && c.n === 18) cls.push("sel");
+			if (c.inMonth && c.n === 22) cls.push("kbd");
+			return `<div class="${cls.join(" ")}">${c.n}</div>`;
+		}).join("");
+		const cal = `<div class="cal ${variant}" data-today="${today}"><div class="cal-head"><button class="btn ghost icon sm" aria-label="previous month">${svg(ICON.left)}</button><span>December 2026</span><button class="btn ghost icon sm" aria-label="next month">${svg(ICON.right)}</button></div><div class="cal-grid">${wd}${days}</div></div>`;
+		pane.innerHTML = picker
+			? `<div class="picker"><label class="nfield"><span>release date</span><div class="field"><input value="2026-12-18" aria-label="release date" /><div class="grp"><button class="btn ghost icon" tabindex="-1" aria-label="open calendar">${svg("M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z")}</button></div></div></label>${cal}</div>`
+			: `${cal}<span class="legend">14 today · 18 selected · 22 keyboard focus</span>`;
+	}
+
+	// 05 splitter: rest + active state per pane
+	const runs = ["#482 devpad-pipelines · wave2", "#481 vault · full", "#480 pulse-api · onebox", "#479 corpus · atomic", "#478 chamber · staging"];
+	const logs = ['<span class="ok">✓</span> staging → onebox approved', "upload  version-set vs_9f31 (3 files)", '<span class="warn">!</span> gate analysis: no template, pass', "wave1 10% · bake 1h · p95 212ms", "wave2 50% · bake 2h · p95 198ms", "rollout healthy · 0 errors / 10m"];
+	const split = (v, active) => `<div class="split ${v}${active ? " active" : ""}"><div class="pane runs">${runs.map((r, i) => `<div class="${i === 0 ? "cur" : ""}">${r}</div>`).join("")}</div><div class="hdl" role="separator" aria-orientation="vertical" aria-valuenow="38" tabindex="0">${v === "h-b" ? "<i><b></b><b></b><b></b></i>" : ""}</div><div class="pane log">${logs.map((l) => `<div>${l}</div>`).join("")}</div></div>`;
+	for (const pane of document.querySelectorAll("[data-split]")) {
+		const v = pane.dataset.split;
+		pane.innerHTML = `<span class="state">rest</span>${split(v, false)}<span class="state">hover · focus · drag</span>${split(v, true)}`;
+	}
+
+	// 06 file drop: idle + dragging (mobile pane: idle only)
+	const drop = (v, drag) => {
+		const cls = `drop ${v}${drag ? " drag" : ""}`;
+		if (v === "d-a") return `<label class="${cls}">${svg(ICON.upload)}<span>${drag ? "Release to import" : `Drop .csv files here or <span class="link">choose files</span>`}</span><span class="hint">up to 10 MB each · max 5 files</span></label>`;
+		if (v === "d-b") return `<label class="${cls}"><span class="tile">${svg(drag ? ICON.upload : ICON.file)}</span><span class="txt"><span>${drag ? "Release to import" : "Import runs from CSV"}</span><span class="hint">.csv · up to 10 MB each · max 5 files</span></span><span class="btn">Choose files</span></label>`;
+		return `<label class="${cls}"><span class="btn">Choose files</span><span class="hint">${drag ? "release to import" : "or drop .csv here · up to 10 MB"}</span></label>`;
+	};
+	for (const pane of document.querySelectorAll("[data-drop]")) {
+		const [v, only] = pane.dataset.drop.split(":");
+		pane.innerHTML = only === "idle" ? `<span class="state">idle</span>${drop(v, false)}` : `<span class="state">idle</span>${drop(v, false)}<span class="state">dragging</span>${drop(v, true)}`;
+	}
+
+	/* ---------- selection tracker (skill template; scoped to the option radios + follow-ups) ---------- */
+	const key = `demo:${document.title}`;
+	const out = document.getElementById("out");
+	const progress = document.getElementById("progress");
+	const inputs = () => [...document.querySelectorAll("section.decision .option > label input, section.decision .fu input")];
+	const defaults = new Map(inputs().map((i) => [i, i.defaultChecked]));
+
+	const render = () => {
+		const decisions = [...document.querySelectorAll('section.decision[data-q]:not([data-q="fu"])')];
+		const parts = decisions.map((s) => {
+			const picked = s.querySelector(".option > label input:checked");
+			return `${s.dataset.q}:${picked ? picked.value.split(" ")[0] : "?"}`;
+		});
+		const changed = decisions.filter((s) => { const p = s.querySelector(".option > label input:checked"); return p && !p.defaultChecked; }).length;
+		const fu = [...document.querySelectorAll('section[data-q="fu"] input:checked')].map((i) => i.value);
+		const round = document.title.replace(/ · decisions$/, "");
+		out.textContent = `${round} — ${parts.join(" | ")}${document.querySelector('section[data-q="fu"]') ? ` || follow-ups: ${fu.join(", ") || "none"}` : ""}`;
+		progress.textContent = changed ? `${changed} changed from recommended` : "all recommended";
+		localStorage.setItem(key, JSON.stringify(inputs().map((i) => i.checked)));
+	};
+
+	const saved = JSON.parse(localStorage.getItem(key) || "null");
+	if (Array.isArray(saved) && saved.length === inputs().length) inputs().forEach((i, n) => { i.checked = saved[n]; });
+
+	document.addEventListener("change", (e) => { if (inputs().includes(e.target)) render(); });
+	document.getElementById("reset").addEventListener("click", () => { for (const [i, d] of defaults) i.checked = d; render(); });
+	document.getElementById("copy").addEventListener("click", async () => {
+		render();
+		await navigator.clipboard.writeText(out.textContent);
+		const b = document.getElementById("copy");
+		b.textContent = "copied";
+		setTimeout(() => { b.textContent = "copy answers"; }, 1500);
+	});
+	render();
+</script>
+</body>
+</html>
