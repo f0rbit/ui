@@ -100,9 +100,9 @@ function SelectCombobox<T>(props: ComboboxSelectProps<T>) {
 				<Show when={props.clearable && props.value !== null}>
 					<Button
 						variant="ghost"
-						size="sm"
 						icon
 						label={`Clear ${props.label}`}
+						class="combobox-clear"
 						disabled={props.disabled}
 						onClick={() => {
 							props.onChange(null);
@@ -182,7 +182,7 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 	const trailing = slot(() => props.trailing);
 
 	let container_ref: HTMLDivElement | undefined;
-	let input_ref: HTMLInputElement | undefined;
+	let field_ref: HTMLDivElement | undefined;
 	let panel_ref: HTMLDivElement | undefined;
 
 	const defaultRank = substringRank((option: ComboboxOption<T>) => `${option.label} ${option.keywords ?? ""}`);
@@ -287,7 +287,8 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 
 	useAnchoredPanel({
 		open,
-		trigger: () => input_ref,
+		// The field wrapper anchors the panel, so the list aligns with the field's start edge.
+		trigger: () => field_ref,
 		panel: () => panel_ref,
 		side: () => "bottom",
 		align: () => "start",
@@ -297,9 +298,8 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 
 	return (
 		<div ref={(el) => (container_ref = el)} class={wrapperClass()} classList={{ "combobox-disabled": props.disabled }}>
-			<div class="combobox-field">
+			<div class="combobox-field" classList={{ "combobox-error": props.error === true }} ref={(el) => (field_ref = el)}>
 				<Input
-					ref={(el) => (input_ref = el)}
 					role="combobox"
 					aria-label={props.label}
 					aria-autocomplete="list"

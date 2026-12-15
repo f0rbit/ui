@@ -1,6 +1,6 @@
 ---
-title: Date picker
-description: An ISO date field with an anchored calendar panel, and the calendar on its own
+title: DatePicker
+description: An ISO date field with an inline calendar trigger and an anchored Calendar panel; the Calendar is also exported on its own
 ---
 
 import { DatePickerDemo } from '../../../components/demos/DatePickerDemo';
@@ -17,9 +17,11 @@ import { DatePicker, Calendar } from "@f0rbit/ui";
 <DatePicker label="release date" value={value()} onChange={setValue} today={today()} />
 ```
 
-`DatePicker` is a text input (ISO `YYYY-MM-DD` entry, validated on blur) plus a calendar-icon button
-that opens an anchored `role="dialog"` panel containing a `Calendar`. `today` is always passed in —
-the components never read the clock, so renders are deterministic.
+`DatePicker` is a text input (ISO `YYYY-MM-DD` entry, validated on blur) with the calendar trigger
+inside the field's border — a full-height icon button behind a `--border` divider, the NumberInput
+trailing-control recipe. The trigger opens an anchored `role="dialog"` panel containing a
+`Calendar`. `today` is always passed in — the components never read the clock, so renders are
+deterministic.
 
 `Calendar` is also exported on its own:
 
@@ -63,6 +65,9 @@ the previous value. A valid date reports `onChange` and shows in the input.
   Modal.
 
 ## Props
+
+`label` is the accessible name only (`aria-label` on the entry input and the panel); wrap the field
+in `FormField` for a visible label.
 
 <PropsTable props={getComponent("DatePicker").props} client:load />
 

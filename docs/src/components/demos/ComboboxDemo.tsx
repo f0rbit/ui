@@ -1,5 +1,15 @@
 import { Show, createSignal } from "solid-js";
-import { Button, Combobox, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle, type ComboboxOption } from "@f0rbit/ui";
+import {
+	Button,
+	Combobox,
+	FormField,
+	Modal,
+	ModalBody,
+	ModalFooter,
+	ModalHeader,
+	ModalTitle,
+	type ComboboxOption,
+} from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 const repos: ComboboxOption<string>[] = [
@@ -27,28 +37,32 @@ export function ComboboxDemo() {
 		<DemoContainer title="Combobox">
 			<div class="demo-section" id="combobox-select-demo">
 				<h4>select mode</h4>
-				<Combobox
-					label="repo"
-					options={repos}
-					value={repo()}
-					onChange={setRepo}
-					clearable
-					placeholder="Pick a repo…"
-					emptyState={<span>No repo matches</span>}
-				/>
+				<FormField label="repo">
+					<Combobox
+						label="repo"
+						options={repos}
+						value={repo()}
+						onChange={setRepo}
+						clearable
+						placeholder="Pick a repo…"
+						emptyState={<span>No repo matches</span>}
+					/>
+				</FormField>
 			</div>
 
 			<div class="demo-section" id="combobox-free-demo">
 				<h4>free mode</h4>
-				<Combobox
-					mode="free"
-					label="search runs"
-					options={recentQueries}
-					value={query()}
-					onChange={setQuery}
-					onCommit={setCommitted}
-					placeholder="Search runs… (Enter commits)"
-				/>
+				<FormField label="search runs">
+					<Combobox
+						mode="free"
+						label="search runs"
+						options={recentQueries}
+						value={query()}
+						onChange={setQuery}
+						onCommit={setCommitted}
+						placeholder="Search runs… (Enter commits)"
+					/>
+				</FormField>
 				<Show when={committed()}>
 					<p class="text-muted text-xs">committed: {committed()}</p>
 				</Show>
@@ -66,7 +80,9 @@ export function ComboboxDemo() {
 						<ModalTitle>move run</ModalTitle>
 					</ModalHeader>
 					<ModalBody>
+						<FormField label="repo">
 						<Combobox label="repo" options={repos} value={modalRepo()} onChange={setModalRepo} autofocus placeholder="Pick a repo…" />
+					</FormField>
 					</ModalBody>
 					<ModalFooter>
 						<Button variant="secondary" onClick={() => setModalOpen(false)}>
@@ -79,7 +95,9 @@ export function ComboboxDemo() {
 			<div class="demo-section" id="combobox-clip-demo">
 				<h4>escapes clipping</h4>
 				<div style="overflow: hidden; padding: 1rem; container-type: inline-size; transform: translateX(0);">
-					<Combobox label="repo" options={repos} value={clipRepo()} onChange={setClipRepo} />
+					<FormField label="repo">
+						<Combobox label="repo" options={repos} value={clipRepo()} onChange={setClipRepo} />
+					</FormField>
 				</div>
 			</div>
 		</DemoContainer>

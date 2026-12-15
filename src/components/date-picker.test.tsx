@@ -30,6 +30,7 @@ describe("DatePicker", () => {
 	test("opens the calendar panel and focuses the selected date", () => {
 		const screen = render(() => <DatePicker label="release date" value="2026-12-18" today={TODAY} />);
 		expect(inputOf(screen).value).toBe("2026-12-18");
+		expect(inputOf(screen).placeholder).toBe("YYYY-MM-DD");
 		expect(inputOf(screen).getAttribute("aria-expanded")).toBe("false");
 
 		fireEvent.click(triggerOf(screen));
@@ -156,7 +157,10 @@ describe("DatePicker", () => {
 		let panel_height = 280;
 		const screen = render(() => <DatePicker label="release date" value="2027-02-18" today={TODAY} />);
 		const trigger = triggerOf(screen);
-		trigger.getBoundingClientRect = () => new DOMRect(0, 410, 200, 10);
+		// The panel anchors to the field wrapper (NumberInput recipe), not the trigger.
+		const field = screen.container.querySelector<HTMLElement>(".date-picker-field");
+		expect(field === null).toBe(false);
+		(field as HTMLElement).getBoundingClientRect = () => new DOMRect(0, 410, 200, 10);
 		fireEvent.click(trigger);
 		const panel = requirePanel(screen);
 		expect(panel.dataset.side).toBe("bottom");

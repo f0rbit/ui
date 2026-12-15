@@ -43,6 +43,7 @@ export function DatePicker(props: DatePickerProps) {
 	const [open, setOpen] = createSignal(false);
 	const [text, setText] = createSignal(local.value ?? "");
 	let container_ref: HTMLDivElement | undefined;
+	let field_ref: HTMLDivElement | undefined;
 	// HTMLElement satisfies AnchorTarget; kept concrete for the focus-restore below.
 	let trigger_ref: HTMLElement | undefined;
 	let input_ref: HTMLInputElement | undefined;
@@ -105,7 +106,9 @@ export function DatePicker(props: DatePickerProps) {
 
 	useAnchoredPanel({
 		open,
-		trigger: () => trigger_ref,
+		// The field wrapper anchors the panel: the panel aligns with the field's start edge, not
+		// with the trailing calendar trigger inside it.
+		trigger: () => field_ref,
 		panel: () => panel_ref,
 		side: () => "bottom",
 		align: () => "start",
@@ -116,12 +119,13 @@ export function DatePicker(props: DatePickerProps) {
 
 	return (
 		<div {...rest} ref={(el) => (container_ref = el)} class={`date-picker ${local.class ?? ""}`.trim()}>
-			<div class="date-picker-field">
+			<div class="date-picker-field" ref={(el) => (field_ref = el)}>
 				<input
 					ref={(el) => (input_ref = el)}
 					class="input date-picker-input"
 					type="text"
 					spellcheck={false}
+					placeholder="YYYY-MM-DD"
 					aria-label={local.label}
 					aria-haspopup="dialog"
 					aria-expanded={open()}
