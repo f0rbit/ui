@@ -1,0 +1,67 @@
+/* NumberInput — look 3:B: Input's field chrome with a trailing −/+ pair.
+   The root owns the edges (focus is :focus-within); the inner input is bare. */
+.number-input {
+	display: flex;
+	align-items: stretch;
+	width: 100%;
+	overflow: hidden;
+	background: var(--field-bg);
+	border: 1px solid var(--field-border);
+	border-radius: var(--radius);
+	transition: border-color var(--transition);
+}
+
+/* Hover darkens the edge (light only); focus-within and the error state keep their own edge. */
+.number-input:hover:not(:focus-within, .number-input-error, .form-field-has-error *) {
+	border-color: var(--field-border-hover);
+}
+
+.number-input:focus-within {
+	border-color: var(--accent);
+}
+
+.number-input-error {
+	border-color: var(--error-fg);
+}
+
+.number-input:has(.number-input-field:disabled) {
+	opacity: var(--opacity-disabled);
+}
+
+.number-input-field {
+	flex: 1;
+	min-width: 0;
+	padding: var(--space-sm);
+	font: inherit;
+	font-size: var(--text-sm);
+	font-variant-numeric: tabular-nums;
+	color: var(--fg);
+	background: transparent;
+	border: 0;
+	outline: none;
+}
+
+.number-input-field::placeholder {
+	color: var(--fg-faint);
+}
+
+.number-input-field:disabled {
+	cursor: not-allowed;
+}
+
+.number-input-steppers {
+	display: flex;
+	align-self: stretch;
+	border-inline-start: 1px solid var(--border);
+}
+
+.number-input-steppers .btn {
+	width: 1.75rem;
+	height: 100%;
+	padding: 0;
+	border-radius: 0;
+}
+
+.number-input-steppers .btn + .btn {
+	border-inline-start: 1px solid var(--border);
+}
