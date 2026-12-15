@@ -1,4 +1,5 @@
 import { type JSX, Show, createContext, createSignal, createUniqueId, splitProps, useContext } from "solid-js";
+import type { AnchorTarget } from "./anchor";
 import { slot } from "./slot";
 import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
 
@@ -38,31 +39,55 @@ export type DropdownItemProps = {
 	children: JSX.Element;
 } & JSX.ButtonHTMLAttributes<HTMLButtonElement>;
 
-type DropdownContextValue = {
+export type MenuContextValue = {
 	open: () => boolean;
 	close: (restore_focus: boolean) => void;
 	menuId: string;
 	registerMenu: (el: HTMLDivElement, align: DropdownMenuAlign) => void;
 };
 
-const DropdownContext = createContext<DropdownContextValue>();
+export type FocusMode = "first" | "last" | "menu";
 
-type FocusMode = "first" | "last" | "menu";
+export type MenuController = MenuContextValue & {
+	/** Open with a focus mode: which part of the menu takes focus once it is anchored. */
+	openWith: (mode: FocusMode) => void;
+	/** Focus the first or last enabled item without touching open state (trigger arrow keys). */
+	focusMenuItem: (mode: "first" | "last") => void;
+	/** The registered menu element, if one is mounted — ContextMenu uses it for in-menu right-clicks. */
+	menuEl: () => HTMLDivElement | undefined;
+};
 
-export function Dropdown(props: DropdownProps) {
-	const [local] = splitProps(props, ["trigger", "children", "avoidCollisions"]);
+/** The anchor description `createMenu` needs from its host component (Dropdown, ContextMenu). */
+export type MenuAnchorOptions = {
+	/** Namespace for the generated menu id ("dropdown-…", "context-menu-…"). */
+	idPrefix: string;
+	/** The anchor target while open: Dropdown's trigger element, or ContextMenu's virtual pointer rect. */
+	target: () => AnchorTarget | undefined;
+	/** The host's wrapper element: outside pointer presses and the Escape hold are scoped to it. */
+	wrapper: () => HTMLElement | undefined;
+	/** Where focus returns on close(true): the trigger, or the element the menu was opened from. */
+	focusRestore: () => HTMLElement | undefined;
+	/** Flip and shift when the preferred placement overflows the viewport. */
+	avoidCollisions: () => boolean;
+};
+
+export const MenuContext = createContext<MenuContextValue>();
+
+/**
+ * Dropdown's menu controller, shared with ContextMenu: open state, roving focus over the enabled
+ * `role="menuitem"`s, the menu's arrow/Home/End/Tab keys, the Escape-hold rule, outside-click close
+ * and the top-layer anchoring. Must run in component scope (it registers listeners and an effect).
+ */
+export function createMenu(anchor: MenuAnchorOptions): MenuController {
 	const [open, setOpen] = createSignal(false);
 	const [focusMode, setFocusMode] = createSignal<FocusMode>("menu");
-	const menuId = `dropdown-${createUniqueId()}`;
-	let container_ref: HTMLDivElement | undefined;
+	const menuId = `${anchor.idPrefix}-${createUniqueId()}`;
 	let menu_ref: HTMLDivElement | undefined;
-	// HTMLElement satisfies AnchorTarget; kept concrete for the focus-restore below.
-	let trigger_ref: HTMLElement | undefined;
 	let menu_align: DropdownMenuAlign = "end";
 
 	const close = (restore_focus: boolean) => {
 		setOpen(false);
-		if (restore_focus) trigger_ref?.focus();
+		if (restore_focus) anchor.focusRestore()?.focus();
 	};
 
 	const openWith = (mode: FocusMode) => {
@@ -116,78 +141,92 @@ export function Dropdown(props: DropdownProps) {
 		el.addEventListener("keydown", handleMenuKeyDown);
 	};
 
-	const handleTriggerKeyDown = (e: KeyboardEvent) => {
-		if (e.key === "ArrowDown") {
-			e.preventDefault();
-			if (open()) focusMenuItem("first");
-			else openWith("first");
-		} else if (e.key === "ArrowUp") {
-			e.preventDefault();
-			if (open()) focusMenuItem("last");
-			else openWith("last");
-		}
-	};
-
 	// Native listener on the wrapper (not Solid's delegated onKeyDown, which runs at document):
 	// Escape must stop here — with stopPropagation, so Modal's document listener never also sees it —
 	// whether it was pressed on the trigger or inside the menu.
-	const handleContainerKeyDown = (e: KeyboardEvent) => {
+	const handleWrapperKeyDown = (e: KeyboardEvent) => {
 		if (e.key !== "Escape" || !open()) return;
 		close(true);
 		e.stopPropagation();
 	};
 
-	// Enter/Space on a native button already arrive as click with detail 0 — that is the keyboard path.
-	const triggerProps: DropdownTriggerProps = {
-		ref: (el) => (trigger_ref = el),
-		onClick: (e) => {
-			if (open()) close(false);
-			else openWith(e.detail >= 1 ? "menu" : "first");
-		},
-		onKeyDown: handleTriggerKeyDown,
-		get "aria-expanded"() {
-			return open();
-		},
-		"aria-controls": menuId,
-		"aria-haspopup": "menu",
-	};
-
 	const handlePointerDown = (e: PointerEvent) => {
 		if (!open()) return;
-		if (e.target instanceof Node && container_ref?.contains(e.target)) return;
+		if (e.target instanceof Node && anchor.wrapper()?.contains(e.target)) return;
 		close(false);
 	};
 
 	useDocumentListener("pointerdown", handlePointerDown);
-	useElementListener(() => container_ref, "keydown", handleContainerKeyDown);
+	useElementListener(() => anchor.wrapper(), "keydown", handleWrapperKeyDown);
 
 	useAnchoredPanel({
 		open,
-		trigger: () => trigger_ref,
+		trigger: anchor.target,
 		panel: () => menu_ref,
 		side: () => "bottom",
 		align: () => menu_align,
-		avoidCollisions: () => local.avoidCollisions ?? true,
+		avoidCollisions: anchor.avoidCollisions,
 		// Focus logic runs after the menu is anchored: a display:none menu can't take focus.
-		onShown: (menu) => {
+		onShown: (panel) => {
 			const mode = focusMode();
-			if (mode === "menu") menu.focus();
+			if (mode === "menu") panel.focus();
 			else focusMenuItem(mode);
 		},
 	});
 
+	return { open, close, openWith, focusMenuItem, menuId, registerMenu, menuEl: () => menu_ref };
+}
+
+export function Dropdown(props: DropdownProps) {
+	const [local] = splitProps(props, ["trigger", "children", "avoidCollisions"]);
+	let container_ref: HTMLDivElement | undefined;
+	// HTMLElement satisfies AnchorTarget; kept concrete for the focus-restore below.
+	let trigger_ref: HTMLElement | undefined;
+	const menu = createMenu({
+		idPrefix: "dropdown",
+		target: () => trigger_ref,
+		wrapper: () => container_ref,
+		focusRestore: () => trigger_ref,
+		avoidCollisions: () => local.avoidCollisions ?? true,
+	});
+
+	// Enter/Space on a native button already arrive as click with detail 0 — that is the keyboard path.
+	const triggerProps: DropdownTriggerProps = {
+		ref: (el) => (trigger_ref = el),
+		onClick: (e) => {
+			if (menu.open()) menu.close(false);
+			else menu.openWith(e.detail >= 1 ? "menu" : "first");
+		},
+		onKeyDown: (e) => {
+			if (e.key === "ArrowDown") {
+				e.preventDefault();
+				if (menu.open()) menu.focusMenuItem("first");
+				else menu.openWith("first");
+			} else if (e.key === "ArrowUp") {
+				e.preventDefault();
+				if (menu.open()) menu.focusMenuItem("last");
+				else menu.openWith("last");
+			}
+		},
+		get "aria-expanded"() {
+			return menu.open();
+		},
+		"aria-controls": menu.menuId,
+		"aria-haspopup": "menu",
+	};
+
 	return (
-		<DropdownContext.Provider value={{ open, close, menuId, registerMenu }}>
+		<MenuContext.Provider value={menu}>
 			<div ref={(el) => (container_ref = el)} class="dropdown">
 				{local.trigger(triggerProps)}
 				{local.children}
 			</div>
-		</DropdownContext.Provider>
+		</MenuContext.Provider>
 	);
 }
 
 export function DropdownMenu(props: DropdownMenuProps) {
-	const ctx = useContext(DropdownContext);
+	const ctx = useContext(MenuContext);
 	const align = () => props.align ?? "end";
 	const classes = () => `dropdown-menu ${align() === "start" ? "dropdown-menu-start" : ""}`.trim();
 
@@ -202,7 +241,7 @@ export function DropdownMenu(props: DropdownMenuProps) {
 
 export function DropdownItem(props: DropdownItemProps) {
 	const [local, rest] = splitProps(props, ["onClick", "active", "shortcut", "children"]);
-	const ctx = useContext(DropdownContext);
+	const ctx = useContext(MenuContext);
 	const shortcut = slot(() => local.shortcut);
 
 	const handleClick = () => {

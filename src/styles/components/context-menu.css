@@ -1,0 +1,8 @@
+/* ContextMenu wraps an arbitrary target region; display: contents keeps the region's own layout
+   intact (the wrapper only carries the event listeners and the menu element). The menu element
+   itself is .dropdown-menu — the shared menu core — anchored by anchor.ts, normally in the top
+   layer. Without the Popover API it falls back to absolute positioning against the nearest
+   positioned ancestor, which is accepted degraded behaviour. */
+.context-menu {
+	display: contents;
+}
