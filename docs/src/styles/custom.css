@@ -284,3 +284,12 @@
 		color: var(--fg-muted);
 	}
 }
+
+/* Threaded-discussion demo bodies (tree.mdx, TreeThreadDemo) */
+.tree-thread p {
+	margin: 0 0 var(--space-2xs) 0;
+}
+
+.tree-thread-hidden {
+	color: var(--fg-subtle);
+}

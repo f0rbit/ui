@@ -1,6 +1,6 @@
 ---
 title: Icon
-description: Stroke glyphs on a shared 24px grid — IconClose, IconSearch, IconMore, IconExternal and IconBookmark
+description: Stroke glyphs on a shared 24px grid — IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight and IconCalendar
 ---
 
 import { IconDemo } from '../../../components/demos/IconDemo';
@@ -10,7 +10,18 @@ import { IconDemo } from '../../../components/demos/IconDemo';
 ## Usage
 
 ```tsx
-import { IconClose, IconSearch, IconMore, IconExternal, IconBookmark } from "@f0rbit/ui";
+import {
+  IconClose,
+  IconSearch,
+  IconMore,
+  IconExternal,
+  IconBookmark,
+  IconMinus,
+  IconPlus,
+  IconChevronLeft,
+  IconChevronRight,
+  IconCalendar,
+} from "@f0rbit/ui";
 
 <IconClose />
 <IconSearch size={20} />
@@ -25,6 +36,11 @@ import { IconClose, IconSearch, IconMore, IconExternal, IconBookmark } from "@f0
 | `IconMore` | ⋯ | overflow menus |
 | `IconExternal` | arrow out of a box | external links |
 | `IconBookmark` | bookmark | saved state; `filled` renders `fill="currentColor"` |
+| `IconMinus` | − | collapse and subtract actions |
+| `IconPlus` | + | expand and add actions |
+| `IconChevronLeft` | ‹ | back / previous page |
+| `IconChevronRight` | › | forward / next page (pagination uses it) |
+| `IconCalendar` | calendar | date fields |
 
 ## Icon buttons
 

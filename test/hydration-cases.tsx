@@ -5,6 +5,8 @@
  */
 import { For, type JSX, Show } from "solid-js";
 import {
+	Accordion,
+	AccordionItem,
 	Badge,
 	Banner,
 	Button,
@@ -16,6 +18,7 @@ import {
 	ErrorState,
 	Checkbox,
 	ChipInput,
+	Combobox,
 	Fieldset,
 	IconBookmark,
 	Input,
@@ -29,14 +32,18 @@ import {
 	PageHeader,
 	Popover,
 	ProgressRing,
+	RadioGroup,
 	Section,
 	SegmentedControl,
 	Select,
+	Separator,
+	Slider,
 	Status,
 	Step,
 	Stepper,
 	Textarea,
 	Toggle,
+	Tree,
 } from "../src/index";
 
 const noop = () => undefined;
@@ -82,11 +89,51 @@ export const cases: Record<string, () => JSX.Element> = {
 	Checkbox: () => <Checkbox label="on" checked onChange={noop} />,
 	Toggle: () => <Toggle label="on" checked onChange={noop} />,
 	ChipInput: () => <ChipInput value={["one", "two"]} onChange={noop} />,
+	"Combobox (select)": () => (
+		<Combobox label="repo" options={[{ value: "atlas", label: "Atlas" }]} value="atlas" onChange={noop} clearable />
+	),
+	"Combobox (free)": () => (
+		<Combobox
+			mode="free"
+			label="search"
+			options={[
+				{ value: "atlas", label: "Atlas" },
+				{ value: "pulse", label: "Pulse" },
+			]}
+			value={'typed "text" & more'}
+			onChange={noop}
+			onCommit={noop}
+		/>
+	),
+	RadioGroup: () => (
+		<RadioGroup
+			label="Rollout"
+			name="rollout"
+			value="onebox"
+			onChange={noop}
+			options={[
+				{ value: "staging", label: "Staging" },
+				{ value: "onebox", label: "Onebox" },
+			]}
+		/>
+	),
+	Slider: () => <Slider label="deploy size" value={40} onChange={noop} />,
+	"Slider (range)": () => <Slider label="price" range value={[20, 70]} onChange={noop} />,
 	// Icon inside a Button slot: the icon is JSX the slot consumer must not build twice.
 	"Button (pressed, icon slot)": () => (
 		<Button variant="ghost" icon label="bookmark" pressed>
 			<IconBookmark filled />
 		</Button>
+	),
+	Accordion: () => (
+		<Accordion type="single" defaultValue="a">
+			<AccordionItem value="a" trigger="item a">
+				<p>content a</p>
+			</AccordionItem>
+			<AccordionItem value="b" trigger="item b">
+				<p>content b</p>
+			</AccordionItem>
+		</Accordion>
 	),
 
 	Banner: () => (
@@ -228,6 +275,12 @@ export const cases: Record<string, () => JSX.Element> = {
 			<b>50%</b>
 		</ProgressRing>
 	),
+	"Separator (labelled horizontal)": () => (
+		<div class="stack stack-sm">
+			<Separator>or</Separator>
+			<Separator decorative={false} />
+		</div>
+	),
 	Empty: () => (
 		<Empty icon={<i>∅</i>} title="nothing">
 			<Button variant="primary">create</Button>
@@ -296,6 +349,13 @@ export const cases: Record<string, () => JSX.Element> = {
 		/>
 	),
 	"Status (dot)": () => <Status state="pending" variant="dot" />,
+	Tree: () => (
+		<Tree
+			nodes={[{ id: "1", label: "root", data: "root body", children: [{ id: "2", label: "leaf", data: "leaf body" }] }]}
+			defaultExpanded={["1"]}
+			renderBody={(node) => <p>body for {node.data}</p>}
+		/>
+	),
 };
 
 const field = (root: Element, selector: string) => {
@@ -344,4 +404,34 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 	Input: valueIs("input", "typed"),
 	Checkbox: checkedIs("input", true),
 	Toggle: checkedIs("input", true),
+	RadioGroup: checkedIs('input[value="onebox"]', true),
+	Slider: valueIs("input", "40"),
+	"Slider (range)": valueIs("input", "20"),
+	"Combobox (select)": valueIs("input", "Atlas"),
+	"Combobox (free)": valueIs("input", 'typed "text" & more'),
+	Accordion: (root) => {
+		const trigger = root.querySelector(".collapsible-trigger");
+		if (!trigger) return ["missing collapsible trigger"];
+		const content = root.querySelector(".collapsible-content");
+		if (!content) return ["missing collapsible content"];
+		return [
+			trigger.textContent.includes("item a") ? "" : "trigger label lost",
+			content.textContent.includes("content a") ? "" : "open item's content missing",
+		].filter(Boolean);
+	},
+	"Separator (labelled horizontal)": (root, phase) => {
+		const labelled = root.querySelector(".separator-has-label");
+		if (!labelled) return ["missing labelled separator"];
+		const failures = [
+			phase === "server" || labelled.querySelector(".separator-label") ? "" : "label lost on hydration",
+			labelled.querySelector(".separator-label")?.textContent === "or" ? "" : "label text mismatch",
+		].filter(Boolean);
+		const plain = [...root.querySelectorAll(".separator")].at(1);
+		if (!plain || plain.getAttribute("role") !== "separator") failures.push("non-decorative role mismatch");
+		return failures;
+	},
+	Tree: (root) => {
+		const body = root.querySelector(".tree-body");
+		return body?.textContent === "body for root body" ? [] : ["renderBody content lost on hydration"];
+	},
 };
