@@ -1,0 +1,125 @@
+/* Radio group */
+.radio-group {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.radio-group-legend {
+	padding: 0;
+	font-size: var(--text-sm);
+	line-height: var(--text-sm-lh);
+	font-weight: 500;
+	color: var(--fg);
+}
+
+.radio-group-error .radio-group-legend {
+	color: var(--error-fg);
+}
+
+.radio-group-options {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--space-sm);
+	margin-top: var(--space-xs);
+}
+
+.radio-group-horizontal .radio-group-options {
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: var(--space-md);
+}
+
+/* The option label: the Checkbox option look, with a circular box and a dot instead of a check. */
+.radio {
+	display: inline-flex;
+	align-items: flex-start;
+	gap: var(--space-sm);
+	cursor: pointer;
+	user-select: none;
+}
+
+.radio-disabled {
+	opacity: var(--opacity-disabled);
+	cursor: not-allowed;
+}
+
+.radio-input {
+	position: absolute;
+	opacity: 0;
+	width: 0;
+	height: 0;
+	pointer-events: none;
+}
+
+.radio-box {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.125em;
+	height: 1.125em;
+	flex-shrink: 0;
+	/* --fg-faint, not --border: a control's edge needs 3:1 against its surface */
+	border: 1px solid var(--fg-faint);
+	border-radius: var(--radius-full);
+	background: var(--bg-alt);
+	transition:
+		border-color var(--transition),
+		background var(--transition);
+}
+
+.radio:hover:not(.radio-disabled) .radio-box {
+	border-color: var(--fg-subtle);
+}
+
+.radio-group-error .radio-box {
+	border-color: var(--error-fg);
+}
+
+.radio-input:focus-visible + .radio-box {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.radio-input:checked + .radio-box {
+	background: var(--accent);
+	border-color: var(--accent);
+}
+
+.radio-dot {
+	width: 0.5em;
+	height: 0.5em;
+	border-radius: var(--radius-full);
+	background: var(--accent-fg);
+	opacity: 0;
+	transform: scale(0.5);
+	transition:
+		opacity var(--transition),
+		transform var(--transition);
+}
+
+.radio-input:checked + .radio-box .radio-dot {
+	opacity: 1;
+	transform: scale(1);
+}
+
+.radio-content {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding-top: 1px;
+}
+
+.radio-label {
+	font-size: var(--text-sm);
+	line-height: var(--text-sm-lh);
+	color: var(--fg);
+}
+
+.radio-description {
+	font-size: var(--text-xs);
+	line-height: var(--text-xs-lh);
+	color: var(--fg-muted);
+}
