@@ -14,8 +14,9 @@ const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const componentsDir = join(rootDir, "src/components");
 const componentDocsDir = join(rootDir, "docs/src/content/docs/components");
 
-/** Helper-only modules documented on their component's page. */
-const MERGE_INTO = { "mini-chart-scale": "mini-chart" };
+/** Helper-only modules documented on their component's page. Calendar has no page of its
+    own: it and the calendar-date helpers are documented on date-picker.mdx. */
+const MERGE_INTO = { "mini-chart-scale": "mini-chart", "calendar-date": "date-picker", calendar: "date-picker" };
 
 const isComponentName = (name) => /^[A-Z]/.test(name);
 

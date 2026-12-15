@@ -200,6 +200,7 @@ export const components: ComponentMeta[] = [
 			"Danger item: Use text-danger class for destructive actions",
 			'With Button: trigger={(p) => <Button variant="primary" icon label="More" {...p}><MoreIcon /></Button>}',
 			"Keyboard shortcuts: <DropdownItem shortcut={<Kbd>⌘K</Kbd>}>Command palette</DropdownItem>",
+			"ContextMenu uses the same DropdownMenu/DropdownItem/DropdownDivider as its menu content",
 		],
 		commonMistakes: [
 			"Putting complex interactive content in DropdownItem - keep items simple",
@@ -385,6 +386,37 @@ export const components: ComponentMeta[] = [
 		commonMistakes: [
 			"Using Select without FormField - missing accessible label",
 			"Forgetting empty first option for placeholder",
+		],
+	},
+	{
+		name: "NumberInput",
+		description: "A numeric spinbutton field with a trailing −/+ pair — arrows, PageUp/Down and Home/End step the value; commits clamp and snap on blur or Enter.",
+		importStatement: 'import { NumberInput } from "@f0rbit/ui";',
+		props: [
+			{ name: "label", type: "string", description: "Accessible name of the spinbutton" },
+			{ name: "value", type: "number | null", description: "Controlled value; null renders an empty field" },
+			{ name: "onChange", type: "(value: number | null) => void", description: "Called with the committed, clamped + snapped value; clearing the field commits null" },
+			{ name: "min", type: "number", default: "0", description: "Lower bound" },
+			{ name: "max", type: "number", default: "100", description: "Upper bound" },
+			{ name: "step", type: "number", default: "1", description: "Grid the value snaps to; PageUp/Down move 10 steps" },
+			{ name: "format", type: "(value: number) => string", default: "Intl.NumberFormat", description: "Formats the committed value for display" },
+			{ name: "parse", type: "(text: string) => number | null", default: "Number()", description: "Parses typed text on commit; returning null reverts the edit (empty/whitespace commits null without calling parse)" },
+			{ name: "error", type: "boolean", default: "false", description: "Error styling on the field" },
+			{ name: "disabled", type: "boolean", default: "false", description: "Disable the field and both steppers" },
+		],
+		examples: [
+			{ title: "Basic", code: '<NumberInput label="replicas" min={0} max={12} value={4} onChange={setReplicas} />' },
+		],
+		accessibilityNotes: [
+			"The field is a text input with role=\"spinbutton\" and aria-valuenow/min/max (plus aria-valuetext from format)",
+			"The −/+ steppers have tabindex -1 and are labelled Decrease / Increase",
+			"No mouse-wheel stepping",
+			"Arrow keys step, PageUp/PageDown step 10×, Home/End jump to the bounds; commits clamp and snap on blur or Enter",
+		],
+		commonMistakes: [
+			"Treating the displayed text as the value while editing — it is a draft; only commit applies it",
+			"Expecting a garbage entry to show as an error — parse returning null silently reverts the edit",
+			"Forgetting that an empty field is a real value here — clearing commits null, so value must accept null",
 		],
 	},
 	{
@@ -770,6 +802,35 @@ export const components: ComponentMeta[] = [
 		],
 	},
 	{
+		name: "FileDrop",
+		description: "A compact choose-files row that boxes itself only while a file is dragged over it, with accept, size and count validation.",
+		importStatement: 'import { FileDrop } from "@f0rbit/ui";',
+		props: [
+			{ name: "onFiles", type: "(accepted: File[], rejected: FileRejection[]) => void", description: "Called on drop and on picker change; rejected carries { file, reason: \"type\" | \"size\" | \"count\" }" },
+			{ name: "accept", type: "string", description: "Native input accept: comma-separated MIME types (with `*` wildcards) and extensions" },
+			{ name: "multiple", type: "boolean", default: "false", description: "Allow several files in one pick or drop" },
+			{ name: "maxSize", type: "number", description: "Files larger than this (bytes) are rejected with reason \"size\"" },
+			{ name: "maxFiles", type: "number", description: "Files past this many accepted files are rejected with reason \"count\" (first-come-first-served)" },
+			{ name: "disabled", type: "boolean", default: "false", description: "Disable the input and ignore drags" },
+			{ name: "buttonLabel", type: "string", default: '"Choose files"', description: "Label of the button and the input's accessible name" },
+			{ name: "hint", type: "JSX.Element", description: "Faint hint beside the button, e.g. \"or drop .csv here · up to 10 MB\"" },
+			{ name: "dropHint", type: "JSX.Element", default: '"release to import"', description: "Replaces the hint while a file is dragged over the row" },
+		],
+		examples: [
+			{ title: "Basic", code: '<FileDrop accept=".csv" onFiles={(accepted) => parse(accepted[0])} hint="or drop .csv here · up to 10 MB" />' },
+		],
+		accessibilityNotes: [
+			"A label wraps a visually hidden native <input type=\"file\"> — the input is the only focusable element and the ring shows on the button span",
+			"The visible button is a decorative .btn span inside the label, so clicking it opens the picker",
+			"dropHint is announced through aria-live while a file is dragged over the row",
+			"No window-wide reveal: all drag listeners live on the row's label",
+		],
+		commonMistakes: [
+			"Putting a real <button> in the row — the row is a label; a nested button would not open the picker",
+			"Validating files yourself before onFiles — accept/maxSize/maxFiles already split them for you",
+		],
+	},
+	{
 		name: "Timeline",
 		description: "A vertical timeline for displaying chronological events.",
 		importStatement: 'import { Timeline, type TimelineItem } from "@f0rbit/ui";',
@@ -1034,6 +1095,63 @@ export const components: ComponentMeta[] = [
 		],
 	},
 	{
+		name: "DatePicker",
+		description: "An ISO date field (YYYY-MM-DD) with an icon trigger that opens an anchored calendar dialog. Paging keeps the panel's side, so the month never moves under the pointer.",
+		importStatement: 'import { DatePicker, type IsoDate } from "@f0rbit/ui";',
+		props: [
+			{ name: "label", type: "string", description: "Accessible name shared by the entry input and the calendar dialog" },
+			{ name: "value", type: "IsoDate | null", description: "Selected date (controlled); omit or null for no selection" },
+			{ name: "onChange", type: "(iso: IsoDate) => void", description: "Called with a valid, selectable ISO date — from the calendar, a committed entry or Enter" },
+			{ name: "today", type: "IsoDate", description: "Today, passed in — the component never reads the clock" },
+			{ name: "min", type: "IsoDate", description: "Earliest selectable date" },
+			{ name: "max", type: "IsoDate", description: "Latest selectable date" },
+			{ name: "isDateDisabled", type: "(iso: IsoDate) => boolean", description: "Predicate over selectable dates" },
+			{ name: "locale", type: "string", default: '"en-US"', description: "BCP 47 tag for month/weekday names; fixed default so SSR and hydration agree" },
+			{ name: "weekStartsOn", type: "0–6", default: "1", description: "First day of the week (0 = Sunday … 6 = Saturday)" },
+		],
+		examples: [
+			{ title: "Basic", code: '<DatePicker label="release date" value="2026-12-18" today="2026-12-14" onChange={setRelease} />' },
+		],
+		accessibilityNotes: [
+			"A text input (aria-haspopup=dialog) plus an icon trigger; the panel is role=dialog named by label",
+			"Escape inside a Modal closes only the panel; a second Escape closes the Modal. Focus returns to the trigger",
+			"An invalid typed date keeps the previous value on blur",
+			"The panel opens with keepSide: paging between 4–6-row months never flips the panel",
+		],
+		commonMistakes: [
+			"Passing a Date object — dates are YYYY-MM-DD strings (IsoDate)",
+			"Omitting today — it is required, since the component never reads the clock",
+		],
+	},
+	{
+		name: "Calendar",
+		description: "A month grid of selectable days — the panel DatePicker opens, exported on its own. Shows only the month's own weeks (4–6 rows).",
+		importStatement: 'import { Calendar } from "@f0rbit/ui";',
+		props: [
+			{ name: "value", type: "IsoDate | null", description: "Selected date (controlled); omit or null for no selection" },
+			{ name: "onChange", type: "(iso: IsoDate) => void", description: "Called when a selectable day is picked" },
+			{ name: "today", type: "IsoDate", description: "Today, passed in — the component never reads the clock" },
+			{ name: "min", type: "IsoDate", description: "Earliest selectable date" },
+			{ name: "max", type: "IsoDate", description: "Latest selectable date" },
+			{ name: "isDateDisabled", type: "(iso: IsoDate) => boolean", description: "Predicate over selectable dates" },
+			{ name: "locale", type: "string", default: '"en-US"', description: "BCP 47 tag for month/weekday names" },
+			{ name: "weekStartsOn", type: "0–6", default: "1", description: "First day of the week; shifts headers and the grid together" },
+		],
+		examples: [
+			{ title: "Basic", code: '<Calendar value="2026-12-18" today="2026-12-14" onChange={setRelease} />' },
+		],
+		accessibilityNotes: [
+			"role=grid with roving focus: one tab stop, the focused day keeps it",
+			"Arrows move ±1 day / ±7 days; PageUp/PageDown ±1 month; Shift+PageUp/PageDown ±1 year; Home/End jump to the week's bounds",
+			"Disabled days are never arrow-key targets; the chevron buttons page the month",
+			"An external value change does not move the visible month",
+		],
+		commonMistakes: [
+			"Passing a Date object — dates are YYYY-MM-DD strings (IsoDate)",
+			"Omitting today — it is required, since the component never reads the clock",
+		],
+	},
+	{
 		name: "StatStrip",
 		description: "Stats joined into one bordered strip with hairlines between cells.",
 		importStatement: 'import { StatStrip } from "@f0rbit/ui";',
@@ -1136,6 +1254,64 @@ export const components: ComponentMeta[] = [
 			'In flex toolbars between button groups: <Separator orientation="vertical" />',
 		],
 		commonMistakes: ["Passing children to a vertical separator (compile error) - labels are horizontal-only"],
+	},
+	{
+		name: "Toolbar",
+		description: "A labelled container of controls with one tab stop: arrow keys move focus between the toolbar's entries (APG toolbar pattern).",
+		importStatement: 'import { Toolbar, ToolbarSeparator } from "@f0rbit/ui";',
+		props: [
+			{ name: "label", type: "string", description: "Accessible name for the toolbar; required by the APG toolbar pattern" },
+			{ name: "orientation", type: '"horizontal" | "vertical"', default: '"horizontal"', description: "vertical lays the entries out in a column and moves focus with Up/Down" },
+			{ name: "children", type: "JSX.Element", description: "The entries: Buttons, links, Dropdown triggers — ToolbarSeparator between groups" },
+		],
+		examples: [
+			{ title: "Basic", code: '<Toolbar label="Format">\n  <Button variant="ghost">bold</Button>\n  <ToolbarSeparator />\n  <Dropdown trigger={(p) => <Button variant="secondary" {...p}>more</Button>}>…</Dropdown>\n</Toolbar>' },
+		],
+		accessibilityNotes: [
+			"A single tab stop: the first enabled entry keeps its natural tabbability, every other entry gets tabindex -1 and focus moves with the arrows (roving)",
+			"Arrows wrap and skip disabled items; Home/End jump to the ends",
+			"A horizontal toolbar ignores Up/Down, so a Dropdown trigger opens its menu on ArrowDown",
+			"Arrow keys typed in text inputs inside the toolbar are left alone",
+			"Menu items inside an open panel never take the toolbar's tab stop",
+		],
+		compositionPatterns: [
+			"With Dropdown: <Dropdown trigger={(p) => <Button variant=\"secondary\" {...p}>more</Button>}>…</Dropdown> inside the toolbar",
+			"Groups: put a ToolbarSeparator between button groups",
+		],
+		commonMistakes: [
+			"Forgetting label — the toolbar pattern requires an accessible name",
+			"Expecting Tab to move between entries — Tab enters and leaves the toolbar; arrows move inside it",
+		],
+	},
+	{
+		name: "Splitter",
+		description: "Two resizable panes around a 6px gutter bar, with pointer drag and full keyboard support.",
+		importStatement: 'import { Splitter } from "@f0rbit/ui";',
+		props: [
+			{ name: "start", type: "JSXElement", description: "First (resizable) pane content" },
+			{ name: "end", type: "JSXElement", description: "Second pane content" },
+			{ name: "label", type: "string", description: "Accessible name for the separator" },
+			{ name: "value", type: "number", description: "First pane percentage, controlled. Omit to use defaultValue" },
+			{ name: "onChange", type: "(value: number) => void", description: "Called with the clamped value on drag and every key move" },
+			{ name: "defaultValue", type: "number", default: "50", description: "Initial percentage when uncontrolled" },
+			{ name: "orientation", type: '"horizontal" | "vertical"', default: '"horizontal"', description: "horizontal = side-by-side panes with a vertical gutter; vertical = the block-axis variant" },
+			{ name: "min", type: "number", default: "0", description: "Smallest first-pane percentage" },
+			{ name: "max", type: "number", default: "100", description: "Largest first-pane percentage" },
+			{ name: "measure", type: "(element: HTMLElement) => DOMRect", description: "Measure hook for the container rect; tests inject a fake" },
+		],
+		examples: [
+			{ title: "Basic", code: '<Splitter label="editor" start={<div>editor</div>} end={<div>preview</div>} value={split()} onChange={setSplit} />' },
+		],
+		accessibilityNotes: [
+			"The gutter is a focusable role=separator with aria-valuenow/min/max (and aria-controls on the start pane)",
+			"The --focus edges on the gutter are the focus indicator (no outline ring)",
+			"Arrows move ±2% (Shift ±10%); Home/End jump to the bounds; Enter collapses to min and restores the previous value",
+			"Pointer capture is released on pointercancel, so an interrupted drag never sticks",
+		],
+		commonMistakes: [
+			"Not wiring onChange in controlled use — the panes then never move",
+			"Expecting a frame around the splitter — the root is frameless; pane content brings its own chrome",
+		],
 	},
 	{
 		name: "KeyValue",
@@ -1464,6 +1640,32 @@ export const components: ComponentMeta[] = [
 			"Passing onCommit to a select combobox or clearable to a free one — the mode keys are never-typed and the compiler rejects them",
 			"Expecting blur to select the typed text in free mode — free mode keeps the text exactly as typed",
 			"Treating the typed text as the value in select mode — it is a query only; blur and Escape revert it to the selected label",
+		],
+	},
+	{
+		name: "ContextMenu",
+		description: "A menu opened where the pointer is: right-click (or Shift+F10 / the ContextMenu key) over a target region opens a DropdownMenu at a virtual anchor at the pointer.",
+		importStatement: 'import { ContextMenu, DropdownMenu, DropdownItem } from "@f0rbit/ui";',
+		props: [
+			{ name: "menu", type: "JSX.Element", description: "The menu element, e.g. menu={<DropdownMenu align=\"start\"><DropdownItem … /></DropdownMenu>}" },
+			{ name: "children", type: "JSX.Element", description: "The target region: right-click it, or press Shift+F10 / the ContextMenu key on it, to open" },
+			{ name: "disabled", type: "boolean", default: "false", description: "Leave the target's native context menu alone" },
+		],
+		examples: [
+			{ title: "Basic", code: '<ContextMenu\n  menu={\n    <DropdownMenu align="start">\n      <DropdownItem>Cut</DropdownItem>\n      <DropdownItem>Paste</DropdownItem>\n    </DropdownMenu>\n  }\n>\n  <div class="pane">Right-click me</div>\n</ContextMenu>' },
+		],
+		accessibilityNotes: [
+			"Right-click, Shift+F10 or the ContextMenu key opens the menu; the same menu/menuitem structure as Dropdown",
+			"Focus starts on the first enabled item and returns to the element the menu was opened from",
+			"Escape inside a Modal closes only the menu; a second Escape closes the Modal",
+			"Right-clicking inside the open menu keeps it where it is and suppresses the native one",
+		],
+		compositionPatterns: [
+			"Menu content: the menu prop is a plain <DropdownMenu align=\"start\"> — DropdownItem, DropdownDivider and DropdownItem shortcut all work unchanged",
+		],
+		commonMistakes: [
+			"Building the menu content with raw <ul>/<li> — pass a DropdownMenu so focus, roving and Escape handling come for free",
+			"Expecting the menu to be a child of the region in the DOM — it renders in the top layer only while open",
 		],
 	},
 ];

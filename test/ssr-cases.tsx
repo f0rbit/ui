@@ -15,6 +15,7 @@ import {
 	Banner,
 	Breadcrumb,
 	Button,
+	Calendar,
 	Card,
 	CardContent,
 	CardDescription,
@@ -29,7 +30,9 @@ import {
 	Collapsible,
 	Combobox,
 	CommandPalette,
+	ContextMenu,
 	DataTable,
+	DatePicker,
 	Dropdown,
 	DropdownDivider,
 	DropdownItem,
@@ -37,6 +40,7 @@ import {
 	Empty,
 	ErrorState,
 	Fieldset,
+	FileDrop,
 	FormField,
 	IconBookmark,
 	IconCalendar,
@@ -65,6 +69,7 @@ import {
 	NavGroup,
 	NavItem,
 	NavList,
+	NumberInput,
 	PageHeader,
 	Pagination,
 	Popover,
@@ -78,6 +83,7 @@ import {
 	Skeleton,
 	Slider,
 	Spinner,
+	Splitter,
 	Stat,
 	StatStrip,
 	Status,
@@ -91,6 +97,8 @@ import {
 	Timeline,
 	Toaster,
 	Toggle,
+	Toolbar,
+	ToolbarSeparator,
 	Tooltip,
 	Tree,
 } from "../src/index";
@@ -141,6 +149,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			</Button>
 		</>
 	),
+	Calendar: () => <Calendar value="2026-12-18" today="2026-12-14" />,
 	Card: () => <Card>body</Card>,
 	CardContent: () => <CardContent>content</CardContent>,
 	CardDescription: () => <CardDescription>description</CardDescription>,
@@ -152,6 +161,17 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	ChipInput: () => <ChipInput value={["a"]} onChange={noop} />,
 	Clamp: () => <Clamp>long text</Clamp>,
 	CodeBlock: () => <CodeBlock code="bun run gate" />,
+	ContextMenu: () => (
+		<ContextMenu
+			menu={
+				<DropdownMenu align="start">
+					<DropdownItem>cut</DropdownItem>
+				</DropdownMenu>
+			}
+		>
+			<div>right-click region</div>
+		</ContextMenu>
+	),
 	Collapsible: () => <Collapsible trigger="more">hidden</Collapsible>,
 	Combobox: () => <Combobox label="repo" options={[{ value: "a", label: "A" }]} value={null} onChange={noop} />,
 	CommandPalette: () => (
@@ -170,6 +190,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	DataTable: () => (
 		<DataTable columns={[{ key: "name", header: "name" }]} rows={[{ name: "row" }]} rowKey={(row) => row.name} />
 	),
+	DatePicker: () => <DatePicker label="release date" value="2026-12-18" today="2026-12-14" />,
 	Dropdown: () => (
 		<Dropdown trigger={(p) => <button {...p}>open</button>}>
 			<DropdownMenu>
@@ -190,6 +211,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	Empty: () => <Empty title="nothing here" />,
 	ErrorState: () => <ErrorState code="404" title="page not found" />,
 	Fieldset: () => <Fieldset legend="group">fields</Fieldset>,
+	FileDrop: () => <FileDrop onFiles={noop} accept=".csv" hint="or drop .csv here · up to 10 MB" />,
 	FormField: () => (
 		<FormField label="name">
 			<Input />
@@ -292,6 +314,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			</NavItem>
 		</NavList>
 	),
+	NumberInput: () => <NumberInput label="replicas" min={0} max={12} value={4} onChange={noop} />,
 	PageHeader: () => <PageHeader title="pipelines" />,
 	Pagination: () => <Pagination page={2} pageCount={9} />,
 	Popover: () => (
@@ -337,6 +360,9 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 		</>
 	),
 	Spinner: () => <Spinner />,
+	Splitter: () => (
+		<Splitter label="editor" start={<div>left pane</div>} end={<div>right pane</div>} value={40} onChange={noop} />
+	),
 	Stat: () => <Stat label="runs" value="12" />,
 	StatStrip: () => (
 		<StatStrip
@@ -398,6 +424,21 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	Timeline: () => <Timeline items={[{ id: 1, title: "deployed", tone: "success", meta: "2m" }]} />,
 	Toaster: () => <Toaster />,
 	Toggle: () => <Toggle label="on" />,
+	Toolbar: () => (
+		<Toolbar label="Format">
+			<Button variant="secondary">one</Button>
+			<ToolbarSeparator />
+			<Button variant="secondary" disabled>
+				two
+			</Button>
+		</Toolbar>
+	),
+	ToolbarSeparator: () => (
+		<Toolbar label="Sep">
+			<button type="button">one</button>
+			<ToolbarSeparator />
+		</Toolbar>
+	),
 	Tooltip: () => (
 		<Tooltip content="hint">
 			<span>hover</span>
