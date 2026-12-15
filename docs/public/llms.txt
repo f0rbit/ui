@@ -1,4 +1,4 @@
-# @f0rbit/ui v0.4.1
+# @f0rbit/ui v0.5.0
 
 > A minimal, composable UI component library for SolidJS
 
@@ -2407,7 +2407,7 @@ import { Popover, Button } from "@f0rbit/ui";
 ---
 
 ### date-picker
-An ISO date field with an anchored calendar panel, and the calendar on its own
+An ISO date field with an inline calendar trigger and an anchored Calendar panel; the Calendar is also exported on its own
 
 **Exports:** Calendar, DatePicker, addDays, addMonths, compareIso, daysInMonth, formatIsoDate, monthWeeks, parseIsoDate, todayIso, weekdayOf
 
@@ -2778,7 +2778,7 @@ import { Progress, Meter } from "@f0rbit/ui";
 
 <Progress value={62} max={100} label="deploy" />
 <Progress indeterminate label="uploading" />
-<Meter value={84} min={0} max={100} low={50} high={80} optimum={80} label="score" />
+<Meter value={84} min={0} max={100} low={50} high={80} optimum={100} label="score" />
 ```
 
 ```tsx
@@ -2795,8 +2795,8 @@ const total = 12;
 ```
 
 ```tsx
-<Meter value={84} min={0} max={100} low={50} high={80} optimum={80} label="exam score" />
-<Meter value={0.12} label="battery" />
+<Meter value={84} min={0} max={100} low={50} high={80} optimum={100} label="exam score" />
+<Meter value={12} min={0} max={100} low={20} high={50} optimum={100} label="battery" />
 ```
 
 ```tsx

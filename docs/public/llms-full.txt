@@ -1,4 +1,4 @@
-# @f0rbit/ui v0.4.0 - Full Documentation
+# @f0rbit/ui v0.5.0 - Full Documentation
 
 > A minimal, composable UI component library for SolidJS
 
@@ -2801,7 +2801,14 @@ function SingleSlider(props: SliderSingleProps) {
 
 	return (
 		<div class="slider slider-single" classList={{ "slider-disabled": props.disabled }}>
-			<span class="slider-label">{props.label}</span>
+			{props.formatValue ? (
+				<div class="slider-head">
+					<span class="slider-label">{props.label}</span>
+					<span class="slider-value">{props.formatValue(value())}</span>
+				</div>
+			) : (
+				<span class="slider-label">{props.label}</span>
+			)}
 			<input
 				type="range"
 				class="slider-input"
@@ -2867,7 +2874,16 @@ function RangeSlider(props: SliderRangeProps) {
 
 	return (
 		<div class="slider slider-range" classList={{ "slider-disabled": props.disabled }}>
-			<span class="slider-label">{props.label}</span>
+			{props.formatValue ? (
+				<div class="slider-head">
+					<span class="slider-label">{props.label}</span>
+					<span class="slider-value">
+						{props.formatValue(values().start)}–{props.formatValue(values().end)}
+					</span>
+				</div>
+			) : (
+				<span class="slider-label">{props.label}</span>
+			)}
 			<div
 				class="slider-zone"
 				style={{
@@ -3505,6 +3521,10 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 	const isControlled = () => local.expanded !== undefined;
 	const expandedIds = () => (local.expanded !== undefined ? local.expanded : internalExpanded());
 	const showGuides = () => local.showGuides !== false;
+	/** A toggle exists anywhere in the data iff some top-level node has children (deeper toggles
+	   require a chain of them). Leaves get spacers only then, so a flat all-leaf tree keeps its
+	   zero indent. */
+	const anyToggle = () => normalizedNodes().some((n) => (n.children?.length ?? 0) > 0);
 
 	const toggle = (id: string) => {
 		const current = expandedIds();
@@ -3618,6 +3638,9 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 					</Show>
 					<div class="tree-col">
 						<div class="tree-line">
+							<Show when={!hasChildren() && anyToggle()}>
+								<span class="tree-toggle-spacer" aria-hidden="true" />
+							</Show>
 							<Show when={hasChildren()}>
 								<Button
 									variant="ghost"
@@ -4681,9 +4704,9 @@ function SelectCombobox<T>(props: ComboboxSelectProps<T>) {
 				<Show when={props.clearable && props.value !== null}>
 					<Button
 						variant="ghost"
-						size="sm"
 						icon
 						label={`Clear ${props.label}`}
+						class="combobox-clear"
 						disabled={props.disabled}
 						onClick={() => {
 							props.onChange(null);
@@ -4763,7 +4786,7 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 	const trailing = slot(() => props.trailing);
 
 	let container_ref: HTMLDivElement | undefined;
-	let input_ref: HTMLInputElement | undefined;
+	let field_ref: HTMLDivElement | undefined;
 	let panel_ref: HTMLDivElement | undefined;
 
 	const defaultRank = substringRank((option: ComboboxOption<T>) => `${option.label} ${option.keywords ?? ""}`);
@@ -4868,7 +4891,8 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 
 	useAnchoredPanel({
 		open,
-		trigger: () => input_ref,
+		// The field wrapper anchors the panel, so the list aligns with the field's start edge.
+		trigger: () => field_ref,
 		panel: () => panel_ref,
 		side: () => "bottom",
 		align: () => "start",
@@ -4878,9 +4902,8 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 
 	return (
 		<div ref={(el) => (container_ref = el)} class={wrapperClass()} classList={{ "combobox-disabled": props.disabled }}>
-			<div class="combobox-field">
+			<div class="combobox-field" classList={{ "combobox-error": props.error === true }} ref={(el) => (field_ref = el)}>
 				<Input
-					ref={(el) => (input_ref = el)}
 					role="combobox"
 					aria-label={props.label}
 					aria-autocomplete="list"
@@ -6093,6 +6116,7 @@ export function DatePicker(props: DatePickerProps) {
 	const [open, setOpen] = createSignal(false);
 	const [text, setText] = createSignal(local.value ?? "");
 	let container_ref: HTMLDivElement | undefined;
+	let field_ref: HTMLDivElement | undefined;
 	// HTMLElement satisfies AnchorTarget; kept concrete for the focus-restore below.
 	let trigger_ref: HTMLElement | undefined;
 	let input_ref: HTMLInputElement | undefined;
@@ -6155,7 +6179,9 @@ export function DatePicker(props: DatePickerProps) {
 
 	useAnchoredPanel({
 		open,
-		trigger: () => trigger_ref,
+		// The field wrapper anchors the panel: the panel aligns with the field's start edge, not
+		// with the trailing calendar trigger inside it.
+		trigger: () => field_ref,
 		panel: () => panel_ref,
 		side: () => "bottom",
 		align: () => "start",
@@ -6166,12 +6192,13 @@ export function DatePicker(props: DatePickerProps) {
 
 	return (
 		<div {...rest} ref={(el) => (container_ref = el)} class={`date-picker ${local.class ?? ""}`.trim()}>
-			<div class="date-picker-field">
+			<div class="date-picker-field" ref={(el) => (field_ref = el)}>
 				<input
 					ref={(el) => (input_ref = el)}
 					class="input date-picker-input"
 					type="text"
 					spellcheck={false}
+					placeholder="YYYY-MM-DD"
 					aria-label={local.label}
 					aria-haspopup="dialog"
 					aria-expanded={open()}
@@ -10730,7 +10757,10 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	}
 
 	.collapsible-content {
-		padding: var(--space-sm) 0;
+		padding: var(--space-2xs) 0;
+		/* Body text stays below the trigger's rank (trigger is --text-sm/500). */
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-lh);
 	}
 
 	.collapsible-trigger:focus-visible {
@@ -10746,15 +10776,58 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		display: block;
 	}
 
+	/* The field wrapper owns the edges (NumberInput recipe): the inner input and clear button are
+	   bare; focus is :focus-within. */
 	.combobox-field {
 		display: flex;
-		align-items: center;
-		gap: var(--space-2xs);
+		align-items: stretch;
+		width: 100%;
+		overflow: hidden;
+		background: var(--field-bg);
+		border: 1px solid var(--field-border);
+		border-radius: var(--radius);
+		transition: border-color var(--transition);
 	}
 
+	.combobox-field:hover:not(:focus-within, .combobox-error, .form-field-has-error *) {
+		border-color: var(--field-border-hover);
+	}
+
+	.combobox-field:focus-within {
+		border-color: var(--accent);
+	}
+
+	.combobox-error {
+		border-color: var(--error-fg);
+	}
+
+	/* input.css concatenates AFTER this file (c < i) — raise specificity so the bare input wins. */
 	.combobox-field > .input {
 		flex: 1;
 		min-width: 0;
+		padding: var(--space-sm);
+		background: transparent;
+		border: 0;
+		border-radius: 0;
+		outline: none;
+	}
+
+	/* height: auto (not 100%, not .btn-icon's 2rem) lets align-items: stretch make the button the
+	   field's full inner height; a percentage height on a flex item in an auto-height row disables it. */
+	.combobox-field .combobox-clear {
+		width: 1.75rem;
+		height: auto;
+		padding: 0;
+		border-radius: 0;
+		border-inline-start: 1px solid var(--border);
+	}
+
+	/* Adjacent-button rule (coarse pointers): the clear button sits against the input, so its
+	   inline-start tap band must not cover the input. Its outer band is clipped by the field's
+	   overflow: hidden. A plain rule beats _base.css's coarse block (earlier alphabetically) by
+	   source order, and the ::after only exists there. */
+	.combobox-clear::after {
+		inset-inline-start: 0;
 	}
 
 	.combobox-disabled {
@@ -11041,27 +11114,58 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	}
 
 	/* date-picker */
+	/* DatePicker — NumberInput's trailing-control recipe: the field wrapper owns the edges (focus is
+	   :focus-within); the inner entry input and calendar trigger are bare, the trigger full-height
+	   with a --border divider. */
 	.date-picker {
 		position: relative;
-		display: inline-flex;
+		display: block;
 	}
 
 	.date-picker-field {
-		display: inline-flex;
+		display: flex;
 		align-items: stretch;
+		width: 100%;
+		overflow: hidden;
+		background: var(--field-bg);
+		border: 1px solid var(--field-border);
+		border-radius: var(--radius);
+		transition: border-color var(--transition);
 	}
 
-	.date-picker-input {
-		border-top-right-radius: 0;
-		border-bottom-right-radius: 0;
+	.date-picker-field:hover:not(:focus-within, .form-field-has-error *) {
+		border-color: var(--field-border-hover);
 	}
 
-	.date-picker-trigger {
-		border-top-left-radius: 0;
-		border-bottom-left-radius: 0;
+	.date-picker-field:focus-within {
+		border-color: var(--accent);
 	}
 
-	/* Adjacent-button rule: the trigger's coarse-pointer extension never covers the entry input. */
+	/* input.css concatenates AFTER this file (d < i) — raise specificity so the bare input wins. */
+	.date-picker-field .date-picker-input {
+		flex: 1;
+		min-width: 0;
+		padding: var(--space-sm);
+		background: transparent;
+		border: 0;
+		border-radius: 0;
+		outline: none;
+	}
+
+	/* height: auto (not 100%, not .btn-icon's 2rem) lets align-items: stretch make the button the
+	   field's full inner height; a percentage height on a flex item in an auto-height row disables it. */
+	.date-picker-field .date-picker-trigger {
+		width: 1.75rem;
+		height: auto;
+		padding: 0;
+		border-radius: 0;
+		border-inline-start: 1px solid var(--border);
+	}
+
+	/* Adjacent-button rule (coarse pointers): the trigger sits against the entry input, so its
+	   inline-start tap band must not cover the input. Its outer band is clipped by the field's
+	   overflow: hidden. A plain rule beats _base.css's coarse block (earlier alphabetically) by
+	   source order, and the ::after only exists there. */
 	.date-picker-trigger::after {
 		inset-inline-start: 0;
 	}
@@ -12356,6 +12460,12 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		color: var(--fg-faint);
 	}
 
+	/* The empty-state placeholder sits beside the selected badges, so it ranks below them. */
+	.multi-select .cluster > .text-muted {
+		font-size: var(--text-sm);
+		color: var(--fg-faint);
+	}
+
 	/* nav-list */
 	.nav-list {
 		display: flex;
@@ -12916,7 +13026,11 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		border-color: var(--fg-subtle);
 	}
 
-	.radio-group-error .radio-box {
+	/* The error edge covers every ring, selected included — :checked and :hover would
+	   otherwise out-rank the plain group rule. */
+	.radio-group-error .radio-box,
+	.radio-group-error .radio:hover:not(.radio-disabled) .radio-box,
+	.radio-group-error .radio-input:checked + .radio-box {
 		border-color: var(--error-fg);
 	}
 
@@ -13187,6 +13301,25 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		margin-bottom: var(--space-xs);
 	}
 
+	/* Same header pattern as .progress-head: label left, formatted value right. */
+	.slider-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: var(--space-ms);
+		margin-bottom: var(--space-xs);
+		font-size: var(--text-sm);
+	}
+
+	.slider-head .slider-label {
+		margin-bottom: 0;
+	}
+
+	.slider-value {
+		color: var(--fg-muted);
+		font-variant-numeric: tabular-nums;
+	}
+
 	.slider-disabled {
 		opacity: var(--opacity-disabled);
 	}
@@ -13332,9 +13465,11 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	/* splitter */
 	/* Splitter — two panes around a 6px gutter bar (look 5:C).
 	   The gutter's --focus edges are its focus indicator: no outline, no ring.
-	   The root has no frame of its own; the consumer frames it. */
+	   The root has no frame of its own; the consumer frames it. It fills the
+	   frame's block size, so the frame must set one (auto height = content panes). */
 	.splitter {
 		display: grid;
+		block-size: 100%;
 		grid-template-columns: minmax(0, calc(var(--split) * 1%)) 6px minmax(0, 1fr);
 	}
 
@@ -14143,6 +14278,13 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		flex-shrink: 0;
 	}
 
+	/* Leaf rows in a tree that has toggles anywhere reserve the same square, so their content starts
+	   where sibling branch rows' content starts. The spacer is empty, so the header line keeps its
+	   --tree-row-height instead of growing to the toggle's square. */
+	.tree-toggle-spacer {
+		flex: 0 0 var(--tree-toggle-size);
+	}
+
 	/* role=treeitem. The header line + body zone get the focus ring; nested children (role=group)
 	   sit outside it, so the ring never wraps the subtree. */
 	.tree-main {
@@ -14213,14 +14355,16 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		opacity: 1;
 	}
 
-	/* The body zone sits under the header line, inside the content column: on rows with a chevron it
-	   is inset past the toggle, so it lines up with the row's content. */
+	/* The body zone sits under the header line, inside the content column: on rows that reserve the
+	   toggle square (a chevron, or a leaf's spacer) it is inset past that square, so it lines up with
+	   the row's content. */
 	.tree-body {
 		line-height: var(--text-sm-lh);
 		padding-bottom: var(--space-xs);
 	}
 
-	.tree-main.has-toggle .tree-body {
+	.tree-main.has-toggle .tree-body,
+	.tree-main:has(.tree-toggle-spacer) .tree-body {
 		padding-left: calc(var(--tree-toggle-size) + var(--space-xs));
 	}
 

@@ -1,5 +1,5 @@
 /**
- * `bun run docs:shots [--out <dir>] [--only <slug,slug>]`: screenshots of the BUILT docs (docs/dist,
+ * `bun run docs:shots [--out <dir>] [--only <slug,slug>] [--keep-going]`: screenshots of the BUILT docs (docs/dist,
  * so run `bun run docs:build` first), served under /ui/ like GitHub Pages.
  *
  * - every page, light + dark, 1280px, full page: `<slug>__<theme>.png`
@@ -12,6 +12,9 @@
  * Every page load is checked for console errors and uncaught exceptions (hydration breakage shows
  * up there). Console errors and failed checks are listed at the end and the script exits 1.
  * Pages load with reduced motion, so count-ups and entrance animations show their final state.
+ *
+ * `--keep-going` runs every selected check even after one crashes (a Playwright timeout inside
+ * prepare/measure) and reports all failures at the end, instead of stopping at the first crash.
  */
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -52,7 +55,19 @@ const THEMES: Theme[] = ["light", "dark"];
 const DESKTOP = { width: 1280, height: 900 };
 const MOBILE = { width: 390, height: 844 };
 // Every component page ends in a PropsTable, so these also cover the stacked props layout.
-const MOBILE_PAGES = new Set(["data-table", "banner", "mini-chart", "card"]);
+const MOBILE_PAGES = new Set([
+	"data-table",
+	"banner",
+	"mini-chart",
+	"card",
+	"tree",
+	"splitter",
+	"date-picker",
+	"toolbar",
+	"number-input",
+	"combobox",
+	"file-drop",
+]);
 
 const args = process.argv.slice(2);
 const flag = (name: string): string | undefined => {
@@ -61,6 +76,8 @@ const flag = (name: string): string | undefined => {
 };
 const outDir = resolve(flag("--out") ?? join(ROOT, "docs", ".shots"));
 const only = flag("--only")?.split(",");
+/** Run every selected check even when one crashes, reporting all failures at the end. */
+const keepGoing = args.includes("--keep-going");
 
 const log = (line: string) => process.stdout.write(`${line}\n`);
 
@@ -329,6 +346,38 @@ const scanGutter = (input: { scope: string; axis: "x" | "y" }): GutterScan => {
 	return input.axis === "x"
 		? { centre: hit(cx, cy), before: hit(cx - 18, cy), after: hit(cx + 18, cy), rect: [box.width, box.height] }
 		: { centre: hit(cx, cy), before: hit(cx, cy - 18), after: hit(cx, cy + 18), rect: [box.width, box.height] };
+};
+
+/**
+ * Content-column alignment + leaf/branch mix of every sibling group (≥2 rows) in the page's trees:
+ * the top level of each root plus each nested [role="group"]. Self-contained — page.evaluate
+ * serialises only this function, so module-level helpers are not reachable from it.
+ */
+const treeSiblingScan = () => {
+	const groups: Array<{ rows: number; spread: number | null; mixed: boolean }> = [];
+	// Closure over `groups` keeps this helper inside the serialised function.
+	const record = (rows: HTMLElement[]) => {
+		if (rows.length < 2) return;
+		const lefts = rows.map((row) => {
+			const content = row.querySelector<HTMLElement>(".tree-content");
+			return content ? Math.round(content.getBoundingClientRect().left) : null;
+		});
+		const known = lefts.filter((left) => left !== null);
+		groups.push({
+			rows: rows.length,
+			spread: known.length === rows.length ? Math.max(...known) - Math.min(...known) : null,
+			mixed:
+				rows.some((row) => row.querySelector(".tree-toggle") !== null) &&
+				rows.some((row) => row.querySelector(".tree-toggle") === null),
+		});
+	};
+	for (const root of document.querySelectorAll<HTMLElement>(".demo-preview .tree")) {
+		record([...root.querySelectorAll<HTMLElement>(":scope > .tree-node")]);
+		for (const group of root.querySelectorAll<HTMLElement>('.tree-node > [role="group"]')) {
+			record([...group.querySelectorAll<HTMLElement>(":scope > .tree-node")]);
+		}
+	}
+	return { groups };
 };
 
 /** Rect + computed style of the open side sheet, placement-independent. */
@@ -2045,7 +2094,7 @@ const CHECKS: Check[] = [
 		failures: (seen) => expectEqual("no hit area on fine pointers: 2px above settings misses", seen.hit, false),
 	},
 	{
-		// #36: the glyphs render at 16 and 20 px in #icon-demo.
+		// #36: the ten glyphs render at 16 and the same ten at 20 px in #icon-demo.
 		name: "icon-sizes",
 		route: `${BASE}/components/icon/`,
 		viewport: DESKTOP,
@@ -2055,8 +2104,22 @@ const CHECKS: Check[] = [
 					Math.round(svg.getBoundingClientRect().width),
 				),
 			})),
-		failures: (seen) =>
-			expectEqual("icon glyph sizes (five at 16, five at 20)", seen.sizes, [16, 16, 16, 16, 16, 20, 20, 20, 20, 20]),
+		failures: (seen) => {
+			const sizes = Array.isArray(seen.sizes) ? seen.sizes : [];
+			return [
+				...expectEqual("icon glyph count (ten glyphs × two sizes)", sizes.length, 20),
+				...expectEqual(
+					"the first ten glyphs render at 16px",
+					sizes.slice(0, 10),
+					Array.from({ length: 10 }, () => 16),
+				),
+				...expectEqual(
+					"the second ten glyphs render at 20px",
+					sizes.slice(10),
+					Array.from({ length: 10 }, () => 20),
+				),
+			];
+		},
 	},
 	{
 		// #31: the panel escapes the clipping scroll pane — it is in the top layer (the UA [popover]
@@ -2604,11 +2667,12 @@ const CHECKS: Check[] = [
 				const head =
 					[...document.querySelectorAll<HTMLElement>("#progress-label-above-demo .progress-head")].at(0) ?? null;
 				const track = head ? (head.parentElement?.querySelector<HTMLElement>(".progress-track") ?? null) : null;
-				const last = [...document.querySelectorAll<HTMLElement>("#progress-label-above-demo .progress")].at(-1) ?? null;
+				// hideLabel bars live in their own "in a table cell" section.
+				const hidden = document.querySelector<HTMLElement>("#progress-table-cell-demo .progress");
 				return {
 					labelAboveTrack:
 						head && track ? head.getBoundingClientRect().bottom <= track.getBoundingClientRect().top + 0.5 : null,
-					hideLabelHasHead: last ? last.querySelector(".progress-head") !== null : null,
+					hideLabelHasHead: hidden ? hidden.querySelector(".progress-head") !== null : null,
 				};
 			}),
 		failures: (seen) => [
@@ -4001,12 +4065,163 @@ const CHECKS: Check[] = [
 			...expectEqual("the vertical gutter rect matches the fine run", touch["v.rect"], fine["v.rect"]),
 		],
 	},
+	{
+		// Sibling rows share the content column's left edge (±1px) whether a row is a leaf (spacer)
+		// or a branch (toggle button); .tree-content is the content column element in tree.tsx.
+		name: "tree-sibling-align",
+		route: `${BASE}/components/tree/`,
+		viewport: DESKTOP,
+		measure: (page) => page.evaluate(treeSiblingScan),
+		failures: (seen) => {
+			const groups = (Array.isArray(seen.groups) ? seen.groups : []) as Array<{
+				rows: number;
+				spread: number | null;
+				mixed: boolean;
+			}>;
+			return [
+				...(groups.length > 0 ? [] : ["no sibling groups found on the tree page"]),
+				...expectEqual(
+					"at least one sibling group mixes leaves and branches",
+					groups.some((group) => group.mixed),
+					true,
+				),
+				...groups.flatMap((group, index) =>
+					group.spread !== null && group.spread <= 1
+						? []
+						: [
+								`group ${String(index)} (${String(group.rows)} rows): content-column left edges spread ${JSON.stringify(group.spread)}px, expected ≤1`,
+							],
+				),
+			];
+		},
+	},
+	{
+		// The calendar trigger sits inside the date field's border box, not beside it.
+		name: "field-trailing-inside-date-picker",
+		route: `${BASE}/components/date-picker/`,
+		viewport: DESKTOP,
+		measure: (page) =>
+			page.evaluate(() => {
+				const field = document.querySelector<HTMLElement>("#date-picker-demo .date-picker-field");
+				const trigger = document.querySelector<HTMLElement>("#date-picker-demo .date-picker-trigger");
+				if (!field || !trigger) return { found: false, inside: false, fills: false };
+				const f = field.getBoundingClientRect();
+				const t = trigger.getBoundingClientRect();
+				return {
+					found: true,
+					inside: t.left >= f.left - 1 && t.right <= f.right + 1 && t.top >= f.top - 1 && t.bottom <= f.bottom + 1,
+					fills: t.height >= f.height - 3,
+				};
+			}),
+		failures: (seen) => [
+			...expectEqual("the date field renders", seen.found, true),
+			...expectEqual("the calendar trigger stays inside the field's border box (±1px)", seen.inside, true),
+			...expectEqual("the calendar trigger spans the field's full inner height", seen.fills, true),
+		],
+	},
+	{
+		// The clear button sits inside the combobox field, and the field keeps its width without a
+		// value: measure, clear, re-measure.
+		name: "field-trailing-inside-combobox",
+		route: `${BASE}/components/combobox/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const read = () =>
+				page.evaluate(() => {
+					const field = document.querySelector<HTMLElement>("#combobox-select-demo .combobox-field");
+					const clear = document.querySelector<HTMLElement>('#combobox-select-demo button[aria-label="Clear repo"]');
+					if (!field) return null;
+					const f = field.getBoundingClientRect();
+					const c = clear?.getBoundingClientRect() ?? null;
+					return {
+						width: f.width,
+						hasClear: clear !== null,
+						fills: c !== null && c.height >= f.height - 3,
+						inside:
+							c !== null &&
+							c.left >= f.left - 1 &&
+							c.right <= f.right + 1 &&
+							c.top >= f.top - 1 &&
+							c.bottom <= f.bottom + 1,
+					};
+				});
+			await page.locator("#combobox-select-demo").scrollIntoViewIfNeeded();
+			const withValue = await read();
+			await page.locator('#combobox-select-demo button[aria-label="Clear repo"]').click();
+			await settle(page);
+			const cleared = await read();
+			return {
+				"value.width": withValue?.width ?? null,
+				"value.hasClear": withValue?.hasClear ?? null,
+				"value.inside": withValue?.inside ?? null,
+				"value.fills": withValue?.fills ?? null,
+				"cleared.width": cleared?.width ?? null,
+				"cleared.hasClear": cleared?.hasClear ?? null,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual(
+				"the field renders with a value and a full-height inside clear button",
+				[seen["value.hasClear"], seen["value.inside"], seen["value.fills"]],
+				[true, true, true],
+			),
+			...expectEqual("clearing removes the button", seen["cleared.hasClear"], false),
+			...(Math.abs(Number(seen["value.width"]) - Number(seen["cleared.width"])) <= 1
+				? []
+				: [
+						`the field is ${String(seen["value.width"])}px wide with a value but ${String(seen["cleared.width"])}px cleared`,
+					]),
+		],
+	},
+	{
+		// The −/+ steppers sit inside the field's border box, not outside it.
+		name: "field-trailing-inside-number-input",
+		route: `${BASE}/components/number-input/`,
+		viewport: DESKTOP,
+		measure: (page) =>
+			page.evaluate(() => {
+				const root = document.querySelector<HTMLElement>(
+					'.demo-section[data-demo="steppers"] .number-input:not(.number-input-error):not(:has(.number-input-field:disabled))',
+				);
+				const steppers = root?.querySelector<HTMLElement>(".number-input-steppers") ?? null;
+				if (!root || !steppers) return { found: false, inside: false, fills: false };
+				const f = root.getBoundingClientRect();
+				const s = steppers.getBoundingClientRect();
+				return {
+					found: true,
+					inside: s.left >= f.left - 1 && s.right <= f.right + 1 && s.top >= f.top - 1 && s.bottom <= f.bottom + 1,
+					fills: s.height >= f.height - 3,
+				};
+			}),
+		failures: (seen) => [
+			...expectEqual("the stepper field renders", seen.found, true),
+			...expectEqual("the steppers stay inside the field's border box (±1px)", seen.inside, true),
+			...expectEqual("the steppers span the field's full inner height", seen.fills, true),
+		],
+	},
 ];
 
 const wanted = (slug: string) => !only || only.includes(slug);
 // --only doubles as a check filter: a name in the list runs that check alone (page slugs are
 // unaffected), so a single failing check can be rerun without a full docs build sweep.
 const checkList = only ? CHECKS.filter((check) => only.includes(check.name)) : CHECKS;
+
+/** prepare + measure + failure messages for one check/theme; a crash (usually a Playwright timeout) rejects. */
+const prepareAndMeasure = async (
+	browser: Browser,
+	check: Check,
+	theme: Theme,
+	page: Page,
+	prefix: string,
+): Promise<string[]> => {
+	if (check.prepare) await check.prepare(page);
+	const seen = await check.measure(page);
+	log(`check ${prefix}: ${JSON.stringify(seen)}`);
+	return check.compareFine ? check.failures(seen, await measureFine(browser, check, theme)) : check.failures(seen);
+};
+
+const crashText = (crash: unknown): string =>
+	crash instanceof Error ? crash.message : typeof crash === "string" ? crash : JSON.stringify(crash);
 
 const main = async () => {
 	if (duplicate) {
@@ -4054,7 +4269,9 @@ const main = async () => {
 	}
 
 	const failedChecks: string[] = [];
+	let aborted = false;
 	for (const check of checkList) {
+		if (aborted) break;
 		for (const theme of THEMES) {
 			const page = await openPage(browser, theme, check.viewport, check.route, check.touch);
 			const prefix = `${check.name} [${theme}]`;
@@ -4064,13 +4281,21 @@ const main = async () => {
 			if (!coarse) {
 				misses.push("pointer: coarse was not active; touch emulation failed");
 			} else {
-				if (check.prepare) await check.prepare(page);
-				const seen = await check.measure(page);
-				log(`check ${prefix}: ${JSON.stringify(seen)}`);
-				const messages = check.compareFine
-					? check.failures(seen, await measureFine(browser, check, theme))
-					: check.failures(seen);
-				misses.push(...messages);
+				// A crashed check (usually a Playwright timeout) is a failed check, not a stack
+				// trace; --keep-going records it and moves on to the remaining checks. The
+				// rejection handler replaces try/catch, which the functional lint layer bans.
+				const outcome = await prepareAndMeasure(browser, check, theme, page, prefix).then(
+					(messages) => ({ messages, crash: null as unknown }),
+					(crash: unknown) => ({ messages: [] as string[], crash }),
+				);
+				misses.push(...outcome.messages);
+				if (outcome.crash !== null) {
+					misses.push(`crashed: ${crashText(outcome.crash)}`);
+					if (!keepGoing) {
+						aborted = true;
+						break;
+					}
+				}
 			}
 			failedChecks.push(...misses.map((failure) => `${prefix}: ${failure}`));
 			await shoot(page, `check-${check.name}__${theme}.png`, false);

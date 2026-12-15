@@ -393,7 +393,7 @@ export const components: ComponentMeta[] = [
 		description: "A numeric spinbutton field with a trailing −/+ pair — arrows, PageUp/Down and Home/End step the value; commits clamp and snap on blur or Enter.",
 		importStatement: 'import { NumberInput } from "@f0rbit/ui";',
 		props: [
-			{ name: "label", type: "string", description: "Accessible name of the spinbutton" },
+			{ name: "label", type: "string", description: "Accessible name only; wrap in FormField for a visible label" },
 			{ name: "value", type: "number | null", description: "Controlled value; null renders an empty field" },
 			{ name: "onChange", type: "(value: number | null) => void", description: "Called with the committed, clamped + snapped value; clearing the field commits null" },
 			{ name: "min", type: "number", default: "0", description: "Lower bound" },
@@ -727,7 +727,7 @@ export const components: ComponentMeta[] = [
 			{ name: "min", type: "number", default: "0", description: "Minimum value" },
 			{ name: "max", type: "number", default: "100", description: "Maximum value" },
 			{ name: "step", type: "number", default: "1", description: "Step size" },
-			{ name: "formatValue", type: "(value: number) => string", description: "Rendered as each thumb's aria-valuetext" },
+			{ name: "formatValue", type: "(value: number) => string", description: "Shown right-aligned in the label row and used as aria-valuetext" },
 			{ name: "disabled", type: "boolean", default: "false", description: "Disables both thumbs" },
 		],
 		examples: [
@@ -1096,10 +1096,10 @@ export const components: ComponentMeta[] = [
 	},
 	{
 		name: "DatePicker",
-		description: "An ISO date field (YYYY-MM-DD) with an icon trigger that opens an anchored calendar dialog. Paging keeps the panel's side, so the month never moves under the pointer.",
+		description: "An ISO date field (YYYY-MM-DD) with an icon trigger that opens an anchored Calendar — the panel is the exported Calendar component. Paging keeps the panel's side, so the month never moves under the pointer.",
 		importStatement: 'import { DatePicker, type IsoDate } from "@f0rbit/ui";',
 		props: [
-			{ name: "label", type: "string", description: "Accessible name shared by the entry input and the calendar dialog" },
+			{ name: "label", type: "string", description: "Accessible name only; wrap in FormField for a visible label" },
 			{ name: "value", type: "IsoDate | null", description: "Selected date (controlled); omit or null for no selection" },
 			{ name: "onChange", type: "(iso: IsoDate) => void", description: "Called with a valid, selectable ISO date — from the calendar, a committed entry or Enter" },
 			{ name: "today", type: "IsoDate", description: "Today, passed in — the component never reads the clock" },
@@ -1311,6 +1311,7 @@ export const components: ComponentMeta[] = [
 		commonMistakes: [
 			"Not wiring onChange in controlled use — the panes then never move",
 			"Expecting a frame around the splitter — the root is frameless; pane content brings its own chrome",
+			"The root fills its parent's block size — give the surrounding frame a height.",
 		],
 	},
 	{
@@ -1492,7 +1493,7 @@ export const components: ComponentMeta[] = [
 			{ name: "max", type: "number", default: "1", description: "Upper bound" },
 			{ name: "low", type: "number", description: "Upper bound of the low region" },
 			{ name: "high", type: "number", description: "Lower bound of the high region" },
-			{ name: "optimum", type: "number", description: "Optimal value; defaults to the range midpoint" },
+			{ name: "optimum", type: "number", description: "Optimal value; defaults to the range midpoint (HTML meter rules)" },
 			{ name: "label", type: "string", description: "Accessible name, rendered above the bar (required)" },
 			{ name: "valueText", type: "string", description: "Value column text; derived \"38 of 50\" when unset" },
 			{ name: "hideLabel", type: "boolean", default: "false", description: "Hide the header row and name the bar via aria-label" },
@@ -1615,7 +1616,7 @@ export const components: ComponentMeta[] = [
 		props: [
 			{ name: "mode", type: '"select" | "free"', default: '"select"', description: "Decides the value's type: T | null in select mode, the typed string in free mode" },
 			{ name: "options", type: "ComboboxOption<T>[]", description: "{ value, label, description?, keywords?, disabled? }" },
-			{ name: "label", type: "string", description: "Accessible name of the input and its listbox" },
+			{ name: "label", type: "string", description: "Accessible name only; wrap in FormField for a visible label" },
 			{ name: "value", type: "T | null (select) | string (free)", description: "Controlled value" },
 			{ name: "onChange", type: "(value: T | null) => void | (value: string) => void", description: "Select: the picked value. Free: every keystroke and accepted suggestions" },
 			{ name: "onCommit", type: "(value: string) => void", description: "Free mode only: Enter with no suggestion highlighted; fires with the panel closed too" },
