@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { MultiSelect } from "@f0rbit/ui";
+import { Button, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle, MultiSelect } from "@f0rbit/ui";
 import type { MultiSelectOption } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
@@ -33,6 +33,9 @@ export function MultiSelectDemo() {
 	const [limitedSelection, setLimitedSelection] = createSignal<string[]>([]);
 	const [leftLayout, setLeftLayout] = createSignal<string[]>(["apple"]);
 	const [belowLayout, setBelowLayout] = createSignal<string[]>(["banana"]);
+	const [modalOpen, setModalOpen] = createSignal(false);
+	const [modalSelection, setModalSelection] = createSignal<string[]>([]);
+	const [clipSelection, setClipSelection] = createSignal<string[]>([]);
 
 	return (
 		<DemoContainer title="MultiSelect">
@@ -113,6 +116,45 @@ export function MultiSelectDemo() {
 							onChange={setBelowLayout}
 							placeholder="button below..."
 							layout="below"
+						/>
+					</div>
+				</div>
+			</div>
+
+			<div class="demo-section" id="multi-select-in-modal-demo">
+				<h4>in a modal</h4>
+				<p class="demo-hint">Escape closes the open menu first, then the dialog.</p>
+				<Button variant="secondary" onClick={() => setModalOpen(true)}>open modal</Button>
+				<Modal open={modalOpen()} onClose={() => setModalOpen(false)}>
+					<ModalHeader>
+						<ModalTitle>pick tags</ModalTitle>
+					</ModalHeader>
+					<ModalBody>
+						<MultiSelect
+							options={tags}
+							value={modalSelection()}
+							onChange={setModalSelection}
+							searchable
+							searchPlaceholder="search tags..."
+							placeholder="select tags..."
+						/>
+					</ModalBody>
+					<ModalFooter>
+						<Button variant="secondary" onClick={() => setModalOpen(false)}>done</Button>
+					</ModalFooter>
+				</Modal>
+			</div>
+
+			<div class="demo-section" id="multi-select-clip-demo">
+				<h4>inside a clipped container</h4>
+				<p class="demo-hint">The open menu escapes the overflow: hidden ancestor (and the transformed wrapper around it) via the top layer.</p>
+				<div style={{ transform: "translateZ(0)" }}>
+					<div style={{ overflow: "hidden", padding: "var(--space-xs)" }}>
+						<MultiSelect
+							options={fruits}
+							value={clipSelection()}
+							onChange={setClipSelection}
+							placeholder="select fruits..."
 						/>
 					</div>
 				</div>

@@ -1,0 +1,93 @@
+import { type Accessor, createEffect, onCleanup, onMount } from "solid-js";
+import { isServer } from "solid-js/web";
+import { anchorPanel, type AnchorAlign, type AnchorSide, type AnchorTarget } from "./anchor";
+
+/**
+ * Shared lifecycle for anchored, non-modal panels (Popover, Dropdown, MultiSelect — and Combobox,
+ * DatePicker, ContextMenu after them). This module owns the 0.4.0 overlay rules; every overlay
+ * component goes through it instead of re-deriving them:
+ *
+ * - An open panel renders in the top layer (Popover API) and is pinned to its trigger with viewport
+ *   coordinates, so no ancestor's overflow, transform, container-type or z-index can clip it
+ *   (`useAnchoredPanel` → `anchor.ts`). Without the Popover API the panel keeps its CSS fallback.
+ * - Escape is held by a NATIVE keydown listener on the component's own wrapper
+ *   (`useElementListener`), with `stopPropagation()` only when it closed something — never a
+ *   capture-phase document listener and never Solid's delegated `onKeyDown` (which runs at
+ *   document), or an overlay inside a Modal would close the Modal too.
+ * - Document-level listeners (outside-click, keydown) go through `useDocumentListener`, which owns
+ *   the onMount/onCleanup + isServer lifecycle.
+ * - `useAnchoredPanel` is the ONE place a `createEffect` lives: anchor first (a display:none panel
+ *   can't take focus), then `onShown` runs the open-time focus logic.
+ */
+
+export type AnchoredPanelOptions = {
+	open: Accessor<boolean>;
+	trigger: () => AnchorTarget | undefined;
+	panel: () => HTMLElement | undefined;
+	side: Accessor<AnchorSide>;
+	align: Accessor<AnchorAlign>;
+	/** Flip and shift when the preferred placement overflows the viewport. Default true. */
+	avoidCollisions?: Accessor<boolean>;
+	/** Called after the panel is anchored, while open — focus the panel or its search input here. */
+	onShown?: (panel: HTMLElement) => void;
+};
+
+/**
+ * Anchors `panel` to `trigger` while `open()`. The effect re-runs on open (and on side/align/
+ * avoidCollisions changes) and tears the previous anchoring down on re-run and on close, so a
+ * panel that reopens (new element from `<Show>`) is re-anchored.
+ */
+export function useAnchoredPanel(options: AnchoredPanelOptions): void {
+	createEffect(() => {
+		if (isServer || !options.open()) return;
+		const trigger = options.trigger();
+		const panel = options.panel();
+		if (!trigger || !panel) return;
+		const stop = anchorPanel(trigger, panel, {
+			side: options.side(),
+			align: options.align(),
+			avoidCollisions: (options.avoidCollisions ?? (() => true))(),
+		});
+		onCleanup(() => {
+			stop?.();
+		});
+		options.onShown?.(panel);
+	});
+}
+
+/** A document listener for the component's lifetime, with the isServer guards in one place. */
+export function useDocumentListener<K extends keyof DocumentEventMap>(
+	type: K,
+	handler: (event: DocumentEventMap[K]) => void,
+	options?: AddEventListenerOptions,
+): void {
+	onMount(() => {
+		if (isServer) return;
+		document.addEventListener(type, handler, options);
+	});
+	onCleanup(() => {
+		if (isServer) return;
+		document.removeEventListener(type, handler, options);
+	});
+}
+
+/**
+ * A native listener on the wrapper element for the component's lifetime. Must be a native
+ * listener (not Solid's delegated `onKeyDown`, which runs at document) so an overlay can hold
+ * Escape before an enclosing Modal's document listener sees it.
+ */
+export function useElementListener<K extends keyof HTMLElementEventMap>(
+	get_target: () => HTMLElement | undefined,
+	type: K,
+	handler: (event: HTMLElementEventMap[K]) => void,
+): void {
+	onMount(() => {
+		if (isServer) return;
+		const target = get_target();
+		if (!target) return;
+		target.addEventListener(type, handler);
+		onCleanup(() => {
+			target.removeEventListener(type, handler);
+		});
+	});
+}

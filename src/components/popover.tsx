@@ -1,6 +1,6 @@
-import { type JSX, Show, createEffect, createSignal, createUniqueId, onCleanup, onMount, splitProps } from "solid-js";
-import { isServer } from "solid-js/web";
-import { anchorPanel, type AnchorAlign, type AnchorSide } from "./anchor";
+import { type JSX, Show, createSignal, createUniqueId, splitProps } from "solid-js";
+import type { AnchorAlign, AnchorSide } from "./anchor";
+import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
 
 export type PopoverPlacement = "bottom-start" | "bottom-end" | "top-start" | "top-end";
 
@@ -65,6 +65,7 @@ export function Popover(props: PopoverProps) {
 	const panelId = `popover-${createUniqueId()}`;
 	const [internalOpen, setInternalOpen] = createSignal(false);
 	let container_ref: HTMLDivElement | undefined;
+	// HTMLElement satisfies AnchorTarget; kept concrete for the focus-restore below.
 	let trigger_ref: HTMLElement | undefined;
 	let panel_ref: HTMLDivElement | undefined;
 
@@ -81,9 +82,9 @@ export function Popover(props: PopoverProps) {
 		if (restore_focus) trigger_ref?.focus();
 	};
 
-	const handlePointerDown = (e: PointerEvent) => {
+	const handlePointerDown = (event: PointerEvent) => {
 		if (!isOpen()) return;
-		if (e.target instanceof Node && container_ref?.contains(e.target)) return;
+		if (event.target instanceof Node && container_ref?.contains(event.target)) return;
 		close(false);
 	};
 
@@ -97,46 +98,35 @@ export function Popover(props: PopoverProps) {
 	// Native listeners on the wrapper (not Solid's delegated onKeyDown, which runs at document):
 	// stopPropagation must hold the event here so Modal's document listener never also sees it — and
 	// a nested Dropdown inside the panel, which sits deeper in the DOM, still handles it first.
-	const handleContainerKeyDown = (e: KeyboardEvent) => {
-		if (e.key !== "Escape" || !isOpen()) return;
+	const handleContainerKeyDown = (event: KeyboardEvent) => {
+		if (event.key !== "Escape" || !isOpen()) return;
 		closeFromEscape();
-		e.stopPropagation();
+		event.stopPropagation();
 	};
 
-	const handleDocumentKeyDown = (e: KeyboardEvent) => {
-		if (e.key !== "Escape" || !isOpen()) return;
-		if (e.target instanceof Node && container_ref?.contains(e.target)) return;
+	const handleDocumentKeyDown = (event: KeyboardEvent) => {
+		if (event.key !== "Escape" || !isOpen()) return;
+		if (event.target instanceof Node && container_ref?.contains(event.target)) return;
 		closeFromEscape();
 	};
 
-	onMount(() => {
-		if (isServer) return;
-		document.addEventListener("pointerdown", handlePointerDown);
-		document.addEventListener("keydown", handleDocumentKeyDown);
-		container_ref?.addEventListener("keydown", handleContainerKeyDown);
-	});
+	useDocumentListener("pointerdown", handlePointerDown);
+	useDocumentListener("keydown", handleDocumentKeyDown);
+	useElementListener(() => container_ref, "keydown", handleContainerKeyDown);
 
-	onCleanup(() => {
-		if (isServer) return;
-		document.removeEventListener("pointerdown", handlePointerDown);
-		document.removeEventListener("keydown", handleDocumentKeyDown);
-		container_ref?.removeEventListener("keydown", handleContainerKeyDown);
-	});
-
-	// Anchor first: a display:none panel can't take focus, so the panel must be shown and measured
-	// before the focus logic below runs.
-	createEffect(() => {
-		if (isServer || !isOpen() || !panel_ref || !trigger_ref) return;
-		const { side, align } = PLACEMENTS[local.placement ?? "bottom-start"];
-		const stop = anchorPanel(trigger_ref, panel_ref, {
-			side,
-			align,
-			avoidCollisions: local.avoidCollisions ?? true,
-		});
-		onCleanup(() => stop?.());
-		if (local.focusOnOpen === false) return;
-		const target = panel_ref.querySelector<HTMLElement>(FOCUSABLE) ?? panel_ref;
-		target.focus();
+	useAnchoredPanel({
+		open: isOpen,
+		trigger: () => trigger_ref,
+		panel: () => panel_ref,
+		side: () => PLACEMENTS[local.placement ?? "bottom-start"].side,
+		align: () => PLACEMENTS[local.placement ?? "bottom-start"].align,
+		avoidCollisions: () => local.avoidCollisions ?? true,
+		// Focus logic runs after the panel is anchored: a display:none panel can't take focus.
+		onShown: (panel) => {
+			if (local.focusOnOpen === false) return;
+			const target = panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel;
+			target.focus();
+		},
 	});
 
 	const triggerProps: PopoverTriggerProps = {

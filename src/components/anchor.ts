@@ -92,12 +92,20 @@ export type AnchorPanelOptions = {
 };
 
 /**
+ * Anything with a screen rect can anchor a panel: an element, or a virtual target like
+ * ContextMenu's pointer rect. Element-only assumptions stay out of `anchorPanel`.
+ */
+export type AnchorTarget = {
+	getBoundingClientRect(): DOMRect;
+};
+
+/**
  * Moves an open panel into the top layer (Popover API) and pins it to the trigger with viewport
  * coordinates, so no ancestor's overflow, transform, container-type or z-index can clip it. Returns
  * undefined when the browser has no Popover API — the panel then keeps today's CSS fallback.
  */
 export function anchorPanel(
-	trigger: HTMLElement,
+	trigger: AnchorTarget,
 	panel: HTMLElement,
 	options: AnchorPanelOptions,
 ): (() => void) | undefined {
