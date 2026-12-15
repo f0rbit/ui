@@ -143,6 +143,12 @@ describe("Dropdown", () => {
 		expect(document.activeElement).toBe(trigger);
 	});
 
+	test("the menu id carries the dropdown prefix (the shared menu core namespaced it)", () => {
+		const { screen, trigger } = dropdownWithDisabled();
+		fireEvent.click(trigger);
+		expect(menuOf(screen)?.id.startsWith("dropdown-")).toBe(true);
+	});
+
 	test("align=start adds dropdown-menu-start, the default does not", () => {
 		const screen = render(() => (
 			<Dropdown trigger={(p) => <button {...p}>open</button>}>
