@@ -112,6 +112,37 @@ describe("Tree", () => {
 		expect(css()).toContain("padding-left: calc(var(--tree-toggle-size) + var(--space-xs));");
 	});
 
+	test("leaf rows reserve the toggle square, so siblings at one depth share a content offset", () => {
+		const screen = render(() => <Tree nodes={nodes} defaultExpanded={["a"]} />);
+		// Leaves ("a1" nested, "b" top-level) render the spacer where a branch renders its toggle;
+		// branch rows never render both.
+		for (const id of ["a1", "b"]) {
+			const line = row(screen, id).querySelector(".tree-line") as HTMLElement;
+			expect(line.querySelector(".tree-toggle")).toBeNull();
+			expect(line.querySelector(".tree-toggle-spacer")).not.toBeNull();
+		}
+		const branchLine = row(screen, "a").querySelector(".tree-line") as HTMLElement;
+		expect(branchLine.querySelector(".tree-toggle")).not.toBeNull();
+		expect(branchLine.querySelector(".tree-toggle-spacer")).toBeNull();
+		// The reserved square is identical on both row kinds: the toggle is sized from
+		// --tree-toggle-size and the spacer is exactly that wide, so leaf content starts at
+		// square + gap just like branch content.
+		const treeCss = css();
+		expect(treeCss).toContain(".tree-toggle-spacer {\n\tflex: 0 0 var(--tree-toggle-size);\n}");
+		expect(treeCss).toContain("--btn-icon-size: var(--tree-toggle-size);");
+		// Leaf body zones inset past the reserved square too, via the spacer-presence selector.
+		expect(treeCss).toContain(".tree-main:has(.tree-toggle-spacer) .tree-body {");
+	});
+
+	test("a tree made only of leaves renders no spacers (a flat list keeps its zero indent)", () => {
+		const flat: TreeNode[] = [
+			{ id: "x", label: "x" },
+			{ id: "y", label: "y" },
+		];
+		const screen = render(() => <Tree nodes={flat} />);
+		expect(screen.container.querySelector(".tree-toggle-spacer")).toBeNull();
+	});
+
 	test("renderBody state exposes expanded, toggle and childCount reactively", () => {
 		const screen = render(() => (
 			<Tree
