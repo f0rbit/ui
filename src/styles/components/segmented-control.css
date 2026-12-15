@@ -70,3 +70,23 @@
 	font-size: var(--text-xs);
 	line-height: var(--text-xs-lh);
 }
+
+/* Optical centring: in the line box the font's ascent/descent sit cap-height ink above the centre
+   (measured ~0.3-0.5px high at sm in Chromium, where the stack falls back to Helvetica).
+   trim-both cap alphabetic trims the label's line box to the cap-height..baseline band, which
+   align-items: center then centres; the min-heights preserve the item height the untrimmed line
+   box produced (line-height + vertical padding + border). Where text-box is unsupported the
+   untrimmed line box stays — today's look, at most half a pixel off. */
+@supports (text-box: trim-both cap alphabetic) {
+	.segmented-item {
+		min-height: calc(var(--text-sm-lh) + 2 * var(--space-xs) + 2px);
+	}
+
+	.segmented-sm .segmented-item {
+		min-height: calc(var(--text-xs-lh) + 2 * var(--space-2xs) + 2px);
+	}
+
+	.segmented-label {
+		text-box: trim-both cap alphabetic;
+	}
+}

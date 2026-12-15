@@ -876,12 +876,12 @@ export const components: ComponentMeta[] = [
 	},
 	{
 		name: "Tooltip",
-		description: "A short hint shown on hover and focus, linked to its trigger with aria-describedby.",
+		description: "A short hint shown on hover and focus, linked to its trigger with aria-describedby. The open bubble renders in the top layer and flips or shifts to stay inside the viewport.",
 		importStatement: 'import { Tooltip } from "@f0rbit/ui";',
 		props: [
 			{ name: "content", type: "JSX.Element", description: "The hint" },
 			{ name: "children", type: "JSX.Element", description: "The trigger; its first element gets aria-describedby" },
-			{ name: "placement", type: '"top" | "bottom"', default: '"top"', description: "Side of the trigger" },
+			{ name: "placement", type: '"top" | "bottom"', default: '"top"', description: "Preferred side of the trigger; the bubble flips to the other side and shifts inward when it would leave the viewport" },
 		],
 		examples: [
 			{ title: "Basic", code: "import { Tooltip, Button } from \"@f0rbit/ui\";\n\n<Tooltip content=\"Copies the run id\">\n  <Button variant=\"secondary\">Copy</Button>\n</Tooltip>" },

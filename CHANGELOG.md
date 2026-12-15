@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1
+
+### Fixes
+
+- **Tooltip stays inside the viewport.** While open, the bubble renders in the top layer (`popover="manual"`, set imperatively on open) and is pinned to the trigger by the same anchor as `Popover`: `placement` is the preferred side, the bubble flips to the other side when it doesn't fit and shifts inward at the viewport edges, so a tooltip on a control at the top of the screen opens below it. Hover/focus show/hide, `aria-describedby` and Escape are unchanged; without the Popover API the CSS-placed fallback remains. `place()` in `anchor.ts` gains an `align: "center"` mode.
+- **SegmentedControl labels are optically centred.** `.segmented-label` uses `text-box: trim-both cap alphabetic` behind `@supports` (Chrome 133+, Safari 26), with a matching `min-height` on the item so heights are unchanged. Where `text-box` is unsupported the rendering is unchanged.
+
 ## 0.4.0
 
 One release for eight issues: open menus and popovers now render in the **top layer** and are placed, flipped and clamped by a measured anchor (`Popover`/`Dropdown` #31), the `CommandPalette` ranks commands with a mockup-derived `rank` and two orders (`#34`), `Modal` gains an initial-focus model and a full-height placement (`#29` `#35`), and the look side unifies menu hover states, adds a latched pressed Button state, invisible 44px touch hit areas under coarse pointers and a shared `Icon*` glyph set (`#30` `#32` `#33` `#36`).

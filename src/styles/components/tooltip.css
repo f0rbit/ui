@@ -37,3 +37,20 @@
 .tooltip-bottom .tooltip-bubble {
 	top: calc(100% + var(--space-sm));
 }
+
+/* Top layer: the open bubble is pinned by anchor.ts with viewport coordinates, so the placement
+   classes above are inert while open. The UA [popover] sheet sets position: fixed; inset: 0;
+   margin: auto; plus padding, border and CanvasText colour — the author declarations in
+   .tooltip-surface already override those, so only position/inset/margin and the fallback's
+   centering transform need resetting. */
+.tooltip-bubble:popover-open {
+	position: fixed;
+	inset: auto;
+	margin: 0;
+	transform: none;
+}
+
+/* The trigger scrolled entirely out of the viewport: hide instead of closing. */
+.tooltip-bubble[data-anchor-hidden] {
+	visibility: hidden;
+}
