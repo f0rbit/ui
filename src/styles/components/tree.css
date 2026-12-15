@@ -16,6 +16,13 @@
 	flex-shrink: 0;
 }
 
+/* Leaf rows in a tree that has toggles anywhere reserve the same square, so their content starts
+   where sibling branch rows' content starts. The spacer is empty, so the header line keeps its
+   --tree-row-height instead of growing to the toggle's square. */
+.tree-toggle-spacer {
+	flex: 0 0 var(--tree-toggle-size);
+}
+
 /* role=treeitem. The header line + body zone get the focus ring; nested children (role=group)
    sit outside it, so the ring never wraps the subtree. */
 .tree-main {
@@ -86,14 +93,16 @@
 	opacity: 1;
 }
 
-/* The body zone sits under the header line, inside the content column: on rows with a chevron it
-   is inset past the toggle, so it lines up with the row's content. */
+/* The body zone sits under the header line, inside the content column: on rows that reserve the
+   toggle square (a chevron, or a leaf's spacer) it is inset past that square, so it lines up with
+   the row's content. */
 .tree-body {
 	line-height: var(--text-sm-lh);
 	padding-bottom: var(--space-xs);
 }
 
-.tree-main.has-toggle .tree-body {
+.tree-main.has-toggle .tree-body,
+.tree-main:has(.tree-toggle-spacer) .tree-body {
 	padding-left: calc(var(--tree-toggle-size) + var(--space-xs));
 }
 

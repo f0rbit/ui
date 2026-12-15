@@ -104,6 +104,10 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 	const isControlled = () => local.expanded !== undefined;
 	const expandedIds = () => (local.expanded !== undefined ? local.expanded : internalExpanded());
 	const showGuides = () => local.showGuides !== false;
+	/** A toggle exists anywhere in the data iff some top-level node has children (deeper toggles
+	   require a chain of them). Leaves get spacers only then, so a flat all-leaf tree keeps its
+	   zero indent. */
+	const anyToggle = () => normalizedNodes().some((n) => (n.children?.length ?? 0) > 0);
 
 	const toggle = (id: string) => {
 		const current = expandedIds();
@@ -217,6 +221,9 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 					</Show>
 					<div class="tree-col">
 						<div class="tree-line">
+							<Show when={!hasChildren() && anyToggle()}>
+								<span class="tree-toggle-spacer" aria-hidden="true" />
+							</Show>
 							<Show when={hasChildren()}>
 								<Button
 									variant="ghost"
