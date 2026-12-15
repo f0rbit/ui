@@ -1,0 +1,78 @@
+---
+title: Toolbar
+description: A horizontal or vertical action bar with a single tab stop and roving arrow-key focus.
+---
+
+import { ToolbarDemo } from '../../../components/demos/ToolbarDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<ToolbarDemo client:load />
+
+## Usage
+
+```tsx
+import { Toolbar } from "@f0rbit/ui";
+
+<Toolbar label="Document">
+  <Button variant="ghost" icon label="zoom in" onClick={zoomIn}><IconPlus /></Button>
+  <Button variant="ghost" icon label="bookmark" pressed><IconBookmark /></Button>
+</Toolbar>
+```
+
+The `label` is required: a toolbar is announced by its accessible name, so every
+Toolbar carries one.
+
+## Roving focus
+
+The toolbar is **one tab stop**: Tab reaches it once, on the first enabled
+entry; every other entry gets `tabindex="-1"`. Arrow keys then move focus
+between the enabled `button`s, `[role="button"]`s and links (`a[href]`)
+anywhere inside the toolbar — including trigger buttons wrapped by Tooltip,
+Popover or Dropdown. Disabled and `aria-disabled` entries are skipped.
+
+| Key | Behaviour |
+| --- | --- |
+| `←` / `→` | previous / next enabled entry, wrapping (horizontal) |
+| `↑` / `↓` | previous / next enabled entry, wrapping (vertical) |
+| `Home` / `End` | first / last enabled entry |
+
+Focus updates the tab stop as it moves (a `focusin` handler), so Tab out and
+back in resumes from wherever focus last was.
+
+## Orientation
+
+`horizontal` is the default. A `vertical` toolbar lays its entries out in a
+column and switches the roving keys to `ArrowUp` / `ArrowDown` — `←`/`→` pass
+through untouched. In a horizontal toolbar, `↑`/`↓` always pass through, so a
+Dropdown trigger inside the toolbar still opens its menu on `ArrowDown`.
+
+```tsx
+<Toolbar label="Layers" orientation="vertical">
+  <Button variant="secondary" size="sm">move up</Button>
+  <Button variant="secondary" size="sm">move down</Button>
+</Toolbar>
+```
+
+## Text content
+
+Arrows typed inside a text `input`, `textarea`, `select` or contenteditable
+element in the toolbar are never intercepted — the entry keeps its own editing
+keys, and the toolbar's roving set simply does not include it.
+
+## Separator
+
+`ToolbarSeparator` renders a vertical `Separator` between entries. It is a
+plain divider: non-interactive, invisible to assistive technology.
+
+```tsx
+<Toolbar label="Edit">
+  <Button variant="ghost" icon label="search"><IconSearch /></Button>
+  <ToolbarSeparator />
+  <Button variant="ghost" icon label="more"><IconMore /></Button>
+</Toolbar>
+```
+
+## Props
+
+<PropsTable props={getComponent("Toolbar").props} client:load />
