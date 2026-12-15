@@ -200,7 +200,7 @@ describe("Modal", () => {
 		expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close" }));
 	});
 
-	test.each([undefined, "sheet", "full"] as const)(
+	test.each([undefined, "sheet", "full", "start", "end"] as const)(
 		"Tab and Shift+Tab cycle inside the open dialog (%s)",
 		(modal_placement) => {
 			const { screen } = openModal(() => <Harness placement={modal_placement} />);
@@ -263,5 +263,58 @@ describe("Modal placement", () => {
 		expect(overlay?.getAttribute("data-placement")).toBe("full");
 		expect(dialog.classList.contains("modal-full")).toBe(true);
 		expect(dialog.hasAttribute("placement")).toBe(false);
+	});
+});
+
+describe("Modal side sheets", () => {
+	test.each(["start", "end"] as const)(
+		'placement="%s" marks the overlay and shares the modal-side class',
+		(side_placement) => {
+			const { screen, base } = openModal(() => <Harness placement={side_placement} />);
+			const overlay = base.querySelector<HTMLElement>(".overlay");
+			const dialog = screen.getByRole("dialog");
+			expect(overlay?.getAttribute("data-placement")).toBe(side_placement);
+			expect(dialog.classList.contains("modal-side")).toBe(true);
+			expect(dialog.classList.contains("modal-sheet")).toBe(false);
+			expect(dialog.hasAttribute("placement")).toBe(false);
+		},
+	);
+});
+
+function ScrimHarness(props: { dismissOnScrim?: boolean }) {
+	const [open, setOpen] = createSignal(false);
+	return (
+		<>
+			<button type="button" onClick={() => setOpen(true)}>
+				open
+			</button>
+			<Modal open={open()} onClose={() => setOpen(false)} dismissOnScrim={props.dismissOnScrim}>
+				<ModalHeader>
+					<ModalTitle>Confirm</ModalTitle>
+				</ModalHeader>
+				<ModalBody>
+					<button type="button" onClick={() => setOpen(false)}>
+						close
+					</button>
+				</ModalBody>
+			</Modal>
+		</>
+	);
+}
+
+describe("Modal scrim", () => {
+	test("a scrim click closes the modal", () => {
+		const { screen, base } = openModal(() => <ScrimHarness />);
+		const overlay = base.querySelector<HTMLElement>(".overlay");
+		fireEvent.click(overlay as HTMLElement);
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	test("dismissOnScrim={false} keeps the modal open on a scrim click", () => {
+		const { screen, base } = openModal(() => <ScrimHarness dismissOnScrim={false} />);
+		const overlay = base.querySelector<HTMLElement>(".overlay");
+		fireEvent.click(overlay as HTMLElement);
+		expect(screen.queryByRole("dialog")).not.toBeNull();
+		expect(screen.getByRole("button", { name: "close" })).not.toBeNull();
 	});
 });

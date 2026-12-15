@@ -19,7 +19,7 @@ type ModalContextValue = {
 };
 const ModalContext = createContext<ModalContextValue>();
 
-export type ModalPlacement = "center" | "sheet" | "full";
+export type ModalPlacement = "center" | "sheet" | "full" | "start" | "end";
 
 /**
  * Where focus lands when the modal opens. `"dialog"` focuses the dialog element itself;
@@ -34,6 +34,8 @@ export type ModalProps = {
 	onClose: () => void;
 	placement?: ModalPlacement;
 	initialFocus?: ModalInitialFocus;
+	/** Whether a click on the scrim closes the modal. Alert dialogs keep it `false`. Default true. */
+	dismissOnScrim?: boolean;
 } & JSX.DialogHtmlAttributes<HTMLDialogElement>;
 
 export type ModalHeaderProps = JSX.HTMLAttributes<HTMLDivElement>;
@@ -145,16 +147,27 @@ function ModalDialog(props: DialogProps) {
  * A modal dialog. While open, Tab and Shift+Tab cycle inside it, focus lands on an
  * element with `autofocus`, else the first focusable that isn't the header ×, else the
  * dialog (see {@link ModalInitialFocus}), and focus returns to the opener on close.
- * Escape and a click on the scrim call `onClose`. The dialog is labelled by its
- * `ModalTitle`. With `placement="sheet"` it anchors to the bottom edge of the viewport;
- * with `placement="full"` it covers the viewport edge to edge.
+ * Escape and (unless `dismissOnScrim` is false) a click on the scrim call `onClose`.
+ * The dialog is labelled by its `ModalTitle`. With `placement="sheet"` it anchors to
+ * the bottom edge of the viewport; with `placement="start"` / `"end"` it is a
+ * full-height side sheet on the logical inline edges; with `placement="full"` it
+ * covers the viewport edge to edge.
  */
 export function Modal(props: ModalProps) {
-	const [local, rest] = splitProps(props, ["open", "onClose", "placement", "initialFocus", "class", "children"]);
+	const [local, rest] = splitProps(props, [
+		"open",
+		"onClose",
+		"placement",
+		"initialFocus",
+		"dismissOnScrim",
+		"class",
+		"children",
+	]);
 	const [titleId, setTitleId] = createSignal<string>();
 	const placement = () => local.placement ?? "center";
 
 	const handleOverlayClick = (e: MouseEvent) => {
+		if (local.dismissOnScrim === false) return;
 		if (e.target === e.currentTarget) {
 			local.onClose();
 		}
@@ -163,6 +176,7 @@ export function Modal(props: ModalProps) {
 	const placementClasses = () => {
 		if (placement() === "sheet") return " modal-sheet";
 		if (placement() === "full") return " modal-full";
+		if (placement() === "start" || placement() === "end") return " modal-side";
 		return "";
 	};
 	const classes = () => `modal${placementClasses()} ${local.class ?? ""}`.trim();

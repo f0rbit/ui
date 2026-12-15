@@ -135,6 +135,30 @@ Pass `placement="sheet"` to anchor the modal to the bottom edge of the viewport 
 
 The default placement is `"center"`.
 
+### Side Sheets
+
+Pass `placement="start"` or `placement="end"` for a full-height side sheet (a drawer) anchored to the logical inline edges — `start` is the left edge in LTR and flips for free in RTL. Side sheets are capped at `min(28rem, 100vw)`: full width on a phone, a fixed-width panel on a desktop. They keep the same focus trap, focus order and Escape behaviour as every other modal, and slide in from their edge unless the user prefers reduced motion. There is no separate Drawer component — this is it.
+
+```tsx
+<Modal open={drawerOpen()} onClose={() => setDrawerOpen(false)} placement="end">
+  <ModalHeader>
+    <ModalTitle>Activity log</ModalTitle>
+  </ModalHeader>
+  <ModalBody>
+    <p>The body scrolls; the header stays pinned.</p>
+  </ModalBody>
+  <ModalFooter>
+    <Button variant="secondary" onClick={() => setDrawerOpen(false)}>Close</Button>
+  </ModalFooter>
+</Modal>
+```
+
+Use `start` for primary navigation flows (filters, lists of things to pick) and `end` for secondary panels (logs, details) — matching reading order.
+
+### Scrim Dismissal
+
+Set `dismissOnScrim={false}` to keep the modal open when its scrim is clicked; Escape and the footer actions still close it. AlertDialog does this automatically — a destructive confirmation should not vanish from a stray click.
+
 ### Full-Screen Modal
 
 Pass `placement="full"` to cover the viewport edge to edge: the header stays pinned to the top while the body takes the remaining height and scrolls. Safe-area insets keep content clear of notches and home indicators on phones.

@@ -6,6 +6,8 @@ export function ModalDemo() {
 	const [basicOpen, setBasicOpen] = createSignal(false);
 	const [confirmOpen, setConfirmOpen] = createSignal(false);
 	const [sheetOpen, setSheetOpen] = createSignal(false);
+	const [startOpen, setStartOpen] = createSignal(false);
+	const [endOpen, setEndOpen] = createSignal(false);
 	const [formOpen, setFormOpen] = createSignal(false);
 	const [shortcutsOpen, setShortcutsOpen] = createSignal(false);
 	const [fullOpen, setFullOpen] = createSignal(false);
@@ -79,6 +81,52 @@ export function ModalDemo() {
 					</ModalBody>
 					<ModalFooter>
 						<Button variant="secondary" onClick={() => setSheetOpen(false)}>
+							close
+						</Button>
+					</ModalFooter>
+				</Modal>
+			</div>
+
+			<div class="demo-section" id="modal-side-demo">
+				<h4>side sheets</h4>
+				<div class="cluster">
+					<Button variant="secondary" onClick={() => setStartOpen(true)}>open start sheet</Button>
+					<Button variant="secondary" onClick={() => setEndOpen(true)}>open end sheet</Button>
+				</div>
+
+				<Modal open={startOpen()} onClose={() => setStartOpen(false)} placement="start">
+					<ModalHeader>
+						<ModalTitle>filters</ModalTitle>
+					</ModalHeader>
+					<ModalBody>
+						<p>
+							placement="start" anchors a full-height side sheet to the inline-start edge
+							(left in LTR), capped at 28rem. It slides in from the edge unless the user
+							prefers reduced motion.
+						</p>
+					</ModalBody>
+					<ModalFooter>
+						<Button variant="secondary" onClick={() => setStartOpen(false)}>
+							close
+						</Button>
+					</ModalFooter>
+				</Modal>
+
+				<Modal open={endOpen()} onClose={() => setEndOpen(false)} placement="end">
+					<ModalHeader>
+						<ModalTitle>activity log</ModalTitle>
+					</ModalHeader>
+					<ModalBody>
+						<NavList label="events">
+							<ul class="nav-items">
+								{Array.from({ length: 12 }, (_, i) => (
+									<NavItem value={`event-${String(i + 1)}`}>event {String(i + 1)}</NavItem>
+								))}
+							</ul>
+						</NavList>
+					</ModalBody>
+					<ModalFooter>
+						<Button variant="secondary" onClick={() => setEndOpen(false)}>
 							close
 						</Button>
 					</ModalFooter>
