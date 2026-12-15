@@ -1,6 +1,17 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { cleanup, render } from "@solidjs/testing-library";
-import { IconBookmark, IconClose, IconExternal, IconMore, IconSearch } from "./icon";
+import {
+	IconBookmark,
+	IconCalendar,
+	IconChevronLeft,
+	IconChevronRight,
+	IconClose,
+	IconExternal,
+	IconMinus,
+	IconMore,
+	IconPlus,
+	IconSearch,
+} from "./icon";
 
 afterEach(cleanup);
 
@@ -10,6 +21,11 @@ const icons = {
 	IconMore,
 	IconExternal,
 	IconBookmark,
+	IconMinus,
+	IconPlus,
+	IconChevronLeft,
+	IconChevronRight,
+	IconCalendar,
 };
 
 type Screen = { container: HTMLElement };

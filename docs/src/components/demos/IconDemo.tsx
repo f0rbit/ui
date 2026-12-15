@@ -1,5 +1,19 @@
-import { Button, IconBookmark, IconClose, IconExternal, IconMore, IconSearch } from "@f0rbit/ui";
+import {
+	Button,
+	IconBookmark,
+	IconCalendar,
+	IconChevronLeft,
+	IconChevronRight,
+	IconClose,
+	IconExternal,
+	IconMinus,
+	IconMore,
+	IconPlus,
+	IconSearch,
+} from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
+
+const icons = [IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar];
 
 const iconButtons = [
 	{ label: "close", icon: () => <IconClose /> },
@@ -7,6 +21,11 @@ const iconButtons = [
 	{ label: "more", icon: () => <IconMore /> },
 	{ label: "open external", icon: () => <IconExternal /> },
 	{ label: "bookmark", icon: () => <IconBookmark /> },
+	{ label: "add", icon: () => <IconPlus /> },
+	{ label: "remove", icon: () => <IconMinus /> },
+	{ label: "previous", icon: () => <IconChevronLeft /> },
+	{ label: "next", icon: () => <IconChevronRight /> },
+	{ label: "schedule", icon: () => <IconCalendar /> },
 ];
 
 export function IconDemo() {
@@ -16,20 +35,16 @@ export function IconDemo() {
 				<h4>glyphs</h4>
 				<div class="stack stack-sm">
 					<div class="cluster" style={{ gap: "var(--space-sm)" }}>
-						<IconClose />
-						<IconSearch />
-						<IconMore />
-						<IconExternal />
-						<IconBookmark />
+						{icons.map((Icon) => (
+							<Icon />
+						))}
 					</div>
 					<div class="cluster" style={{ gap: "var(--space-sm)" }}>
-						<IconClose size={20} />
-						<IconSearch size={20} />
-						<IconMore size={20} />
-						<IconExternal size={20} />
-						<IconBookmark size={20} />
+						{icons.map((Icon) => (
+							<Icon size={20} />
+						))}
 					</div>
-					<p class="demo-hint">the same five glyphs at 16 and 20</p>
+					<p class="demo-hint">the same ten glyphs at 16 and 20</p>
 				</div>
 			</div>
 

@@ -751,6 +751,50 @@ export function IconClose(props: IconProps) {
 	);
 }
 
+export function IconMinus(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<path d="M5 12h14" />
+		</Svg>
+	);
+}
+
+export function IconPlus(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<path d="M5 12h14" />
+			<path d="M12 5v14" />
+		</Svg>
+	);
+}
+
+export function IconChevronLeft(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<path d="m15 18-6-6 6-6" />
+		</Svg>
+	);
+}
+
+export function IconChevronRight(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<path d="m9 18 6-6-6-6" />
+		</Svg>
+	);
+}
+
+export function IconCalendar(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<path d="M8 2v4" />
+			<path d="M16 2v4" />
+			<rect width="18" height="18" x="3" y="4" rx="2" />
+			<path d="M3 10h18" />
+		</Svg>
+	);
+}
+
 export function IconSearch(props: IconProps) {
 	return (
 		<Svg {...props}>
@@ -913,7 +957,7 @@ type ModalContextValue = {
 };
 const ModalContext = createContext<ModalContextValue>();
 
-export type ModalPlacement = "center" | "sheet" | "full";
+export type ModalPlacement = "center" | "sheet" | "full" | "start" | "end";
 
 /**
  * Where focus lands when the modal opens. `"dialog"` focuses the dialog element itself;
@@ -928,6 +972,8 @@ export type ModalProps = {
 	onClose: () => void;
 	placement?: ModalPlacement;
 	initialFocus?: ModalInitialFocus;
+	/** Whether a click on the scrim closes the modal. Alert dialogs keep it `false`. Default true. */
+	dismissOnScrim?: boolean;
 } & JSX.DialogHtmlAttributes<HTMLDialogElement>;
 
 export type ModalHeaderProps = JSX.HTMLAttributes<HTMLDivElement>;
@@ -1039,16 +1085,27 @@ function ModalDialog(props: DialogProps) {
  * A modal dialog. While open, Tab and Shift+Tab cycle inside it, focus lands on an
  * element with `autofocus`, else the first focusable that isn't the header ×, else the
  * dialog (see {@link ModalInitialFocus}), and focus returns to the opener on close.
- * Escape and a click on the scrim call `onClose`. The dialog is labelled by its
- * `ModalTitle`. With `placement="sheet"` it anchors to the bottom edge of the viewport;
- * with `placement="full"` it covers the viewport edge to edge.
+ * Escape and (unless `dismissOnScrim` is false) a click on the scrim call `onClose`.
+ * The dialog is labelled by its `ModalTitle`. With `placement="sheet"` it anchors to
+ * the bottom edge of the viewport; with `placement="start"` / `"end"` it is a
+ * full-height side sheet on the logical inline edges; with `placement="full"` it
+ * covers the viewport edge to edge.
  */
 export function Modal(props: ModalProps) {
-	const [local, rest] = splitProps(props, ["open", "onClose", "placement", "initialFocus", "class", "children"]);
+	const [local, rest] = splitProps(props, [
+		"open",
+		"onClose",
+		"placement",
+		"initialFocus",
+		"dismissOnScrim",
+		"class",
+		"children",
+	]);
 	const [titleId, setTitleId] = createSignal<string>();
 	const placement = () => local.placement ?? "center";
 
 	const handleOverlayClick = (e: MouseEvent) => {
+		if (local.dismissOnScrim === false) return;
 		if (e.target === e.currentTarget) {
 			local.onClose();
 		}
@@ -1057,6 +1114,7 @@ export function Modal(props: ModalProps) {
 	const placementClasses = () => {
 		if (placement() === "sheet") return " modal-sheet";
 		if (placement() === "full") return " modal-full";
+		if (placement() === "start" || placement() === "end") return " modal-side";
 		return "";
 	};
 	const classes = () => `modal${placementClasses()} ${local.class ?? ""}`.trim();
@@ -1161,21 +1219,9 @@ export function ModalFooter(props: ModalFooterProps) {
 ### dropdown.tsx
 
 ```tsx
-import {
-	type JSX,
-	Show,
-	createContext,
-	createEffect,
-	createSignal,
-	createUniqueId,
-	onCleanup,
-	onMount,
-	splitProps,
-	useContext,
-} from "solid-js";
-import { isServer } from "solid-js/web";
-import { anchorPanel } from "./anchor";
+import { type JSX, Show, createContext, createSignal, createUniqueId, splitProps, useContext } from "solid-js";
 import { slot } from "./slot";
+import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
 
 export type DropdownMenuAlign = "start" | "end";
 
@@ -1231,6 +1277,7 @@ export function Dropdown(props: DropdownProps) {
 	const menuId = `dropdown-${createUniqueId()}`;
 	let container_ref: HTMLDivElement | undefined;
 	let menu_ref: HTMLDivElement | undefined;
+	// HTMLElement satisfies AnchorTarget; kept concrete for the focus-restore below.
 	let trigger_ref: HTMLElement | undefined;
 	let menu_align: DropdownMenuAlign = "end";
 
@@ -1332,31 +1379,22 @@ export function Dropdown(props: DropdownProps) {
 		close(false);
 	};
 
-	onMount(() => {
-		if (isServer) return;
-		document.addEventListener("pointerdown", handlePointerDown);
-		container_ref?.addEventListener("keydown", handleContainerKeyDown);
-	});
+	useDocumentListener("pointerdown", handlePointerDown);
+	useElementListener(() => container_ref, "keydown", handleContainerKeyDown);
 
-	onCleanup(() => {
-		if (isServer) return;
-		document.removeEventListener("pointerdown", handlePointerDown);
-		container_ref?.removeEventListener("keydown", handleContainerKeyDown);
-	});
-
-	// Anchor first: a display:none menu can't take focus, so the menu must be shown and measured
-	// before the focus logic below runs.
-	createEffect(() => {
-		if (isServer || !open() || !menu_ref || !trigger_ref) return;
-		const stop = anchorPanel(trigger_ref, menu_ref, {
-			side: "bottom",
-			align: menu_align,
-			avoidCollisions: local.avoidCollisions ?? true,
-		});
-		onCleanup(() => stop?.());
-		const mode = focusMode();
-		if (mode === "menu") menu_ref.focus();
-		else focusMenuItem(mode);
+	useAnchoredPanel({
+		open,
+		trigger: () => trigger_ref,
+		panel: () => menu_ref,
+		side: () => "bottom",
+		align: () => menu_align,
+		avoidCollisions: () => local.avoidCollisions ?? true,
+		// Focus logic runs after the menu is anchored: a display:none menu can't take focus.
+		onShown: (menu) => {
+			const mode = focusMode();
+			if (mode === "menu") menu.focus();
+			else focusMenuItem(mode);
+		},
 	});
 
 	return (
@@ -1492,7 +1530,10 @@ export function Clamp(props: ClampProps) {
 
 ```tsx
 import { type JSX, splitProps, createSignal, createUniqueId, Show } from "solid-js";
+import { Dynamic } from "solid-js/web";
 import { Chevron } from "./chevron";
+
+export type CollapsibleHeadingLevel = 2 | 3 | 4 | 5 | 6;
 
 export type CollapsibleProps = {
 	defaultOpen?: boolean;
@@ -1500,14 +1541,27 @@ export type CollapsibleProps = {
 	onOpenChange?: (open: boolean) => void;
 	children: JSX.Element;
 	trigger: JSX.Element | string;
+	/** Wrap the trigger in an `<h2>`–`<h6>` heading (APG disclosure markup). Default: no heading */
+	headingLevel?: CollapsibleHeadingLevel;
+	disabled?: boolean;
 };
+
+const HEADING_TAGS = { 2: "h2", 3: "h3", 4: "h4", 5: "h5", 6: "h6" } as const;
 
 /**
  * A disclosure: the trigger is a button with `aria-expanded`/`aria-controls`, and the
  * content is a region labelled by the trigger. Closed content is not rendered.
  */
 export function Collapsible(props: CollapsibleProps) {
-	const [local] = splitProps(props, ["defaultOpen", "open", "onOpenChange", "children", "trigger"]);
+	const [local] = splitProps(props, [
+		"defaultOpen",
+		"open",
+		"onOpenChange",
+		"children",
+		"trigger",
+		"headingLevel",
+		"disabled",
+	]);
 
 	const [internalOpen, setInternalOpen] = createSignal(local.defaultOpen ?? false);
 	const baseId = createUniqueId();
@@ -1518,6 +1572,7 @@ export function Collapsible(props: CollapsibleProps) {
 	const isOpen = () => (local.open !== undefined ? local.open : internalOpen());
 
 	const toggle = () => {
+		if (local.disabled) return;
 		const next = !isOpen();
 		if (!isControlled()) {
 			setInternalOpen(next);
@@ -1525,22 +1580,228 @@ export function Collapsible(props: CollapsibleProps) {
 		local.onOpenChange?.(next);
 	};
 
+	const triggerButton = (
+		<button
+			type="button"
+			id={triggerId}
+			class="collapsible-trigger"
+			aria-expanded={isOpen()}
+			aria-controls={contentId}
+			disabled={local.disabled}
+			onClick={toggle}
+		>
+			{local.trigger}
+			<Chevron class="collapsible-chevron" expanded={isOpen()} aria-hidden="true" />
+		</button>
+	);
+
 	return (
 		<div class="collapsible">
-			<button
-				type="button"
-				id={triggerId}
-				class="collapsible-trigger"
-				aria-expanded={isOpen()}
-				aria-controls={contentId}
-				onClick={toggle}
-			>
-				{local.trigger}
-				<Chevron class="collapsible-chevron" expanded={isOpen()} aria-hidden="true" />
-			</button>
+			<Show when={local.headingLevel} keyed fallback={triggerButton}>
+				{(level) => (
+					<Dynamic component={HEADING_TAGS[level]} class="collapsible-heading">
+						{triggerButton}
+					</Dynamic>
+				)}
+			</Show>
 			<div id={contentId} class="collapsible-content" role="region" aria-labelledby={triggerId} hidden={!isOpen()}>
 				<Show when={isOpen()}>{local.children}</Show>
 			</div>
+		</div>
+	);
+}
+
+```
+
+---
+
+### accordion.tsx
+
+```tsx
+import { type JSX, splitProps, createSignal, createMemo, createContext, useContext } from "solid-js";
+import { Collapsible, type CollapsibleHeadingLevel } from "./collapsible";
+
+export type AccordionHeadingLevel = CollapsibleHeadingLevel;
+
+type AccordionBase = {
+	children: JSX.Element;
+	/** Heading level wrapping every item's trigger (APG: the button lives in a heading). Default: 3 */
+	headingLevel?: AccordionHeadingLevel;
+} & Omit<JSX.HTMLAttributes<HTMLDivElement>, "ref">;
+
+export type AccordionSingleProps = AccordionBase & {
+	type: "single";
+	/** Controlled value: the open item, or `null` for all closed */
+	value?: string | null;
+	defaultValue?: string | null;
+	onValueChange?: (value: string | null) => void;
+	/** Allow the last open item to be closed. Default: true */
+	collapsible?: boolean;
+};
+
+export type AccordionMultipleProps = AccordionBase & {
+	type: "multiple";
+	/** Controlled value: the open items */
+	value?: string[];
+	defaultValue?: string[];
+	onValueChange?: (value: string[]) => void;
+};
+
+export type AccordionProps = AccordionSingleProps | AccordionMultipleProps;
+
+export type AccordionItemProps = {
+	value: string;
+	trigger: JSX.Element | string;
+	disabled?: boolean;
+	class?: string;
+	children: JSX.Element;
+};
+
+type AccordionContextValue = {
+	headingLevel: () => AccordionHeadingLevel;
+	isOpen: (value: string) => boolean;
+	toggle: (value: string) => void;
+};
+
+const AccordionContext = createContext<AccordionContextValue>();
+
+const nextTriggerIndex = (key: string, index: number, count: number): number | null => {
+	if (key === "ArrowDown") return (index + 1) % count;
+	if (key === "ArrowUp") return (index - 1 + count) % count;
+	if (key === "Home") return 0;
+	if (key === "End") return count - 1;
+	return null;
+};
+
+/** Focus the next enabled trigger relative to the focused one; arrows wrap, Home/End jump. */
+const navigateTriggers = (root: HTMLElement | undefined, event: KeyboardEvent) => {
+	const trigger = event.target instanceof Element ? event.target.closest<HTMLElement>(".collapsible-trigger") : null;
+	const item = trigger?.closest("[data-accordion-item]");
+	if (!trigger || !item || !root?.contains(item)) return;
+
+	const list = Array.from(
+		root.querySelectorAll<HTMLElement>("[data-accordion-item]:not([data-disabled]) .collapsible-trigger"),
+	);
+	const index = list.indexOf(trigger);
+	if (index === -1) return;
+	const target = nextTriggerIndex(event.key, index, list.length);
+	if (target === null) return;
+	event.preventDefault();
+	list[target].focus();
+};
+
+function AccordionFrame(props: { class?: string; rest: JSX.HTMLAttributes<HTMLDivElement>; children: JSX.Element }) {
+	let root_ref: HTMLDivElement | undefined;
+	const classes = () => `accordion ${props.class ?? ""}`.trim();
+	return (
+		<div
+			ref={(el) => (root_ref = el)}
+			class={classes()}
+			onKeyDown={(event) => {
+				navigateTriggers(root_ref, event);
+			}}
+			{...props.rest}
+		>
+			{props.children}
+		</div>
+	);
+}
+
+/**
+ * Grouped disclosures with single or multiple open mode. Items are `AccordionItem`s, each
+ * rendering a controlled `Collapsible` whose trigger sits inside a heading. ArrowUp/ArrowDown/
+ * Home/End move focus between triggers, skipping disabled items.
+ */
+export function Accordion(props: AccordionProps) {
+	return props.type === "multiple" ? <AccordionMultiple {...props} /> : <AccordionSingle {...props} />;
+}
+
+function AccordionSingle(props: AccordionSingleProps) {
+	const [local, rest] = splitProps(props, [
+		"value",
+		"defaultValue",
+		"onValueChange",
+		"collapsible",
+		"headingLevel",
+		"children",
+		"class",
+	]);
+	const [internal, setInternal] = createSignal(local.defaultValue ?? null);
+	const selected = createMemo(() => (local.value !== undefined ? local.value : internal()));
+	const isOpen = (item_value: string) => selected() === item_value;
+	const toggleItem = (item_value: string) => {
+		const open = selected() === item_value;
+		if (open && local.collapsible === false) return;
+		const next = open ? null : item_value;
+		if (local.value === undefined) setInternal(next);
+		local.onValueChange?.(next);
+	};
+	const context: AccordionContextValue = {
+		headingLevel: () => local.headingLevel ?? 3,
+		isOpen,
+		toggle: toggleItem,
+	};
+	return (
+		<AccordionContext.Provider value={context}>
+			<AccordionFrame class={local.class} rest={rest}>
+				{local.children}
+			</AccordionFrame>
+		</AccordionContext.Provider>
+	);
+}
+
+function AccordionMultiple(props: AccordionMultipleProps) {
+	const [local, rest] = splitProps(props, [
+		"value",
+		"defaultValue",
+		"onValueChange",
+		"headingLevel",
+		"children",
+		"class",
+	]);
+	const [internal, setInternal] = createSignal<readonly string[]>(local.defaultValue ?? []);
+	const selected = createMemo(() => (local.value !== undefined ? local.value : internal()));
+	const isOpen = (item_value: string) => selected().includes(item_value);
+	const toggleItem = (item_value: string) => {
+		const current = selected();
+		const next = current.includes(item_value) ? current.filter((v) => v !== item_value) : [...current, item_value];
+		if (local.value === undefined) setInternal(next);
+		local.onValueChange?.(next);
+	};
+	const context: AccordionContextValue = {
+		headingLevel: () => local.headingLevel ?? 3,
+		isOpen,
+		toggle: toggleItem,
+	};
+	return (
+		<AccordionContext.Provider value={context}>
+			<AccordionFrame class={local.class} rest={rest}>
+				{local.children}
+			</AccordionFrame>
+		</AccordionContext.Provider>
+	);
+}
+
+/**
+ * One disclosure inside an `Accordion`. Must be rendered inside an `Accordion`; used outside
+ * one it degrades to an uncontrolled Collapsible.
+ */
+export function AccordionItem(props: AccordionItemProps) {
+	const [local] = splitProps(props, ["value", "trigger", "disabled", "children", "class"]);
+	const ctx = useContext(AccordionContext);
+	const classes = () => ["accordion-item", local.class ?? ""].filter(Boolean).join(" ");
+
+	return (
+		<div class={classes()} data-accordion-item data-disabled={local.disabled ? "" : undefined}>
+			<Collapsible
+				trigger={local.trigger}
+				headingLevel={ctx?.headingLevel()}
+				disabled={local.disabled}
+				open={ctx?.isOpen(local.value)}
+				onOpenChange={() => ctx?.toggle(local.value)}
+			>
+				{local.children}
+			</Collapsible>
 		</div>
 	);
 }
@@ -2144,6 +2405,227 @@ export function Checkbox(props: CheckboxProps) {
 
 ---
 
+### radio-group.tsx
+
+```tsx
+import { For, createUniqueId } from "solid-js";
+
+export type RadioOption<T extends string = string> = {
+	value: T;
+	label: string;
+	description?: string;
+	disabled?: boolean;
+};
+
+export type RadioGroupProps<T extends string = string> = {
+	options: readonly RadioOption<T>[];
+	/** The controlled selection; undefined selects nothing. */
+	value: T | undefined;
+	onChange: (value: T) => void;
+	/** The group's accessible name, rendered as the legend. */
+	label: string;
+	/** The shared form name of the radios; defaults to a generated id. */
+	name?: string;
+	orientation?: "vertical" | "horizontal";
+	disabled?: boolean;
+	error?: boolean;
+};
+
+export function RadioGroup<T extends string>(props: RadioGroupProps<T>) {
+	const fallbackName = `radio-${createUniqueId()}`;
+	const name = () => props.name ?? fallbackName;
+
+	return (
+		<fieldset
+			class={`radio-group ${props.error ? "radio-group-error" : ""} ${
+				props.orientation === "horizontal" ? "radio-group-horizontal" : ""
+			}`.trim()}
+		>
+			<legend class="radio-group-legend">{props.label}</legend>
+			<div class="radio-group-options">
+				<For each={props.options}>
+					{(option) => (
+						<label class={`radio ${option.disabled || props.disabled ? "radio-disabled" : ""}`.trim()}>
+							<input
+								type="radio"
+								class="radio-input"
+								name={name()}
+								value={option.value}
+								checked={props.value === option.value}
+								disabled={option.disabled || props.disabled}
+								aria-invalid={props.error ? "true" : undefined}
+								onChange={() => {
+									props.onChange(option.value);
+								}}
+							/>
+							<span class="radio-box" aria-hidden="true">
+								<span class="radio-dot" />
+							</span>
+							<span class="radio-content">
+								<span class="radio-label">{option.label}</span>
+								{option.description && <span class="radio-description">{option.description}</span>}
+							</span>
+						</label>
+					)}
+				</For>
+			</div>
+		</fieldset>
+	);
+}
+
+```
+
+---
+
+### slider.tsx
+
+```tsx
+import { createSignal } from "solid-js";
+
+export type SliderSingleProps = {
+	/** Accessible name for the thumb. */
+	label: string;
+	value: number;
+	onChange: (value: number) => void;
+	min?: number;
+	max?: number;
+	step?: number;
+	/** Rendered as the thumb's aria-valuetext. */
+	formatValue?: (value: number) => string;
+	disabled?: boolean;
+	range?: false;
+};
+
+export type SliderRangeProps = Omit<SliderSingleProps, "value" | "onChange" | "range"> & {
+	range: true;
+	value: readonly [number, number];
+	onChange: (value: [number, number]) => void;
+	/** Smallest distance between the two thumbs. */
+	minGap?: number;
+};
+
+export type SliderProps = SliderSingleProps | SliderRangeProps;
+
+/**
+ * Clamps a pair into min ≤ start ≤ end ≤ max with a minimum gap. A crossed pair
+ * collapses onto the lower value (respecting the gap); a pair closer than the
+ * gap keeps the start and pushes the end out.
+ */
+export const clampRange = (
+	value: readonly [number, number],
+	min: number,
+	max: number,
+	min_gap = 0,
+): [number, number] => {
+	const gap = Math.min(Math.max(min_gap, 0), Math.max(0, max - min));
+	const [rawStart, rawEnd] = value;
+	const start = clamp(rawStart, min, max - gap);
+	const end = clamp(rawEnd, min + gap, max);
+	if (start > end) return [clamp(end - gap, min, max - gap), end];
+	if (end - start < gap) return [start, clamp(start + gap, min + gap, max)];
+	return [start, end];
+};
+
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+
+const percent = (value: number, min: number, max: number) => (max > min ? ((value - min) / (max - min)) * 100 : 0);
+
+export function Slider(props: SliderProps) {
+	return props.range === true ? <RangeSlider {...props} /> : <SingleSlider {...props} />;
+}
+
+function SingleSlider(props: SliderSingleProps) {
+	const min = () => props.min ?? 0;
+	const max = () => props.max ?? 100;
+	const value = () => clamp(props.value, min(), max());
+
+	return (
+		<div class="slider slider-single" classList={{ "slider-disabled": props.disabled }}>
+			<span class="slider-label">{props.label}</span>
+			<input
+				type="range"
+				class="slider-input"
+				min={min()}
+				max={max()}
+				step={props.step ?? 1}
+				value={value()}
+				disabled={props.disabled}
+				aria-label={props.label}
+				aria-valuetext={props.formatValue?.(value())}
+				style={{ "--slider-fill": `${String(percent(value(), min(), max()))}%` }}
+				onInput={(event) => {
+					props.onChange(Number(event.currentTarget.value));
+				}}
+			/>
+		</div>
+	);
+}
+
+function RangeSlider(props: SliderRangeProps) {
+	const min = () => props.min ?? 0;
+	const max = () => props.max ?? 100;
+	const gap = () => Math.min(props.minGap ?? 0, Math.max(0, max() - min()));
+	const values = () => {
+		const [start, end] = clampRange(props.value, min(), max(), gap());
+		return { start, end };
+	};
+	// The last grabbed or focused thumb sits on top when the two overlap.
+	const [top, setTop] = createSignal<"start" | "end">("end");
+	const raise = (is_start: boolean) => () => {
+		setTop(is_start ? "start" : "end");
+	};
+
+	// Each thumb stops at the other (respecting the gap): they never cross.
+	const moveStart = (raw: number) => {
+		const { end } = values();
+		props.onChange(clampRange([Math.min(raw, end - gap()), end], min(), max(), gap()));
+	};
+	const moveEnd = (raw: number) => {
+		const { start } = values();
+		props.onChange(clampRange([start, Math.max(raw, start + gap())], min(), max(), gap()));
+	};
+
+	const thumb = (is_start: boolean, value: () => number, on_move: (raw: number) => void) => (
+		<input
+			type="range"
+			class="slider-input"
+			min={min()}
+			max={max()}
+			step={props.step ?? 1}
+			value={value()}
+			disabled={props.disabled}
+			aria-label={is_start ? `${props.label} minimum` : `${props.label} maximum`}
+			aria-valuetext={props.formatValue?.(value())}
+			style={{ "z-index": top() === (is_start ? "start" : "end") ? "3" : "2" }}
+			onPointerDown={raise(is_start)}
+			onFocus={raise(is_start)}
+			onInput={(event) => {
+				on_move(Number(event.currentTarget.value));
+			}}
+		/>
+	);
+
+	return (
+		<div class="slider slider-range" classList={{ "slider-disabled": props.disabled }}>
+			<span class="slider-label">{props.label}</span>
+			<div
+				class="slider-zone"
+				style={{
+					"--slider-start": `${String(percent(values().start, min(), max()))}%`,
+					"--slider-end": `${String(percent(values().end, min(), max()))}%`,
+				}}
+			>
+				{thumb(true, () => values().start, moveStart)}
+				{thumb(false, () => values().end, moveEnd)}
+			</div>
+		</div>
+	);
+}
+
+```
+
+---
+
 ### toggle.tsx
 
 ```tsx
@@ -2466,7 +2948,7 @@ export function ChipInput(props: ChipInputProps) {
 ### tree.tsx
 
 ```tsx
-import { type JSX, splitProps, createSignal, createMemo, For, Show } from "solid-js";
+import { type JSX, splitProps, createSignal, createMemo, For, Show, onCleanup } from "solid-js";
 import { Chevron } from "./chevron";
 import { Button } from "./button";
 
@@ -2477,9 +2959,17 @@ export type TreeNode<T = unknown> = {
 	data?: T;
 };
 
+/** What the row callbacks know about the node's expansion; `expanded`/`childCount` are reactive getters. */
+export type TreeNodeState = {
+	expanded: boolean;
+	toggle: () => void;
+	childCount: number;
+};
+
 export type TreeProps<T = unknown> = {
 	nodes: TreeNode<T>[] | TreeNode<T>;
-	renderNode?: (node: TreeNode<T>, depth: number) => JSX.Element;
+	renderNode?: (node: TreeNode<T>, depth: number, state: TreeNodeState) => JSX.Element;
+	renderBody?: (node: TreeNode<T>, depth: number, state: TreeNodeState) => JSX.Element;
 	renderActions?: (node: TreeNode<T>, depth: number) => JSX.Element;
 	showGuides?: boolean;
 	defaultExpanded?: boolean | string[];
@@ -2532,10 +3022,14 @@ export function buildTree<T extends FlatTreeItem>(items: T[]): TreeNode<T>[] {
 	return build(null);
 }
 
+/** Keys from inside a link, button or form control in content/body belong to that control, not the tree. */
+const interactiveSelector = "a, button, input, textarea, select, [contenteditable]";
+
 export function Tree<T = unknown>(props: TreeProps<T>) {
 	const [local, rest] = splitProps(props, [
 		"nodes",
 		"renderNode",
+		"renderBody",
 		"renderActions",
 		"showGuides",
 		"defaultExpanded",
@@ -2568,8 +3062,9 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 		local.onExpandedChange?.(next);
 	};
 
-	let tree_ref: HTMLDivElement | undefined;
 	const visible = createMemo(() => flattenVisible(normalizedNodes(), expandedIds(), null));
+	/** Rows cache themselves here on mount, so keyboard navigation never walks the DOM. */
+	const rowElements = new Map<string, HTMLElement>();
 	const [focusedId, setFocusedId] = createSignal<string>();
 	/** The single tab stop: the last focused row while it is visible, else the first row. */
 	const tabStopId = () => {
@@ -2580,10 +3075,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 
 	const focusRow = (id: string) => {
 		setFocusedId(id);
-		const row = Array.from(tree_ref?.querySelectorAll<HTMLElement>("[data-tree-id]") ?? []).find(
-			(el) => el.dataset.treeId === id,
-		);
-		row?.focus();
+		rowElements.get(id)?.focus();
 	};
 
 	/** Returns the row to move to, or null when the key isn't a tree key. Expands/collapses as a side effect. */
@@ -2611,8 +3103,9 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 	};
 
 	const handleKeyDown = (e: KeyboardEvent) => {
-		const target = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-tree-id]") : null;
-		const id = target?.dataset.treeId;
+		const target = e.target instanceof Element ? e.target : null;
+		if (target?.closest(interactiveSelector)) return;
+		const id = target?.closest<HTMLElement>("[data-tree-id]")?.dataset.treeId;
 		if (!id) return;
 		const rows = visible();
 		const index = rows.findIndex((row) => row.id === id);
@@ -2633,20 +3126,35 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 		const hasChildren = () => (node.children?.length ?? 0) > 0;
 		const isLast = () => index === sibling_count - 1;
 		const expanded = () => expandedIds().includes(node.id);
+		const nodeState: TreeNodeState = {
+			get expanded() {
+				return expanded();
+			},
+			get childCount() {
+				return node.children?.length ?? 0;
+			},
+			toggle: () => {
+				toggle(node.id);
+			},
+		};
+		onCleanup(() => rowElements.delete(node.id));
 
 		return (
-			<>
-				<div
-					class="tree-node"
-					role="treeitem"
-					aria-expanded={hasChildren() ? expanded() : undefined}
-					aria-level={depth + 1}
-					aria-setsize={sibling_count}
-					aria-posinset={index + 1}
-					tabIndex={tabStopId() === node.id ? 0 : -1}
-					data-tree-id={node.id}
-					onFocus={() => setFocusedId(node.id)}
-				>
+			<div
+				class="tree-node"
+				role="treeitem"
+				aria-expanded={hasChildren() ? expanded() : undefined}
+				aria-level={depth + 1}
+				aria-setsize={sibling_count}
+				aria-posinset={index + 1}
+				tabIndex={tabStopId() === node.id ? 0 : -1}
+				data-tree-id={node.id}
+				onFocus={() => {
+					setFocusedId(node.id);
+				}}
+				ref={(el) => rowElements.set(node.id, el)}
+			>
+				<div class="tree-main" classList={{ "has-toggle": hasChildren() }}>
 					<Show when={showGuides()}>
 						<div class="tree-guides">
 							<For each={ancestor_is_last}>
@@ -2657,48 +3165,51 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 							</Show>
 						</div>
 					</Show>
-					<Show when={hasChildren()}>
-						<Button
-							variant="ghost"
-							icon
-							size="sm"
-							// Rows are reached with arrow keys; the toggle stays a mouse affordance.
-							tabIndex={-1}
-							onClick={() => {
-								toggle(node.id);
-							}}
-							aria-label={expanded() ? "Collapse" : "Expand"}
-							class="tree-toggle"
-						>
-							<Chevron expanded={expanded()} size="0.75em" />
-						</Button>
-					</Show>
-					<Show when={local.renderNode} fallback={<span class="tree-content tree-label">{node.label}</span>}>
-						{(render_node) => <span class="tree-content">{render_node()(node, depth)}</span>}
-					</Show>
-					<Show when={local.renderActions}>
-						{(render_actions) => <span class="tree-actions">{render_actions()(node, depth)}</span>}
-					</Show>
+					<div class="tree-col">
+						<div class="tree-line">
+							<Show when={hasChildren()}>
+								<Button
+									variant="ghost"
+									icon
+									size="sm"
+									// Rows are reached with arrow keys; the toggle stays a mouse affordance.
+									tabIndex={-1}
+									onClick={() => {
+										toggle(node.id);
+									}}
+									aria-label={expanded() ? "Collapse" : "Expand"}
+									class="tree-toggle"
+								>
+									<Chevron expanded={expanded()} size="0.75em" />
+								</Button>
+							</Show>
+							<Show when={local.renderNode} fallback={<span class="tree-content tree-label">{node.label}</span>}>
+								{(render_node) => <span class="tree-content">{render_node()(node, depth, nodeState)}</span>}
+							</Show>
+							<Show when={local.renderActions}>
+								{(render_actions) => <span class="tree-actions">{render_actions()(node, depth)}</span>}
+							</Show>
+						</div>
+						<Show when={local.renderBody}>
+							{(render_body) => <div class="tree-body">{render_body()(node, depth, nodeState)}</div>}
+						</Show>
+					</div>
 				</div>
 				<Show when={hasChildren() && expanded()}>
-					<For each={node.children}>
-						{(child, i) =>
-							renderTreeNode(child, depth + 1, i(), node.children?.length ?? 0, [...ancestor_is_last, isLast()])
-						}
-					</For>
+					<div role="group">
+						<For each={node.children}>
+							{(child, i) =>
+								renderTreeNode(child, depth + 1, i(), node.children?.length ?? 0, [...ancestor_is_last, isLast()])
+							}
+						</For>
+					</div>
 				</Show>
-			</>
+			</div>
 		);
 	};
 
 	return (
-		<div
-			ref={(el) => (tree_ref = el)}
-			class={`tree ${local.class ?? ""}`.trim()}
-			role="tree"
-			onKeyDown={handleKeyDown}
-			{...rest}
-		>
+		<div class={`tree ${local.class ?? ""}`.trim()} role="tree" onKeyDown={handleKeyDown} {...rest}>
 			<Show when={normalizedNodes().length === 0}>
 				<div class="tree-empty">{local.emptyMessage ?? "No items"}</div>
 			</Show>
@@ -2714,11 +3225,11 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 ### multi-select.tsx
 
 ```tsx
-import { type JSX, splitProps, createSignal, createEffect, For, Show, onMount, onCleanup } from "solid-js";
-import { isServer } from "solid-js/web";
+import { type JSX, For, Show, createSignal, splitProps } from "solid-js";
 import { Badge } from "./badge";
 import { Button } from "./button";
 import { Input } from "./input";
+import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
 
 export type MultiSelectOption<T = string> = {
 	value: T;
@@ -2772,7 +3283,9 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 	const [focusedIndex, setFocusedIndex] = createSignal(-1);
 
 	let container_ref: HTMLDivElement | undefined;
+	let trigger_ref: HTMLButtonElement | undefined;
 	let search_input_ref: HTMLInputElement | undefined;
+	let panel_ref: HTMLDivElement | undefined;
 
 	const selectedSet = () => new Set(local.value);
 	const isMaxReached = () => local.max !== undefined && local.value.length >= local.max;
@@ -2813,49 +3326,52 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 		setFocusedIndex(-1);
 	};
 
-	const handleClickOutside = (e: MouseEvent) => {
-		if (!container_ref?.contains(e.target as Node)) {
-			setOpen(false);
-			setSearch("");
-		}
+	const close = () => {
+		setOpen(false);
+		setSearch("");
 	};
 
-	const handleKeyDown = (e: KeyboardEvent) => {
+	const handlePointerDown = (event: PointerEvent) => {
 		if (!open()) return;
-		if (e.key === "Escape") {
-			setOpen(false);
-			setSearch("");
+		if (container_ref?.contains(event.target as Node)) return;
+		close();
+	};
+
+	const handleKeyDown = (event: KeyboardEvent) => {
+		if (!open()) return;
+		if (event.key === "Escape") {
+			close();
+			// Hold Escape here so a Modal's document listener doesn't close itself too.
+			event.stopPropagation();
 			return;
 		}
 		const opts = availableOptions();
 		if (opts.length === 0) return;
-		if (e.key === "ArrowDown") {
-			e.preventDefault();
+		if (event.key === "ArrowDown") {
+			event.preventDefault();
 			setFocusedIndex((i) => (i + 1) % opts.length);
-		} else if (e.key === "ArrowUp") {
-			e.preventDefault();
+		} else if (event.key === "ArrowUp") {
+			event.preventDefault();
 			setFocusedIndex((i) => (i - 1 + opts.length) % opts.length);
-		} else if (e.key === "Enter") {
-			e.preventDefault();
+		} else if (event.key === "Enter") {
+			event.preventDefault();
 			const idx = focusedIndex();
 			if (idx >= 0 && idx < opts.length) toggleOption(opts[idx]);
 		}
 	};
 
-	createEffect(() => {
-		if (open() && local.searchable && search_input_ref) search_input_ref.focus();
-	});
+	useDocumentListener("pointerdown", handlePointerDown);
+	useElementListener(() => container_ref, "keydown", handleKeyDown);
 
-	onMount(() => {
-		if (isServer) return;
-		document.addEventListener("click", handleClickOutside);
-		document.addEventListener("keydown", handleKeyDown);
-	});
-
-	onCleanup(() => {
-		if (isServer) return;
-		document.removeEventListener("click", handleClickOutside);
-		document.removeEventListener("keydown", handleKeyDown);
+	useAnchoredPanel({
+		open,
+		trigger: () => trigger_ref,
+		panel: () => panel_ref,
+		side: () => "bottom",
+		align: () => "start",
+		onShown: () => {
+			if (local.searchable && search_input_ref) search_input_ref.focus();
+		},
 	});
 
 	const containerClass = () => {
@@ -2895,6 +3411,7 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 
 	const button = () => (
 		<Button
+			ref={(el) => (trigger_ref = el)}
 			variant="secondary"
 			size="sm"
 			onClick={handleToggleClick}
@@ -2922,7 +3439,7 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 			<Show when={layout() === "below"}>{button()}</Show>
 
 			<Show when={open()}>
-				<div class="dropdown-menu multi-select-menu">
+				<div ref={(el) => (panel_ref = el)} class="dropdown-menu multi-select-menu">
 					<Show when={local.searchable}>
 						<Input
 							ref={(el) => (search_input_ref = el)}
@@ -3256,6 +3773,7 @@ import { type JSX, Show, For, createEffect, createMemo, createSignal, createUniq
 import { Modal } from "./modal";
 import { Kbd } from "./kbd";
 import { IconSearch } from "./icon";
+import { rankItems, substringRank, type Ranked } from "./rank";
 
 export type CommandPaletteCommand = {
 	id: string;
@@ -3294,13 +3812,9 @@ export type CommandPaletteProps = {
 	label?: string;
 };
 
-const defaultRank = (query: string, command: CommandPaletteCommand): number | null => {
-	if (query === "") return 0;
-	const haystack = `${command.label} ${command.keywords ?? ""}`.toLowerCase();
-	return haystack.includes(query.toLowerCase()) ? 0 : null;
-};
+const defaultRank = substringRank((command: CommandPaletteCommand) => `${command.label} ${command.keywords ?? ""}`);
 
-type ScoredCommand = { command: CommandPaletteCommand; index: number; score: number };
+type ScoredCommand = Ranked<CommandPaletteCommand>;
 
 type PaletteGroup = { name: string; id: string };
 
@@ -3370,17 +3884,7 @@ export function CommandPalette(props: CommandPaletteProps) {
 
 	// One scoring pass: drop hidden commands (null or non-finite score), then
 	// order by score, stable on input order.
-	const matches = createMemo<ScoredCommand[]>(() => {
-		const rank = props.rank ?? defaultRank;
-		const currentQuery = query();
-		const scored = props.commands.map((command, index) => {
-			const raw = rank(currentQuery, command);
-			return raw === null || !Number.isFinite(raw) ? null : { command, index, score: raw };
-		});
-		return scored
-			.filter((entry): entry is ScoredCommand => entry !== null)
-			.toSorted((a, b) => a.score - b.score || a.index - b.index);
-	});
+	const matches = createMemo<ScoredCommand[]>(() => rankItems(props.commands, query(), props.rank ?? defaultRank));
 
 	// Group objects are stable per name, so their rows (and the shortcut JSX inside
 	// them) survive refiltering. The registry outlives a group's disappearance;
@@ -3398,18 +3902,18 @@ export function CommandPalette(props: CommandPaletteProps) {
 	const commandsByGroup = createMemo(() => {
 		const map = new Map<string, CommandPaletteCommand[]>();
 		for (const entry of matches()) {
-			const name = entry.command.group;
+			const name = entry.item.group;
 			if (name === undefined) continue;
 			const list = map.get(name);
-			if (list === undefined) map.set(name, [entry.command]);
-			else list.push(entry.command);
+			if (list === undefined) map.set(name, [entry.item]);
+			else list.push(entry.item);
 		}
 		return map;
 	});
 	const ungroupedCommands = createMemo(() =>
 		matches()
-			.filter((entry) => entry.command.group === undefined)
-			.map((entry) => entry.command),
+			.filter((entry) => entry.item.group === undefined)
+			.map((entry) => entry.item),
 	);
 
 	// The "group" layout: one section per bucket, ordered by its best score —
@@ -3420,8 +3924,8 @@ export function CommandPalette(props: CommandPaletteProps) {
 	const sections = createMemo<PaletteSection[]>(() => {
 		const stats = new Map<string | undefined, { best: number; first: number }>();
 		for (const entry of matches()) {
-			const stat = stats.get(entry.command.group);
-			if (stat === undefined) stats.set(entry.command.group, { best: entry.score, first: entry.index });
+			const stat = stats.get(entry.item.group);
+			if (stat === undefined) stats.set(entry.item.group, { best: entry.score, first: entry.index });
 			else {
 				stat.best = Math.min(stat.best, entry.score);
 				stat.first = Math.min(stat.first, entry.index);
@@ -3450,16 +3954,16 @@ export function CommandPalette(props: CommandPaletteProps) {
 	const runs = createMemo<PaletteRun[]>(() => {
 		const result: PaletteRun[] = [];
 		for (const entry of matches()) {
-			const name = entry.command.group;
+			const name = entry.item.group;
 			const last = result.at(-1);
 			if (last !== undefined && last.group?.name === name) {
-				last.commands.push(entry.command);
+				last.commands.push(entry.item);
 				continue;
 			}
 			result.push({
 				group: name === undefined ? undefined : groupFor(name),
 				id: `${baseId}-run-${String(result.length)}`,
-				commands: [entry.command],
+				commands: [entry.item],
 			});
 		}
 		return result;
@@ -3614,6 +4118,385 @@ export function CommandPalette(props: CommandPaletteProps) {
 				</span>
 			</div>
 		</Modal>
+	);
+}
+
+```
+
+---
+
+### combobox.tsx
+
+```tsx
+import { type JSX, For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
+import { Button } from "./button";
+import { IconClose } from "./icon";
+import { Input } from "./input";
+import { type Rank, rankItems, substringRank } from "./rank";
+import { slot } from "./slot";
+import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
+
+export type ComboboxOption<T> = {
+	value: T;
+	label: string;
+	description?: string;
+	/** Extra text the default rank matches against. */
+	keywords?: string;
+	disabled?: boolean;
+};
+
+export type ComboboxBase<T> = {
+	options: readonly ComboboxOption<T>[];
+	/** Accessible name of the input and its listbox. */
+	label: string;
+	/**
+	 * Scores each option for the query: lower is better, null hides the option — a non-finite
+	 * score (NaN, ±Infinity) also hides. Default: case-insensitive substring over label + keywords.
+	 */
+	rank?: Rank<ComboboxOption<T>>;
+	placeholder?: string;
+	/** Select mode only: shown when nothing matches. Free mode closes the list instead. */
+	emptyState?: JSX.Element;
+	disabled?: boolean;
+	error?: boolean;
+	class?: string;
+};
+
+export type ComboboxSelectProps<T> = ComboboxBase<T> & {
+	mode?: "select";
+	value: T | null;
+	onChange: (value: T | null) => void;
+	/** Renders a clear button that calls onChange(null). */
+	clearable?: boolean;
+	/** A select combobox takes no commit handler — `never` makes the mode/handler mismatch a type error. */
+	onCommit?: never;
+};
+
+export type ComboboxFreeProps = ComboboxBase<string> & {
+	mode: "free";
+	/** The typed text IS the value; options are suggestions. */
+	value: string;
+	/** Every keystroke, and on accepting a suggestion. */
+	onChange: (value: string) => void;
+	/** Enter with no suggestion highlighted (search fields); fires with the panel closed too. */
+	onCommit?: (value: string) => void;
+	/** A free combobox has no clear button — `never` makes the mode/prop mismatch a type error. */
+	clearable?: never;
+};
+
+export type ComboboxProps<T> = ComboboxSelectProps<T> | ComboboxFreeProps;
+
+/**
+ * One component with a `mode` discriminant: the mode decides the value's type (`T | null` vs
+ * `string`), so the compiler rejects a free-text handler on a select combobox and vice versa.
+ * Narrowing by mode crosses generic boundaries (a free combobox is always strings), so the
+ * exported component dispatches to two mode components — the Accordion pattern — that feed a
+ * mode-agnostic core. Behaviour per mode follows the plan's D10 table.
+ */
+export function Combobox<T>(props: ComboboxProps<T>) {
+	return props.mode === "free" ? <FreeCombobox {...props} /> : <SelectCombobox {...props} />;
+}
+
+function SelectCombobox<T>(props: ComboboxSelectProps<T>) {
+	// The text being typed; null = the input shows the selected option's label. Blur and Escape
+	// (while closed) drop the edit, so a half-typed value never becomes the value.
+	const [typed, setTyped] = createSignal<string | null>(null);
+
+	const selected = () => {
+		const value = props.value;
+		return props.options.find((option: ComboboxOption<T>) => option.value === value) ?? null;
+	};
+
+	return (
+		<ComboboxCore<T>
+			{...props}
+			mode="select"
+			highlightOnType
+			showEmptyState
+			text={() => typed() ?? selected()?.label ?? ""}
+			query={() => typed() ?? ""}
+			onText={(text_value) => {
+				setTyped(text_value);
+			}}
+			accept={(option) => {
+				props.onChange(option.value);
+				setTyped(null);
+			}}
+			commit={() => undefined}
+			// Blur reverts the text; Escape while closed reverts it too, without holding the event.
+			onDismiss={() => setTyped(null)}
+			isSelected={(option) => option.value === props.value}
+			trailing={
+				<Show when={props.clearable && props.value !== null}>
+					<Button
+						variant="ghost"
+						size="sm"
+						icon
+						label={`Clear ${props.label}`}
+						disabled={props.disabled}
+						onClick={() => {
+							props.onChange(null);
+							setTyped(null);
+						}}
+					>
+						<IconClose />
+					</Button>
+				</Show>
+			}
+		/>
+	);
+}
+
+function FreeCombobox(props: ComboboxFreeProps) {
+	return (
+		<ComboboxCore
+			{...props}
+			mode="free"
+			highlightOnType={false}
+			showEmptyState={false}
+			text={() => props.value}
+			query={() => props.value}
+			onText={(text_value) => {
+				props.onChange(text_value);
+			}}
+			accept={(option) => {
+				props.onChange(option.value);
+			}}
+			commit={(text_value) => {
+				props.onCommit?.(text_value);
+			}}
+			// The text is never cleared or changed on dismiss — blur and Escape keep what was typed.
+			onDismiss={() => undefined}
+			isSelected={(option) => option.value === props.value}
+		/>
+	);
+}
+type ComboboxCoreProps<T> = {
+	mode: "select" | "free";
+	options: readonly ComboboxOption<T>[];
+	label: string;
+	rank?: Rank<ComboboxOption<T>>;
+	placeholder?: string;
+	emptyState?: JSX.Element;
+	disabled?: boolean;
+	error?: boolean;
+	/** Highlight the first enabled match on each keystroke (select mode); free mode stays unhighlighted. */
+	highlightOnType: boolean;
+	/** A no-match panel shows `emptyState` (select mode); free mode never opens without matches. */
+	showEmptyState: boolean;
+	/** What the input shows. */
+	text: () => string;
+	/** What the options are filtered by (select mode: the typed text only). */
+	query: () => string;
+	/** A keystroke changed the text. */
+	onText: (text: string) => void;
+	/** The highlighted option was confirmed (Enter or click). */
+	accept: (option: ComboboxOption<T>) => void;
+	/** Enter with nothing highlighted (free mode commits the text; select mode: a no-op). */
+	commit: (text: string) => void;
+	/** Blur or Escape while closed: select mode reverts the text, free mode keeps it. */
+	onDismiss: () => void;
+	isSelected: (option: ComboboxOption<T>) => boolean;
+	/** Extra control in the field row (the select mode's clear button). */
+	trailing?: JSX.Element;
+	class?: string;
+};
+
+function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
+	const [open, setOpen] = createSignal(false);
+	// Index into the enabled matches; -1 = nothing highlighted (aria-activedescendant is absent).
+	const [highlight, setHighlight] = createSignal(-1);
+	const baseId = createUniqueId();
+	const listId = `${baseId}-list`;
+	// Read exactly once: a slot read in both a <Show when> and its body breaks hydration.
+	const trailing = slot(() => props.trailing);
+
+	let container_ref: HTMLDivElement | undefined;
+	let input_ref: HTMLInputElement | undefined;
+	let panel_ref: HTMLDivElement | undefined;
+
+	const defaultRank = substringRank((option: ComboboxOption<T>) => `${option.label} ${option.keywords ?? ""}`);
+	const enabledFor = (query: string) =>
+		rankItems(props.options, query, props.rank ?? defaultRank).filter((entry) => !entry.item.disabled);
+
+	// One scoring pass: matches() is the DOM order (score, then input order); enabledMatches() is
+	// the roving set — the arrow keys wrap over it and disabled options never enter it.
+	const matches = createMemo(() => rankItems(props.options, props.query(), props.rank ?? defaultRank));
+	const enabledMatches = createMemo(() => matches().filter((entry) => !entry.item.disabled));
+
+	const highlighted = () => (highlight() < 0 ? undefined : enabledMatches().at(highlight()));
+	const highlightedId = () => {
+		const entry = highlighted();
+		// Ids come from the option's index in `options`, so they survive refiltering.
+		return entry === undefined ? undefined : `${baseId}-opt-${String(entry.index)}`;
+	};
+
+	const close = () => {
+		setOpen(false);
+		setHighlight(-1);
+	};
+
+	const openPanel = () => {
+		setOpen(true);
+		setHighlight(enabledMatches().length > 0 ? 0 : -1);
+	};
+
+	const moveHighlight = (direction: 1 | -1) => {
+		const count = enabledMatches().length;
+		if (count === 0) return;
+		setHighlight((index) => (index < 0 ? (direction === 1 ? 0 : count - 1) : (index + direction + count) % count));
+	};
+
+	const handleInput = (text_value: string) => {
+		props.onText(text_value);
+		const hasMatches = enabledFor(text_value).length > 0;
+		if (props.highlightOnType) {
+			// Select mode: the panel stays open on no matches and the empty state shows.
+			setOpen(true);
+			setHighlight(hasMatches ? 0 : -1);
+		} else {
+			// Free mode: no matches close the panel; typing continues.
+			setOpen(hasMatches);
+			setHighlight(-1);
+		}
+	};
+
+	const handleBlur = () => {
+		if (open()) close();
+		props.onDismiss();
+	};
+
+	const handlePointerDown = (event: PointerEvent) => {
+		if (!open()) return;
+		if (event.target instanceof Node && container_ref?.contains(event.target)) return;
+		close();
+	};
+
+	// Native listener on the wrapper (not Solid's delegated onKeyDown, which runs at document):
+	// Escape must stop here with stopPropagation — but ONLY when it closed the list — so an
+	// enclosing Modal's document listener doesn't close itself too. Escape while closed mutates
+	// the text (select mode reverts it) but bubbles.
+	const handleKeyDown = (event: KeyboardEvent) => {
+		if (props.disabled) return;
+		if (event.key === "Escape") {
+			if (open()) {
+				close();
+				event.stopPropagation();
+				return;
+			}
+			props.onDismiss();
+			return;
+		}
+		if (event.key === "ArrowDown" && !open()) {
+			// Down/Alt+Down open; the first enabled match is highlighted either way.
+			event.preventDefault();
+			openPanel();
+			return;
+		}
+		if (event.key === "ArrowUp" && !open()) return;
+		if (open() && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+			event.preventDefault();
+			moveHighlight(event.key === "ArrowDown" ? 1 : -1);
+			return;
+		}
+		if (event.key === "Enter") {
+			const entry = open() ? highlighted() : undefined;
+			// Select mode keeps the list open on Enter without a match; free mode commits the text
+			// with the panel closed too (search fields).
+			if (entry !== undefined || props.mode === "free") {
+				event.preventDefault();
+				if (entry !== undefined) props.accept(entry.item);
+				else props.commit(props.text());
+				close();
+			}
+		}
+	};
+
+	useDocumentListener("pointerdown", handlePointerDown);
+	useElementListener(() => container_ref, "keydown", handleKeyDown);
+
+	useAnchoredPanel({
+		open,
+		trigger: () => input_ref,
+		panel: () => panel_ref,
+		side: () => "bottom",
+		align: () => "start",
+	});
+
+	const wrapperClass = () => `combobox ${props.class ?? ""}`.trim();
+
+	return (
+		<div ref={(el) => (container_ref = el)} class={wrapperClass()} classList={{ "combobox-disabled": props.disabled }}>
+			<div class="combobox-field">
+				<Input
+					ref={(el) => (input_ref = el)}
+					role="combobox"
+					aria-label={props.label}
+					aria-autocomplete="list"
+					aria-expanded={open()}
+					aria-controls={listId}
+					aria-activedescendant={highlightedId()}
+					autocomplete="off"
+					placeholder={props.placeholder}
+					value={props.text()}
+					disabled={props.disabled}
+					error={props.error}
+					onInput={(e) => {
+						handleInput(e.currentTarget.value);
+					}}
+					onBlur={handleBlur}
+				/>
+				<Show when={trailing.filled()}>{trailing()}</Show>
+			</div>
+			<Show when={open()}>
+				<div
+					ref={(el) => (panel_ref = el)}
+					id={listId}
+					role="listbox"
+					aria-label={props.label}
+					class="dropdown-menu combobox-menu"
+				>
+					<Show
+						when={matches().length > 0}
+						fallback={
+							props.showEmptyState ? (
+								<div class="combobox-empty" role="presentation">
+									{props.emptyState ?? "No matches"}
+								</div>
+							) : undefined
+						}
+					>
+						<For each={matches()}>
+							{(entry) => (
+								<div
+									role="option"
+									id={`${baseId}-opt-${String(entry.index)}`}
+									class="dropdown-item combobox-option"
+									aria-selected={props.isSelected(entry.item)}
+									aria-disabled={entry.item.disabled || undefined}
+									data-highlighted={highlighted() === entry ? "" : undefined}
+									// Keep focus on the input while an option is clicked, so the blur
+									// handler can't close the panel before the click lands.
+									onMouseDown={(e) => {
+										e.preventDefault();
+									}}
+									onClick={() => {
+										if (entry.item.disabled) return;
+										props.accept(entry.item);
+										close();
+									}}
+								>
+									<span>{entry.item.label}</span>
+									<Show when={entry.item.description}>
+										<span class="text-muted text-xs">{entry.item.description}</span>
+									</Show>
+								</div>
+							)}
+						</For>
+					</Show>
+				</div>
+			</Show>
+		</div>
 	);
 }
 
@@ -3940,6 +4823,175 @@ export function Toaster(props: ToasterProps) {
 
 ---
 
+### alert-dialog.tsx
+
+```tsx
+import { type JSX, splitProps, Show, createSignal, createUniqueId } from "solid-js";
+import { isServer } from "solid-js/web";
+import { Button } from "./button";
+import { Modal, ModalBody, ModalFooter, ModalTitle } from "./modal";
+
+export type AlertDialogTone = "default" | "destructive";
+
+export type AlertDialogProps = {
+	open: boolean;
+	title: string;
+	description?: string;
+	confirmLabel?: string;
+	cancelLabel?: string;
+	/** `"destructive"` renders the confirm button as `variant="secondary" tone="error"`. Default `"default"`. */
+	tone?: AlertDialogTone;
+	/** May return a promise; the confirm button shows a loading state until it settles. */
+	onConfirm?: () => void | Promise<void>;
+	onCancel?: () => void;
+	// `onClose` is omitted: the dialog's close is the cancel path and stays internal.
+} & Omit<JSX.DialogHtmlAttributes<HTMLDialogElement>, "onClose">;
+
+export type ConfirmDialogOptions = Omit<AlertDialogProps, "open" | "onConfirm" | "onCancel"> & {
+	/** May return a promise; the confirm button shows a loading state until it settles. */
+	onConfirm?: () => void | Promise<void>;
+	onCancel?: () => void;
+};
+
+const DEFAULT_CONFIRM_LABEL = "Confirm";
+const DEFAULT_CANCEL_LABEL = "Cancel";
+
+/**
+ * A modal confirmation dialog: `role="alertdialog"`, labelled by its title, described
+ * by its description. The scrim never closes it and there is no × — the only ways out
+ * are the two buttons and Escape, which cancels. Focus lands on the Cancel button.
+ * The dialog is controlled via `open`; a confirming caller closes it after
+ * `onConfirm` settles.
+ */
+export function AlertDialog(props: AlertDialogProps) {
+	const [local, rest] = splitProps(props, [
+		"open",
+		"title",
+		"description",
+		"confirmLabel",
+		"cancelLabel",
+		"tone",
+		"onConfirm",
+		"onCancel",
+		"class",
+	]);
+	const [pending, setPending] = createSignal(false);
+	const descriptionId = createUniqueId();
+	const destructive = () => local.tone === "destructive";
+
+	let cancel_ref: HTMLButtonElement | undefined;
+
+	const handleCancel = () => {
+		if (pending()) return;
+		local.onCancel?.();
+	};
+
+	const handleConfirm = () => {
+		if (pending()) return;
+		setPending(true);
+		// `finally` resets the loading state even when the consumer's promise rejects.
+		void Promise.resolve(local.onConfirm?.()).finally(() => setPending(false));
+	};
+
+	return (
+		<Modal
+			open={local.open}
+			onClose={handleCancel}
+			dismissOnScrim={false}
+			{...rest}
+			role="alertdialog"
+			aria-describedby={local.description !== undefined ? descriptionId : undefined}
+			initialFocus={() => cancel_ref}
+			class={`alert-dialog ${local.class ?? ""}`.trim()}
+		>
+			<div class="modal-header">
+				<ModalTitle>{local.title}</ModalTitle>
+			</div>
+			<ModalBody>
+				<Show when={local.description !== undefined}>
+					<p class="alert-dialog-description" id={descriptionId}>
+						{local.description}
+					</p>
+				</Show>
+			</ModalBody>
+			<ModalFooter>
+				<Button variant="secondary" type="button" ref={(el) => (cancel_ref = el)} onClick={handleCancel}>
+					{local.cancelLabel ?? DEFAULT_CANCEL_LABEL}
+				</Button>
+				<Button
+					variant={destructive() ? "secondary" : "primary"}
+					tone={destructive() ? "error" : undefined}
+					type="button"
+					loading={pending()}
+					onClick={handleConfirm}
+				>
+					{local.confirmLabel ?? DEFAULT_CONFIRM_LABEL}
+				</Button>
+			</ModalFooter>
+		</Modal>
+	);
+}
+
+type ConfirmItem = {
+	options: ConfirmDialogOptions;
+	resolve: (confirmed: boolean) => void;
+};
+
+const [activeConfirm, setActiveConfirm] = createSignal<ConfirmItem>();
+const queuedConfirms: ConfirmItem[] = [];
+
+/**
+ * Imperative confirm, mirroring `toast()`/`<Toaster />`: call it anywhere, mount one
+ * `<AlertDialogHost />` near the root. Calls are queued and shown one at a time;
+ * resolves `true` after `onConfirm` settles, `false` on Cancel or Escape. On the
+ * server it resolves `false`.
+ */
+export function confirmDialog(options: ConfirmDialogOptions): Promise<boolean> {
+	if (isServer) return Promise.resolve(false);
+	return new Promise((resolve) => {
+		const item: ConfirmItem = { options, resolve };
+		if (activeConfirm()) {
+			queuedConfirms.push(item);
+		} else {
+			setActiveConfirm(item);
+		}
+	});
+}
+
+function finishConfirm(confirmed: boolean): void {
+	const item = activeConfirm();
+	if (!item) return;
+	item.resolve(confirmed);
+	setActiveConfirm(queuedConfirms.shift());
+}
+
+/** The imperative-confirm region. Mount once per page; `confirmDialog()` feeds it. */
+export function AlertDialogHost() {
+	return (
+		<Show when={activeConfirm()}>
+			{(item) => (
+				<AlertDialog
+					{...item().options}
+					open
+					onConfirm={() =>
+						Promise.resolve(item().options.onConfirm?.()).then(() => {
+							finishConfirm(true);
+						})
+					}
+					onCancel={() => {
+						item().options.onCancel?.();
+						finishConfirm(false);
+					}}
+				/>
+			)}
+		</Show>
+	);
+}
+
+```
+
+---
+
 ### tooltip.tsx
 
 ```tsx
@@ -4009,9 +5061,9 @@ export function Tooltip(props: TooltipProps) {
 ### popover.tsx
 
 ```tsx
-import { type JSX, Show, createEffect, createSignal, createUniqueId, onCleanup, onMount, splitProps } from "solid-js";
-import { isServer } from "solid-js/web";
-import { anchorPanel, type AnchorAlign, type AnchorSide } from "./anchor";
+import { type JSX, Show, createSignal, createUniqueId, splitProps } from "solid-js";
+import type { AnchorAlign, AnchorSide } from "./anchor";
+import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
 
 export type PopoverPlacement = "bottom-start" | "bottom-end" | "top-start" | "top-end";
 
@@ -4076,6 +5128,7 @@ export function Popover(props: PopoverProps) {
 	const panelId = `popover-${createUniqueId()}`;
 	const [internalOpen, setInternalOpen] = createSignal(false);
 	let container_ref: HTMLDivElement | undefined;
+	// HTMLElement satisfies AnchorTarget; kept concrete for the focus-restore below.
 	let trigger_ref: HTMLElement | undefined;
 	let panel_ref: HTMLDivElement | undefined;
 
@@ -4092,9 +5145,9 @@ export function Popover(props: PopoverProps) {
 		if (restore_focus) trigger_ref?.focus();
 	};
 
-	const handlePointerDown = (e: PointerEvent) => {
+	const handlePointerDown = (event: PointerEvent) => {
 		if (!isOpen()) return;
-		if (e.target instanceof Node && container_ref?.contains(e.target)) return;
+		if (event.target instanceof Node && container_ref?.contains(event.target)) return;
 		close(false);
 	};
 
@@ -4108,46 +5161,35 @@ export function Popover(props: PopoverProps) {
 	// Native listeners on the wrapper (not Solid's delegated onKeyDown, which runs at document):
 	// stopPropagation must hold the event here so Modal's document listener never also sees it — and
 	// a nested Dropdown inside the panel, which sits deeper in the DOM, still handles it first.
-	const handleContainerKeyDown = (e: KeyboardEvent) => {
-		if (e.key !== "Escape" || !isOpen()) return;
+	const handleContainerKeyDown = (event: KeyboardEvent) => {
+		if (event.key !== "Escape" || !isOpen()) return;
 		closeFromEscape();
-		e.stopPropagation();
+		event.stopPropagation();
 	};
 
-	const handleDocumentKeyDown = (e: KeyboardEvent) => {
-		if (e.key !== "Escape" || !isOpen()) return;
-		if (e.target instanceof Node && container_ref?.contains(e.target)) return;
+	const handleDocumentKeyDown = (event: KeyboardEvent) => {
+		if (event.key !== "Escape" || !isOpen()) return;
+		if (event.target instanceof Node && container_ref?.contains(event.target)) return;
 		closeFromEscape();
 	};
 
-	onMount(() => {
-		if (isServer) return;
-		document.addEventListener("pointerdown", handlePointerDown);
-		document.addEventListener("keydown", handleDocumentKeyDown);
-		container_ref?.addEventListener("keydown", handleContainerKeyDown);
-	});
+	useDocumentListener("pointerdown", handlePointerDown);
+	useDocumentListener("keydown", handleDocumentKeyDown);
+	useElementListener(() => container_ref, "keydown", handleContainerKeyDown);
 
-	onCleanup(() => {
-		if (isServer) return;
-		document.removeEventListener("pointerdown", handlePointerDown);
-		document.removeEventListener("keydown", handleDocumentKeyDown);
-		container_ref?.removeEventListener("keydown", handleContainerKeyDown);
-	});
-
-	// Anchor first: a display:none panel can't take focus, so the panel must be shown and measured
-	// before the focus logic below runs.
-	createEffect(() => {
-		if (isServer || !isOpen() || !panel_ref || !trigger_ref) return;
-		const { side, align } = PLACEMENTS[local.placement ?? "bottom-start"];
-		const stop = anchorPanel(trigger_ref, panel_ref, {
-			side,
-			align,
-			avoidCollisions: local.avoidCollisions ?? true,
-		});
-		onCleanup(() => stop?.());
-		if (local.focusOnOpen === false) return;
-		const target = panel_ref.querySelector<HTMLElement>(FOCUSABLE) ?? panel_ref;
-		target.focus();
+	useAnchoredPanel({
+		open: isOpen,
+		trigger: () => trigger_ref,
+		panel: () => panel_ref,
+		side: () => PLACEMENTS[local.placement ?? "bottom-start"].side,
+		align: () => PLACEMENTS[local.placement ?? "bottom-start"].align,
+		avoidCollisions: () => local.avoidCollisions ?? true,
+		// Focus logic runs after the panel is anchored: a display:none panel can't take focus.
+		onShown: (panel) => {
+			if (local.focusOnOpen === false) return;
+			const target = panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel;
+			target.focus();
+		},
 	});
 
 	const triggerProps: PopoverTriggerProps = {
@@ -4582,6 +5624,64 @@ export function KeyValue(props: KeyValueProps) {
 				{(items) => <For each={items()}>{(item) => <KeyValueRow {...item} />}</For>}
 			</Show>
 		</dl>
+	);
+}
+
+```
+
+---
+
+### separator.tsx
+
+```tsx
+import { type JSX, Show, splitProps } from "solid-js";
+
+type SeparatorBase = {
+	/** Hidden from assistive technology (default true); `false` renders `role="separator"` instead. */
+	decorative?: boolean;
+} & Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">;
+
+/** Horizontal is the default; a horizontal separator may carry a centred label. */
+export type SeparatorHorizontalProps = {
+	orientation?: "horizontal";
+	/** Centred label (e.g. "or"), horizontal only */
+	children?: JSX.Element;
+} & SeparatorBase;
+
+/** Vertical separators stretch to fill their flex container and cannot carry a label. */
+export type SeparatorVerticalProps = {
+	orientation: "vertical";
+	children?: never;
+} & SeparatorBase;
+
+export type SeparatorProps = SeparatorHorizontalProps | SeparatorVerticalProps;
+
+export function Separator(props: SeparatorProps) {
+	const [local, rest] = splitProps(props, ["decorative", "orientation", "children", "class"]);
+
+	const vertical = () => local.orientation === "vertical";
+	const decorative = () => local.decorative ?? true;
+	const hasLabel = () => !vertical() && local.children !== undefined;
+
+	const classes = () => {
+		const parts = ["separator", vertical() ? "separator-vertical" : "separator-horizontal"];
+		if (hasLabel()) parts.push("separator-has-label");
+		if (local.class) parts.push(local.class);
+		return parts.join(" ");
+	};
+
+	return (
+		<div
+			class={classes()}
+			role={decorative() ? "none" : "separator"}
+			aria-hidden={decorative() ? "true" : undefined}
+			aria-orientation={decorative() ? undefined : vertical() ? "vertical" : "horizontal"}
+			{...rest}
+		>
+			<Show when={hasLabel()}>
+				<span class="separator-label">{local.children}</span>
+			</Show>
+		</div>
 	);
 }
 
@@ -5447,13 +6547,244 @@ export function Pagination(props: PaginationProps) {
 
 ---
 
+### progress.tsx
+
+```tsx
+import { createUniqueId, type JSX, Show, splitProps } from "solid-js";
+
+export type ProgressTone = "accent" | "success" | "warning" | "error" | "info" | "neutral";
+
+export type ProgressValue = {
+	max: number;
+	fraction: number;
+	now: number;
+	text: string;
+};
+
+export function clamp(n: number, lo: number, hi: number): number {
+	return Math.min(Math.max(n, lo), hi);
+}
+
+export function progressValue(value: number, max?: number): ProgressValue {
+	const resolvedMax = max !== undefined && max > 0 ? max : 1;
+	const fraction = Number.isFinite(value) ? clamp(value / resolvedMax, 0, 1) : 0;
+	return {
+		max: resolvedMax,
+		fraction,
+		now: clamp(value, 0, resolvedMax),
+		text: max !== undefined ? `${String(value)} of ${String(max)}` : `${String(Math.round(fraction * 100))}%`,
+	};
+}
+
+export type MeterTone = "success" | "warning" | "error";
+
+export type MeterBounds = {
+	min: number;
+	max: number;
+	low?: number;
+	high?: number;
+	optimum?: number;
+	value: number;
+};
+
+export function meterTone(bounds: MeterBounds): MeterTone {
+	const low = clamp(bounds.low ?? bounds.min, bounds.min, bounds.max);
+	const high = clamp(bounds.high ?? bounds.max, low, bounds.max);
+	const optimum = clamp(bounds.optimum ?? (bounds.min + bounds.max) / 2, bounds.min, bounds.max);
+	const value = clamp(bounds.value, bounds.min, bounds.max);
+	if (optimum < low) {
+		if (value <= low) return "success";
+		return value <= high ? "warning" : "error";
+	}
+	if (optimum > high) {
+		if (value >= high) return "success";
+		return value >= low ? "warning" : "error";
+	}
+	return value >= low && value <= high ? "success" : "warning";
+}
+
+type ProgressDeterminateProps = {
+	value: number;
+	max?: number;
+	indeterminate?: undefined;
+};
+
+type ProgressIndeterminateProps = {
+	value?: undefined;
+	max?: undefined;
+	indeterminate: true;
+};
+
+export type ProgressProps = {
+	/** Fill colour; defaults to accent */
+	tone?: ProgressTone;
+	/** Accessible name, shown above the bar unless hideLabel is set */
+	label: string;
+	/** Text shown in the value column instead of the derived value */
+	valueText?: string;
+	/** Hide the header row and name the bar via aria-label, for table cells */
+	hideLabel?: boolean;
+} & (ProgressDeterminateProps | ProgressIndeterminateProps) &
+	Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">;
+
+export function Progress(props: ProgressProps) {
+	const [local, rest] = splitProps(props, [
+		"value",
+		"max",
+		"indeterminate",
+		"tone",
+		"label",
+		"valueText",
+		"hideLabel",
+		"class",
+	]);
+
+	const labelId = createUniqueId();
+	const indeterminate = () => local.indeterminate === true;
+	const value = () => progressValue(local.value ?? 0, local.max);
+
+	const classes = () => {
+		const parts = ["progress"];
+		if (indeterminate()) parts.push("progress-indeterminate");
+		if (local.tone) parts.push(`progress-${local.tone}`);
+		if (local.class) parts.push(local.class);
+		return parts.join(" ");
+	};
+
+	const display = () => (indeterminate() ? (local.valueText ?? "") : (local.valueText ?? value().text));
+
+	const fill = () =>
+		indeterminate() ? undefined : { "--progress-value": `${String(Math.round(value().fraction * 100))}%` };
+
+	return (
+		<div class={classes()} {...rest}>
+			<Show when={!local.hideLabel}>
+				<div class="progress-head">
+					<span id={labelId} class="progress-label">
+						{local.label}
+					</span>
+					<span class="progress-value">{display()}</span>
+				</div>
+			</Show>
+			<div
+				class="progress-track"
+				role="progressbar"
+				aria-labelledby={local.hideLabel ? undefined : labelId}
+				aria-label={local.hideLabel ? local.label : undefined}
+				aria-valuemin={indeterminate() ? undefined : 0}
+				aria-valuemax={indeterminate() ? undefined : value().max}
+				aria-valuenow={indeterminate() ? undefined : value().now}
+				aria-valuetext={local.valueText}
+			>
+				<div class="progress-fill" style={fill()} />
+			</div>
+		</div>
+	);
+}
+
+export type MeterProps = {
+	/** Current value, clamped into [min, max] */
+	value: number;
+	/** Lower bound (default 0) */
+	min?: number;
+	/** Upper bound (default 1) */
+	max?: number;
+	/** Upper bound of the low region */
+	low?: number;
+	/** Lower bound of the high region */
+	high?: number;
+	/** The optimal value; defaults to the range midpoint */
+	optimum?: number;
+	/** Accessible name, shown above the bar unless hideLabel is set */
+	label: string;
+	/** Text shown in the value column instead of the derived value */
+	valueText?: string;
+	/** Hide the header row and name the bar via aria-label, for table cells */
+	hideLabel?: boolean;
+} & Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">;
+
+export function Meter(props: MeterProps) {
+	const [local, rest] = splitProps(props, [
+		"value",
+		"min",
+		"max",
+		"low",
+		"high",
+		"optimum",
+		"label",
+		"valueText",
+		"hideLabel",
+		"class",
+	]);
+
+	const labelId = createUniqueId();
+	const bounds = () => {
+		const min = local.min ?? 0;
+		const max = local.max ?? 1;
+		return { min, max };
+	};
+	const tone = () =>
+		meterTone({
+			min: bounds().min,
+			max: bounds().max,
+			low: local.low,
+			high: local.high,
+			optimum: local.optimum,
+			value: local.value,
+		});
+	const value = () => {
+		const clamped = clamp(local.value, bounds().min, bounds().max);
+		return progressValue(clamped - bounds().min, bounds().max - bounds().min);
+	};
+	const now = () => value().now + bounds().min;
+
+	const classes = () => {
+		const parts = ["progress", "meter"];
+		parts.push(`progress-${tone()}`);
+		if (local.class) parts.push(local.class);
+		return parts.join(" ");
+	};
+
+	const display = () => local.valueText ?? value().text;
+
+	return (
+		<div class={classes()} {...rest}>
+			<Show when={!local.hideLabel}>
+				<div class="progress-head">
+					<span id={labelId} class="progress-label">
+						{local.label}
+					</span>
+					<span class="progress-value">{display()}</span>
+				</div>
+			</Show>
+			<div
+				class="progress-track"
+				role="meter"
+				aria-labelledby={local.hideLabel ? undefined : labelId}
+				aria-label={local.hideLabel ? local.label : undefined}
+				aria-valuemin={bounds().min}
+				aria-valuemax={bounds().max}
+				aria-valuenow={now()}
+				aria-valuetext={local.valueText}
+			>
+				<div class="progress-fill" style={{ "--progress-value": `${String(Math.round(value().fraction * 100))}%` }} />
+			</div>
+		</div>
+	);
+}
+
+```
+
+---
+
 ### progress-ring.tsx
 
 ```tsx
 import { type JSX, Show, splitProps } from "solid-js";
+import { progressValue, type ProgressTone } from "./progress";
 import { slot } from "./slot";
 
-export type ProgressRingTone = "accent" | "success" | "warning" | "error" | "info" | "neutral";
+export type ProgressRingTone = ProgressTone;
 
 export type ProgressRingProps = {
 	/** Progress, 0..max */
@@ -5470,16 +6801,12 @@ export type ProgressRingProps = {
 	children?: JSX.Element;
 } & Omit<JSX.HTMLAttributes<HTMLSpanElement>, "children">;
 
-function clamp(n: number, lo: number, hi: number): number {
-	return Math.min(Math.max(n, lo), hi);
-}
-
 export function ProgressRing(props: ProgressRingProps) {
 	const [local, rest] = splitProps(props, ["value", "max", "size", "tone", "label", "children", "class", "style"]);
 
 	const centre = slot(() => local.children);
-	const max = () => (local.max !== undefined && local.max > 0 ? local.max : 1);
-	const fraction = () => (Number.isFinite(local.value) ? clamp(local.value / max(), 0, 1) : 0);
+	const value = () => progressValue(local.value, local.max);
+	const fraction = () => value().fraction;
 	const size = () => local.size ?? 18;
 	const stroke = () => Math.max(2, size() * 0.125);
 	const radius = () => (size() - stroke()) / 2;
@@ -5499,10 +6826,7 @@ export function ProgressRing(props: ProgressRingProps) {
 		return typeof local.style === "object" ? { ...local.style, ...own } : own;
 	};
 
-	const valueText = () =>
-		local.max !== undefined
-			? `${String(local.value)} of ${String(local.max)}`
-			: `${String(Math.round(fraction() * 100))}%`;
+	const valueText = () => value().text;
 
 	return (
 		<span
@@ -5511,8 +6835,8 @@ export function ProgressRing(props: ProgressRingProps) {
 			role="progressbar"
 			aria-label={local.label}
 			aria-valuemin={0}
-			aria-valuemax={max()}
-			aria-valuenow={clamp(local.value, 0, max())}
+			aria-valuemax={value().max}
+			aria-valuenow={value().now}
 			aria-valuetext={valueText()}
 			{...rest}
 		>
@@ -6866,11 +8190,11 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	   against its width, so each axis grows only if it is shorter than --tap-target, centred, and never
 	   shrinks. Setting --tap-target: 0px switches the extensions off entirely. */
 	@media (pointer: coarse) {
-		:is(.btn, .segmented-item, .checkbox, .toggle, .clamp-toggle, .badge-remove) {
+		:is(.btn, .segmented-item, .checkbox, .radio, .toggle, .clamp-toggle, .badge-remove) {
 			position: relative;
 		}
 
-		:is(.btn, .segmented-item, .checkbox, .toggle, .clamp-toggle, .badge-remove)::after {
+		:is(.btn, .segmented-item, .checkbox, .radio, .toggle, .clamp-toggle, .badge-remove)::after {
 			--tap-ext: min(0px, (100% - var(--tap-target)) / 2);
 			content: "";
 			position: absolute;
@@ -6915,6 +8239,16 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 			inset-inline: 0 calc(-1 * var(--space-xs));
 		}
 
+		/* Axis rule: radio options stack in a column by default — no extension along the stacking axis. */
+		.radio::after {
+			inset-block: 0;
+		}
+
+		/* Horizontal groups sit side by side — no extension along the inline axis. */
+		.radio-group-horizontal .radio::after {
+			inset-inline: 0;
+		}
+
 		/* Scoped clamps, for compositions where an extension would cover another control's box:
 		   - ChipInput chips wrap into rows; a remove's 44px band would cover the row below's chips,
 		     so inside .chip-input it grows inline only (its own chip label is still protected above).
@@ -6926,6 +8260,27 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		.code-block-copy::after {
 			inset-block-end: 0;
 		}
+	}
+
+	/* accordion */
+	.accordion {
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* Hairline dividers between stacked items. */
+	.accordion-item + .accordion-item {
+		border-top: 1px solid var(--border);
+	}
+
+	/* alert-dialog */
+	.alert-dialog {
+		max-width: 28rem;
+	}
+
+	.alert-dialog-description {
+		margin: 0;
+		color: var(--fg-muted);
 	}
 
 	/* avatar */
@@ -7812,6 +9167,11 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		flex-direction: column;
 	}
 
+	/* Neutralise the browser's default heading size; the trigger's own font-size rules. */
+	.collapsible-heading {
+		font-size: 1em;
+	}
+
 	.collapsible-trigger {
 		display: flex;
 		align-items: center;
@@ -7851,6 +9211,53 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		outline: none;
 		border-radius: var(--radius);
 		box-shadow: var(--focus-ring);
+	}
+
+	/* combobox */
+	/* Combobox */
+	.combobox {
+		position: relative;
+		display: block;
+	}
+
+	.combobox-field {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2xs);
+	}
+
+	.combobox-field > .input {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.combobox-disabled {
+		opacity: var(--opacity-disabled);
+		pointer-events: none;
+	}
+
+	/* The panel reuses the dropdown-menu chrome and its :popover-open top-layer reset. Raise
+	   specificity so the start alignment beats .dropdown-menu's `right: 0` — this file concatenates
+	   BEFORE dropdown.css (alphabetical). */
+	.combobox .combobox-menu {
+		left: 0;
+		right: auto;
+		max-height: 240px;
+		overflow-y: auto;
+	}
+
+	/* Selected option (D5 row states): the 14% accent wash, no accent bar. When a row is highlighted
+	   as well, dropdown.css's later [data-highlighted] rule (equal specificity) wins, as intended. */
+	.combobox-option[aria-selected="true"] {
+		background: var(--primary-tint-active);
+		color: var(--fg);
+	}
+
+	.combobox-empty {
+		padding: var(--space-sm);
+		font-size: var(--text-sm);
+		color: var(--fg-faint);
+		text-align: center;
 	}
 
 	/* command-palette */
@@ -9150,6 +10557,58 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		min-height: 0;
 	}
 
+	/* ── Side sheets (start/end): full-height drawers on the logical inline edges, so RTL flips for free. ── */
+	.overlay[data-placement="start"],
+	.overlay[data-placement="end"] {
+		align-items: stretch;
+		padding: 0;
+	}
+
+	.overlay[data-placement="start"] {
+		justify-content: flex-start;
+	}
+
+	.overlay[data-placement="end"] {
+		justify-content: flex-end;
+	}
+
+	.modal.modal-side {
+		max-width: min(28rem, 100vw);
+		/* .modal's calc(100vh − xl) cap would otherwise still clamp the dialog. */
+		max-height: none;
+		height: 100dvh;
+		border: none;
+		border-radius: 0;
+	}
+
+	/* The flex-column .modal with overflow:hidden keeps the header fixed; the body takes the rest. */
+	.modal-side .modal-body {
+		flex: 1;
+		min-height: 0;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.overlay[data-placement="start"] .modal {
+			animation: modal-slide-start 0.2s ease-out;
+		}
+
+		.overlay[data-placement="end"] .modal {
+			animation: modal-slide-end 0.2s ease-out;
+		}
+	}
+
+	@keyframes modal-slide-start {
+		from {
+			translate: -100% 0;
+		}
+	}
+
+	@keyframes modal-slide-end {
+		from {
+			translate: 100% 0;
+		}
+	}
+
 	.modal-header {
 		display: flex;
 		align-items: center;
@@ -9573,6 +11032,220 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		}
 	}
 
+	/* progress */
+	.progress {
+		--progress-fill: var(--accent);
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-xs);
+		min-width: 0;
+	}
+
+	.progress-head {
+		display: flex;
+		justify-content: space-between;
+		gap: var(--space-ms);
+		font-size: var(--text-xs);
+	}
+
+	.progress-label {
+		color: var(--fg-muted);
+	}
+
+	.progress-value {
+		color: var(--fg-faint);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.progress-track {
+		height: 6px;
+		background: var(--border);
+		border-radius: var(--radius-full);
+		overflow: hidden;
+	}
+
+	.progress-fill {
+		width: var(--progress-value, 0%);
+		height: 100%;
+		background: var(--progress-fill);
+		border-radius: inherit;
+		transition: width var(--transition);
+	}
+
+	.progress-indeterminate .progress-fill {
+		width: 100%;
+		background: repeating-linear-gradient(
+			135deg,
+			var(--progress-fill) 0 6px,
+			color-mix(in oklch, var(--progress-fill) 45%, transparent) 6px 12px
+		);
+		background-size: 17px 100%;
+		animation: progress-stripes 0.8s linear infinite;
+	}
+
+	@keyframes progress-stripes {
+		to {
+			background-position: 17px 0;
+		}
+	}
+
+	.progress-success {
+		--progress-fill: var(--success-fg);
+	}
+
+	.progress-warning {
+		--progress-fill: var(--warning-fg);
+	}
+
+	.progress-error {
+		--progress-fill: var(--error-fg);
+	}
+
+	.progress-info {
+		--progress-fill: var(--info-fg);
+	}
+
+	.progress-neutral {
+		--progress-fill: var(--neutral-fg);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.progress-indeterminate .progress-fill {
+			animation: none;
+		}
+
+		.progress-fill {
+			transition: none;
+		}
+	}
+
+	/* radio-group */
+	/* Radio group */
+	.radio-group {
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	.radio-group-legend {
+		padding: 0;
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-lh);
+		font-weight: 500;
+		color: var(--fg);
+	}
+
+	.radio-group-error .radio-group-legend {
+		color: var(--error-fg);
+	}
+
+	.radio-group-options {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-sm);
+		margin-top: var(--space-xs);
+	}
+
+	.radio-group-horizontal .radio-group-options {
+		flex-direction: row;
+		flex-wrap: wrap;
+		gap: var(--space-md);
+	}
+
+	/* The option label: the Checkbox option look, with a circular box and a dot instead of a check. */
+	.radio {
+		display: inline-flex;
+		align-items: flex-start;
+		gap: var(--space-sm);
+		cursor: pointer;
+		user-select: none;
+	}
+
+	.radio-disabled {
+		opacity: var(--opacity-disabled);
+		cursor: not-allowed;
+	}
+
+	.radio-input {
+		position: absolute;
+		opacity: 0;
+		width: 0;
+		height: 0;
+		pointer-events: none;
+	}
+
+	.radio-box {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.125em;
+		height: 1.125em;
+		flex-shrink: 0;
+		/* --fg-faint, not --border: a control's edge needs 3:1 against its surface */
+		border: 1px solid var(--fg-faint);
+		border-radius: var(--radius-full);
+		background: var(--bg-alt);
+		transition:
+			border-color var(--transition),
+			background var(--transition);
+	}
+
+	.radio:hover:not(.radio-disabled) .radio-box {
+		border-color: var(--fg-subtle);
+	}
+
+	.radio-group-error .radio-box {
+		border-color: var(--error-fg);
+	}
+
+	.radio-input:focus-visible + .radio-box {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+
+	.radio-input:checked + .radio-box {
+		background: var(--accent);
+		border-color: var(--accent);
+	}
+
+	.radio-dot {
+		width: 0.5em;
+		height: 0.5em;
+		border-radius: var(--radius-full);
+		background: var(--accent-fg);
+		opacity: 0;
+		transform: scale(0.5);
+		transition:
+			opacity var(--transition),
+			transform var(--transition);
+	}
+
+	.radio-input:checked + .radio-box .radio-dot {
+		opacity: 1;
+		transform: scale(1);
+	}
+
+	.radio-content {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding-top: 1px;
+	}
+
+	.radio-label {
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-lh);
+		color: var(--fg);
+	}
+
+	.radio-description {
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+		color: var(--fg-muted);
+	}
+
 	/* section */
 	/* named section-heading-title / section-subtitle: devpad's apps already own .section-title / .section-description */
 	.section {
@@ -9702,6 +11375,45 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		line-height: var(--text-xs-lh);
 	}
 
+	/* separator */
+	.separator {
+		flex-shrink: 0;
+	}
+
+	.separator-horizontal {
+		width: 100%;
+		height: 1px;
+		background: var(--border);
+	}
+
+	.separator-has-label {
+		display: flex;
+		align-items: center;
+		gap: var(--space-md);
+		height: auto;
+		background: none;
+	}
+
+	.separator-has-label::before,
+	.separator-has-label::after {
+		content: "";
+		flex: 1;
+		height: 1px;
+		background: var(--border);
+	}
+
+	.separator-label {
+		color: var(--fg-faint);
+		font-size: var(--text-xs);
+		white-space: nowrap;
+	}
+
+	.separator-vertical {
+		width: 1px;
+		align-self: stretch;
+		background: var(--border);
+	}
+
 	/* skeleton */
 	@keyframes skeleton-pulse {
 		50% {
@@ -9737,6 +11449,139 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		.skeleton-bar {
 			animation: none;
 		}
+	}
+
+	/* slider */
+	/* Slider — native <input type="range">; look 1:B: 14px ring thumb on a 4px track.
+	   The 1.25rem box is a "can't extend" control (like Input/Select): no coarse-pointer sizing. */
+	.slider {
+		--slider-track: 4px;
+		--slider-thumb: 14px;
+		display: block;
+	}
+
+	.slider-label {
+		display: block;
+		font-size: var(--text-sm);
+		color: var(--fg-muted);
+		margin-bottom: var(--space-xs);
+	}
+
+	.slider-disabled {
+		opacity: var(--opacity-disabled);
+	}
+
+	.slider-input {
+		-webkit-appearance: none;
+		appearance: none;
+		display: block;
+		width: 100%;
+		height: 1.25rem;
+		margin: 0;
+		background: transparent;
+		cursor: pointer;
+	}
+
+	.slider-input:focus {
+		outline: none;
+	}
+
+	.slider-input:disabled {
+		cursor: not-allowed;
+	}
+
+	/* Single: the fill is a gradient on the track. */
+	.slider-single .slider-input::-webkit-slider-runnable-track {
+		height: var(--slider-track);
+		border-radius: var(--radius-full);
+		background: linear-gradient(to right, var(--accent) 0 var(--slider-fill), var(--border) var(--slider-fill) 100%);
+	}
+
+	.slider-single .slider-input::-moz-range-track {
+		height: var(--slider-track);
+		border-radius: var(--radius-full);
+		background: linear-gradient(to right, var(--accent) 0 var(--slider-fill), var(--border) var(--slider-fill) 100%);
+	}
+
+	/* Range: the inputs' tracks are transparent; the zone ::before draws the fill
+	   between --slider-start and --slider-end. */
+	.slider-range .slider-input::-webkit-slider-runnable-track {
+		height: var(--slider-track);
+		border-radius: var(--radius-full);
+		background: transparent;
+	}
+
+	.slider-range .slider-input::-moz-range-track {
+		height: var(--slider-track);
+		border-radius: var(--radius-full);
+		background: transparent;
+	}
+
+	.slider-range .slider-input {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+
+	.slider-zone {
+		position: relative;
+		height: 1.25rem;
+	}
+
+	.slider-zone::before {
+		content: "";
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: 50%;
+		height: var(--slider-track);
+		transform: translateY(-50%);
+		border-radius: var(--radius-full);
+		background: linear-gradient(
+			to right,
+			var(--border) 0 var(--slider-start),
+			var(--accent) var(--slider-start) var(--slider-end),
+			var(--border) var(--slider-end) 100%
+		);
+	}
+
+	.slider-range .slider-input::-webkit-slider-thumb {
+		pointer-events: auto;
+	}
+
+	.slider-range .slider-input::-moz-range-thumb {
+		pointer-events: auto;
+	}
+
+	/* 14px ring thumb: --bg fill, 2px --accent edge. */
+	.slider-input::-webkit-slider-thumb {
+		-webkit-appearance: none;
+		appearance: none;
+		box-sizing: border-box;
+		width: var(--slider-thumb);
+		height: var(--slider-thumb);
+		margin-top: calc((var(--slider-track) - var(--slider-thumb)) / 2);
+		border-radius: var(--radius-full);
+		background: var(--bg);
+		border: 2px solid var(--accent);
+		transition: box-shadow var(--transition);
+	}
+
+	.slider-input::-moz-range-thumb {
+		box-sizing: border-box;
+		width: var(--slider-thumb);
+		height: var(--slider-thumb);
+		border-radius: var(--radius-full);
+		background: var(--bg);
+		border: 2px solid var(--accent);
+	}
+
+	.slider-input:focus-visible::-webkit-slider-thumb {
+		box-shadow: var(--focus-ring);
+	}
+
+	.slider-input:focus-visible::-moz-range-thumb {
+		box-shadow: var(--focus-ring);
 	}
 
 	/* spinner */
@@ -10499,19 +12344,65 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	/* Tree */
 	.tree {
 		font-size: var(--text-sm);
-		line-height: 0;
+		/* Indent per depth level, and the minimum header-line height. Declared here (not tokens.ts)
+		   so a consuming app can override them per instance; --tree-row-height is the elbow offset
+		   base for lines without a chevron. */
+		--tree-indent: 20px;
+		--tree-row-height: 24px;
+		/* The chevron toggle's square (mirrors .btn-icon.btn-sm); the toggle is sized from it so the
+		   elbow offset below stays in sync when overridden. */
+		--tree-toggle-size: 1.875rem;
 	}
 
-	.tree-node {
+	.tree .tree-toggle {
+		--btn-icon-size: var(--tree-toggle-size);
+		flex-shrink: 0;
+	}
+
+	/* role=treeitem. The header line + body zone get the focus ring; nested children (role=group)
+	   sit outside it, so the ring never wraps the subtree. */
+	.tree-main {
+		/* The header line is at least the toggle's square on rows that have one, else --tree-row-height. */
+		--tree-line-min: var(--tree-row-height);
+		display: flex;
+		align-items: stretch;
+		gap: var(--space-xs);
+	}
+
+	.tree-main.has-toggle {
+		--tree-line-min: var(--tree-toggle-size);
+	}
+
+	/* Where the guides' elbow sits: the header-line centre. A node without a body is one line, however
+	   tall its content (e.g. a 30px action button), so 50% keeps the elbow on its centre. */
+	.tree-main {
+		--tree-elbow: calc(var(--tree-line-min) / 2);
+	}
+
+	.tree-main:not(:has(.tree-body)) {
+		--tree-elbow: 50%;
+	}
+
+	.tree-node:focus-visible > .tree-main {
+		border-radius: var(--radius);
+		box-shadow: var(--focus-ring);
+	}
+
+	/* The column the header line and body zone share, so bodies align with the content. */
+	.tree-col {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+	}
+
+	/* The header line: toggle, content and actions centre on it; guides' elbows point at its centre. */
+	.tree-line {
 		display: flex;
 		align-items: center;
 		gap: var(--space-xs);
 		line-height: var(--text-sm-lh);
-	}
-
-	.tree-toggle {
-		flex-shrink: 0;
-		padding: 2px;
+		min-height: var(--tree-line-min);
 	}
 
 	/* min-width: 0 lets a long row shrink below its text, so it can truncate on a narrow screen. */
@@ -10538,17 +12429,31 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		opacity: 1;
 	}
 
-	.tree-guides {
-		display: flex;
-		align-items: stretch;
-		height: 24px;
+	/* The body zone sits under the header line, inside the content column: on rows with a chevron it
+	   is inset past the toggle, so it lines up with the row's content. */
+	.tree-body {
+		line-height: var(--text-sm-lh);
+		padding-bottom: var(--space-xs);
 	}
 
+	.tree-main.has-toggle .tree-body {
+		padding-left: calc(var(--tree-toggle-size) + var(--space-xs));
+	}
+
+	/* line-height: 0 belongs to the guide chrome only, so header lines and bodies lay out normally. */
+	.tree-guides {
+		line-height: 0;
+		display: flex;
+	}
+
+	/* Guides stretch over the whole node (header line + body), keeping rails continuous through tall
+	   siblings. The elbow is pinned to the header-line centre (--tree-line-min / 2), not the row's
+	   middle, so it stays on the header line when a body makes the node tall. */
 	.tree-guide-line,
 	.tree-guide-empty,
 	.tree-guide-corner,
 	.tree-guide-tee {
-		width: 20px;
+		width: var(--tree-indent);
 		position: relative;
 		flex-shrink: 0;
 	}
@@ -10556,7 +12461,7 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	.tree-guide-line::before {
 		content: "";
 		position: absolute;
-		left: 9px;
+		left: calc(var(--tree-indent) / 2 - 1px);
 		top: 0;
 		bottom: 0;
 		width: 1px;
@@ -10567,9 +12472,9 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	.tree-guide-tee::before {
 		content: "";
 		position: absolute;
-		left: 9px;
+		left: calc(var(--tree-indent) / 2 - 1px);
 		top: 0;
-		height: 50%;
+		height: var(--tree-elbow);
 		width: 1px;
 		background: var(--border);
 	}
@@ -10578,25 +12483,20 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	.tree-guide-tee::after {
 		content: "";
 		position: absolute;
-		left: 9px;
-		top: 50%;
-		width: 10px;
+		left: calc(var(--tree-indent) / 2 - 1px);
+		top: var(--tree-elbow);
+		width: calc(var(--tree-indent) / 2);
 		height: 1px;
 		background: var(--border);
 	}
 
+	/* A tee's rail passes through the whole node (including a tall body) to the next sibling. */
 	.tree-guide-tee::before {
 		height: 100%;
 	}
 
 	.tree-empty {
 		color: var(--fg-faint);
-	}
-
-	.tree-node:focus-visible {
-		outline: none;
-		border-radius: var(--radius);
-		box-shadow: var(--focus-ring);
 	}
 }
 

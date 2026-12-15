@@ -602,14 +602,25 @@ const [expanded, setExpanded] = createSignal(false);
 ---
 
 ### icon
-Stroke glyphs on a shared 24px grid — IconClose, IconSearch, IconMore, IconExternal and IconBookmark
+Stroke glyphs on a shared 24px grid — IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight and IconCalendar
 
-**Exports:** IconClose, IconSearch, IconMore, IconExternal, IconBookmark
+**Exports:** IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar
 
 **Examples:**
 
 ```tsx
-import { IconClose, IconSearch, IconMore, IconExternal, IconBookmark } from "@f0rbit/ui";
+import {
+  IconClose,
+  IconSearch,
+  IconMore,
+  IconExternal,
+  IconBookmark,
+  IconMinus,
+  IconPlus,
+  IconChevronLeft,
+  IconChevronRight,
+  IconCalendar,
+} from "@f0rbit/ui";
 
 <IconClose />
 <IconSearch size={20} />
@@ -782,6 +793,20 @@ const [open, setOpen] = createSignal(false);
   </ModalBody>
   <ModalFooter>
     <Button variant="primary" onClick={() => setSheetOpen(false)}>Done</Button>
+  </ModalFooter>
+</Modal>
+```
+
+```tsx
+<Modal open={drawerOpen()} onClose={() => setDrawerOpen(false)} placement="end">
+  <ModalHeader>
+    <ModalTitle>Activity log</ModalTitle>
+  </ModalHeader>
+  <ModalBody>
+    <p>The body scrolls; the header stays pinned.</p>
+  </ModalBody>
+  <ModalFooter>
+    <Button variant="secondary" onClick={() => setDrawerOpen(false)}>Close</Button>
   </ModalFooter>
 </Modal>
 ```
@@ -977,6 +1002,70 @@ const [isOpen, setIsOpen] = createSignal(false);
 >
   <p>Controlled by external state.</p>
 </Collapsible>
+```
+
+```tsx
+<Collapsible trigger="Section" headingLevel={3}>
+  <p>The trigger button lives inside the heading.</p>
+</Collapsible>
+```
+
+```tsx
+<Collapsible trigger="Locked" disabled>
+  <p>Not reachable while disabled.</p>
+</Collapsible>
+```
+
+---
+
+### accordion
+Grouped disclosures with single or multiple open mode, built on Collapsible.
+
+**Exports:** Accordion, AccordionItem
+
+**Examples:**
+
+```tsx
+import { Accordion, AccordionItem } from "@f0rbit/ui";
+
+<Accordion type="single" collapsible>
+  <AccordionItem value="deploy" trigger="deploy">
+    Content revealed when the item opens.
+  </AccordionItem>
+  <AccordionItem value="rollback" trigger="rollback">
+    Another disclosure.
+  </AccordionItem>
+</Accordion>
+```
+
+```tsx
+<Accordion type="single" collapsible={false}>
+  <AccordionItem value="a" trigger="Always something open">…</AccordionItem>
+  <AccordionItem value="b" trigger="Other">…</AccordionItem>
+</Accordion>
+```
+
+```tsx
+<Accordion type="multiple" defaultValue={["a"]}>
+  <AccordionItem value="a" trigger="Open by default">…</AccordionItem>
+  <AccordionItem value="b" trigger="Closed by default">…</AccordionItem>
+</Accordion>
+```
+
+```tsx
+const [open, setOpen] = createSignal<string | null>(null);
+
+<Accordion type="single" value={open()} onValueChange={setOpen}>
+  <AccordionItem value="a" trigger="Item A">…</AccordionItem>
+</Accordion>
+```
+
+```tsx
+<AccordionItem value="c" trigger="Unavailable" disabled>…</AccordionItem>
+```
+
+```tsx
+<Accordion headingLevel={2}>…</Accordion>
 ```
 
 ---
@@ -1199,6 +1288,99 @@ const toggleItem = (item: string) => {
     </For>
   </div>
 </div>
+```
+
+---
+
+### radio-group
+A set of native radio buttons in a fieldset for choosing exactly one option.
+
+**Exports:** RadioGroup
+
+**Examples:**
+
+```tsx
+import { RadioGroup } from "@f0rbit/ui";
+
+<RadioGroup
+  label="Plan"
+  value="free"
+  onChange={setPlan}
+  options={[
+    { value: "free", label: "Free" },
+    { value: "team", label: "Team" },
+    { value: "scale", label: "Scale" },
+  ]}
+/>
+```
+
+```tsx
+<RadioGroup
+  label="Rollout"
+  value={rollout()}
+  onChange={setRollout}
+  options={[
+    { value: "staging", label: "Staging", description: "Straight to staging on every push" },
+    { value: "onebox", label: "Onebox", description: "1% of production traffic first" },
+  ]}
+/>
+```
+
+```tsx
+const [value, setValue] = createSignal<string>();
+
+<RadioGroup
+  label="Rollout"
+  value={value()}
+  onChange={setValue}
+  options={options}
+/>
+```
+
+```tsx
+<RadioGroup label="Region" orientation="horizontal" ... />
+```
+
+```tsx
+<RadioGroup label="Channel" disabled ... options={options} />
+<RadioGroup label="Rollout" ... options={[...options, { value: "full", label: "Full", disabled: true }]} />
+```
+
+```tsx
+<RadioGroup label="Rollout" error ... />
+```
+
+---
+
+### slider
+A native range input for picking a single value or a start–end range with a minimum gap.
+
+**Exports:** Slider, clampRange
+
+**Examples:**
+
+```tsx
+import { Slider } from "@f0rbit/ui";
+
+<Slider label="Deploy size" value={40} onChange={setSize} />
+```
+
+```tsx
+const [price, setPrice] = createSignal<[number, number]>([20, 80]);
+
+<Slider label="Price" range minGap={10} value={price()} onChange={setPrice} />
+```
+
+```tsx
+<Slider
+  label="Brightness"
+  min={0}
+  max={1}
+  step={0.05}
+  value={brightness()}
+  formatValue={(value) => `${String(Math.round(value * 100))}%`}
+  onChange={setBrightness}
+/>
 ```
 
 ---
@@ -1646,6 +1828,23 @@ const [expanded, setExpanded] = createSignal<string[]>(["src"]);
 ```
 
 ```tsx
+import type { TreeNodeState } from "@f0rbit/ui";
+
+<Tree
+  nodes={posts}
+  renderNode={(node, depth, state) => <span>{node.label}</span>}
+  renderBody={(node, depth, state) => (
+    <div>
+      <p>{node.data.text}</p>
+      {!state.expanded && state.childCount > 0 && (
+        <p>{state.childCount} replies hidden</p>
+      )}
+    </div>
+  )}
+/>
+```
+
+```tsx
 <Tree nodes={nodes} showGuides={false} />
 ```
 
@@ -1922,6 +2121,62 @@ rank={(query, command) => (matches(query, command) ? 0 : null)}
 
 ---
 
+### combobox
+An input with a filtered list of options — pick a value (select mode) or type free text with suggestions (free mode)
+
+**Exports:** Combobox
+
+**Examples:**
+
+```tsx
+import { Combobox, type ComboboxOption } from "@f0rbit/ui";
+
+const repos: ComboboxOption<string>[] = [
+  { value: "atlas", label: "Atlas", description: "Infra dashboards" },
+  { value: "pulse", label: "Pulse" },
+];
+
+const [repo, setRepo] = createSignal<string | null>(null);
+
+<Combobox label="repo" options={repos} value={repo()} onChange={setRepo} clearable />
+```
+
+```tsx
+const [query, setQuery] = createSignal("");
+const [committed, setCommitted] = createSignal("");
+
+<Combobox
+  mode="free"
+  label="search runs"
+  options={recentQueries}
+  value={query()}
+  onChange={setQuery}
+  onCommit={setCommitted}
+/>
+```
+
+```tsx
+<Combobox
+  label="repo"
+  options={repos}
+  value={repo()}
+  onChange={setRepo}
+  rank={(query, option) => (option.value === "pulse" ? -1 : 0)}
+/>
+```
+
+```tsx
+<Combobox
+  label="repo"
+  options={repos}
+  value={repo()}
+  onChange={setRepo}
+  emptyState={<span>No repo matches</span>}
+/>
+```
+
+---
+
 ### banner
 A tone-tinted message strip with a title, a soft body, actions and an optional dismiss
 
@@ -1958,6 +2213,47 @@ import { Toaster, toast } from "@f0rbit/ui";
 
 // anywhere
 toast({ tone: "success", title: "Saved", body: "Settings updated." });
+```
+
+---
+
+### alert-dialog
+A modal confirmation with confirm and cancel, raised imperatively with confirmDialog() and rendered by one AlertDialogHost
+
+**Exports:** AlertDialog, AlertDialogHost, confirmDialog
+
+**Examples:**
+
+```tsx
+import { createSignal } from "solid-js";
+import { AlertDialog, Button } from "@f0rbit/ui";
+
+const [open, setOpen] = createSignal(false);
+
+<Button variant="secondary" tone="error" onClick={() => setOpen(true)}>Delete project</Button>
+
+<AlertDialog
+  open={open()}
+  title="Delete project?"
+  description="The project and all its stored versions are removed permanently."
+  confirmLabel="Delete"
+  tone="destructive"
+  onConfirm={() => doDelete()}
+  onCancel={() => setOpen(false)}
+/>
+```
+
+```tsx
+import { AlertDialogHost, confirmDialog } from "@f0rbit/ui";
+
+// once, near the root of the app
+<AlertDialogHost />
+
+// anywhere
+const confirmed = await confirmDialog({
+  title: "Deploy to production?",
+  description: "The rollout starts immediately after the confirm.",
+});
 ```
 
 ---
@@ -2116,6 +2412,35 @@ import { KeyValue } from "@f0rbit/ui";
 
 ---
 
+### separator
+A horizontal or vertical divider line, decorative by default, with an optional centred label.
+
+**Exports:** Separator
+
+**Examples:**
+
+```tsx
+import { Separator } from "@f0rbit/ui";
+
+<Separator />
+```
+
+```tsx
+<Separator />
+<Separator orientation="vertical" />
+```
+
+```tsx
+<Separator>or</Separator>
+<Button variant="secondary">Sign in</Button>
+```
+
+```tsx
+<Separator decorative={false} />
+```
+
+---
+
 ### list-row
 A row with leading, title, subtitle and trailing slots, optionally a whole-row link
 
@@ -2268,6 +2593,45 @@ import { Pagination } from "@f0rbit/ui";
 
 <Pagination page={page()} pageCount={12} onPageChange={setPage} />
 <Pagination page={2} pageCount={5} hrefFor={(n) => `?page=${n}`} />
+```
+
+---
+
+### progress
+A linear determinate or indeterminate progress bar with a label and value row, plus a Meter for measurements.
+
+**Exports:** Progress, Meter
+
+**Examples:**
+
+```tsx
+import { Progress, Meter } from "@f0rbit/ui";
+
+<Progress value={62} max={100} label="deploy" />
+<Progress indeterminate label="uploading" />
+<Meter value={84} min={0} max={100} low={50} high={80} optimum={80} label="score" />
+```
+
+```tsx
+const [done, setDone] = createSignal(0);
+const total = 12;
+
+<Progress value={done()} max={total} label={`${String(done())} of ${String(total)} tasks`} />
+<Progress value={0.62} label="uploading" />
+```
+
+```tsx
+<Progress indeterminate label="syncing" />
+<Progress indeterminate label="syncing" valueText="Working…" />
+```
+
+```tsx
+<Meter value={84} min={0} max={100} low={50} high={80} optimum={80} label="exam score" />
+<Meter value={0.12} label="battery" />
+```
+
+```tsx
+<Progress value={0.4} label="wave2 rollout" hideLabel />
 ```
 
 ---

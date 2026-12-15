@@ -243,6 +243,12 @@ export const documentedPairs: Pair[] = [
 	{ name: "field focus edge --accent vs --field-bg over --bg", fg: v("--accent"), on: ["--bg", "--field-bg"], min: UI },
 	{ name: "--focus vs --bg", fg: v("--focus"), on: ["--bg"], min: UI },
 	{ name: "--focus vs --bg-alt", fg: v("--focus"), on: ["--bg-alt"], min: UI },
+	{ name: "progress fill --accent vs --border track", fg: v("--accent"), on: ["--border"], min: UI },
+	{ name: "progress fill --success-fg vs --border track", fg: v("--success-fg"), on: ["--border"], min: UI },
+	{ name: "progress fill --warning-fg vs --border track", fg: v("--warning-fg"), on: ["--border"], min: UI },
+	{ name: "progress fill --error-fg vs --border track", fg: v("--error-fg"), on: ["--border"], min: UI },
+	{ name: "progress fill --info-fg vs --border track", fg: v("--info-fg"), on: ["--border"], min: UI },
+	{ name: "progress fill --neutral-fg vs --border track", fg: v("--neutral-fg"), on: ["--border"], min: UI },
 ];
 
 export type Finding = { theme: Theme; pair: string; ratio: number; min: number; pass: boolean };

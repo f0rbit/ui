@@ -53,11 +53,11 @@
    against its width, so each axis grows only if it is shorter than --tap-target, centred, and never
    shrinks. Setting --tap-target: 0px switches the extensions off entirely. */
 @media (pointer: coarse) {
-	:is(.btn, .segmented-item, .checkbox, .toggle, .clamp-toggle, .badge-remove) {
+	:is(.btn, .segmented-item, .checkbox, .radio, .toggle, .clamp-toggle, .badge-remove) {
 		position: relative;
 	}
 
-	:is(.btn, .segmented-item, .checkbox, .toggle, .clamp-toggle, .badge-remove)::after {
+	:is(.btn, .segmented-item, .checkbox, .radio, .toggle, .clamp-toggle, .badge-remove)::after {
 		--tap-ext: min(0px, (100% - var(--tap-target)) / 2);
 		content: "";
 		position: absolute;
@@ -100,6 +100,16 @@
 	   never over its own chip label — a tap there must not delete. After the generic rule. */
 	.badge-remove::after {
 		inset-inline: 0 calc(-1 * var(--space-xs));
+	}
+
+	/* Axis rule: radio options stack in a column by default — no extension along the stacking axis. */
+	.radio::after {
+		inset-block: 0;
+	}
+
+	/* Horizontal groups sit side by side — no extension along the inline axis. */
+	.radio-group-horizontal .radio::after {
+		inset-inline: 0;
 	}
 
 	/* Scoped clamps, for compositions where an extension would cover another control's box:
