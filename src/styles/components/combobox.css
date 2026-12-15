@@ -4,15 +4,58 @@
 	display: block;
 }
 
+/* The field wrapper owns the edges (NumberInput recipe): the inner input and clear button are
+   bare; focus is :focus-within. */
 .combobox-field {
 	display: flex;
-	align-items: center;
-	gap: var(--space-2xs);
+	align-items: stretch;
+	width: 100%;
+	overflow: hidden;
+	background: var(--field-bg);
+	border: 1px solid var(--field-border);
+	border-radius: var(--radius);
+	transition: border-color var(--transition);
 }
 
+.combobox-field:hover:not(:focus-within, .combobox-error, .form-field-has-error *) {
+	border-color: var(--field-border-hover);
+}
+
+.combobox-field:focus-within {
+	border-color: var(--accent);
+}
+
+.combobox-error {
+	border-color: var(--error-fg);
+}
+
+/* input.css concatenates AFTER this file (c < i) — raise specificity so the bare input wins. */
 .combobox-field > .input {
 	flex: 1;
 	min-width: 0;
+	padding: var(--space-sm);
+	background: transparent;
+	border: 0;
+	border-radius: 0;
+	outline: none;
+}
+
+/* height: auto (not 100%, not .btn-icon's 2rem) lets align-items: stretch make the button the
+   field's full inner height; a percentage height on a flex item in an auto-height row disables it. */
+.combobox-field .combobox-clear {
+	width: 1.75rem;
+	height: auto;
+	padding: 0;
+	border-radius: 0;
+	border-inline-start: 1px solid var(--border);
+}
+
+/* Adjacent-button rule (coarse pointers): the clear button sits against the input, so its
+   inline-start tap band must not cover the input. Its outer band is clipped by the field's
+   overflow: hidden. A plain rule beats _base.css's coarse block (earlier alphabetically) by
+   source order, and the ::after only exists there. */
+.combobox-clear::after {
+	inset-inline-start: 0;
 }
 
 .combobox-disabled {

@@ -1,24 +1,55 @@
+/* DatePicker — NumberInput's trailing-control recipe: the field wrapper owns the edges (focus is
+   :focus-within); the inner entry input and calendar trigger are bare, the trigger full-height
+   with a --border divider. */
 .date-picker {
 	position: relative;
-	display: inline-flex;
+	display: block;
 }
 
 .date-picker-field {
-	display: inline-flex;
+	display: flex;
 	align-items: stretch;
+	width: 100%;
+	overflow: hidden;
+	background: var(--field-bg);
+	border: 1px solid var(--field-border);
+	border-radius: var(--radius);
+	transition: border-color var(--transition);
 }
 
-.date-picker-input {
-	border-top-right-radius: 0;
-	border-bottom-right-radius: 0;
+.date-picker-field:hover:not(:focus-within, .form-field-has-error *) {
+	border-color: var(--field-border-hover);
 }
 
-.date-picker-trigger {
-	border-top-left-radius: 0;
-	border-bottom-left-radius: 0;
+.date-picker-field:focus-within {
+	border-color: var(--accent);
 }
 
-/* Adjacent-button rule: the trigger's coarse-pointer extension never covers the entry input. */
+/* input.css concatenates AFTER this file (d < i) — raise specificity so the bare input wins. */
+.date-picker-field .date-picker-input {
+	flex: 1;
+	min-width: 0;
+	padding: var(--space-sm);
+	background: transparent;
+	border: 0;
+	border-radius: 0;
+	outline: none;
+}
+
+/* height: auto (not 100%, not .btn-icon's 2rem) lets align-items: stretch make the button the
+   field's full inner height; a percentage height on a flex item in an auto-height row disables it. */
+.date-picker-field .date-picker-trigger {
+	width: 1.75rem;
+	height: auto;
+	padding: 0;
+	border-radius: 0;
+	border-inline-start: 1px solid var(--border);
+}
+
+/* Adjacent-button rule (coarse pointers): the trigger sits against the entry input, so its
+   inline-start tap band must not cover the input. Its outer band is clipped by the field's
+   overflow: hidden. A plain rule beats _base.css's coarse block (earlier alphabetically) by
+   source order, and the ::after only exists there. */
 .date-picker-trigger::after {
 	inset-inline-start: 0;
 }

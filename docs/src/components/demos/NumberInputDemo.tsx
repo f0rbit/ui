@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { NumberInput } from "@f0rbit/ui";
+import { FormField, NumberInput } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 export function NumberInputDemo() {
@@ -11,9 +11,22 @@ export function NumberInputDemo() {
 			<div class="demo-section" data-demo="steppers">
 				<h4>trailing steppers</h4>
 				<div class="stack stack-sm" style="max-width: 320px">
-					<NumberInput label="replicas" min={0} max={12} value={replicas()} onChange={setReplicas} />
-					<NumberInput label="warning threshold" min={0} max={10} value={warn()} onChange={setWarn} error />
-					<NumberInput label="locked replicas" min={0} max={12} value={replicas()} onChange={setReplicas} disabled />
+					<FormField label="replicas">
+						<NumberInput label="replicas" min={0} max={12} value={replicas()} onChange={setReplicas} />
+					</FormField>
+					<FormField label="warning threshold" error="the threshold must stay below the replica count">
+						<NumberInput label="warning threshold" min={0} max={10} value={warn()} onChange={setWarn} error />
+					</FormField>
+					<FormField label="locked replicas">
+						<NumberInput
+							label="locked replicas"
+							min={0}
+							max={12}
+							value={replicas()}
+							onChange={setReplicas}
+							disabled
+						/>
+					</FormField>
 				</div>
 			</div>
 
@@ -24,7 +37,9 @@ export function NumberInputDemo() {
 					on blur; commits snap to the step grid.
 				</p>
 				<div class="stack stack-sm" style="max-width: 320px">
-					<NumberInput label="allocation" min={0} max={1} step={0.05} value={share()} onChange={setShare} />
+					<FormField label="allocation">
+						<NumberInput label="allocation" min={0} max={1} step={0.05} value={share()} onChange={setShare} />
+					</FormField>
 				</div>
 			</div>
 		</DemoContainer>

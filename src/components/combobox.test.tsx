@@ -258,6 +258,9 @@ describe("Combobox select mode", () => {
 		));
 		const base = baseOf(screen);
 		const clear = base.getByRole("button", { name: "Clear repo" });
+		// The clear button sits INSIDE the field's border (NumberInput recipe), so the field's
+		// width never changes when it appears or disappears.
+		expect(clear.closest(".combobox-field")).not.toBeNull();
 		fireEvent.click(clear);
 		expect(value()).toBeNull();
 		expect(inputOf(screen)?.value).toBe("");

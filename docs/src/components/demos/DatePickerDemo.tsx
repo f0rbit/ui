@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { Button, Calendar, DatePicker, Modal, ModalBody, type IsoDate } from "@f0rbit/ui";
+import { Button, Calendar, DatePicker, FormField, Modal, ModalBody, type IsoDate } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 const TODAY = "2026-12-14" as IsoDate;
@@ -25,7 +25,9 @@ export function DatePickerDemo() {
 				<div id="date-picker-demo">
 					<h4>date picker</h4>
 					<p class="demo-hint">ISO entry validated on blur, plus an anchored calendar panel.</p>
-					<DatePicker label="release date" value={picked()} onChange={setPicked} today={TODAY} />
+					<FormField label="release date">
+						<DatePicker label="release date" value={picked()} onChange={setPicked} today={TODAY} />
+					</FormField>
 					<p class="demo-hint">Picked: {picked() ?? "none"}</p>
 				</div>
 			</div>
@@ -41,7 +43,9 @@ export function DatePickerDemo() {
 					</div>
 					<Modal open={modalOpen()} onClose={() => setModalOpen(false)}>
 						<ModalBody>
+							<FormField label="release date">
 							<DatePicker label="release date" value={modalDate()} onChange={setModalDate} today={TODAY} />
+						</FormField>
 						</ModalBody>
 					</Modal>
 				</div>
@@ -54,7 +58,9 @@ export function DatePickerDemo() {
 						The panel is 4 rows here and 6 rows in August 2027: paging changes its height, and the panel keeps the
 						side it opened on instead of flipping under the pointer.
 					</p>
-					<DatePicker label="sprint end" today={TODAY} />
+					<FormField label="sprint end">
+						<DatePicker label="sprint end" today={TODAY} />
+					</FormField>
 				</div>
 			</div>
 		</DemoContainer>
