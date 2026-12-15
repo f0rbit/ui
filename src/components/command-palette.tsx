@@ -2,6 +2,7 @@ import { type JSX, Show, For, createEffect, createMemo, createSignal, createUniq
 import { Modal } from "./modal";
 import { Kbd } from "./kbd";
 import { IconSearch } from "./icon";
+import { rankItems, substringRank, type Ranked } from "./rank";
 
 export type CommandPaletteCommand = {
 	id: string;
@@ -40,13 +41,9 @@ export type CommandPaletteProps = {
 	label?: string;
 };
 
-const defaultRank = (query: string, command: CommandPaletteCommand): number | null => {
-	if (query === "") return 0;
-	const haystack = `${command.label} ${command.keywords ?? ""}`.toLowerCase();
-	return haystack.includes(query.toLowerCase()) ? 0 : null;
-};
+const defaultRank = substringRank((command: CommandPaletteCommand) => `${command.label} ${command.keywords ?? ""}`);
 
-type ScoredCommand = { command: CommandPaletteCommand; index: number; score: number };
+type ScoredCommand = Ranked<CommandPaletteCommand>;
 
 type PaletteGroup = { name: string; id: string };
 
@@ -116,17 +113,7 @@ export function CommandPalette(props: CommandPaletteProps) {
 
 	// One scoring pass: drop hidden commands (null or non-finite score), then
 	// order by score, stable on input order.
-	const matches = createMemo<ScoredCommand[]>(() => {
-		const rank = props.rank ?? defaultRank;
-		const currentQuery = query();
-		const scored = props.commands.map((command, index) => {
-			const raw = rank(currentQuery, command);
-			return raw === null || !Number.isFinite(raw) ? null : { command, index, score: raw };
-		});
-		return scored
-			.filter((entry): entry is ScoredCommand => entry !== null)
-			.toSorted((a, b) => a.score - b.score || a.index - b.index);
-	});
+	const matches = createMemo<ScoredCommand[]>(() => rankItems(props.commands, query(), props.rank ?? defaultRank));
 
 	// Group objects are stable per name, so their rows (and the shortcut JSX inside
 	// them) survive refiltering. The registry outlives a group's disappearance;
@@ -144,18 +131,18 @@ export function CommandPalette(props: CommandPaletteProps) {
 	const commandsByGroup = createMemo(() => {
 		const map = new Map<string, CommandPaletteCommand[]>();
 		for (const entry of matches()) {
-			const name = entry.command.group;
+			const name = entry.item.group;
 			if (name === undefined) continue;
 			const list = map.get(name);
-			if (list === undefined) map.set(name, [entry.command]);
-			else list.push(entry.command);
+			if (list === undefined) map.set(name, [entry.item]);
+			else list.push(entry.item);
 		}
 		return map;
 	});
 	const ungroupedCommands = createMemo(() =>
 		matches()
-			.filter((entry) => entry.command.group === undefined)
-			.map((entry) => entry.command),
+			.filter((entry) => entry.item.group === undefined)
+			.map((entry) => entry.item),
 	);
 
 	// The "group" layout: one section per bucket, ordered by its best score —
@@ -166,8 +153,8 @@ export function CommandPalette(props: CommandPaletteProps) {
 	const sections = createMemo<PaletteSection[]>(() => {
 		const stats = new Map<string | undefined, { best: number; first: number }>();
 		for (const entry of matches()) {
-			const stat = stats.get(entry.command.group);
-			if (stat === undefined) stats.set(entry.command.group, { best: entry.score, first: entry.index });
+			const stat = stats.get(entry.item.group);
+			if (stat === undefined) stats.set(entry.item.group, { best: entry.score, first: entry.index });
 			else {
 				stat.best = Math.min(stat.best, entry.score);
 				stat.first = Math.min(stat.first, entry.index);
@@ -196,16 +183,16 @@ export function CommandPalette(props: CommandPaletteProps) {
 	const runs = createMemo<PaletteRun[]>(() => {
 		const result: PaletteRun[] = [];
 		for (const entry of matches()) {
-			const name = entry.command.group;
+			const name = entry.item.group;
 			const last = result.at(-1);
 			if (last !== undefined && last.group?.name === name) {
-				last.commands.push(entry.command);
+				last.commands.push(entry.item);
 				continue;
 			}
 			result.push({
 				group: name === undefined ? undefined : groupFor(name),
 				id: `${baseId}-run-${String(result.length)}`,
-				commands: [entry.command],
+				commands: [entry.item],
 			});
 		}
 		return result;
