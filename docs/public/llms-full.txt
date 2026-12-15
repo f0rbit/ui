@@ -449,6 +449,227 @@ export function Select(props: SelectProps) {
 
 ---
 
+### number-input.tsx
+
+```tsx
+import { type JSX, createSignal, splitProps } from "solid-js";
+import { Button } from "./button";
+import { IconMinus, IconPlus } from "./icon";
+
+export type NumberInputProps = {
+	/** Accessible name for the spinbutton. */
+	label: string;
+	/** Controlled value; null renders an empty field. */
+	value: number | null;
+	onChange: (value: number | null) => void;
+	min?: number;
+	max?: number;
+	step?: number;
+	/** Formats the committed value for display. Default: Intl.NumberFormat. */
+	format?: (value: number) => string;
+	/** Parses typed text on commit; return null for garbage (the edit then reverts). Empty or whitespace-only commits null. Default: Number(). */
+	parse?: (text: string) => number | null;
+	error?: boolean;
+} & Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type" | "min" | "max" | "step">;
+
+type StepBounds = { min: number; max: number; step: number };
+
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+
+/** Decimal places in the step, so grid arithmetic can undo float error (0.2 + 0.1 → 0.3). */
+const decimalsOf = (step: number) => {
+	const text = String(step);
+	const dot = text.indexOf(".");
+	return dot === -1 ? 0 : text.length - dot - 1;
+};
+
+const gridIndex = (value: number, bounds: StepBounds) => Math.round((value - bounds.min) / bounds.step);
+
+const fromIndex = (index: number, bounds: StepBounds) => {
+	const snapped = Number((bounds.min + index * bounds.step).toFixed(decimalsOf(bounds.step)));
+	return clamp(snapped, bounds.min, bounds.max);
+};
+
+/**
+ * Pure stepper: `steps` is ±1 (arrows) or ±10 (PageUp/PageDown). A null value steps toward the
+ * near end (up → min, down → max). Returns null when the bounds are inverted.
+ */
+export const stepValue = (value: number | null, steps: number, bounds: StepBounds): number | null => {
+	if (bounds.min > bounds.max) return null;
+	const stepped = { ...bounds, step: Math.abs(bounds.step) || 1 };
+	if (value === null) return steps > 0 ? stepped.min : stepped.max;
+	return fromIndex(gridIndex(value, stepped) + steps, stepped);
+};
+
+/** Pure commit: clamps onto the bounds, then snaps to the nearest step-grid value. */
+export const snapValue = (value: number, bounds: StepBounds): number | null => {
+	if (bounds.min > bounds.max || !Number.isFinite(value)) return null;
+	return fromIndex(gridIndex(value, bounds), bounds);
+};
+
+const defaultFormat = (value: number) => new Intl.NumberFormat().format(value);
+
+const defaultParse = (text: string): number | null => {
+	const trimmed = text.trim();
+	if (trimmed === "") return null;
+	const parsed = Number(trimmed);
+	return Number.isFinite(parsed) ? parsed : null;
+};
+
+const arrowSteps = new Map<string, number>([
+	["ArrowUp", 1],
+	["ArrowDown", -1],
+	["PageUp", 10],
+	["PageDown", -10],
+]);
+
+export function NumberInput(props: NumberInputProps) {
+	const [local, rest] = splitProps(props, [
+		"label",
+		"value",
+		"onChange",
+		"min",
+		"max",
+		"step",
+		"format",
+		"parse",
+		"error",
+		"disabled",
+		"class",
+	]);
+	const min = () => local.min ?? 0;
+	const max = () => local.max ?? 100;
+	const step = () => local.step ?? 1;
+	const bounds = () => ({ min: min(), max: max(), step: step() });
+	const format = () => local.format ?? defaultFormat;
+	const parse = () => local.parse ?? defaultParse;
+
+	const value = () => (local.value === null ? null : clamp(local.value, min(), max()));
+
+	// null while the field is being edited; typing garbage reverts by just clearing it.
+	const [draft, setDraft] = createSignal<string | null>(null);
+
+	const display = () => {
+		const text = draft();
+		if (text !== null) return text;
+		const current = value();
+		return current === null ? "" : format()(current);
+	};
+
+	const valuetext = () => {
+		const current = value();
+		return current === null ? undefined : format()(current);
+	};
+
+	const commit = () => {
+		const text = draft();
+		setDraft(null);
+		if (text === null) return;
+		if (text.trim() === "") {
+			// Clearing the field is a null commit; skipping it when already null avoids a redundant change.
+			if (local.value !== null) local.onChange(null);
+			return;
+		}
+		const parsed = parse()(text);
+		if (parsed === null) return;
+		const snapped = snapValue(parsed, bounds());
+		if (snapped === null || snapped === value()) return;
+		local.onChange(snapped);
+	};
+
+	const stepTo = (steps: number) => {
+		const text = draft();
+		const base = text === null ? value() : parse()(text);
+		const next = stepValue(base, steps, bounds());
+		if (next === null) return;
+		setDraft(null);
+		local.onChange(next);
+	};
+
+	const handleKeyDown: JSX.EventHandler<HTMLInputElement, KeyboardEvent> = (event) => {
+		if (event.key === "Enter") {
+			event.preventDefault();
+			commit();
+			return;
+		}
+		if (event.key === "Home" || event.key === "End") {
+			event.preventDefault();
+			if (min() > max()) return;
+			setDraft(null);
+			const bound = event.key === "Home" ? min() : max();
+			if (value() !== bound) local.onChange(bound);
+			return;
+		}
+		const steps = arrowSteps.get(event.key);
+		if (steps !== undefined) {
+			event.preventDefault();
+			stepTo(steps);
+		}
+	};
+
+	const nextDown = () => stepValue(value(), -1, bounds());
+	const nextUp = () => stepValue(value(), 1, bounds());
+	const downDisabled = () => local.disabled === true || nextDown() === null || nextDown() === value();
+	const upDisabled = () => local.disabled === true || nextUp() === null || nextUp() === value();
+
+	const classes = () => `number-input ${local.class ?? ""}`.trim();
+
+	return (
+		<span class={classes()} classList={{ "number-input-error": local.error === true }}>
+			<input
+				type="text"
+				inputmode="decimal"
+				role="spinbutton"
+				class="number-input-field"
+				aria-label={local.label}
+				aria-valuenow={value() ?? undefined}
+				aria-valuemin={min()}
+				aria-valuemax={max()}
+				aria-valuetext={valuetext()}
+				aria-invalid={local.error ? "true" : undefined}
+				disabled={local.disabled}
+				{...rest}
+				value={display()}
+				onInput={(event) => setDraft(event.currentTarget.value)}
+				onKeyDown={handleKeyDown}
+				onBlur={() => {
+					commit();
+				}}
+			/>
+			<span class="number-input-steppers">
+				<Button
+					variant="ghost"
+					icon
+					label="Decrease"
+					tabIndex={-1}
+					disabled={downDisabled()}
+					onClick={() => {
+						stepTo(-1);
+					}}
+				>
+					<IconMinus />
+				</Button>
+				<Button
+					variant="ghost"
+					icon
+					label="Increase"
+					tabIndex={-1}
+					disabled={upDisabled()}
+					onClick={() => {
+						stepTo(1);
+					}}
+				>
+					<IconPlus />
+				</Button>
+			</span>
+		</span>
+	);
+}
+
+```
+
+---
+
 ### status.tsx
 
 ```tsx
@@ -1220,6 +1441,7 @@ export function ModalFooter(props: ModalFooterProps) {
 
 ```tsx
 import { type JSX, Show, createContext, createSignal, createUniqueId, splitProps, useContext } from "solid-js";
+import type { AnchorTarget } from "./anchor";
 import { slot } from "./slot";
 import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
 
@@ -1259,31 +1481,55 @@ export type DropdownItemProps = {
 	children: JSX.Element;
 } & JSX.ButtonHTMLAttributes<HTMLButtonElement>;
 
-type DropdownContextValue = {
+export type MenuContextValue = {
 	open: () => boolean;
 	close: (restore_focus: boolean) => void;
 	menuId: string;
 	registerMenu: (el: HTMLDivElement, align: DropdownMenuAlign) => void;
 };
 
-const DropdownContext = createContext<DropdownContextValue>();
+export type FocusMode = "first" | "last" | "menu";
 
-type FocusMode = "first" | "last" | "menu";
+export type MenuController = MenuContextValue & {
+	/** Open with a focus mode: which part of the menu takes focus once it is anchored. */
+	openWith: (mode: FocusMode) => void;
+	/** Focus the first or last enabled item without touching open state (trigger arrow keys). */
+	focusMenuItem: (mode: "first" | "last") => void;
+	/** The registered menu element, if one is mounted — ContextMenu uses it for in-menu right-clicks. */
+	menuEl: () => HTMLDivElement | undefined;
+};
 
-export function Dropdown(props: DropdownProps) {
-	const [local] = splitProps(props, ["trigger", "children", "avoidCollisions"]);
+/** The anchor description `createMenu` needs from its host component (Dropdown, ContextMenu). */
+export type MenuAnchorOptions = {
+	/** Namespace for the generated menu id ("dropdown-…", "context-menu-…"). */
+	idPrefix: string;
+	/** The anchor target while open: Dropdown's trigger element, or ContextMenu's virtual pointer rect. */
+	target: () => AnchorTarget | undefined;
+	/** The host's wrapper element: outside pointer presses and the Escape hold are scoped to it. */
+	wrapper: () => HTMLElement | undefined;
+	/** Where focus returns on close(true): the trigger, or the element the menu was opened from. */
+	focusRestore: () => HTMLElement | undefined;
+	/** Flip and shift when the preferred placement overflows the viewport. */
+	avoidCollisions: () => boolean;
+};
+
+export const MenuContext = createContext<MenuContextValue>();
+
+/**
+ * Dropdown's menu controller, shared with ContextMenu: open state, roving focus over the enabled
+ * `role="menuitem"`s, the menu's arrow/Home/End/Tab keys, the Escape-hold rule, outside-click close
+ * and the top-layer anchoring. Must run in component scope (it registers listeners and an effect).
+ */
+export function createMenu(anchor: MenuAnchorOptions): MenuController {
 	const [open, setOpen] = createSignal(false);
 	const [focusMode, setFocusMode] = createSignal<FocusMode>("menu");
-	const menuId = `dropdown-${createUniqueId()}`;
-	let container_ref: HTMLDivElement | undefined;
+	const menuId = `${anchor.idPrefix}-${createUniqueId()}`;
 	let menu_ref: HTMLDivElement | undefined;
-	// HTMLElement satisfies AnchorTarget; kept concrete for the focus-restore below.
-	let trigger_ref: HTMLElement | undefined;
 	let menu_align: DropdownMenuAlign = "end";
 
 	const close = (restore_focus: boolean) => {
 		setOpen(false);
-		if (restore_focus) trigger_ref?.focus();
+		if (restore_focus) anchor.focusRestore()?.focus();
 	};
 
 	const openWith = (mode: FocusMode) => {
@@ -1337,78 +1583,92 @@ export function Dropdown(props: DropdownProps) {
 		el.addEventListener("keydown", handleMenuKeyDown);
 	};
 
-	const handleTriggerKeyDown = (e: KeyboardEvent) => {
-		if (e.key === "ArrowDown") {
-			e.preventDefault();
-			if (open()) focusMenuItem("first");
-			else openWith("first");
-		} else if (e.key === "ArrowUp") {
-			e.preventDefault();
-			if (open()) focusMenuItem("last");
-			else openWith("last");
-		}
-	};
-
 	// Native listener on the wrapper (not Solid's delegated onKeyDown, which runs at document):
 	// Escape must stop here — with stopPropagation, so Modal's document listener never also sees it —
 	// whether it was pressed on the trigger or inside the menu.
-	const handleContainerKeyDown = (e: KeyboardEvent) => {
+	const handleWrapperKeyDown = (e: KeyboardEvent) => {
 		if (e.key !== "Escape" || !open()) return;
 		close(true);
 		e.stopPropagation();
 	};
 
-	// Enter/Space on a native button already arrive as click with detail 0 — that is the keyboard path.
-	const triggerProps: DropdownTriggerProps = {
-		ref: (el) => (trigger_ref = el),
-		onClick: (e) => {
-			if (open()) close(false);
-			else openWith(e.detail >= 1 ? "menu" : "first");
-		},
-		onKeyDown: handleTriggerKeyDown,
-		get "aria-expanded"() {
-			return open();
-		},
-		"aria-controls": menuId,
-		"aria-haspopup": "menu",
-	};
-
 	const handlePointerDown = (e: PointerEvent) => {
 		if (!open()) return;
-		if (e.target instanceof Node && container_ref?.contains(e.target)) return;
+		if (e.target instanceof Node && anchor.wrapper()?.contains(e.target)) return;
 		close(false);
 	};
 
 	useDocumentListener("pointerdown", handlePointerDown);
-	useElementListener(() => container_ref, "keydown", handleContainerKeyDown);
+	useElementListener(() => anchor.wrapper(), "keydown", handleWrapperKeyDown);
 
 	useAnchoredPanel({
 		open,
-		trigger: () => trigger_ref,
+		trigger: anchor.target,
 		panel: () => menu_ref,
 		side: () => "bottom",
 		align: () => menu_align,
-		avoidCollisions: () => local.avoidCollisions ?? true,
+		avoidCollisions: anchor.avoidCollisions,
 		// Focus logic runs after the menu is anchored: a display:none menu can't take focus.
-		onShown: (menu) => {
+		onShown: (panel) => {
 			const mode = focusMode();
-			if (mode === "menu") menu.focus();
+			if (mode === "menu") panel.focus();
 			else focusMenuItem(mode);
 		},
 	});
 
+	return { open, close, openWith, focusMenuItem, menuId, registerMenu, menuEl: () => menu_ref };
+}
+
+export function Dropdown(props: DropdownProps) {
+	const [local] = splitProps(props, ["trigger", "children", "avoidCollisions"]);
+	let container_ref: HTMLDivElement | undefined;
+	// HTMLElement satisfies AnchorTarget; kept concrete for the focus-restore below.
+	let trigger_ref: HTMLElement | undefined;
+	const menu = createMenu({
+		idPrefix: "dropdown",
+		target: () => trigger_ref,
+		wrapper: () => container_ref,
+		focusRestore: () => trigger_ref,
+		avoidCollisions: () => local.avoidCollisions ?? true,
+	});
+
+	// Enter/Space on a native button already arrive as click with detail 0 — that is the keyboard path.
+	const triggerProps: DropdownTriggerProps = {
+		ref: (el) => (trigger_ref = el),
+		onClick: (e) => {
+			if (menu.open()) menu.close(false);
+			else menu.openWith(e.detail >= 1 ? "menu" : "first");
+		},
+		onKeyDown: (e) => {
+			if (e.key === "ArrowDown") {
+				e.preventDefault();
+				if (menu.open()) menu.focusMenuItem("first");
+				else menu.openWith("first");
+			} else if (e.key === "ArrowUp") {
+				e.preventDefault();
+				if (menu.open()) menu.focusMenuItem("last");
+				else menu.openWith("last");
+			}
+		},
+		get "aria-expanded"() {
+			return menu.open();
+		},
+		"aria-controls": menu.menuId,
+		"aria-haspopup": "menu",
+	};
+
 	return (
-		<DropdownContext.Provider value={{ open, close, menuId, registerMenu }}>
+		<MenuContext.Provider value={menu}>
 			<div ref={(el) => (container_ref = el)} class="dropdown">
 				{local.trigger(triggerProps)}
 				{local.children}
 			</div>
-		</DropdownContext.Provider>
+		</MenuContext.Provider>
 	);
 }
 
 export function DropdownMenu(props: DropdownMenuProps) {
-	const ctx = useContext(DropdownContext);
+	const ctx = useContext(MenuContext);
 	const align = () => props.align ?? "end";
 	const classes = () => `dropdown-menu ${align() === "start" ? "dropdown-menu-start" : ""}`.trim();
 
@@ -1423,7 +1683,7 @@ export function DropdownMenu(props: DropdownMenuProps) {
 
 export function DropdownItem(props: DropdownItemProps) {
 	const [local, rest] = splitProps(props, ["onClick", "active", "shortcut", "children"]);
-	const ctx = useContext(DropdownContext);
+	const ctx = useContext(MenuContext);
 	const shortcut = slot(() => local.shortcut);
 
 	const handleClick = () => {
@@ -2701,6 +2961,197 @@ export function FormField(props: FormFieldProps) {
 				</span>
 			</Show>
 		</div>
+	);
+}
+
+```
+
+---
+
+### file-drop.tsx
+
+```tsx
+import { Show, createSignal, createUniqueId, splitProps, type JSX } from "solid-js";
+import { slot } from "./slot";
+
+export type FileRejection = {
+	file: File;
+	reason: "type" | "size" | "count";
+};
+
+export type FileDropProps = {
+	onFiles: (accepted: File[], rejected: FileRejection[]) => void;
+	/** Native input accept: comma-separated MIME types (with `*` wildcards) and extensions */
+	accept?: string;
+	multiple?: boolean;
+	/** Files larger than this (bytes) are rejected with reason "size" */
+	maxSize?: number;
+	/** Files past this many accepted files are rejected with reason "count" */
+	maxFiles?: number;
+	disabled?: boolean;
+	/** Label of the button and the input's accessible name. Default "Choose files" */
+	buttonLabel?: string;
+	/** Faint hint beside the button, e.g. "or drop .csv here · up to 10 MB" */
+	hint?: JSX.Element;
+	/** Replaces the hint while a file is dragged over the row. Default "release to import" */
+	dropHint?: JSX.Element;
+};
+
+const acceptRules = (accept: string | undefined): string[] =>
+	(accept ?? "")
+		.split(",")
+		.map((rule) => rule.trim().toLowerCase())
+		.filter((rule) => rule.length > 0);
+
+const matchesRule = (file: File, rule: string): boolean => {
+	if (rule === "*/*") return true;
+	if (rule.startsWith(".")) return file.name.toLowerCase().endsWith(rule);
+	const [kind, subtype] = rule.split("/");
+	const [fileKind, fileSubtype] = file.type.toLowerCase().split("/");
+	return fileKind === kind && (subtype === "*" || fileSubtype === subtype);
+};
+
+const isFileDrag = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
+
+/**
+ * Splits picked or dropped files into accepted and rejected. Priority: type, then
+ * size, then count — the count cap applies only to files that would otherwise be
+ * accepted, first-come-first-served.
+ */
+export const partitionFiles = (
+	files: readonly File[],
+	options: { accept?: string; maxSize?: number; maxFiles?: number },
+): { accepted: File[]; rejected: FileRejection[] } => {
+	const rules = acceptRules(options.accept);
+	const accepted: File[] = [];
+	const rejected: FileRejection[] = [];
+	for (const file of files) {
+		if (rules.length > 0 && !rules.some((rule) => matchesRule(file, rule))) {
+			rejected.push({ file, reason: "type" });
+			continue;
+		}
+		if (options.maxSize !== undefined && file.size > options.maxSize) {
+			rejected.push({ file, reason: "size" });
+			continue;
+		}
+		if (options.maxFiles !== undefined && accepted.length >= options.maxFiles) {
+			rejected.push({ file, reason: "count" });
+			continue;
+		}
+		accepted.push(file);
+	}
+	return { accepted, rejected };
+};
+
+/**
+ * A compact inline row: a "Choose files" button and a faint hint. The row is boxed
+ * only while a file is dragged over it (no window-wide reveal — all drag listeners
+ * live on the label). The markup is a `<label>` wrapping a visually-hidden native
+ * `<input type="file">`, so the picker and form participation come for free; the
+ * input is the only focusable element and the ring shows on the button span.
+ */
+export function FileDrop(props: FileDropProps) {
+	const [local] = splitProps(props, [
+		"onFiles",
+		"accept",
+		"multiple",
+		"maxSize",
+		"maxFiles",
+		"disabled",
+		"buttonLabel",
+		"hint",
+		"dropHint",
+	]);
+
+	const baseId = createUniqueId();
+	const inputId = `file-drop-input-${baseId}`;
+	const hintId = `file-drop-hint-${baseId}`;
+
+	const label = local.buttonLabel ?? "Choose files";
+	const hintSlot = slot(() => local.hint);
+	const dropHintSlot = slot(() => local.dropHint ?? "release to import");
+
+	const [dragging, setDragging] = createSignal(false);
+	let depth = 0;
+
+	const dragEnter = (event: DragEvent) => {
+		if (local.disabled || !isFileDrag(event)) return;
+		event.preventDefault();
+		depth += 1;
+		setDragging(true);
+	};
+
+	const dragOver = (event: DragEvent) => {
+		if (local.disabled || !isFileDrag(event)) return;
+		event.preventDefault();
+		setDragging(true);
+	};
+
+	const dragLeave = (event: DragEvent) => {
+		if (!isFileDrag(event)) return;
+		depth = Math.max(0, depth - 1);
+		if (depth === 0) setDragging(false);
+	};
+
+	const drop = (event: DragEvent) => {
+		if (local.disabled || !isFileDrag(event)) return;
+		event.preventDefault();
+		depth = 0;
+		setDragging(false);
+		const files = Array.from(event.dataTransfer?.files ?? []);
+		const { accepted, rejected } = partitionFiles(files, {
+			accept: local.accept,
+			maxSize: local.maxSize,
+			maxFiles: local.maxFiles,
+		});
+		local.onFiles(accepted, rejected);
+	};
+
+	let input_ref: HTMLInputElement | undefined;
+
+	const choose = () => {
+		if (!input_ref) return;
+		const files = Array.from(input_ref.files ?? []);
+		const { accepted, rejected } = partitionFiles(files, {
+			accept: local.accept,
+			maxSize: local.maxSize,
+			maxFiles: local.maxFiles,
+		});
+		input_ref.value = "";
+		local.onFiles(accepted, rejected);
+	};
+
+	return (
+		<label
+			class="file-drop"
+			classList={{ "file-drop-disabled": local.disabled }}
+			data-dragging={dragging() ? "" : undefined}
+			onDragEnter={dragEnter}
+			onDragOver={dragOver}
+			onDragLeave={dragLeave}
+			onDrop={drop}
+		>
+			<input
+				ref={(el) => (input_ref = el)}
+				type="file"
+				id={inputId}
+				class="file-drop-input"
+				accept={local.accept}
+				multiple={local.multiple}
+				disabled={local.disabled}
+				aria-label={label}
+				aria-describedby={hintId}
+				onChange={choose}
+			/>
+			<span class="btn btn-secondary file-drop-button" aria-hidden="true">
+				{label}
+			</span>
+			<span class="file-drop-hint" id={hintId} aria-live="polite">
+				<Show when={dragging()} fallback={hintSlot()}>
+					{dropHintSlot()}
+				</Show>
+			</span>
+		</label>
 	);
 }
 
@@ -4504,6 +4955,114 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 
 ---
 
+### context-menu.tsx
+
+```tsx
+import { type JSX, Show, createSignal, splitProps } from "solid-js";
+import type { AnchorTarget } from "./anchor";
+import { createMenu, MenuContext } from "./dropdown";
+import { useElementListener } from "./overlay";
+import { slot } from "./slot";
+
+export type ContextMenuProps = {
+	/** The menu element, e.g. `menu={<DropdownMenu align="start"><DropdownItem … /></DropdownMenu>}`. */
+	menu: JSX.Element;
+	/** The target region: right-click it, or press Shift+F10 / the ContextMenu key on it, to open. */
+	children: JSX.Element;
+	/** Leave the target's native context menu alone (default false). */
+	disabled?: boolean;
+};
+
+type MenuAnchorState = { target: AnchorTarget; restore: HTMLElement | undefined };
+
+/** A zero-size rect at the pointer: the virtual AnchorTarget a right-click opens at. */
+const pointerTarget = (x: number, y: number): AnchorTarget => ({
+	getBoundingClientRect: () => new DOMRect(x, y, 0, 0),
+});
+
+/** The element to return focus to when a menu opened right now closes (never the body). */
+const focusedElement = (): HTMLElement | undefined => {
+	const el = document.activeElement;
+	return el instanceof HTMLElement && el !== document.body ? el : undefined;
+};
+
+/**
+ * A context menu over an arbitrary target region, built on Dropdown's menu core (`createMenu`).
+ * Right-click opens at a virtual anchor at the pointer; Shift+F10 or the ContextMenu key opens
+ * anchored to the focused element. The menu element itself is a `DropdownMenu` — rendered in the
+ * top layer only while open, so the `menu` slot is read through `slot()`. Focus starts on the
+ * first enabled item and returns to the element the menu was opened from.
+ */
+export function ContextMenu(props: ContextMenuProps) {
+	const [local] = splitProps(props, ["menu", "children", "disabled"]);
+	const [anchorState, setAnchorState] = createSignal<MenuAnchorState>();
+	let wrapper_ref: HTMLDivElement | undefined;
+
+	const menu = createMenu({
+		idPrefix: "context-menu",
+		target: () => anchorState()?.target,
+		wrapper: () => wrapper_ref,
+		focusRestore: () => anchorState()?.restore,
+		avoidCollisions: () => true,
+	});
+
+	// The menu element lives inside the wrapper, so the shared outside-click and Escape-hold rules
+	// apply unchanged; the anchor state decides where it appears, not the DOM position.
+	// anchorState is reactive: writing it re-runs the anchor effect while open, so re-anchoring
+	// (right-clicking again) moves the menu without closing it.
+	const openAt = (state: MenuAnchorState) => {
+		setAnchorState(state);
+		menu.openWith("first");
+	};
+
+	const handleContextMenu = (e: MouseEvent) => {
+		if (local.disabled) return;
+		// Right-click inside the open menu: keep it where it is, suppress the native one.
+		if (e.target instanceof Node && menu.menuEl()?.contains(e.target)) {
+			e.preventDefault();
+			return;
+		}
+		e.preventDefault();
+		openAt({ target: pointerTarget(e.clientX, e.clientY), restore: focusedElement() });
+	};
+
+	const handleRegionKeyDown = (e: KeyboardEvent) => {
+		if (local.disabled || menu.open()) return;
+		if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
+		e.preventDefault();
+		const target = e.target instanceof HTMLElement ? e.target : wrapper_ref;
+		if (target) openAt({ target, restore: target });
+	};
+
+	useElementListener(() => wrapper_ref, "contextmenu", handleContextMenu);
+	useElementListener(() => wrapper_ref, "keydown", handleRegionKeyDown);
+
+	return (
+		<MenuContext.Provider value={menu}>
+			<div ref={(el) => (wrapper_ref = el)} class="context-menu">
+				{local.children}
+				<MenuSlot open={menu.open} menu={local.menu} />
+			</div>
+		</MenuContext.Provider>
+	);
+}
+
+type MenuSlotProps = { open: () => boolean; menu: JSX.Element };
+
+/**
+ * Renders the menu slot while open. It lives under `MenuContext.Provider` on purpose: `slot()`
+ * resolves JSX under its creation owner, and a slot created in ContextMenu's own body would sit
+ * OUTSIDE the provider, so DropdownMenu's `useContext` would see nothing.
+ */
+function MenuSlot(slot_props: MenuSlotProps) {
+	const menuSlot = slot(() => slot_props.menu);
+	return <Show when={slot_props.open()}>{menuSlot()}</Show>;
+}
+
+```
+
+---
+
 ### banner.tsx
 
 ```tsx
@@ -5230,6 +5789,537 @@ export function Popover(props: PopoverProps) {
 
 ---
 
+### calendar.tsx
+
+```tsx
+import { type JSX, For, createMemo, createSignal, onCleanup, splitProps } from "solid-js";
+import {
+	addDays,
+	addMonths,
+	compareIso,
+	formatIsoDate,
+	monthWeeks,
+	parseIsoDate,
+	type IsoDate,
+	weekdayOf,
+} from "./calendar-date";
+import { Button } from "./button";
+import { IconChevronLeft, IconChevronRight } from "./icon";
+
+export type CalendarProps = {
+	/** The selected date (controlled); omit or null for no selection. */
+	value?: IsoDate | null;
+	onChange?: (iso: IsoDate) => void;
+	min?: IsoDate;
+	max?: IsoDate;
+	isDateDisabled?: (iso: IsoDate) => boolean;
+	/** Today, passed in — the component never reads the clock. */
+	today: IsoDate;
+	/** BCP 47 tag for month/weekday names. Fixed default so SSR and hydration agree. */
+	locale?: string;
+	/** First day of the week: 0 = Sunday … 6 = Saturday (default 1, Monday). */
+	weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+} & Omit<JSX.HTMLAttributes<HTMLDivElement>, "onChange" | "value">;
+
+type Month = { year: number; month: number };
+
+/** 2026-12-13 is a Sunday; the array covers Sunday…Saturday in UTC. */
+const WEEK_REFERENCE = Array.from({ length: 7 }, (_, i) => Date.UTC(2026, 11, 13 + i));
+
+const monthOf = (iso: IsoDate): Month => {
+	const parsed = parseIsoDate(iso);
+	return parsed ? { year: parsed.year, month: parsed.month } : { year: 0, month: 1 };
+};
+
+const sameMonth = (a: Month, b: Month): boolean => a.year === b.year && a.month === b.month;
+
+export function Calendar(props: CalendarProps) {
+	const [local, rest] = splitProps(props, [
+		"value",
+		"onChange",
+		"min",
+		"max",
+		"isDateDisabled",
+		"today",
+		"locale",
+		"weekStartsOn",
+		"class",
+	]);
+
+	const initial = local.value ?? local.today;
+	const [view, setView] = createSignal<Month>(monthOf(initial));
+	const [focus, setFocus] = createSignal<IsoDate>(initial);
+	const cellRefs = new Map<IsoDate, HTMLButtonElement>();
+	onCleanup(() => {
+		cellRefs.clear();
+	});
+
+	const weekStartsOn = () => local.weekStartsOn ?? 1;
+	const localeOf = () => local.locale ?? "en-US";
+	const weeks = createMemo(() => monthWeeks(view().year, view().month, weekStartsOn()));
+	const title = createMemo(() =>
+		new Intl.DateTimeFormat(localeOf(), { month: "long", year: "numeric", timeZone: "UTC" }).format(
+			Date.UTC(view().year, view().month - 1, 1),
+		),
+	);
+
+	const weekdayLabels = createMemo(() => {
+		const short = new Intl.DateTimeFormat(localeOf(), { weekday: "short", timeZone: "UTC" });
+		const long = new Intl.DateTimeFormat(localeOf(), { weekday: "long", timeZone: "UTC" });
+		return Array.from({ length: 7 }, (_, column) => {
+			const index = (weekStartsOn() + column) % 7;
+			return { short: short.format(WEEK_REFERENCE.at(index) ?? 0), long: long.format(WEEK_REFERENCE.at(index) ?? 0) };
+		});
+	});
+
+	const dayLabel = createMemo(
+		() =>
+			new Intl.DateTimeFormat(localeOf(), {
+				weekday: "long",
+				year: "numeric",
+				month: "long",
+				day: "numeric",
+				timeZone: "UTC",
+			}),
+	);
+
+	const fullLabel = (iso: IsoDate): string => {
+		const parsed = parseIsoDate(iso);
+		return parsed ? dayLabel().format(Date.UTC(parsed.year, parsed.month - 1, parsed.day)) : iso;
+	};
+
+	const isDisabled = (iso: IsoDate): boolean =>
+		(local.min !== undefined && compareIso(iso, local.min) < 0) ||
+		(local.max !== undefined && compareIso(iso, local.max) > 0) ||
+		(local.isDateDisabled?.(iso) ?? false);
+
+	/** The first selectable date reached by stepping `advance`, or null when none is found. */
+	const nextSelectable = (from: IsoDate, advance: (iso: IsoDate) => IsoDate, limit: number): IsoDate | null => {
+		let candidate = from;
+		for (let step = 0; step < limit; step++) {
+			candidate = advance(candidate);
+			if (!isDisabled(candidate)) return candidate;
+		}
+		return null;
+	};
+
+	const firstOfWeek = (iso: IsoDate): IsoDate => addDays(iso, -((weekdayOf(iso) - weekStartsOn() + 7) % 7));
+
+	const inWeek = (from: IsoDate, direction: 1 | -1): IsoDate | null => {
+		// Home scans forward from the week's start; End scans backward from its end.
+		let candidate = direction === 1 ? addDays(firstOfWeek(from), 6) : firstOfWeek(from);
+		const step = direction === 1 ? -1 : 1;
+		for (let attempt = 0; attempt < 7; attempt++) {
+			if (!isDisabled(candidate)) return candidate;
+			candidate = addDays(candidate, step);
+		}
+		return null;
+	};
+
+	/** Same day-of-month in the paged month (clamped), then a scan inside that month only. */
+	const paged = (from: IsoDate, months: number): IsoDate | null => {
+		const direction = months < 0 ? -1 : 1;
+		const fromMonth = monthOf(from);
+		const shifted = addMonths(formatIsoDate({ year: fromMonth.year, month: fromMonth.month, day: 1 }), months);
+		const targetMonth = monthOf(shifted);
+		let candidate = addMonths(from, months);
+		for (let step = 0; step < 31; step++) {
+			if (!isDisabled(candidate)) return candidate;
+			const next = addDays(candidate, direction);
+			if (!sameMonth(monthOf(next), targetMonth)) return null;
+			candidate = next;
+		}
+		return null;
+	};
+
+	const goTo = (target: IsoDate) => {
+		setFocus(target);
+		if (!sameMonth(monthOf(target), view())) setView(monthOf(target));
+		queueMicrotask(() => cellRefs.get(target)?.focus());
+	};
+
+	const handleKeyDown = (event: KeyboardEvent) => {
+		const from = focus();
+		let target: IsoDate | null = null;
+		if (event.key === "ArrowLeft") target = nextSelectable(from, (iso) => addDays(iso, -1), 62);
+		else if (event.key === "ArrowRight") target = nextSelectable(from, (iso) => addDays(iso, 1), 62);
+		else if (event.key === "ArrowUp") target = nextSelectable(from, (iso) => addDays(iso, -7), 62);
+		else if (event.key === "ArrowDown") target = nextSelectable(from, (iso) => addDays(iso, 7), 62);
+		else if (event.key === "PageUp") target = paged(from, event.shiftKey ? -12 : -1);
+		else if (event.key === "PageDown") target = paged(from, event.shiftKey ? 12 : 1);
+		else if (event.key === "Home") target = inWeek(from, -1);
+		else if (event.key === "End") target = inWeek(from, 1);
+		if (target === null) return;
+		event.preventDefault();
+		goTo(target);
+	};
+
+	const page = (months: number) => {
+		goTo(addMonths(focus(), months));
+	};
+
+	const select = (iso: IsoDate) => {
+		if (isDisabled(iso)) return;
+		setFocus(iso);
+		local.onChange?.(iso);
+	};
+
+	const dayClasses = (iso: IsoDate, outside: boolean): string =>
+		`calendar-day${outside ? " out" : ""}${iso === local.today ? " today" : ""}`;
+
+	const cell = (iso: IsoDate) => {
+		const parsed = parseIsoDate(iso);
+		const outside = parsed === null || parsed.month !== view().month;
+		const selected = local.value != null && local.value === iso;
+		return (
+			<div role="gridcell" class="calendar-cell" aria-selected={selected ? "true" : undefined}>
+				<button
+					type="button"
+					class={dayClasses(iso, outside)}
+					tabIndex={iso === focus() ? 0 : -1}
+					data-roving={iso === focus() ? "true" : undefined}
+					data-date={iso}
+					aria-label={fullLabel(iso)}
+					aria-disabled={isDisabled(iso) ? "true" : undefined}
+					onClick={() => {
+						select(iso);
+					}}
+					ref={(el) => cellRefs.set(iso, el)}
+				>
+					{parsed?.day ?? ""}
+				</button>
+			</div>
+		);
+	};
+
+	return (
+		<div {...rest} class={`calendar ${local.class ?? ""}`.trim()}>
+			<div class="calendar-head">
+				<Button
+					variant="ghost"
+					size="sm"
+					icon
+					label="Previous month"
+					onClick={() => {
+						page(-1);
+					}}
+				>
+					<IconChevronLeft />
+				</Button>
+				<span class="calendar-title">{title()}</span>
+				<Button
+					variant="ghost"
+					size="sm"
+					icon
+					label="Next month"
+					onClick={() => {
+						page(1);
+					}}
+				>
+					<IconChevronRight />
+				</Button>
+			</div>
+			<div class="calendar-grid" role="grid" aria-label={title()} onKeyDown={handleKeyDown}>
+				<div class="calendar-week" role="row">
+					<For each={weekdayLabels()}>
+						{(label) => (
+							<div class="calendar-wd" role="columnheader" aria-label={label.long}>
+								{label.short}
+							</div>
+						)}
+					</For>
+				</div>
+				<For each={weeks()}>
+					{(week) => (
+						<div class="calendar-week" role="row">
+							<For each={week}>{(iso) => cell(iso)}</For>
+						</div>
+					)}
+				</For>
+			</div>
+		</div>
+	);
+}
+
+```
+
+---
+
+### date-picker.tsx
+
+```tsx
+import { type JSX, Show, createSignal, createUniqueId, splitProps } from "solid-js";
+import { compareIso, parseIsoDate, type IsoDate } from "./calendar-date";
+import { Calendar } from "./calendar";
+import { Button } from "./button";
+import { IconCalendar } from "./icon";
+import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
+
+export type DatePickerProps = {
+	value?: IsoDate | null;
+	/** Called with a valid, selectable ISO date — from the calendar, a committed entry or Enter. */
+	onChange?: (iso: IsoDate) => void;
+	/** Today, passed in — the component never reads the clock. */
+	today: IsoDate;
+	min?: IsoDate;
+	max?: IsoDate;
+	isDateDisabled?: (iso: IsoDate) => boolean;
+	locale?: string;
+	weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+	/** Accessible name shared by the entry input and the calendar dialog. */
+	label: string;
+} & Omit<JSX.HTMLAttributes<HTMLDivElement>, "onChange" | "value" | "label">;
+
+/**
+ * An ISO date field with an anchored calendar panel. The panel opens with `keepSide: true`: under
+ * the compact look a month is 4–6 rows (≈64px apart), so re-flipping on every paging would move
+ * the panel under the pointer — the side is chosen on the first placement and kept until close.
+ */
+export function DatePicker(props: DatePickerProps) {
+	const [local, rest] = splitProps(props, [
+		"value",
+		"onChange",
+		"today",
+		"min",
+		"max",
+		"isDateDisabled",
+		"locale",
+		"weekStartsOn",
+		"label",
+		"class",
+	]);
+
+	const panelId = `date-picker-${createUniqueId()}`;
+	const [open, setOpen] = createSignal(false);
+	const [text, setText] = createSignal(local.value ?? "");
+	let container_ref: HTMLDivElement | undefined;
+	// HTMLElement satisfies AnchorTarget; kept concrete for the focus-restore below.
+	let trigger_ref: HTMLElement | undefined;
+	let input_ref: HTMLInputElement | undefined;
+	let panel_ref: HTMLDivElement | undefined;
+
+	const display = () => local.value ?? text();
+
+	const commit = () => {
+		if (!input_ref) return;
+		const candidate = input_ref.value.trim();
+		const valid = parseIsoDate(candidate) !== null && !isDisabled(candidate);
+		if (valid) {
+			setText(candidate);
+			local.onChange?.(candidate);
+			return;
+		}
+		// Invalid entry keeps the previous value: rewrite the element, the signal may be unchanged.
+		input_ref.value = display();
+	};
+
+	const isDisabled = (iso: IsoDate): boolean =>
+		(local.min !== undefined && compareIso(iso, local.min) < 0) ||
+		(local.max !== undefined && compareIso(iso, local.max) > 0) ||
+		(local.isDateDisabled?.(iso) ?? false);
+
+	const close = (restore_focus: boolean) => {
+		if (!open()) return;
+		setOpen(false);
+		if (restore_focus) trigger_ref?.focus();
+	};
+
+	const selectAndClose = (iso: IsoDate) => {
+		if (isDisabled(iso)) return;
+		setText(iso);
+		local.onChange?.(iso);
+		close(true);
+	};
+
+	const toggle = () => {
+		if (open()) close(false);
+		else setOpen(true);
+	};
+
+	const handlePointerDown = (event: PointerEvent) => {
+		if (!open()) return;
+		if (event.target instanceof Node && container_ref?.contains(event.target)) return;
+		close(false);
+	};
+
+	// Native listener on the wrapper (not Solid's delegated onKeyDown, which runs at document):
+	// with stopPropagation, so a Modal's document listener never also sees it.
+	const handleContainerKeyDown = (event: KeyboardEvent) => {
+		if (event.key !== "Escape" || !open()) return;
+		close(true);
+		event.stopPropagation();
+	};
+
+	useDocumentListener("pointerdown", handlePointerDown);
+	useElementListener(() => container_ref, "keydown", handleContainerKeyDown);
+
+	useAnchoredPanel({
+		open,
+		trigger: () => trigger_ref,
+		panel: () => panel_ref,
+		side: () => "bottom",
+		align: () => "start",
+		keepSide: () => true,
+		// Focus logic runs after the panel is anchored: a display:none panel can't take focus.
+		onShown: (panel) => panel.querySelector<HTMLElement>(".calendar-day[data-roving]")?.focus(),
+	});
+
+	return (
+		<div {...rest} ref={(el) => (container_ref = el)} class={`date-picker ${local.class ?? ""}`.trim()}>
+			<div class="date-picker-field">
+				<input
+					ref={(el) => (input_ref = el)}
+					class="input date-picker-input"
+					type="text"
+					spellcheck={false}
+					aria-label={local.label}
+					aria-haspopup="dialog"
+					aria-expanded={open()}
+					value={display()}
+					onBlur={() => {
+						commit();
+					}}
+					onKeyDown={(event) => {
+						if (event.key === "Enter") commit();
+					}}
+				/>
+				<Button
+					variant="ghost"
+					icon
+					label="Open calendar"
+					class="date-picker-trigger"
+					aria-haspopup="dialog"
+					aria-expanded={open()}
+					aria-controls={panelId}
+					onClick={toggle}
+					ref={(el) => (trigger_ref = el)}
+				>
+					<IconCalendar />
+				</Button>
+			</div>
+			<Show when={open()}>
+				<div
+					ref={(el) => (panel_ref = el)}
+					id={panelId}
+					role="dialog"
+					aria-label={local.label}
+					tabIndex={-1}
+					class="date-picker-panel"
+				>
+					<Calendar
+						value={local.value}
+						onChange={selectAndClose}
+						today={local.today}
+						min={local.min}
+						max={local.max}
+						isDateDisabled={local.isDateDisabled}
+						locale={local.locale}
+						weekStartsOn={local.weekStartsOn}
+					/>
+				</div>
+			</Show>
+		</div>
+	);
+}
+
+```
+
+---
+
+### calendar-date.ts
+
+```tsx
+/**
+ * Pure ISO-date maths for Calendar and DatePicker: `YYYY-MM-DD` strings, no DOM and no ambient
+ * clock reads (the caller passes `now`). Every computation decodes through UTC day numbers, so a
+ * DST boundary in any timezone cannot shift a date. Months are 1-based (`2026-12-18` → 12).
+ */
+
+export type IsoDate = string;
+
+export type ParsedIsoDate = { year: number; month: number; day: number };
+
+const ISO_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MS_PER_DAY = 86_400_000;
+
+const pad2 = (value: number): string => String(value).padStart(2, "0");
+
+export function formatIsoDate(parsed: ParsedIsoDate): IsoDate {
+	return `${String(parsed.year)}-${pad2(parsed.month)}-${pad2(parsed.day)}`;
+}
+
+/** Structural + calendar validation: rejects `2026-13-01`, `2026-02-30`, `2026-12`, `garbage`. */
+export function parseIsoDate(iso: IsoDate): ParsedIsoDate | null {
+	const match = ISO_PATTERN.exec(iso);
+	if (!match) return null;
+	const year = Number(match.at(1));
+	const month = Number(match.at(2));
+	const day = Number(match.at(3));
+	if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+	const decoded = new Date(Date.UTC(year, month - 1, day));
+	if (decoded.getUTCMonth() !== month - 1 || decoded.getUTCDate() !== day) return null;
+	return { year, month, day };
+}
+
+/** Exact UTC day number; NaN for an unparseable value (arithmetic on it stays NaN, never throws). */
+const dayNumberOf = (iso: IsoDate): number => {
+	const parsed = parseIsoDate(iso);
+	return parsed ? Date.UTC(parsed.year, parsed.month - 1, parsed.day) / MS_PER_DAY : Number.NaN;
+};
+
+const isoOf = (days: number): IsoDate => new Date(days * MS_PER_DAY).toISOString().slice(0, 10);
+
+export function addDays(iso: IsoDate, days: number): IsoDate {
+	return isoOf(dayNumberOf(iso) + days);
+}
+
+/** Month arithmetic that clamps the day: 2026-01-31 + 1 month → 2026-02-28. */
+export function addMonths(iso: IsoDate, months: number): IsoDate {
+	const parsed = parseIsoDate(iso);
+	if (!parsed) return iso;
+	const targetMonth = parsed.month - 1 + months;
+	const lastDay = new Date(Date.UTC(parsed.year, targetMonth + 1, 0)).getUTCDate();
+	return isoOf(Date.UTC(parsed.year, targetMonth, Math.min(parsed.day, lastDay)) / MS_PER_DAY);
+}
+
+/** Zero-padded ISO strings order lexicographically, so a string compare is a date compare. */
+export function compareIso(a: IsoDate, b: IsoDate): -1 | 0 | 1 {
+	return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** The caller's local date from an explicit `now` — the only place a Date is decoded locally. */
+export function todayIso(now: Date): IsoDate {
+	return formatIsoDate({ year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() });
+}
+
+export function daysInMonth(year: number, month: number): number {
+	return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/** 0 = Sunday … 6 = Saturday, computed in UTC. -1 for an unparseable value. */
+export function weekdayOf(iso: IsoDate): number {
+	const parsed = parseIsoDate(iso);
+	return parsed ? new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day)).getUTCDay() : -1;
+}
+
+/**
+ * The weeks of one month: 7-day rows from the week containing day 1 through the week containing
+ * the last day — 4 to 6 rows, never a fixed 6×7. Rows can start and end in neighbouring months;
+ * those outside-month days are real dates and stay in the grid.
+ */
+export function monthWeeks(year: number, month: number, week_starts_on: number): readonly (readonly IsoDate[])[] {
+	const firstDay = dayNumberOf(formatIsoDate({ year, month, day: 1 }));
+	const offset = (weekdayOf(formatIsoDate({ year, month, day: 1 })) - week_starts_on + 7) % 7;
+	const rowCount = Math.ceil((offset + daysInMonth(year, month)) / 7);
+	return Array.from({ length: rowCount }, (_week, row) =>
+		Array.from({ length: 7 }, (_cell, column) => isoOf(firstDay - offset + row * 7 + column)),
+	);
+}
+
+```
+
+---
+
 ### segmented-control.tsx
 
 ```tsx
@@ -5681,6 +6771,314 @@ export function Separator(props: SeparatorProps) {
 			<Show when={hasLabel()}>
 				<span class="separator-label">{local.children}</span>
 			</Show>
+		</div>
+	);
+}
+
+```
+
+---
+
+### toolbar.tsx
+
+```tsx
+import { type JSX, splitProps } from "solid-js";
+import { Separator, type SeparatorVerticalProps } from "./separator";
+
+export type ToolbarOrientation = "horizontal" | "vertical";
+
+export type ToolbarProps = {
+	/** Accessible name for the toolbar; required by the APG toolbar pattern. */
+	label: string;
+	orientation?: ToolbarOrientation;
+	children: JSX.Element;
+} & Omit<JSX.HTMLAttributes<HTMLDivElement>, "children" | "aria-label" | "role" | "aria-orientation">;
+
+/**
+ * Focusable toolbar entries, in DOM order. Wrappers (Tooltip, Popover, Dropdown triggers) are
+ * descended into; panels opened inside the toolbar (menu, dialog, listbox) are excluded so an
+ * open menu's items never join the roving set — unless the panel is outside the toolbar
+ * entirely (a toolbar inside a Modal must still rove).
+ */
+const ENTRY_SELECTOR = 'button, [role="button"], a[href]';
+const PANEL_SELECTOR = '[role="menu"], [role="dialog"], [role="listbox"]';
+const TEXT_ENTRY_SELECTOR = "input, textarea, select";
+
+const isEntry = (root: HTMLElement) => (el: HTMLElement) => {
+	if (el.matches(":disabled") || el.getAttribute("aria-disabled") === "true") return false;
+	// Opened panels INSIDE the toolbar (menu, dialog, listbox) never join the roving set;
+	// a panel OUTSIDE the toolbar (a toolbar inside a Modal) must not disqualify entries.
+	const panel = el.closest(PANEL_SELECTOR);
+	return panel === null || !root.contains(panel);
+};
+
+/** Re-read on every use — item order is never cached. */
+const entriesOf = (root: HTMLElement | undefined) =>
+	root ? Array.from(root.querySelectorAll<HTMLElement>(ENTRY_SELECTOR)).filter(isEntry(root)) : [];
+
+export function Toolbar(props: ToolbarProps) {
+	const [local, rest] = splitProps(props, ["label", "orientation", "class", "children"]);
+	let root_ref: HTMLDivElement | undefined;
+
+	const vertical = () => local.orientation === "vertical";
+	const classes = () => `toolbar ${vertical() ? "toolbar-vertical" : ""} ${local.class ?? ""}`.trim();
+
+	/** focusin runs next.focus() synchronously, so the tab stop moves with focus. */
+	const applyRoving = (focused: HTMLElement | null | undefined) => {
+		for (const entry of entriesOf(root_ref)) entry.tabIndex = entry === focused ? 0 : -1;
+	};
+
+	const handleFocusIn = (event: FocusEvent) => {
+		if (!(event.target instanceof HTMLElement)) return;
+		if (!entriesOf(root_ref).includes(event.target)) return;
+		applyRoving(event.target);
+	};
+
+	const handleKeyDown = (event: KeyboardEvent) => {
+		if (event.altKey || event.ctrlKey || event.metaKey) return;
+		const target = event.target;
+		if (!(target instanceof Element)) return;
+		if (target.matches(TEXT_ENTRY_SELECTOR)) return;
+		if (target instanceof HTMLElement && target.isContentEditable) return;
+		// Horizontal toolbars ignore Up/Down so a Dropdown trigger can open on ArrowDown.
+		const backward = vertical() ? "ArrowUp" : "ArrowLeft";
+		const forward = vertical() ? "ArrowDown" : "ArrowRight";
+		if (event.key !== forward && event.key !== backward && event.key !== "Home" && event.key !== "End") return;
+		const entries = entriesOf(root_ref);
+		const current = document.activeElement instanceof HTMLElement ? entries.indexOf(document.activeElement) : -1;
+		if (current === -1) return;
+		const next =
+			event.key === backward
+				? entries.at((current - 1 + entries.length) % entries.length)
+				: event.key === forward
+					? entries.at((current + 1) % entries.length)
+					: event.key === "Home"
+						? entries.at(0)
+						: entries.at(-1);
+		event.preventDefault();
+		next?.focus();
+	};
+
+	const setupRoot = (el: HTMLDivElement) => {
+		root_ref = el;
+		// focusin (bubble) + focus (capture): happy-dom's focus() fires no bubbling focusin,
+		// so the capture-phase focus listener is what keeps the tab stop moving in tests.
+		el.addEventListener("focus", handleFocusIn, true);
+		el.addEventListener("focusin", handleFocusIn);
+		el.addEventListener("keydown", handleKeyDown);
+		// One isolated initial tab stop (APG toolbar): the first enabled entry keeps its
+		// natural tabbability, every other entry becomes tabindex -1. The element's ref runs
+		// BEFORE its children are inserted, so also re-apply once the tree is settled.
+		applyRoving(entriesOf(el).at(0));
+		queueMicrotask(() => {
+			applyRoving(entriesOf(el).at(0));
+		});
+	};
+
+	return (
+		<div
+			ref={setupRoot}
+			role="toolbar"
+			aria-label={local.label}
+			aria-orientation={vertical() ? "vertical" : undefined}
+			class={classes()}
+			{...rest}
+		>
+			{local.children}
+		</div>
+	);
+}
+
+export type ToolbarSeparatorProps = Omit<SeparatorVerticalProps, "class" | "orientation"> & {
+	class?: string;
+	orientation?: "vertical";
+};
+
+/** A vertical separator for use between toolbar entries. */
+export function ToolbarSeparator(props: ToolbarSeparatorProps) {
+	const [local, rest] = splitProps(props, ["class", "orientation"]);
+	const classes = ["toolbar-separator", local.class].filter(Boolean).join(" ");
+	return <Separator orientation="vertical" class={classes} {...rest} />;
+}
+
+```
+
+---
+
+### splitter.tsx
+
+```tsx
+import type { JSXElement } from "solid-js";
+import { createSignal, createUniqueId } from "solid-js";
+
+export type SplitterOrientation = "horizontal" | "vertical";
+
+export type SplitterProps = {
+	/** First (resizable) pane content. */
+	start: JSXElement;
+	/** Second pane content. */
+	end: JSXElement;
+	/** Accessible name for the separator. */
+	label: string;
+	/** First pane percentage, controlled. Omit to use defaultValue. */
+	value?: number;
+	onChange?: (value: number) => void;
+	defaultValue?: number;
+	orientation?: SplitterOrientation;
+	min?: number;
+	max?: number;
+	/** Measure hook for the container rect; tests inject a fake. */
+	measure?: (element: HTMLElement) => DOMRect;
+};
+
+/** Fixed gutter thickness, outside the split percentage. */
+const GUTTER = 6;
+const STEP = 2;
+const STEP_LARGE = 10;
+
+export const clampSplit = (value: number, min: number, max: number): number => Math.min(Math.max(value, min), max);
+
+/** Pointer position → first-pane percentage over the container rect minus the gutter. */
+export const splitFromPointer = (
+	rect: DOMRect,
+	point: { x: number; y: number },
+	orientation: SplitterOrientation,
+): number => {
+	const usable = orientation === "horizontal" ? rect.width - GUTTER : rect.height - GUTTER;
+	if (usable <= 0) return 0;
+	const along = orientation === "horizontal" ? point.x - rect.left : point.y - rect.top;
+	return (along / usable) * 100;
+};
+
+const keyStep = (event: KeyboardEvent) => (event.shiftKey ? STEP_LARGE : STEP);
+
+export function Splitter(props: SplitterProps) {
+	const orientation = () => props.orientation ?? "horizontal";
+	const vertical = () => orientation() === "vertical";
+	const min = () => props.min ?? 0;
+	const max = () => props.max ?? 100;
+	const measure = props.measure ?? ((element: HTMLElement) => element.getBoundingClientRect());
+
+	const [uncontrolled, setUncontrolled] = createSignal(props.defaultValue ?? 50);
+	const [dragging, setDragging] = createSignal(false);
+	const [restore, setRestore] = createSignal<number | null>(null);
+
+	const current = () => clampSplit(props.value ?? uncontrolled(), min(), max());
+
+	const commit = (next: number) => {
+		const clamped = clampSplit(next, min(), max());
+		if (props.value === undefined) setUncontrolled(clamped);
+		props.onChange?.(clamped);
+	};
+
+	const toggleCollapse = () => {
+		if (current() <= min()) {
+			const previous = restore();
+			if (previous !== null) {
+				setRestore(null);
+				commit(previous);
+			}
+		} else {
+			setRestore(current());
+			commit(min());
+		}
+	};
+
+	const moveTo = (client_x: number, client_y: number) => {
+		const root = root_ref;
+		if (!root) return;
+		commit(splitFromPointer(measure(root), { x: client_x, y: client_y }, orientation()));
+	};
+
+	const onKeyDown = (event: KeyboardEvent) => {
+		const move = (target: number) => {
+			event.preventDefault();
+			commit(target);
+		};
+		const key = event.key;
+		if (key === "Home") {
+			move(min());
+			return;
+		}
+		if (key === "End") {
+			move(max());
+			return;
+		}
+		if (key === "Enter") {
+			toggleCollapse(); // no default Enter action on a div, so no preventDefault
+			return;
+		}
+		if (orientation() === "horizontal") {
+			if (key === "ArrowLeft") {
+				move(current() - keyStep(event));
+				return;
+			}
+			if (key === "ArrowRight") {
+				move(current() + keyStep(event));
+				return;
+			}
+		} else {
+			if (key === "ArrowUp") {
+				move(current() - keyStep(event));
+				return;
+			}
+			if (key === "ArrowDown") {
+				move(current() + keyStep(event));
+				return;
+			}
+		}
+	};
+
+	const onPointerDown = (event: PointerEvent & { currentTarget: HTMLElement }) => {
+		event.currentTarget.setPointerCapture(event.pointerId);
+		setDragging(true);
+		moveTo(event.clientX, event.clientY);
+	};
+
+	const onPointerMove = (event: PointerEvent & { currentTarget: HTMLElement }) => {
+		if (dragging()) moveTo(event.clientX, event.clientY);
+	};
+
+	const endDrag = (event: PointerEvent & { currentTarget: HTMLElement }) => {
+		if (!dragging()) return;
+		if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+			event.currentTarget.releasePointerCapture(event.pointerId);
+		}
+		setDragging(false);
+	};
+
+	let root_ref: HTMLDivElement | undefined;
+	const startId = `splitter-${createUniqueId()}-start`;
+
+	return (
+		<div
+			ref={(el) => (root_ref = el)}
+			class="splitter"
+			classList={{ "splitter-vertical": vertical() }}
+			style={{ "--split": String(current()) }}
+		>
+			<div id={startId} class="splitter-pane">
+				{props.start}
+			</div>
+			<div
+				class="splitter-gutter"
+				role="separator"
+				// The divider's own geometry: a vertical bar between side-by-side panes.
+				aria-orientation={vertical() ? "horizontal" : "vertical"}
+				aria-label={props.label}
+				aria-valuenow={Math.round(current())}
+				aria-valuemin={min()}
+				aria-valuemax={max()}
+				aria-controls={startId}
+				tabIndex={0}
+				data-dragging={dragging() ? "true" : undefined}
+				onKeyDown={onKeyDown}
+				onPointerDown={onPointerDown}
+				onPointerMove={onPointerMove}
+				onPointerUp={endDrag}
+				onPointerCancel={endDrag}
+			/>
+			<div class="splitter-pane">{props.end}</div>
 		</div>
 	);
 }
@@ -8190,11 +9588,11 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	   against its width, so each axis grows only if it is shorter than --tap-target, centred, and never
 	   shrinks. Setting --tap-target: 0px switches the extensions off entirely. */
 	@media (pointer: coarse) {
-		:is(.btn, .segmented-item, .checkbox, .radio, .toggle, .clamp-toggle, .badge-remove) {
+		:is(.btn, .segmented-item, .checkbox, .radio, .toggle, .clamp-toggle, .badge-remove, .splitter-gutter) {
 			position: relative;
 		}
 
-		:is(.btn, .segmented-item, .checkbox, .radio, .toggle, .clamp-toggle, .badge-remove)::after {
+		:is(.btn, .segmented-item, .checkbox, .radio, .toggle, .clamp-toggle, .badge-remove, .splitter-gutter)::after {
 			--tap-ext: min(0px, (100% - var(--tap-target)) / 2);
 			content: "";
 			position: absolute;
@@ -8259,6 +9657,27 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 
 		.code-block-copy::after {
 			inset-block-end: 0;
+		}
+
+		/* NumberInput: the steppers' first button sits against the field's right edge — its left band
+		   would cover the input, so a probe just inside the field edge must still hit the input. */
+		.number-input-steppers .btn:first-child::after {
+			inset-inline-start: 0;
+		}
+
+		/* Axis rule: vertical toolbar entries stack in a column — no extension along the stacking axis. */
+		.toolbar-vertical .btn::after {
+			inset-block: 0;
+		}
+
+		/* Splitter: the gutter extends across the gutter axis only (~19px into each pane on coarse
+		   pointers); along the split axis it stays 6px so a drag probe lands on the panes. */
+		.splitter-gutter::after {
+			inset: 0 var(--tap-ext);
+		}
+
+		.splitter-vertical .splitter-gutter::after {
+			inset: var(--tap-ext) 0;
 		}
 	}
 
@@ -8832,6 +10251,113 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		color: var(--btn-tone, var(--accent));
 	}
 
+	/* calendar */
+	.calendar {
+		display: inline-flex;
+		flex-direction: column;
+		gap: var(--space-xs);
+		padding: var(--space-ms);
+		border: 1px solid var(--border-card);
+		border-radius: var(--radius-lg);
+		background: var(--bg);
+	}
+
+	.calendar-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-xs);
+		padding: 0 var(--space-2xs);
+		color: var(--fg);
+	}
+
+	.calendar-title {
+		flex: 1;
+		text-align: center;
+		font-size: var(--text-sm);
+		font-weight: 600;
+	}
+
+	.calendar-grid {
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* One row = one grid of seven 2rem cells, so the whole grid is 224px wide. */
+	.calendar-week {
+		display: grid;
+		grid-template-columns: repeat(7, 2rem);
+	}
+
+	.calendar-wd {
+		height: 1.5rem;
+		display: grid;
+		place-items: center;
+		font-size: var(--text-2xs);
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--fg-faint);
+	}
+
+	.calendar-cell {
+		width: 2rem;
+		height: 2rem;
+	}
+
+	.calendar-day {
+		width: 100%;
+		height: 100%;
+		display: grid;
+		place-items: center;
+		padding: 0;
+		border: none;
+		background: transparent;
+		border-radius: var(--radius);
+		font: inherit;
+		font-size: var(--text-sm);
+		color: var(--fg-muted);
+		font-variant-numeric: tabular-nums;
+		cursor: pointer;
+		transition:
+			background var(--transition),
+			color var(--transition);
+	}
+
+	.calendar-day:hover {
+		background: var(--bg-alt);
+	}
+
+	/* Days from the neighbouring months in the partial rows: real cells, faint. */
+	.calendar-day.out {
+		color: var(--fg-faint);
+	}
+
+	.calendar-day.today {
+		box-shadow: inset 0 0 0 1px var(--fg-faint);
+	}
+
+	.calendar-cell[aria-selected="true"] .calendar-day {
+		background: var(--primary-tint-active);
+		color: var(--fg);
+		font-weight: 600;
+	}
+
+	.calendar-day:focus-visible {
+		background: var(--bg-alt);
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
+	}
+
+	.calendar-day[aria-disabled="true"] {
+		opacity: var(--opacity-disabled);
+		cursor: not-allowed;
+	}
+
+	.calendar-day[aria-disabled="true"]:hover {
+		background: transparent;
+	}
+
 	/* card */
 	/* Card: a flex column so CardFooter's margin-top:auto pins footers to the bottom in a grid. */
 	.card {
@@ -9369,6 +10895,16 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		}
 	}
 
+	/* context-menu */
+	/* ContextMenu wraps an arbitrary target region; display: contents keeps the region's own layout
+	   intact (the wrapper only carries the event listeners and the menu element). The menu element
+	   itself is .dropdown-menu — the shared menu core — anchored by anchor.ts, normally in the top
+	   layer. Without the Popover API it falls back to absolute positioning against the nearest
+	   positioned ancestor, which is accepted degraded behaviour. */
+	.context-menu {
+		display: contents;
+	}
+
 	/* data-table */
 	.data-table {
 		container-type: inline-size;
@@ -9502,6 +11038,69 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		.data-table-table td[data-label=""]::before {
 			content: none;
 		}
+	}
+
+	/* date-picker */
+	.date-picker {
+		position: relative;
+		display: inline-flex;
+	}
+
+	.date-picker-field {
+		display: inline-flex;
+		align-items: stretch;
+	}
+
+	.date-picker-input {
+		border-top-right-radius: 0;
+		border-bottom-right-radius: 0;
+	}
+
+	.date-picker-trigger {
+		border-top-left-radius: 0;
+		border-bottom-left-radius: 0;
+	}
+
+	/* Adjacent-button rule: the trigger's coarse-pointer extension never covers the entry input. */
+	.date-picker-trigger::after {
+		inset-inline-start: 0;
+	}
+
+	.date-picker-panel {
+		position: absolute;
+		top: calc(100% + var(--space-xs));
+		left: 0;
+		width: max-content;
+		max-width: min(20rem, calc(100vw - 2 * var(--space-md)));
+		background: var(--bg);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+		box-shadow: var(--shadow-lg);
+		z-index: var(--z-dropdown);
+		color: var(--fg);
+	}
+
+	/* The panel is the calendar's chrome: one border, one radius, one surface. */
+	.date-picker-panel .calendar {
+		border: none;
+		border-radius: 0;
+		background: transparent;
+	}
+
+	/* Top layer: the UA [popover] sheet sets position: fixed; inset: 0; margin: auto; overflow: auto;
+	   plus padding, border, background and CanvasText colour — the panel's own declarations override
+	   everything but position/inset/margin, so only those need resetting. Coordinates, --anchor-width
+	   and --anchor-available-height are written by anchor.ts on open. */
+	.date-picker-panel:popover-open {
+		position: fixed;
+		inset: auto;
+		margin: 0;
+		overflow-y: auto;
+		max-height: var(--anchor-available-height, none);
+	}
+
+	.date-picker-panel[data-anchor-hidden] {
+		visibility: hidden;
 	}
 
 	/* dropdown */
@@ -9774,6 +11373,58 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-md);
+	}
+
+	/* file-drop */
+	/* FileDrop */
+	.file-drop {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--space-ms);
+		padding: var(--space-xs);
+		/* dashed transparent at rest: dragging boxes the row without a layout shift */
+		border: 1px dashed transparent;
+		border-radius: var(--radius-lg);
+		cursor: pointer;
+		transition:
+			border-color var(--transition),
+			background var(--transition);
+	}
+
+	.file-drop[data-dragging] {
+		border-color: var(--accent);
+		background: var(--primary-tint-hover);
+	}
+
+	.file-drop-disabled {
+		opacity: var(--opacity-disabled);
+		cursor: not-allowed;
+	}
+
+	/* visually hidden; the label activates it, so the whole row opens the picker */
+	.file-drop-input {
+		position: absolute;
+		opacity: 0;
+		width: 0;
+		height: 0;
+		pointer-events: none;
+	}
+
+	/* secondary Button recipe; the label hover gets the ghost wash */
+	.file-drop-button:hover {
+		background: var(--bg-alt);
+	}
+
+	/* the ring lives on the button span, never on the row */
+	.file-drop-input:focus-visible + .file-drop-button {
+		box-shadow: var(--focus-ring);
+	}
+
+	.file-drop-hint {
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+		color: var(--fg-faint);
 	}
 
 	/* form-field */
@@ -10803,6 +12454,75 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		--badge-fg: var(--fg-subtle);
 	}
 
+	/* number-input */
+	/* NumberInput — look 3:B: Input's field chrome with a trailing −/+ pair.
+	   The root owns the edges (focus is :focus-within); the inner input is bare. */
+	.number-input {
+		display: flex;
+		align-items: stretch;
+		width: 100%;
+		overflow: hidden;
+		background: var(--field-bg);
+		border: 1px solid var(--field-border);
+		border-radius: var(--radius);
+		transition: border-color var(--transition);
+	}
+
+	/* Hover darkens the edge (light only); focus-within and the error state keep their own edge. */
+	.number-input:hover:not(:focus-within, .number-input-error, .form-field-has-error *) {
+		border-color: var(--field-border-hover);
+	}
+
+	.number-input:focus-within {
+		border-color: var(--accent);
+	}
+
+	.number-input-error {
+		border-color: var(--error-fg);
+	}
+
+	.number-input:has(.number-input-field:disabled) {
+		opacity: var(--opacity-disabled);
+	}
+
+	.number-input-field {
+		flex: 1;
+		min-width: 0;
+		padding: var(--space-sm);
+		font: inherit;
+		font-size: var(--text-sm);
+		font-variant-numeric: tabular-nums;
+		color: var(--fg);
+		background: transparent;
+		border: 0;
+		outline: none;
+	}
+
+	.number-input-field::placeholder {
+		color: var(--fg-faint);
+	}
+
+	.number-input-field:disabled {
+		cursor: not-allowed;
+	}
+
+	.number-input-steppers {
+		display: flex;
+		align-self: stretch;
+		border-inline-start: 1px solid var(--border);
+	}
+
+	.number-input-steppers .btn {
+		width: 1.75rem;
+		height: 100%;
+		padding: 0;
+		border-radius: 0;
+	}
+
+	.number-input-steppers .btn + .btn {
+		border-inline-start: 1px solid var(--border);
+	}
+
 	/* page-header */
 	.page-header {
 		display: flex;
@@ -11609,6 +13329,57 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		border-width: 3px;
 	}
 
+	/* splitter */
+	/* Splitter — two panes around a 6px gutter bar (look 5:C).
+	   The gutter's --focus edges are its focus indicator: no outline, no ring.
+	   The root has no frame of its own; the consumer frames it. */
+	.splitter {
+		display: grid;
+		grid-template-columns: minmax(0, calc(var(--split) * 1%)) 6px minmax(0, 1fr);
+	}
+
+	.splitter-vertical {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, calc(var(--split) * 1%)) 6px minmax(0, 1fr);
+	}
+
+	.splitter-pane {
+		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
+	}
+
+	/* Both axes carry a border declaration; only the split axis paints (style none on
+	   the other). The active rule below flips the colour longhand on BOTH axes
+	   because a none-styled border never paints, so this stays one recipe per orientation. */
+	.splitter-gutter {
+		box-sizing: border-box;
+		background: var(--bg-alt);
+		border-inline: 1px solid var(--border-card);
+		border-block: none;
+		cursor: col-resize;
+		touch-action: none;
+	}
+
+	.splitter-vertical .splitter-gutter {
+		border-inline: none;
+		border-block: 1px solid var(--border-card);
+		cursor: row-resize;
+	}
+
+	.splitter-gutter:focus,
+	.splitter-gutter:focus-visible {
+		outline: none;
+	}
+
+	.splitter-gutter:hover,
+	.splitter-gutter:focus-visible,
+	.splitter-gutter[data-dragging] {
+		background: var(--primary-tint-active);
+		border-block-color: var(--focus);
+		border-inline-color: var(--focus);
+	}
+
 	/* stat-strip */
 	/* Cells draw their own right + bottom hairline and overhang it by 1px; the strip clips the
 	   overhang, so the outer edge is the strip's border alone. Cells wrap at `--stat-strip-columns`
@@ -12297,6 +14068,19 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 
 	.toggle-sm .toggle-input:checked + .toggle-track .toggle-knob {
 		transform: translateX(0.875em);
+	}
+
+	/* toolbar */
+	.toolbar {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2xs);
+		max-width: 100%;
+	}
+
+	.toolbar-vertical {
+		flex-direction: column;
+		align-items: stretch;
 	}
 
 	/* tooltip */

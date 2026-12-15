@@ -53,11 +53,11 @@
    against its width, so each axis grows only if it is shorter than --tap-target, centred, and never
    shrinks. Setting --tap-target: 0px switches the extensions off entirely. */
 @media (pointer: coarse) {
-	:is(.btn, .segmented-item, .checkbox, .radio, .toggle, .clamp-toggle, .badge-remove) {
+	:is(.btn, .segmented-item, .checkbox, .radio, .toggle, .clamp-toggle, .badge-remove, .splitter-gutter) {
 		position: relative;
 	}
 
-	:is(.btn, .segmented-item, .checkbox, .radio, .toggle, .clamp-toggle, .badge-remove)::after {
+	:is(.btn, .segmented-item, .checkbox, .radio, .toggle, .clamp-toggle, .badge-remove, .splitter-gutter)::after {
 		--tap-ext: min(0px, (100% - var(--tap-target)) / 2);
 		content: "";
 		position: absolute;
@@ -122,5 +122,26 @@
 
 	.code-block-copy::after {
 		inset-block-end: 0;
+	}
+
+	/* NumberInput: the steppers' first button sits against the field's right edge — its left band
+	   would cover the input, so a probe just inside the field edge must still hit the input. */
+	.number-input-steppers .btn:first-child::after {
+		inset-inline-start: 0;
+	}
+
+	/* Axis rule: vertical toolbar entries stack in a column — no extension along the stacking axis. */
+	.toolbar-vertical .btn::after {
+		inset-block: 0;
+	}
+
+	/* Splitter: the gutter extends across the gutter axis only (~19px into each pane on coarse
+	   pointers); along the split axis it stays 6px so a drag probe lands on the panes. */
+	.splitter-gutter::after {
+		inset: 0 var(--tap-ext);
+	}
+
+	.splitter-vertical .splitter-gutter::after {
+		inset: var(--tap-ext) 0;
 	}
 }

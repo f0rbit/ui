@@ -234,6 +234,103 @@ const openSideSheet =
 		await page.locator("dialog[open].modal-side").waitFor({ state: "visible" });
 	};
 
+// --- phase 2 (U13–U18) -------------------------------------------------------
+
+/** #31 recipe: scroll an element so its bottom sits `margin` px above the viewport bottom. */
+const scrollBottomTo = (page: Page, selector: string, margin: number) =>
+	page.evaluate(
+		({ sel, edge_margin }) => {
+			const el = document.querySelector<HTMLElement>(sel);
+			if (!el) return;
+			const box = el.getBoundingClientRect();
+			window.scrollBy(0, box.bottom - (window.innerHeight - edge_margin));
+		},
+		{ sel: selector, edge_margin: margin },
+	);
+
+/** The paging demo's picker, opened with its trigger 40px above the viewport bottom (side: top). */
+const openDatePickerAtBottom: Prepare = async (page) => {
+	const trigger = page.locator("#date-picker-paging-demo .date-picker-trigger");
+	await trigger.scrollIntoViewIfNeeded();
+	await scrollBottomTo(page, "#date-picker-paging-demo .date-picker-trigger", 40);
+	await trigger.click();
+	await page.locator("#date-picker-paging-demo .date-picker-panel").waitFor({ state: "visible" });
+};
+
+/** Pages the open panel's calendar forward `times` months via the real "Next month" button. */
+const pageMonths = async (page: Page, panel_sel: string, times: number) => {
+	for (let step = 0; step < times; step += 1) {
+		await page.locator(`${panel_sel} button[aria-label="Next month"]`).click();
+	}
+};
+
+/** Week rows that hold day cells (the weekday header is also a .calendar-week), plus the title. */
+const calendarState = (page: Page, scope: string) =>
+	page.evaluate((sel) => {
+		const weeks = [...document.querySelectorAll<HTMLElement>(`${sel} .calendar-week`)].filter(
+			(week) => week.querySelector(".calendar-day") !== null,
+		).length;
+		const title = document.querySelector<HTMLElement>(`${sel} .calendar-title`)?.textContent ?? null;
+		const panel = document.querySelector<HTMLElement>(sel);
+		return { weeks, title, side: panel?.dataset.side ?? null };
+	}, scope);
+
+/** Escape-in-Modal for the DatePicker panel: open the modal, then the panel inside it. */
+const openDatePickerModal: Prepare = async (page) => {
+	await page.locator("#date-picker-in-modal-demo").getByRole("button", { name: "open modal" }).click();
+	const dialog = page.locator("dialog[open]");
+	await dialog.waitFor({ state: "visible" });
+	await dialog.locator(".date-picker-trigger").click();
+	await dialog.locator(".date-picker-panel").waitFor({ state: "visible" });
+};
+
+/** Escape-in-Modal for the ContextMenu menu: open the modal, then right-click the region in it. */
+const openContextMenuModal: Prepare = async (page) => {
+	await page.locator("#context-menu-modal-demo").getByRole("button", { name: "open region modal" }).click();
+	const dialog = page.locator("dialog[open]");
+	await dialog.waitFor({ state: "visible" });
+	await dialog.locator(".context-menu > div").click({ button: "right" });
+	await dialog.locator(".dropdown-menu").waitFor({ state: "visible" });
+};
+
+/** A synthetic Files drag: dispatch `type` with a real DataTransfer holding a .csv File. */
+const dispatchFileDrag = (page: Page, selector: string, event_type: string) =>
+	page.evaluate(
+		({ sel, drag_type }) => {
+			const el = document.querySelector(sel);
+			if (!el) return false;
+			const transfer = new DataTransfer();
+			transfer.items.add(new File(["a,b"], "demo.csv", { type: "text/csv" }));
+			el.dispatchEvent(new DragEvent(drag_type, { dataTransfer: transfer, bubbles: true, cancelable: true }));
+			return true;
+		},
+		{ sel: selector, drag_type: event_type },
+	);
+
+type GutterScan = {
+	centre: boolean;
+	before: boolean;
+	after: boolean;
+	rect: Array<number>;
+} | null;
+
+/** Centre ±18px hit tests and the rect of one orientation's gutter (runs in the page). */
+const scanGutter = (input: { scope: string; axis: "x" | "y" }): GutterScan => {
+	const gutter = document.querySelector<HTMLElement>(`${input.scope} .splitter-gutter`);
+	if (!gutter) return null;
+	gutter.scrollIntoView({ block: "center" });
+	const box = gutter.getBoundingClientRect();
+	const cx = box.x + box.width / 2;
+	const cy = box.y + box.height / 2;
+	const hit = (x: number, y: number) => {
+		const top = document.elementFromPoint(x, y);
+		return top !== null && (top === gutter || gutter.contains(top));
+	};
+	return input.axis === "x"
+		? { centre: hit(cx, cy), before: hit(cx - 18, cy), after: hit(cx + 18, cy), rect: [box.width, box.height] }
+		: { centre: hit(cx, cy), before: hit(cx, cy - 18), after: hit(cx, cy + 18), rect: [box.width, box.height] };
+};
+
 /** Rect + computed style of the open side sheet, placement-independent. */
 const sideSheetMeasure = async (page: Page): Promise<Record<string, unknown>> => {
 	await settle(page);
@@ -443,6 +540,33 @@ const INTERACTIONS: Interaction[] = [
 			await section.scrollIntoViewIfNeeded();
 			await section.getByRole("button", { name: "unread only pressed" }).hover();
 			await settle(page);
+		},
+	},
+	{
+		// Phase 2: the DatePicker's anchored calendar panel, freshly opened.
+		slug: "date-picker",
+		state: "open",
+		run: async (page) => {
+			await page.locator("#date-picker-demo .date-picker-trigger").click();
+			await page.locator("#date-picker-demo .date-picker-panel").waitFor({ state: "visible" });
+		},
+	},
+	{
+		// Phase 2: the ContextMenu opened at the pointer.
+		slug: "context-menu",
+		state: "open",
+		run: async (page) => {
+			const card = page.locator("#context-menu-pointer-demo .context-menu > div");
+			await page.evaluate(() =>
+				document.querySelector<HTMLElement>("#context-menu-pointer-demo")?.scrollIntoView({ block: "center" }),
+			);
+			const box = await card.boundingBox();
+			if (!box) {
+				errors.push("no #context-menu-pointer-demo card to right-click");
+				return;
+			}
+			await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+			await page.locator("#context-menu-pointer-demo .dropdown-menu").waitFor({ state: "visible" });
 		},
 	},
 ];
@@ -3012,6 +3136,870 @@ const CHECKS: Check[] = [
 				),
 			];
 		},
+	},
+	// --- phase 2 registrations (U13–U18) -----------------------------------------
+
+	{
+		// U13 (4:D): 32px cells in a 224px grid; the today marker is an inset 1px ring in
+		// --fg-faint, outside-month days are faint and the selected cell carries the active tint.
+		name: "calendar-cells",
+		route: `${BASE}/components/date-picker/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const [faint, tint] = await Promise.all([
+				probeColor(page, "var(--fg-faint)"),
+				probeColor(page, "var(--primary-tint-active)"),
+			]);
+			await page.locator("#calendar-demo").scrollIntoViewIfNeeded();
+			const seen = await page.evaluate(() => {
+				const scope = "#calendar-demo";
+				const shadowProbe = document.createElement("span");
+				shadowProbe.style.boxShadow = "inset 0 0 0 1px var(--fg-faint)";
+				document.body.append(shadowProbe);
+				const ring = getComputedStyle(shadowProbe).boxShadow;
+				shadowProbe.remove();
+				const read = (selector: string) => {
+					const el = document.querySelector<HTMLElement>(`${scope} ${selector}`);
+					if (!el) return null;
+					const box = el.getBoundingClientRect();
+					const style = getComputedStyle(el);
+					return {
+						w: box.width,
+						h: box.height,
+						shadow: style.boxShadow,
+						bg: style.backgroundColor,
+						colour: style.color,
+					};
+				};
+				return {
+					week: read(".calendar-week"),
+					cell: read(".calendar-cell"),
+					today: read(".calendar-day.today"),
+					selected: read('.calendar-cell[aria-selected="true"] .calendar-day'),
+					out: read(".calendar-day.out"),
+					ring,
+				};
+			});
+			return {
+				faint,
+				tint,
+				"week.w": seen.week?.w ?? null,
+				"cell.w": seen.cell?.w ?? null,
+				"cell.h": seen.cell?.h ?? null,
+				"today.shadow": seen.today?.shadow ?? null,
+				"selected.bg": seen.selected?.bg ?? null,
+				"out.colour": seen.out?.colour ?? null,
+				ring: seen.ring,
+			};
+		},
+		failures: (seen) => [
+			...offByOne("calendar week width", seen["week.w"], 224),
+			...offByOne("calendar cell width", seen["cell.w"], 32),
+			...offByOne("calendar cell height", seen["cell.h"], 32),
+			...expectEqual("today's inset ring is 1px --fg-faint", seen["today.shadow"], seen.ring),
+			...expectEqual("selected cell background is --primary-tint-active", seen["selected.bg"], seen.tint),
+			...expectEqual("outside-month day colour is --fg-faint", seen["out.colour"], seen.faint),
+		],
+	},
+	{
+		// U13 (4:D): only the month's own weeks — December 2026 renders 5 rows, February 2027 4
+		// and August 2027 6 (the paging demo's stated pair), paged with the real head buttons.
+		name: "calendar-rows",
+		route: `${BASE}/components/date-picker/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await page.locator("#calendar-demo").scrollIntoViewIfNeeded();
+			const december = await calendarState(page, "#calendar-demo");
+			await pageMonths(page, "#calendar-demo", 2);
+			const february = await calendarState(page, "#calendar-demo");
+			await pageMonths(page, "#calendar-demo", 6);
+			const august = await calendarState(page, "#calendar-demo");
+			return {
+				"december.weeks": december.weeks,
+				"december.title": december.title,
+				"february.weeks": february.weeks,
+				"february.title": february.title,
+				"august.weeks": august.weeks,
+				"august.title": august.title,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual("December 2026 renders 5 week rows", seen["december.weeks"], 5),
+			...expectEqual("December 2026 title", seen["december.title"], "December 2026"),
+			...expectEqual("February 2027 renders 4 week rows", seen["february.weeks"], 4),
+			...expectEqual("February 2027 title", seen["february.title"], "February 2027"),
+			...expectEqual("August 2027 renders 6 week rows", seen["august.weeks"], 6),
+			...expectEqual("August 2027 title", seen["august.title"], "August 2027"),
+		],
+	},
+	{
+		// U13 (4:D): the 7×2rem grid fits a 390px phone without widening the page.
+		name: "calendar-390",
+		route: `${BASE}/components/date-picker/`,
+		viewport: MOBILE,
+		measure: (page) =>
+			page.evaluate(() => {
+				const week = document.querySelector<HTMLElement>("#calendar-demo .calendar-week");
+				return {
+					weekWidth: week ? week.getBoundingClientRect().width : null,
+					scrollWidth: document.documentElement.scrollWidth,
+				};
+			}),
+		failures: (seen) => [
+			...offByOne("calendar week width at 390px", seen.weekWidth, 224),
+			...(Number(seen.scrollWidth) <= 390 ? [] : [`page is ${String(seen.scrollWidth)}px wide at a 390px viewport`]),
+		],
+	},
+	{
+		// U13: opened with the trigger near the viewport bottom, the panel flips above it.
+		name: "date-picker-flip",
+		route: `${BASE}/components/date-picker/`,
+		viewport: DESKTOP,
+		prepare: openDatePickerAtBottom,
+		measure: async (page) => {
+			await settle(page);
+			return page.evaluate(() => {
+				const panel = document.querySelector<HTMLElement>("#date-picker-paging-demo .date-picker-panel");
+				const trigger = document.querySelector<HTMLElement>("#date-picker-paging-demo .date-picker-trigger");
+				if (!panel || !trigger) return { found: false, side: null, flipped: false, inside: false };
+				const panelBox = panel.getBoundingClientRect();
+				const triggerBox = trigger.getBoundingClientRect();
+				return {
+					found: true,
+					side: panel.dataset.side ?? null,
+					flipped: panelBox.bottom <= triggerBox.top,
+					inside:
+						panelBox.left >= 0 &&
+						panelBox.top >= 0 &&
+						panelBox.right <= window.innerWidth &&
+						panelBox.bottom <= window.innerHeight,
+				};
+			});
+		},
+		failures: (seen) => [
+			...expectEqual("the panel opened", seen.found, true),
+			...expectEqual("the panel flipped above the trigger", seen.side, "top"),
+			...expectEqual("the panel bottom sits at or above the trigger top", seen.flipped, true),
+			...expectEqual("the panel is inside the viewport", seen.inside, true),
+		],
+	},
+	{
+		// U13 (4:D): paging from a 4-row month to a 6-row one grows the panel upward but never
+		// flips it back under the pointer (keepSide), and it stays inside the viewport.
+		name: "date-picker-paging-keeps-side",
+		route: `${BASE}/components/date-picker/`,
+		viewport: DESKTOP,
+		prepare: openDatePickerAtBottom,
+		measure: async (page) => {
+			const scope = "#date-picker-paging-demo .date-picker-panel";
+			await pageMonths(page, scope, 2);
+			await settle(page);
+			const four = await calendarState(page, scope);
+			await pageMonths(page, scope, 6);
+			await settle(page);
+			const six = await calendarState(page, scope);
+			const inside = await page.evaluate((sel) => {
+				const panel = document.querySelector<HTMLElement>(sel);
+				if (!panel) return false;
+				const box = panel.getBoundingClientRect();
+				return box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight;
+			}, scope);
+			return {
+				"four.weeks": four.weeks,
+				"four.title": four.title,
+				"four.side": four.side,
+				"six.weeks": six.weeks,
+				"six.title": six.title,
+				"six.side": six.side,
+				inside,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual("February 2027 renders 4 week rows", seen["four.weeks"], 4),
+			...expectEqual("February 2027 title", seen["four.title"], "February 2027"),
+			...expectEqual("the 4-row panel opened on top", seen["four.side"], "top"),
+			...expectEqual("August 2027 renders 6 week rows", seen["six.weeks"], 6),
+			...expectEqual("August 2027 title", seen["six.title"], "August 2027"),
+			...expectEqual("the 6-row panel keeps the top side", seen["six.side"], "top"),
+			...expectEqual("the taller panel stays inside the viewport", seen.inside, true),
+		],
+	},
+	{
+		// U13: Escape inside a DatePicker panel inside a Modal closes only the panel (focus back
+		// on the trigger); the second Escape closes the Modal.
+		name: "date-picker-in-modal",
+		route: `${BASE}/components/date-picker/`,
+		viewport: DESKTOP,
+		prepare: openDatePickerModal,
+		measure: async (page) => {
+			await settle(page);
+			await page.keyboard.press("Escape");
+			await settle(page);
+			const first = await page.evaluate(() => ({
+				panel: document.querySelector("dialog[open] .date-picker-panel") !== null,
+				dialog: document.querySelector("dialog[open]") !== null,
+				focusLabel: document.activeElement?.getAttribute("aria-label") ?? null,
+			}));
+			await page.keyboard.press("Escape");
+			await settle(page);
+			const second = await page.evaluate(() => document.querySelector("dialog[open]") !== null);
+			return {
+				panelAfterFirst: first.panel,
+				dialogAfterFirst: first.dialog,
+				focusLabel: first.focusLabel,
+				dialogAfterSecond: second,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual("the first Escape closed the panel", seen.panelAfterFirst, false),
+			...expectEqual("the first Escape kept the dialog open", seen.dialogAfterFirst, true),
+			...expectEqual("focus returned to the calendar trigger", seen.focusLabel, "Open calendar"),
+			...expectEqual("the second Escape closed the dialog", seen.dialogAfterSecond, false),
+		],
+	},
+	{
+		// U14 (3:B): the trailing −/+ pair is 28px wide and full-height, focus-within turns the
+		// field edge --accent, Increase steps the value and Decrease disables at the min.
+		name: "number-input-steppers",
+		route: `${BASE}/components/number-input/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const accent = await probeColor(page, "var(--accent)");
+			const section = page.locator('.demo-section[data-demo="steppers"]');
+			await section.scrollIntoViewIfNeeded();
+			const scope =
+				'.demo-section[data-demo="steppers"] .number-input:not(.number-input-error):not(:has(.number-input-field:disabled))';
+			const read = () =>
+				page.evaluate((sel) => {
+					const root = document.querySelector<HTMLElement>(sel);
+					const field = root?.querySelector<HTMLInputElement>(".number-input-field") ?? null;
+					const buttons = [...(root?.querySelectorAll<HTMLButtonElement>(".number-input-steppers .btn") ?? [])];
+					return {
+						valuenow: field?.getAttribute("aria-valuenow") ?? null,
+						value: field?.value ?? null,
+						buttonCount: buttons.length,
+						buttonWidth: buttons.at(0)?.getBoundingClientRect().width ?? null,
+						buttonHeight: buttons.at(0)?.getBoundingClientRect().height ?? null,
+						fieldHeight: field?.getBoundingClientRect().height ?? null,
+						border: root ? getComputedStyle(root).borderTopColor : null,
+						decreaseDisabled: buttons.at(0)?.disabled ?? null,
+					};
+				}, scope);
+			const initial = await read();
+			await page.locator(scope).getByRole("button", { name: "Increase" }).click();
+			const stepped = await read();
+			const decrease = page.locator(scope).getByRole("button", { name: "Decrease" });
+			await decrease.click();
+			await decrease.click();
+			await decrease.click();
+			const atMin = await read();
+			await page.locator(`${scope} .number-input-field`).focus();
+			await settle(page);
+			const focused = await read();
+			return {
+				accent,
+				"initial.valuenow": initial.valuenow,
+				"initial.buttonCount": initial.buttonCount,
+				"initial.buttonWidth": initial.buttonWidth,
+				"initial.buttonHeight": initial.buttonHeight,
+				"initial.fieldHeight": initial.fieldHeight,
+				"stepped.valuenow": stepped.valuenow,
+				"stepped.value": stepped.value,
+				"atMin.valuenow": atMin.valuenow,
+				"atMin.decreaseDisabled": atMin.decreaseDisabled,
+				"focused.border": focused.border,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual("two stepper buttons", seen["initial.buttonCount"], 2),
+			...offByOne("stepper button width", seen["initial.buttonWidth"], 28),
+			...(seen["initial.buttonHeight"] !== null &&
+			Math.abs(Number(seen["initial.buttonHeight"]) - Number(seen["initial.fieldHeight"])) <= 1
+				? []
+				: [
+						`stepper button is ${String(seen["initial.buttonHeight"])}px tall in a ${String(seen["initial.fieldHeight"])}px field`,
+					]),
+			...expectEqual("the demo starts at 2", seen["initial.valuenow"], "2"),
+			...expectEqual("Increase steps aria-valuenow to 3", seen["stepped.valuenow"], "3"),
+			...expectEqual("Increase steps the displayed value to 3", seen["stepped.value"], "3"),
+			...expectEqual("Decrease×3 reaches the min 0", seen["atMin.valuenow"], "0"),
+			...expectEqual("Decrease is disabled at the min", seen["atMin.decreaseDisabled"], true),
+			...expectEqual("focus-within border is --accent", seen["focused.border"], seen.accent),
+		],
+	},
+	{
+		// U14: under coarse pointers the steppers' bands never cover the field — a probe just
+		// inside the field's right edge (and left of the first stepper) hits the input, the
+		// buttons hit themselves and the seam stays on a stepper; rects match a fine-pointer run.
+		name: "number-input-tap-no-steal",
+		route: `${BASE}/components/number-input/`,
+		viewport: MOBILE,
+		touch: true,
+		compareFine: true,
+		measure: async (page) => {
+			await page.locator('.demo-section[data-demo="steppers"]').scrollIntoViewIfNeeded();
+			return page.evaluate(() => {
+				const root = document.querySelector<HTMLElement>(
+					'.demo-section[data-demo="steppers"] .number-input:not(.number-input-error)',
+				);
+				if (!root) return { found: false, scrollHeight: 0, rects: [], "hit.fieldRight": null };
+				const field = root.querySelector<HTMLElement>(".number-input-field");
+				const steppers = [...root.querySelectorAll<HTMLElement>(".number-input-steppers .btn")];
+				root.scrollIntoView({ block: "center" });
+				const box = root.getBoundingClientRect();
+				const centreY = box.y + box.height / 2;
+				const first = steppers.at(0);
+				const second = steppers.at(1);
+				const identity = (point_x: number, point_y: number): string => {
+					const top = document.elementFromPoint(point_x, point_y);
+					if (top === null) return "none";
+					if (field && (top === field || field.contains(top))) return "field";
+					if (first && (top === first || first.contains(top))) return "step0";
+					if (second && (top === second || second.contains(top))) return "step1";
+					return "other";
+				};
+				const hit: Record<string, string | null> = {
+					"hit.fieldRight": field ? identity(field.getBoundingClientRect().right - 2, centreY) : null,
+					"hit.nearStepper": first ? identity(first.getBoundingClientRect().left - 4, centreY) : null,
+					"hit.step0": first
+						? identity(first.getBoundingClientRect().left + first.getBoundingClientRect().width / 2, centreY)
+						: null,
+					"hit.step1": second
+						? identity(second.getBoundingClientRect().left + second.getBoundingClientRect().width / 2, centreY)
+						: null,
+					"hit.seam":
+						first && second
+							? identity((first.getBoundingClientRect().right + second.getBoundingClientRect().left) / 2, centreY)
+							: null,
+				};
+				const rects = [root, field, first, second]
+					.filter((el): el is HTMLElement => el !== null)
+					.map((el) => {
+						const elBox = el.getBoundingClientRect();
+						return [elBox.width, elBox.height];
+					});
+				return {
+					found: true,
+					scrollHeight: document.documentElement.scrollHeight,
+					rects,
+					...hit,
+				};
+			});
+		},
+		failures: (touch, fine) => [
+			...expectEqual("the replicas field renders", touch.found, true),
+			...expectEqual("2px inside the field's right edge hits the input", touch["hit.fieldRight"], "field"),
+			...expectEqual("4px left of the first stepper still hits the input", touch["hit.nearStepper"], "field"),
+			...expectEqual("the first stepper's centre hits itself", touch["hit.step0"], "step0"),
+			...expectEqual("the second stepper's centre hits itself", touch["hit.step1"], "step1"),
+			...(["step0", "step1"].includes(String(touch["hit.seam"]))
+				? []
+				: [`the stepper seam resolves to ${JSON.stringify(touch["hit.seam"])}, expected a stepper`]),
+			...rectDrift(touch, fine),
+		],
+	},
+	{
+		// U15 (6:C): a Files dragenter boxes the row with a dashed --accent border over the hover
+		// tint and swaps the hint, without moving the row's rect (dashed transparent at rest);
+		// drop unboxes it and delivers the file.
+		name: "file-drop-dragging",
+		route: `${BASE}/components/file-drop/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const [accent, tint] = await Promise.all([
+				probeColor(page, "var(--accent)"),
+				probeColor(page, "var(--primary-tint-hover)"),
+			]);
+			await page.locator("#file-drop-demo").scrollIntoViewIfNeeded();
+			const read = () =>
+				page.evaluate(() => {
+					const row = document.querySelector<HTMLElement>("#file-drop-demo .file-drop");
+					if (!row) return null;
+					const box = row.getBoundingClientRect();
+					const style = getComputedStyle(row);
+					return {
+						w: box.width,
+						h: box.height,
+						dragging: row.hasAttribute("data-dragging"),
+						borderColour: style.borderTopColor,
+						borderStyle: style.borderTopStyle,
+						bg: style.backgroundColor,
+						hint: row.querySelector(".file-drop-hint")?.textContent ?? null,
+						picked:
+							document.querySelector<HTMLElement>("#file-drop-demo")?.textContent.includes("picked: demo.csv") ?? false,
+					};
+				});
+			const atRest = await read();
+			const entered = await dispatchFileDrag(page, "#file-drop-demo .file-drop", "dragenter");
+			await settle(page);
+			const dragging = await read();
+			const dropped = await dispatchFileDrag(page, "#file-drop-demo .file-drop", "drop");
+			await settle(page);
+			const after = await read();
+			return {
+				accent,
+				tint,
+				entered,
+				dropped,
+				"rest.w": atRest?.w ?? null,
+				"rest.h": atRest?.h ?? null,
+				"rest.borderColour": atRest?.borderColour ?? null,
+				"rest.hint": atRest?.hint ?? null,
+				"drag.w": dragging?.w ?? null,
+				"drag.h": dragging?.h ?? null,
+				"drag.dragging": dragging?.dragging ?? null,
+				"drag.borderColour": dragging?.borderColour ?? null,
+				"drag.borderStyle": dragging?.borderStyle ?? null,
+				"drag.bg": dragging?.bg ?? null,
+				"drag.hint": dragging?.hint ?? null,
+				"after.dragging": after?.dragging ?? null,
+				"after.hint": after?.hint ?? null,
+				"after.picked": after?.picked ?? null,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual("the dragenter reached the row", seen.entered, true),
+			...expectEqual("the drop reached the row", seen.dropped, true),
+			...expectEqual("the resting hint is the file hint", seen["rest.hint"], "or drop .csv here · up to 10 MB"),
+			...expectEqual("the resting border is transparent", seen["rest.borderColour"], "rgba(0, 0, 0, 0)"),
+			...expectEqual("dragging sets data-dragging", seen["drag.dragging"], true),
+			...expectEqual("dragging border is --accent", seen["drag.borderColour"], seen.accent),
+			...expectEqual("dragging border stays dashed", seen["drag.borderStyle"], "dashed"),
+			...expectEqual("dragging background is --primary-tint-hover", seen["drag.bg"], seen.tint),
+			...expectEqual("dragging shows the drop hint", seen["drag.hint"], "release to import"),
+			...(seen["rest.w"] !== null &&
+			seen["rest.h"] !== null &&
+			Math.abs(Number(seen["drag.w"]) - Number(seen["rest.w"])) <= 0.5 &&
+			Math.abs(Number(seen["drag.h"]) - Number(seen["rest.h"])) <= 0.5
+				? []
+				: ["the row's rect changed between rest and dragging (layout shift)"]),
+			...expectEqual("drop unboxes the row", seen["after.dragging"], false),
+			...expectEqual("drop restores the file hint", seen["after.hint"], "or drop .csv here · up to 10 MB"),
+			...expectEqual("drop delivers the file to onFiles", seen["after.picked"], true),
+		],
+	},
+	{
+		// U15 (6:C): focus lands on the visually-hidden input and the ring paints on the button
+		// span — never on the row itself.
+		name: "file-drop-focus",
+		route: `${BASE}/components/file-drop/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const ring = await page.evaluate(() => {
+				const probe = document.createElement("span");
+				probe.style.boxShadow = "var(--focus-ring)";
+				document.body.append(probe);
+				const shadow = getComputedStyle(probe).boxShadow;
+				probe.remove();
+				return shadow;
+			});
+			await page.locator("#file-drop-demo").scrollIntoViewIfNeeded();
+			await page.evaluate(() => document.querySelector<HTMLElement>("#file-drop-demo .file-drop-input")?.focus());
+			await settle(page);
+			const seen = await page.evaluate(() => {
+				const input = document.querySelector<HTMLInputElement>("#file-drop-demo .file-drop-input");
+				const button = document.querySelector<HTMLElement>("#file-drop-demo .file-drop-button");
+				const row = document.querySelector<HTMLElement>("#file-drop-demo .file-drop");
+				return {
+					inputFocused: document.activeElement === input,
+					buttonShadow: button ? getComputedStyle(button).boxShadow : null,
+					rowShadow: row ? getComputedStyle(row).boxShadow : null,
+					rowOutline: row ? getComputedStyle(row).outlineStyle : null,
+				};
+			});
+			return {
+				ring,
+				"input.focused": seen.inputFocused,
+				"button.shadow": seen.buttonShadow,
+				"row.shadow": seen.rowShadow,
+				"row.outline": seen.rowOutline,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual("the hidden file input is focused", seen["input.focused"], true),
+			...expectEqual("the ring paints on the button span", seen["button.shadow"], seen.ring),
+			...expectEqual("the row itself gets no ring", seen["row.shadow"], "none"),
+			...expectEqual("the row itself gets no outline", seen["row.outline"], "none"),
+		],
+	},
+	{
+		// U15 (Q1 = no): a Files dragenter on the body — outside the row — must not reveal the
+		// row: no data-dragging, transparent border and the original hint (listeners live on the
+		// label, there are no document-level drag listeners).
+		name: "file-drop-no-window-reveal",
+		route: `${BASE}/components/file-drop/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await page.locator("#file-drop-demo").scrollIntoViewIfNeeded();
+			const dispatched = await dispatchFileDrag(page, "body", "dragenter");
+			await settle(page);
+			const seen = await page.evaluate(() => {
+				const row = document.querySelector<HTMLElement>("#file-drop-demo .file-drop");
+				if (!row) return null;
+				const style = getComputedStyle(row);
+				return {
+					dragging: row.hasAttribute("data-dragging"),
+					borderColour: style.borderTopColor,
+					hint: row.querySelector(".file-drop-hint")?.textContent ?? null,
+				};
+			});
+			return {
+				dispatched,
+				"row.dragging": seen?.dragging ?? null,
+				"row.borderColour": seen?.borderColour ?? null,
+				"row.hint": seen?.hint ?? null,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual("the body dragenter was dispatched", seen.dispatched, true),
+			...expectEqual("the row stays unboxed", seen["row.dragging"], false),
+			...expectEqual("the row border stays transparent", seen["row.borderColour"], "rgba(0, 0, 0, 0)"),
+			...expectEqual("the hint is unchanged", seen["row.hint"], "or drop .csv here · up to 10 MB"),
+		],
+	},
+	{
+		// U16: right-click opens the menu at the pointer — a zero-size virtual anchor, so the
+		// panel's left edge is the click x and its top sits one --space-xs gap below it.
+		name: "context-menu-at-pointer",
+		route: `${BASE}/components/context-menu/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const gap = await page.evaluate(() => {
+				const probe = document.createElement("div");
+				probe.style.width = "var(--space-xs)";
+				document.body.append(probe);
+				const width = Number.parseFloat(getComputedStyle(probe).width);
+				probe.remove();
+				return width;
+			});
+			await page.evaluate(() =>
+				document.querySelector<HTMLElement>("#context-menu-pointer-demo")?.scrollIntoView({ block: "center" }),
+			);
+			const card = await page.evaluate(() => {
+				const el = document.querySelector<HTMLElement>("#context-menu-pointer-demo .context-menu > div");
+				if (!el) return null;
+				const box = el.getBoundingClientRect();
+				return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+			});
+			if (!card) return { found: false };
+			await page.mouse.click(card.x, card.y, { button: "right" });
+			await page.locator("#context-menu-pointer-demo .dropdown-menu").waitFor({ state: "visible" });
+			await settle(page);
+			const placed = await page.evaluate(() => {
+				const menu = document.querySelector<HTMLElement>("#context-menu-pointer-demo .dropdown-menu");
+				if (!menu) return { found: false };
+				const box = menu.getBoundingClientRect();
+				return {
+					found: true,
+					count: document.querySelectorAll("#context-menu-pointer-demo .dropdown-menu").length,
+					side: menu.dataset.side ?? null,
+					left: box.left,
+					top: box.top,
+					inside: box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight,
+				};
+			});
+			return { ...placed, point_x: card.x, point_y: card.y, gap };
+		},
+		failures: (seen) => [
+			...expectEqual("the menu opened", seen.found, true),
+			...expectEqual("exactly one menu", seen.count, 1),
+			...expectEqual("the menu opened below the pointer", seen.side, "bottom"),
+			...(seen.found === true && Math.abs(Number(seen.left) - Number(seen.point_x)) <= 4
+				? []
+				: [`menu left is ${String(seen.left)}, expected the click x ${String(seen.point_x)} (±4)`]),
+			...(seen.found === true && Math.abs(Number(seen.top) - (Number(seen.point_y) + Number(seen.gap))) <= 2
+				? []
+				: [
+						`menu top is ${String(seen.top)}, expected the click y + gap (${String(Number(seen.point_y) + Number(seen.gap))}) ±2`,
+					]),
+			...expectEqual("the menu is inside the viewport", seen.inside, true),
+		],
+	},
+	{
+		// U16: Escape inside a context menu inside a Modal closes only the menu; the second
+		// Escape closes the Modal.
+		name: "context-menu-in-modal",
+		route: `${BASE}/components/context-menu/`,
+		viewport: DESKTOP,
+		prepare: openContextMenuModal,
+		measure: async (page) => {
+			await settle(page);
+			await page.keyboard.press("Escape");
+			await settle(page);
+			const first = await page.evaluate(() => ({
+				menu: document.querySelector("dialog[open] .dropdown-menu") !== null,
+				dialog: document.querySelector("dialog[open]") !== null,
+			}));
+			await page.keyboard.press("Escape");
+			await settle(page);
+			const second = await page.evaluate(() => document.querySelector("dialog[open]") !== null);
+			return { menuAfterFirst: first.menu, dialogAfterFirst: first.dialog, dialogAfterSecond: second };
+		},
+		failures: (seen) => [
+			...expectEqual("the first Escape closed the menu", seen.menuAfterFirst, false),
+			...expectEqual("the first Escape kept the dialog open", seen.dialogAfterFirst, true),
+			...expectEqual("the second Escape closed the dialog", seen.dialogAfterSecond, false),
+		],
+	},
+	{
+		// U17: one tab stop; arrows move between entries, skip disabled ones and stay put on
+		// Up/Down in horizontal mode (the Dropdown trigger keeps them); a text field keeps typed
+		// arrows; an open menu's items never join the roving set.
+		name: "toolbar-roving",
+		route: `${BASE}/components/toolbar/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const roving = page.locator("#toolbar-roving-demo");
+			await roving.scrollIntoViewIfNeeded();
+			const active = () =>
+				page.evaluate(() => {
+					const el = document.activeElement;
+					const label = el?.getAttribute("aria-label") ?? (el?.textContent ?? "").trim();
+					return { label, tag: el?.tagName ?? null };
+				});
+			await roving.getByRole("button", { name: "zoom out" }).focus();
+			const first = await active();
+			await page.keyboard.press("ArrowRight");
+			const afterRight = await active();
+			await roving.getByRole("button", { name: "zoom out" }).focus();
+			await page.keyboard.press("ArrowDown");
+			const afterDown = await active();
+			await roving.getByRole("button", { name: "more actions" }).focus();
+			await page.keyboard.press("ArrowDown");
+			await roving.locator(".dropdown-menu").waitFor({ state: "visible" });
+			const menu = await page.evaluate(() => ({
+				items: [...document.querySelectorAll<HTMLElement>("#toolbar-roving-demo [role='menuitem']")].map(
+					(item) => item.tabIndex,
+				),
+			}));
+			await page.keyboard.press("Escape");
+			await roving.locator(".dropdown-menu").waitFor({ state: "hidden" });
+			const vertical = page.locator("#toolbar-vertical-demo");
+			await vertical.scrollIntoViewIfNeeded();
+			await vertical.getByRole("button", { name: "move up" }).focus();
+			await page.keyboard.press("ArrowDown");
+			const skipped = await active();
+			await vertical.getByRole("searchbox", { name: "search layers" }).focus();
+			await page.keyboard.press("ArrowDown");
+			const typed = await active();
+			return {
+				"first.label": first.label,
+				"afterRight.label": afterRight.label,
+				"afterDown.label": afterDown.label,
+				"menu.tabIndexes": menu.items,
+				"skipped.label": skipped.label,
+				"typed.tag": typed.tag,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual("the toolbar starts on zoom out", seen["first.label"], "zoom out"),
+			...expectEqual("ArrowRight moves to zoom in", seen["afterRight.label"], "zoom in"),
+			...expectEqual("ArrowDown stays put in a horizontal toolbar", seen["afterDown.label"], "zoom out"),
+			...expectEqual("menu items never take the tab stop", seen["menu.tabIndexes"], [-1, -1, -1]),
+			...expectEqual("ArrowDown skips the disabled move down", seen["skipped.label"], "rename"),
+			...expectEqual("ArrowDown typed in the text field stays in the field", seen["typed.tag"], "INPUT"),
+		],
+	},
+	{
+		// U17: the touch demo's adjacent toolbar buttons never steal each other's taps.
+		name: "tap-no-steal-toolbar",
+		route: `${BASE}/components/toolbar/`,
+		viewport: MOBILE,
+		touch: true,
+		measure: (page) => noSteal(page, "#toolbar-touch-demo .toolbar"),
+		failures: (seen) => noStealFailures(seen, "toolbar"),
+	},
+	{
+		// U18 (5:C): the 6px gutter bar is --bg-alt with --border-card edges at rest; keyboard
+		// focus tints it and turns both edges --focus with no outline — the edges are the focus
+		// indicator. Same on the block axis in vertical orientation.
+		name: "splitter-gutter",
+		route: `${BASE}/components/splitter/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const [bgAlt, tint, borderCard, focusColour] = await Promise.all([
+				probeColor(page, "var(--bg-alt)"),
+				probeColor(page, "var(--primary-tint-active)"),
+				probeColor(page, "var(--border-card)"),
+				probeColor(page, "var(--focus)"),
+			]);
+			const read = (scope: string) =>
+				page.evaluate((sel) => {
+					const gutter = document.querySelector<HTMLElement>(`${sel} .splitter-gutter`);
+					if (!gutter) return null;
+					const box = gutter.getBoundingClientRect();
+					const style = getComputedStyle(gutter);
+					return {
+						w: box.width,
+						h: box.height,
+						bg: style.backgroundColor,
+						inlineStart: style.borderLeftColor,
+						inlineEnd: style.borderRightColor,
+						blockStart: style.borderTopColor,
+						blockEnd: style.borderBottomColor,
+						inlineStyle: style.borderLeftStyle,
+						blockStyle: style.borderTopStyle,
+						outline: style.outlineStyle,
+					};
+				}, scope);
+			const focusRead = async (scope: string) => {
+				const gutter = page.locator(`${scope} .splitter-gutter`);
+				await gutter.scrollIntoViewIfNeeded();
+				await gutter.focus();
+				await settle(page);
+				const seen = await read(scope);
+				await page.evaluate((sel) => document.querySelector<HTMLElement>(`${sel} .splitter-gutter`)?.blur(), scope);
+				return seen;
+			};
+			const horizontal = await read("#splitter-horizontal-demo");
+			const vertical = await read("#splitter-vertical-demo");
+			const horizontalFocused = await focusRead("#splitter-horizontal-demo");
+			const verticalFocused = await focusRead("#splitter-vertical-demo");
+			return {
+				bgAlt,
+				tint,
+				borderCard,
+				focus: focusColour,
+				"h.w": horizontal?.w ?? null,
+				"h.bg": horizontal?.bg ?? null,
+				"h.edge": horizontal?.inlineStart ?? null,
+				"h.edgeEnd": horizontal?.inlineEnd ?? null,
+				"h.blockStyle": horizontal?.blockStyle ?? null,
+				"h.focused.bg": horizontalFocused?.bg ?? null,
+				"h.focused.edge": horizontalFocused?.inlineStart ?? null,
+				"h.focused.edgeEnd": horizontalFocused?.inlineEnd ?? null,
+				"h.focused.outline": horizontalFocused?.outline ?? null,
+				"v.h": vertical?.h ?? null,
+				"v.bg": vertical?.bg ?? null,
+				"v.edge": vertical?.blockStart ?? null,
+				"v.edgeEnd": vertical?.blockEnd ?? null,
+				"v.inlineStyle": vertical?.inlineStyle ?? null,
+				"v.focused.bg": verticalFocused?.bg ?? null,
+				"v.focused.edge": verticalFocused?.blockStart ?? null,
+				"v.focused.edgeEnd": verticalFocused?.blockEnd ?? null,
+			};
+		},
+		failures: (seen) => [
+			...offByOne("horizontal gutter width", seen["h.w"], 6),
+			...expectEqual("horizontal gutter background is --bg-alt", seen["h.bg"], seen.bgAlt),
+			...expectEqual("horizontal gutter start edge is --border-card", seen["h.edge"], seen.borderCard),
+			...expectEqual("horizontal gutter end edge is --border-card", seen["h.edgeEnd"], seen.borderCard),
+			...expectEqual("horizontal gutter paints no block edge at rest", seen["h.blockStyle"], "none"),
+			...expectEqual("focused horizontal gutter background is the tint", seen["h.focused.bg"], seen.tint),
+			...expectEqual("focused horizontal gutter start edge is --focus", seen["h.focused.edge"], seen.focus),
+			...expectEqual("focused horizontal gutter end edge is --focus", seen["h.focused.edgeEnd"], seen.focus),
+			...expectEqual("the gutter shows no outline on focus", seen["h.focused.outline"], "none"),
+			...offByOne("vertical gutter height", seen["v.h"], 6),
+			...expectEqual("vertical gutter background is --bg-alt", seen["v.bg"], seen.bgAlt),
+			...expectEqual("vertical gutter start edge is --border-card", seen["v.edge"], seen.borderCard),
+			...expectEqual("vertical gutter end edge is --border-card", seen["v.edgeEnd"], seen.borderCard),
+			...expectEqual("vertical gutter paints no inline edge at rest", seen["v.inlineStyle"], "none"),
+			...expectEqual("focused vertical gutter background is the tint", seen["v.focused.bg"], seen.tint),
+			...expectEqual("focused vertical gutter start edge is --focus", seen["v.focused.edge"], seen.focus),
+			...expectEqual("focused vertical gutter end edge is --focus", seen["v.focused.edgeEnd"], seen.focus),
+		],
+	},
+	{
+		// U18: dragging the gutter by 100px moves the split by 100px of usable width — the 6px
+		// gutter is excluded from the percentage (splitFromPointer).
+		name: "splitter-drag",
+		route: `${BASE}/components/splitter/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await page.locator("#splitter-horizontal-demo").scrollIntoViewIfNeeded();
+			const before = await page.evaluate(() => {
+				const root = document.querySelector<HTMLElement>("#splitter-horizontal-demo .splitter");
+				const gutter = document.querySelector<HTMLElement>("#splitter-horizontal-demo .splitter-gutter");
+				if (!root || !gutter) return null;
+				const rootBox = root.getBoundingClientRect();
+				const gutterBox = gutter.getBoundingClientRect();
+				return {
+					rootLeft: rootBox.left,
+					rootWidth: rootBox.width,
+					split: Number.parseFloat(getComputedStyle(root).getPropertyValue("--split")) || null,
+					gutterCentreX: gutterBox.left + gutterBox.width / 2,
+					gutterCentreY: gutterBox.top + gutterBox.height / 2,
+				};
+			});
+			if (!before) return { found: false };
+			await page.mouse.move(before.gutterCentreX, before.gutterCentreY);
+			await page.mouse.down();
+			await page.mouse.move(before.gutterCentreX + 100, before.gutterCentreY, { steps: 8 });
+			await page.mouse.up();
+			await settle(page);
+			const after = await page.evaluate(() => {
+				const root = document.querySelector<HTMLElement>("#splitter-horizontal-demo .splitter");
+				return {
+					split: root ? Number.parseFloat(getComputedStyle(root).getPropertyValue("--split")) : null,
+					valuenow: root?.querySelector(".splitter-gutter")?.getAttribute("aria-valuenow") ?? null,
+				};
+			});
+			return {
+				found: true,
+				"before.split": before.split,
+				rootLeft: before.rootLeft,
+				rootWidth: before.rootWidth,
+				gutterCentreX: before.gutterCentreX,
+				"after.split": after.split,
+				"after.valuenow": after.valuenow,
+			};
+		},
+		failures: (seen) => {
+			if (seen.found !== true) return ["no #splitter-horizontal-demo .splitter"];
+			const expected =
+				((Number(seen.gutterCentreX) + 100 - Number(seen.rootLeft)) / (Number(seen.rootWidth) - 6)) * 100;
+			return [
+				...expectEqual("the demo starts at 38%", seen["before.split"], 38),
+				...(Number(seen["after.split"]) > Number(seen["before.split"])
+					? []
+					: [
+							`dragging right did not grow the split (${String(seen["after.split"])} vs ${String(seen["before.split"])})`,
+						]),
+				...(Math.abs(Number(seen["after.split"]) - expected) <= 1
+					? []
+					: [
+							`the split after a 100px drag is ${String(seen["after.split"])}, expected ${String(expected)} (±1, gutter excluded)`,
+						]),
+			];
+		},
+	},
+	{
+		// U18 (5:C): under coarse pointers the gutter's invisible band spans ~19px into each pane
+		// across the gutter axis only — 18px either side of its centre hits the gutter, which on
+		// fine pointers resolves to the pane; the visual rects match a fine run.
+		name: "splitter-touch",
+		route: `${BASE}/components/splitter/`,
+		viewport: MOBILE,
+		touch: true,
+		compareFine: true,
+		measure: async (page) => {
+			await page.locator("#splitter-horizontal-demo").scrollIntoViewIfNeeded();
+			const [horizontal, vertical] = await Promise.all([
+				page.evaluate(scanGutter, { scope: "#splitter-horizontal-demo", axis: "x" } as const),
+				page.evaluate(scanGutter, { scope: "#splitter-vertical-demo", axis: "y" } as const),
+			]);
+			return {
+				"h.centre": horizontal?.centre ?? null,
+				"h.before": horizontal?.before ?? null,
+				"h.after": horizontal?.after ?? null,
+				"h.rect": horizontal?.rect ?? null,
+				"v.centre": vertical?.centre ?? null,
+				"v.before": vertical?.before ?? null,
+				"v.after": vertical?.after ?? null,
+				"v.rect": vertical?.rect ?? null,
+			};
+		},
+		failures: (touch, fine) => [
+			...expectEqual("the horizontal gutter renders", touch["h.rect"] !== null, true),
+			...expectEqual("18px into the start pane hits the gutter", touch["h.before"], true),
+			...expectEqual("18px into the end pane hits the gutter", touch["h.after"], true),
+			...expectEqual("18px above the vertical gutter hits it", touch["v.before"], true),
+			...expectEqual("18px below the vertical gutter hits it", touch["v.after"], true),
+			...expectEqual("on fine pointers 18px sideways resolves to the pane", fine["h.before"], false),
+			...expectEqual("on fine pointers 18px up resolves to the pane", fine["v.before"], false),
+			...expectEqual("the horizontal gutter rect matches the fine run", touch["h.rect"], fine["h.rect"]),
+			...expectEqual("the vertical gutter rect matches the fine run", touch["v.rect"], fine["v.rect"]),
+		],
 	},
 ];
 

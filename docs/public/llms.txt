@@ -296,6 +296,40 @@ const [plan, setPlan] = createSignal("2");
 
 ---
 
+### number-input
+A numeric spinbutton field with a trailing −/+ pair — arrows, PageUp/Down and Home/End step the value; commits clamp and snap on blur or Enter.
+
+**Exports:** NumberInput
+
+**Examples:**
+
+```tsx
+import { NumberInput } from "@f0rbit/ui";
+
+const [replicas, setReplicas] = createSignal(2);
+
+<NumberInput label="Replicas" min={0} max={12} value={replicas()} onChange={setReplicas} />
+```
+
+```tsx
+<NumberInput label="Weight" min={0} max={10} step={0.5} value={weight()} onChange={setWeight} />
+```
+
+```tsx
+<NumberInput
+  label="Disk quota"
+  value={quota()}
+  onChange={setQuota}
+  format={(v) => `${String(v)} GB`}
+  parse={(text) => {
+    const parsed = Number(text.replace(" GB", ""));
+    return Number.isFinite(parsed) ? parsed : null;
+  }}
+/>
+```
+
+---
+
 ### status
 A status indicator with colored dot and label for displaying state.
 
@@ -852,6 +886,21 @@ import { Dropdown, DropdownMenu, DropdownItem, DropdownDivider, Button } from "@
     <DropdownItem onClick={() => console.log("Delete")}>Delete</DropdownItem>
   </DropdownMenu>
 </Dropdown>
+```
+
+```tsx
+import { ContextMenu, DropdownMenu, DropdownItem } from "@f0rbit/ui";
+
+<ContextMenu
+  menu={
+    <DropdownMenu align="start">
+      <DropdownItem onClick={handleCopy}>Copy</DropdownItem>
+      <DropdownItem disabled>Paste</DropdownItem>
+    </DropdownMenu>
+  }
+>
+  <div>Right-click me</div>
+</ContextMenu>
 ```
 
 ```tsx
@@ -1571,6 +1620,33 @@ import { FormField, Input } from "@f0rbit/ui";
 
 ---
 
+### file-drop
+A compact choose-files row that boxes itself only while a file is dragged over it, with accept, size and count validation.
+
+**Exports:** FileDrop, partitionFiles
+
+**Examples:**
+
+```tsx
+import { FileDrop } from "@f0rbit/ui";
+
+<FileDrop accept=".csv" maxSize={10 * 1024 * 1024} onFiles={(accepted, rejected) => import(accepted)} />
+```
+
+```tsx
+<FileDrop
+  accept="image/*,.pdf"
+  maxSize={2_000_000}
+  maxFiles={5}
+  onFiles={(accepted, rejected) => {
+    if (rejected.length > 0) toast(`${rejected.length} files rejected`);
+    upload(accepted);
+  }}
+/>
+```
+
+---
+
 ### timeline
 A vertical timeline for displaying chronological events.
 
@@ -2177,6 +2253,32 @@ const [committed, setCommitted] = createSignal("");
 
 ---
 
+### context-menu
+A right-click menu over an arbitrary target region, built on the shared menu core
+
+**Exports:** ContextMenu
+
+**Examples:**
+
+```tsx
+import { ContextMenu, DropdownMenu, DropdownItem, DropdownDivider } from "@f0rbit/ui";
+
+<ContextMenu
+  menu={
+    <DropdownMenu align="start">
+      <DropdownItem onClick={() => console.log("Cut")}>Cut</DropdownItem>
+      <DropdownItem onClick={() => console.log("Copy")}>Copy</DropdownItem>
+      <DropdownDivider />
+      <DropdownItem disabled>Paste</DropdownItem>
+    </DropdownMenu>
+  }
+>
+  <div>Right-click me</div>
+</ContextMenu>
+```
+
+---
+
 ### banner
 A tone-tinted message strip with a title, a soft body, actions and an optional dismiss
 
@@ -2300,6 +2402,25 @@ import { Popover, Button } from "@f0rbit/ui";
 >
   <NodeDetails node={selected()} />
 </Popover>
+```
+
+---
+
+### date-picker
+An ISO date field with an anchored calendar panel, and the calendar on its own
+
+**Exports:** Calendar, DatePicker, addDays, addMonths, compareIso, daysInMonth, formatIsoDate, monthWeeks, parseIsoDate, todayIso, weekdayOf
+
+**Examples:**
+
+```tsx
+import { DatePicker, Calendar } from "@f0rbit/ui";
+
+<DatePicker label="release date" value={value()} onChange={setValue} today={today()} />
+```
+
+```tsx
+<Calendar value={value()} onChange={setValue} today={today()} min={min()} max={max()} />
 ```
 
 ---
@@ -2437,6 +2558,54 @@ import { Separator } from "@f0rbit/ui";
 
 ```tsx
 <Separator decorative={false} />
+```
+
+---
+
+### toolbar
+A horizontal or vertical action bar with a single tab stop and roving arrow-key focus.
+
+**Exports:** Toolbar, ToolbarSeparator
+
+**Examples:**
+
+```tsx
+import { Toolbar } from "@f0rbit/ui";
+
+<Toolbar label="Document">
+  <Button variant="ghost" icon label="zoom in" onClick={zoomIn}><IconPlus /></Button>
+  <Button variant="ghost" icon label="bookmark" pressed><IconBookmark /></Button>
+</Toolbar>
+```
+
+```tsx
+<Toolbar label="Layers" orientation="vertical">
+  <Button variant="secondary" size="sm">move up</Button>
+  <Button variant="secondary" size="sm">move down</Button>
+</Toolbar>
+```
+
+```tsx
+<Toolbar label="Edit">
+  <Button variant="ghost" icon label="search"><IconSearch /></Button>
+  <ToolbarSeparator />
+  <Button variant="ghost" icon label="more"><IconMore /></Button>
+</Toolbar>
+```
+
+---
+
+### splitter
+Two resizable panes around a 6px gutter bar, with pointer drag and full keyboard support.
+
+**Exports:** Splitter, splitFromPointer, clampSplit
+
+**Examples:**
+
+```tsx
+import { Splitter } from "@f0rbit/ui";
+
+<Splitter label="Runs and logs" value={38} onChange={setSplit} start={<Runs />} end={<Logs />} />
 ```
 
 ---

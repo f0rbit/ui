@@ -12,6 +12,7 @@ export {
 	type CardVariant,
 } from "./components/card";
 export { Input, Textarea, Select, type InputProps, type TextareaProps, type SelectProps } from "./components/input";
+export { NumberInput, type NumberInputProps } from "./components/number-input";
 export { Status, type StatusProps, type StatusState, type StatusVariant } from "./components/status";
 export { Stat, type StatProps, type StatDelta, type StatDeltaTone, type StatDeltaDirection } from "./components/stat";
 export { StatStrip, type StatStripProps, type StatStripItem } from "./components/stat-strip";
@@ -86,6 +87,7 @@ export {
 } from "./components/slider";
 export { Toggle, type ToggleProps } from "./components/toggle";
 export { FormField, type FormFieldProps } from "./components/form-field";
+export { FileDrop, partitionFiles, type FileDropProps, type FileRejection } from "./components/file-drop";
 export {
 	Timeline,
 	type TimelineProps,
@@ -129,6 +131,7 @@ export {
 	type ComboboxSelectProps,
 	type ComboboxFreeProps,
 } from "./components/combobox";
+export { ContextMenu, type ContextMenuProps } from "./components/context-menu";
 
 // Feedback + layout
 export { Banner, bannerToneVars, type BannerProps, type BannerTone, type BannerSize } from "./components/banner";
@@ -152,6 +155,21 @@ export {
 } from "./components/alert-dialog";
 export { Tooltip, type TooltipProps, type TooltipPlacement } from "./components/tooltip";
 export { Popover, type PopoverProps, type PopoverTriggerProps, type PopoverPlacement } from "./components/popover";
+export { Calendar, type CalendarProps } from "./components/calendar";
+export { DatePicker, type DatePickerProps } from "./components/date-picker";
+export {
+	addDays,
+	addMonths,
+	compareIso,
+	daysInMonth,
+	formatIsoDate,
+	monthWeeks,
+	parseIsoDate,
+	todayIso,
+	weekdayOf,
+	type IsoDate,
+	type ParsedIsoDate,
+} from "./components/calendar-date";
 export {
 	SegmentedControl,
 	type SegmentedControlProps,
@@ -174,6 +192,20 @@ export {
 	type SeparatorHorizontalProps,
 	type SeparatorVerticalProps,
 } from "./components/separator";
+export {
+	Toolbar,
+	ToolbarSeparator,
+	type ToolbarProps,
+	type ToolbarOrientation,
+	type ToolbarSeparatorProps,
+} from "./components/toolbar";
+export {
+	Splitter,
+	splitFromPointer,
+	clampSplit,
+	type SplitterProps,
+	type SplitterOrientation,
+} from "./components/splitter";
 
 // Data display
 export { ListRow, ListRowGroup, type ListRowProps, type ListRowGroupProps } from "./components/list-row";

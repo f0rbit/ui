@@ -10,12 +10,16 @@ import {
 	Badge,
 	Banner,
 	Button,
+	Calendar,
+	ContextMenu,
 	DataTable,
+	DatePicker,
 	Dropdown,
 	DropdownItem,
 	DropdownMenu,
 	Empty,
 	ErrorState,
+	FileDrop,
 	Checkbox,
 	ChipInput,
 	Combobox,
@@ -29,6 +33,7 @@ import {
 	NavGroup,
 	NavItem,
 	NavList,
+	NumberInput,
 	PageHeader,
 	Popover,
 	ProgressRing,
@@ -38,11 +43,14 @@ import {
 	Select,
 	Separator,
 	Slider,
+	Splitter,
 	Status,
 	Step,
 	Stepper,
 	Textarea,
 	Toggle,
+	Toolbar,
+	ToolbarSeparator,
 	Tree,
 } from "../src/index";
 
@@ -119,6 +127,21 @@ export const cases: Record<string, () => JSX.Element> = {
 	),
 	Slider: () => <Slider label="deploy size" value={40} onChange={noop} />,
 	"Slider (range)": () => <Slider label="price" range value={[20, 70]} onChange={noop} />,
+	NumberInput: () => <NumberInput label="replicas" min={0} max={12} value={4} onChange={noop} />,
+	FileDrop: () => (
+		<FileDrop onFiles={noop} accept=".csv" hint="or drop .csv here · up to 10 MB" dropHint="release to import" />
+	),
+	Calendar: () => <Calendar value="2026-12-18" today="2026-12-14" onChange={noop} />,
+	DatePicker: () => <DatePicker label="release date" value="2026-12-18" today="2026-12-14" onChange={noop} />,
+	Splitter: () => (
+		<Splitter
+			label="editor"
+			start={<div>left pane</div>}
+			end={<div>right pane</div>}
+			defaultValue={40}
+			onChange={noop}
+		/>
+	),
 	// Icon inside a Button slot: the icon is JSX the slot consumer must not build twice.
 	"Button (pressed, icon slot)": () => (
 		<Button variant="ghost" icon label="bookmark" pressed>
@@ -165,6 +188,38 @@ export const cases: Record<string, () => JSX.Element> = {
 				<DropdownItem>rename</DropdownItem>
 			</DropdownMenu>
 		</Dropdown>
+	),
+	// The menu opens by interaction only (right-click / Shift+F10), so this proves the closed
+	// markup — the region slot and the unread menu slot — hydrates unchanged.
+	"ContextMenu (closed)": () => (
+		<ContextMenu
+			menu={
+				<DropdownMenu align="start">
+					<DropdownItem>cut</DropdownItem>
+				</DropdownMenu>
+			}
+		>
+			<div>right-click region</div>
+		</ContextMenu>
+	),
+	"Toolbar (with dropdown trigger + pressed)": () => (
+		<Toolbar label="Format">
+			<Button variant="ghost" pressed>
+				bold
+			</Button>
+			<ToolbarSeparator />
+			<Dropdown
+				trigger={(trigger) => (
+					<Button variant="secondary" {...trigger}>
+						more
+					</Button>
+				)}
+			>
+				<DropdownMenu>
+					<DropdownItem>rename</DropdownItem>
+				</DropdownMenu>
+			</Dropdown>
+		</Toolbar>
 	),
 	"Popover (closed, avoidCollisions false)": () => (
 		<Popover label="filters" avoidCollisions={false} trigger={(trigger) => <button {...trigger}>filters</button>}>
@@ -409,6 +464,40 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 	"Slider (range)": valueIs("input", "20"),
 	"Combobox (select)": valueIs("input", "Atlas"),
 	"Combobox (free)": valueIs("input", 'typed "text" & more'),
+	NumberInput: valueIs(".number-input-field", "4"),
+	FileDrop: (root) => {
+		const hint = root.querySelector(".file-drop-hint");
+		return hint?.textContent === "or drop .csv here · up to 10 MB" ? [] : ["file-drop hint lost on hydration"];
+	},
+	Calendar: (root) => {
+		const day = root.querySelector('[data-date="2026-12-18"]');
+		if (!day) return ["no cell [data-date=2026-12-18]"];
+		// aria-selected sits on the gridcell wrapper, not the day button.
+		return day.parentElement?.getAttribute("aria-selected") === "true" ? [] : ["selected cell lost aria-selected"];
+	},
+	DatePicker: valueIs("input", "2026-12-18"),
+	Splitter: (root) => {
+		const pane = root.querySelector(".splitter-pane");
+		if (!pane) return ["no splitter pane"];
+		return [
+			pane.textContent === "left pane" ? "" : `first pane shows ${JSON.stringify(pane.textContent)}`,
+			root.querySelector(".splitter-gutter")?.getAttribute("aria-valuenow") === "40"
+				? ""
+				: "gutter aria-valuenow is not 40",
+		].filter(Boolean);
+	},
+	"ContextMenu (closed)": (root) => {
+		const region = root.querySelector(".context-menu > div");
+		return region?.textContent === "right-click region" ? [] : ["context-menu region lost on hydration"];
+	},
+	"Toolbar (with dropdown trigger + pressed)": (root) => {
+		const bold = [...root.querySelectorAll("button")].find((el) => el.textContent === "bold");
+		if (!bold) return ["missing bold button"];
+		return [
+			bold.getAttribute("aria-pressed") === "true" ? "" : "aria-pressed lost on the bold button",
+			root.querySelector('[role="toolbar"]')?.textContent.includes("more") ? "" : "dropdown trigger text lost",
+		].filter(Boolean);
+	},
 	Accordion: (root) => {
 		const trigger = root.querySelector(".collapsible-trigger");
 		if (!trigger) return ["missing collapsible trigger"];
