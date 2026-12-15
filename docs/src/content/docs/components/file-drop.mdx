@@ -1,0 +1,57 @@
+---
+title: FileDrop
+description: A compact choose-files row that boxes itself only while a file is dragged over it, with accept, size and count validation.
+---
+
+import { FileDropDemo } from '../../../components/demos/FileDropDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<FileDropDemo client:load />
+
+## Usage
+
+```tsx
+import { FileDrop } from "@f0rbit/ui";
+
+<FileDrop accept=".csv" maxSize={10 * 1024 * 1024} onFiles={(accepted, rejected) => import(accepted)} />
+```
+
+The row is a `<label>` wrapping a visually hidden native `<input type="file">`, so the file
+picker, form participation and keyboard support come for free, and the whole row opens the
+picker. The "Choose files" button is a `<span>` styled as a secondary Button — a real button
+inside a label would not activate the input — and the input is the only focusable element:
+focusing it rings the button, not the row.
+
+There is no window-wide reveal: the row boxes only while a file is dragged over the row
+itself (all drag listeners live on the label). While dragging, the dashed border and tint
+appear and the hint swaps to `dropHint`, announced through an `aria-live="polite"` span.
+
+## Validation
+
+Picked and dropped files go through the same validation. `accept` matches by MIME type
+(including `image/*` wildcards) and extension, `maxSize` (bytes) rejects larger files with
+reason `"size"`, and `maxFiles` rejects everything past the cap with reason `"count"`. What
+was left out arrives in `onFiles` as `FileRejection { file, reason }`:
+
+```tsx
+<FileDrop
+  accept="image/*,.pdf"
+  maxSize={2_000_000}
+  maxFiles={5}
+  onFiles={(accepted, rejected) => {
+    if (rejected.length > 0) toast(`${rejected.length} files rejected`);
+    upload(accepted);
+  }}
+/>
+```
+
+## Keyboard and touch
+
+The input is the only focusable element, so Tab reaches it directly and Enter/Space opens
+the picker. On phones the button is the touch path — dragging rarely happens on touch — and
+the native input keeps the whole row tappable.
+
+## Props
+
+<PropsTable props={getComponent("FileDrop").props} client:load />
