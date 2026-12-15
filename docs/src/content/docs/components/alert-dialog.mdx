@@ -1,0 +1,67 @@
+---
+title: AlertDialog
+description: A modal confirmation with confirm and cancel, raised imperatively with confirmDialog() and rendered by one AlertDialogHost
+---
+
+import { AlertDialogDemo } from '../../../components/demos/AlertDialogDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<AlertDialogDemo client:load />
+
+## Usage
+
+```tsx
+import { createSignal } from "solid-js";
+import { AlertDialog, Button } from "@f0rbit/ui";
+
+const [open, setOpen] = createSignal(false);
+
+<Button variant="secondary" tone="error" onClick={() => setOpen(true)}>Delete project</Button>
+
+<AlertDialog
+  open={open()}
+  title="Delete project?"
+  description="The project and all its stored versions are removed permanently."
+  confirmLabel="Delete"
+  tone="destructive"
+  onConfirm={() => doDelete()}
+  onCancel={() => setOpen(false)}
+/>
+```
+
+## Props
+
+<PropsTable props={getComponent("AlertDialog").props} client:load />
+
+## Imperative confirm
+
+Mirror `toast()`/`<Toaster />`: mount one `<AlertDialogHost />` near the root of the app, then call `confirmDialog(options)` anywhere. It returns a promise that resolves `true` after `onConfirm` settles and `false` when the dialog is cancelled — by the Cancel button or Escape. On the server it resolves `false`.
+
+```tsx
+import { AlertDialogHost, confirmDialog } from "@f0rbit/ui";
+
+// once, near the root of the app
+<AlertDialogHost />
+
+// anywhere
+const confirmed = await confirmDialog({
+  title: "Deploy to production?",
+  description: "The rollout starts immediately after the confirm.",
+});
+```
+
+Calls are queued and shown one at a time, so rapid double calls don't stack dialogs. While `onConfirm`'s promise is running, the confirm button shows a loading state and Cancel and Escape are inert.
+
+## Behaviour
+
+- It is a Modal with `role="alertdialog"`, labelled by `title` and, when given, described by `description` (`aria-describedby`).
+- The scrim never closes it and there is no × in the header — the only ways out are the two buttons and Escape, which cancels. This is `dismissOnScrim={false}` on the underlying Modal.
+- Focus lands on the Cancel button when it opens, so an accidental Enter takes the safe path.
+- A destructive confirm (`tone="destructive"`) renders as `variant="secondary" tone="error"` on the Button; the default tone is a primary button.
+
+## Accessibility
+
+- Follows the [WAI-ARIA alert dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/alertdialog/): `role="alertdialog"`, `aria-labelledby` the title, `aria-describedby` the description.
+- Escape cancels and returns focus to the opener (inherited from Modal).
+- Focus is trapped inside while open.
