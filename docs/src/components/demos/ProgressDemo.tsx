@@ -55,3 +55,6 @@ export function ProgressDemo() {
 		</DemoContainer>
 	);
 }
+
+export default ProgressDemo;
+

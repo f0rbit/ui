@@ -6,27 +6,32 @@ export function NumberInputDemo() {
 	const [replicas, setReplicas] = createSignal<number | null>(2);
 	const [warn, setWarn] = createSignal<number | null>(3);
 	const [share, setShare] = createSignal<number | null>(null);
+	const [quota, setQuota] = createSignal<number | null>(1);
 	return (
 		<DemoContainer title="NumberInput">
 			<div class="demo-section" data-demo="steppers">
 				<h4>trailing steppers</h4>
 				<div class="stack stack-sm" style="max-width: 320px">
-					<FormField label="replicas">
-						<NumberInput label="replicas" min={0} max={12} value={replicas()} onChange={setReplicas} />
-					</FormField>
+					<NumberInput label="replicas" min={0} max={12} value={replicas()} onChange={setReplicas} />
 					<FormField label="warning threshold" error="the threshold must stay below the replica count">
-						<NumberInput label="warning threshold" min={0} max={10} value={warn()} onChange={setWarn} error />
-					</FormField>
-					<FormField label="locked replicas">
 						<NumberInput
-							label="locked replicas"
+							label="warning threshold"
+							hideLabel
 							min={0}
-							max={12}
-							value={replicas()}
-							onChange={setReplicas}
-							disabled
+							max={10}
+							value={warn()}
+							onChange={setWarn}
+							error
 						/>
 					</FormField>
+					<NumberInput
+						label="locked replicas"
+						min={0}
+						max={12}
+						value={replicas()}
+						onChange={setReplicas}
+						disabled
+					/>
 				</div>
 			</div>
 
@@ -37,11 +42,21 @@ export function NumberInputDemo() {
 					on blur; commits snap to the step grid.
 				</p>
 				<div class="stack stack-sm" style="max-width: 320px">
-					<FormField label="allocation">
-						<NumberInput label="allocation" min={0} max={1} step={0.05} value={share()} onChange={setShare} />
-					</FormField>
+					<NumberInput label="allocation" min={0} max={1} step={0.05} value={share()} onChange={setShare} />
+				</div>
+			</div>
+
+			<div class="demo-section" data-demo="dense">
+				<h4>in a table cell</h4>
+				<p class="demo-hint">
+					hideLabel drops the caption; the label stays the accessible name, so the field fits a dense row.
+				</p>
+				<div class="stack stack-sm" style="max-width: 320px">
+					<NumberInput label="quota" min={0} max={12} value={quota()} onChange={setQuota} hideLabel />
 				</div>
 			</div>
 		</DemoContainer>
 	);
 }
+
+export default NumberInputDemo;

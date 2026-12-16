@@ -6,6 +6,7 @@ export function SliderDemo() {
 	const [single, setSingle] = createSignal(40);
 	const [range_value, setRangeValue] = createSignal<[number, number]>([20, 70]);
 	const [brightness, setBrightness] = createSignal(0.6);
+	const [dense, setDense] = createSignal(0.4);
 
 	return (
 		<DemoContainer title="Slider">
@@ -45,6 +46,23 @@ export function SliderDemo() {
 				<h4>disabled</h4>
 				<Slider label="locked" value={30} disabled />
 			</div>
+
+			<div class="demo-section" id="slider-dense-demo">
+				<h4>in a table cell</h4>
+				<p class="demo-hint">hideLabel drops the caption; the label stays the thumb's accessible name.</p>
+				<Slider
+					label="brightness"
+					min={0}
+					max={1}
+					step={0.05}
+					value={dense()}
+					onChange={setDense}
+					hideLabel
+				/>
+			</div>
 		</DemoContainer>
 	);
 }
+
+export default SliderDemo;
+
