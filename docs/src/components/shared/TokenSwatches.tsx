@@ -1,4 +1,5 @@
-import { For, type JSX } from "solid-js";
+import { For } from "solid-js";
+import { type JSX } from "@solidjs/web";
 import { tokens, type Theme, type TokenName } from "@f0rbit/ui";
 
 // Everything here is read from the exported `tokens` (the same data as tokens.json), so it can't drift.

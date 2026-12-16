@@ -1,13 +1,13 @@
 import { For } from "solid-js";
 
-interface PropDef {
+type PropDef = {
 	name: string;
 	type: string;
 	default?: string;
 	description: string;
 }
 
-interface PropsTableProps {
+type PropsTableProps = {
 	props: PropDef[];
 }
 
