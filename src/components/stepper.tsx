@@ -65,7 +65,10 @@ export function Step(props: StepProps) {
 	const stepperCtx = useContext(StepperContext);
 	const stepCtx = useContext(StepContext);
 
-	const stepNumber = props.number ?? stepperCtx?.registerStep() ?? 1;
+	// Registered lazily (props are only readable in a tracking scope) but at most once, and from
+	// `indicator()` unconditionally, so the counter still advances in render order.
+	let auto_number: number | undefined;
+	const stepNumber = () => props.number ?? (auto_number ??= stepperCtx?.registerStep() ?? 1);
 	const orientation = () => props.orientation ?? stepCtx?.orientation() ?? "vertical";
 
 	const status = () => props.status ?? "upcoming";
@@ -83,13 +86,14 @@ export function Step(props: StepProps) {
 	const connectorClasses = () => ["step-connector", isVertical() && "vertical-connector"];
 
 	const indicator = () => {
+		const n = stepNumber();
 		if (status() === "completed") {
 			return <CheckIcon />;
 		}
 		if (icon.filled()) {
 			return icon();
 		}
-		return stepNumber;
+		return n;
 	};
 
 	return (

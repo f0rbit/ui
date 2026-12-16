@@ -83,7 +83,7 @@ export function FileDrop(props: FileDropProps) {
 	const inputId = `file-drop-input-${baseId}`;
 	const hintId = `file-drop-hint-${baseId}`;
 
-	const label = props.buttonLabel ?? "Choose files";
+	const label = () => props.buttonLabel ?? "Choose files";
 	const hintSlot = slot(() => props.hint);
 	const dropHintSlot = slot(() => props.dropHint ?? "release to import");
 
@@ -154,12 +154,12 @@ export function FileDrop(props: FileDropProps) {
 				accept={props.accept}
 				multiple={props.multiple}
 				disabled={props.disabled}
-				aria-label={label}
+				aria-label={label()}
 				aria-describedby={hintId}
 				onChange={choose}
 			/>
 			<span class="btn btn-secondary file-drop-button" aria-hidden="true">
-				{label}
+				{label()}
 			</span>
 			<span class="file-drop-hint" id={hintId} aria-live="polite">
 				<Show when={dragging()} fallback={hintSlot()}>

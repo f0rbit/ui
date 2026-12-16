@@ -5,6 +5,18 @@ import { Step, Stepper } from "./stepper";
 afterEach(cleanup);
 
 describe("Stepper", () => {
+	test("a Step rendered through a props spread numbers without a diagnostic", () => {
+		const props = { title: "spread" };
+		const screen = render(() => (
+			<Stepper>
+				<Step title="one" />
+				<Step {...props} />
+			</Stepper>
+		));
+		const indicators = Array.from(screen.container.querySelectorAll(".step-indicator"));
+		expect(indicators.at(1)?.textContent).toBe("2");
+	});
+
 	test("steps auto-number in render order", () => {
 		const screen = render(() => (
 			<Stepper>
