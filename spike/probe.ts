@@ -263,6 +263,16 @@ record(
 	fields?.input === "prefilled" && fields?.textarea === "prefilled text" && fields?.checkbox === true,
 	JSON.stringify(fields ?? null),
 );
+const bound = await evalGet(page, () => ({
+	reactive: document.getElementById("probe-bound-textarea")?.value ?? null,
+	static: document.getElementById("probe-static-textarea")?.value ?? null,
+	select: document.getElementById("probe-bound-select")?.value ?? null,
+}));
+record(
+	"g2-bound-textarea-survives-hydration",
+	bound?.reactive === "Ship the release notes.\nThen tag v0.2.4." && bound.static === "plain text" && bound.select === "2",
+	JSON.stringify(bound ?? null),
+);
 const sectionBody = await evalGet(page, () => document.getElementById("probe-section-body")?.textContent ?? null);
 record("f1-section-slot-hydrated", sectionBody?.includes("Section body from the slot") === true, String(sectionBody));
 

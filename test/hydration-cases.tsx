@@ -103,6 +103,37 @@ export const cases: Record<string, () => JSX.Element> = {
 			<option value="b">b</option>
 		</Select>
 	),
+	"Textarea after Selects": () => (
+		<div>
+			<div>
+				<Textarea placeholder="x" />
+				<Select>
+					<option value="1">1</option>
+				</Select>
+				<Textarea data-demo="w1" value="static" />
+			</div>
+			<div>
+				<Select>
+					<option value="1">1</option>
+				</Select>
+				<Textarea data-demo="w2" value="static" />
+			</div>
+			<div>
+				<Textarea placeholder="x" />
+				<Select>
+					<option value="">1</option>
+					<option value="1">1</option>
+				</Select>
+				<Select error>
+					<option value="1">1</option>
+				</Select>
+				<Select disabled>
+					<option value="">d</option>
+				</Select>
+				<Textarea data-demo="w3" value="static" />
+			</div>
+		</div>
+	),
 	Input: () => <Input value="typed" onInput={noop} />,
 	Checkbox: () => <Checkbox label="on" checked onChange={noop} />,
 	Toggle: () => <Toggle label="on" checked onChange={noop} />,

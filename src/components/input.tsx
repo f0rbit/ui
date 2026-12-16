@@ -52,11 +52,17 @@ export function Textarea(props: TextareaProps) {
 		},
 	);
 	if (isServer) {
-		// The value is the element's text content on the server (escaped by Solid).
+		// The value is the element's text content on the server (escaped by Solid). Bound as
+		// `textContent`, not as a child: a `{props.value}` child allocates a hydration id on the
+		// server that the client's childless <textarea> never does, so every later sibling's key
+		// drifted by one and its markup was recreated detached (the value vanished).
 		return (
-			<textarea class={classes()} disabled={props.disabled} {...rest}>
-				{props.value}
-			</textarea>
+			<textarea
+				class={classes()}
+				disabled={props.disabled}
+				textContent={props.value === undefined ? undefined : String(props.value)}
+				{...rest}
+			/>
 		);
 	}
 	return <textarea ref={(el) => (textarea_ref = el)} class={classes()} disabled={props.disabled} {...rest} />;

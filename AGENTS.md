@@ -94,8 +94,9 @@ is a full-height inner `.btn` with `border-inline-start: 1px solid var(--border)
   block by source order, and the outer band is clipped by the wrapper's `overflow: hidden`.
 - Panels of Combobox/DatePicker anchor to the field WRAPPER (`trigger: () => field_ref`), so the
   panel aligns with the field's start edge, not a trailing control inside it.
-- `label` on these fields is the accessible name only; demos wrap them in `FormField` for a visible
-  label (the `<label>` has no `for`, so nothing is double-labelled).
+- `label` on these fields follows the 1.0 label rule: the accessible name, rendered as a visible
+  caption (`.field-caption`) unless `hideLabel` is set. Demos pass `hideLabel` in dense sections
+  instead of wrapping in `FormField`.
 
 ## Scripts
 
@@ -169,6 +170,7 @@ Harness gotchas:
 - **ssr-cases keys must be exported component names.** `ssr.ts` fails both on a missing case for any exported PascalCase function (so a second component in one module — AccordionItem beside Accordion — needs its own case) and on a case key that isn't an export; variant keys like `"Tree (renderBody)"` belong in hydration-cases only.
 - **JSX-prop slots that render conditionally MUST go through `slot()`** (`src/components/slot.ts`): `const t = slot(() => props.trailing); <Show when={t.filled()}>{t()}</Show>`. Reading `props.x` in both `when` and the body compiles fine and only fails as a hydration-key mismatch (Combobox `trailing`, 0.5.0). Every component with such a slot needs a hydration case that fills it.
 - **`slot()` resolves JSX under its creation owner.** A slot that must see a context provider (ContextMenu's `menu` under `MenuContext.Provider`) has to be created inside an inner component rendered beneath the provider. Inside it, write `when={open()}`, never `when={open}`: an accessor is a truthy function, so the `Show` would always render.
+- **A server-only child expression must not allocate a hydration id the client lacks.** Textarea's server branch once rendered `{props.value}` as a child; the server allocated an owner id for it that the client's childless `<textarea>` never does, so every LATER sibling's key drifted and Solid recreated its markup detached (the value vanished in a real browser, no error unless the page had enough siblings). It shows only with several components before it in one island, so a single-component case passes: `test/hydration-cases.tsx` "Textarea after Selects" is the regression (it fails with "Hydration key miss"); `spike/probe.ts` e1 catches the same drift until task 3.2 deletes the spike. Bind such text as `textContent` instead.
 - **Collapsible/Accordion closed items render no children on the server** (`<Show when={isOpen()}>` inside the always-rendered `.collapsible-content`). Hydration checks can only assert the open item's content and the trigger label — a closed item's text is absent from the markup by design.
 - **Discriminated-union JSX props don't reject another member's keys.** With `Props = A | B`, an object literal that matches A passes excess-property checking if the extra key exists in ANY member — so `onCommit` compiled fine on a select-only `Combobox`. Enforce mode-exclusive handlers with `onCommit?: never` on the other member (the key then exists everywhere, but every member's value check fails). The resulting union-mismatch error is reported at the JSX opening-tag line, so a `@ts-expect-error` proving the mismatch goes above `<Comp`, not above the attribute.
 - **zsh**: pass file lists as arrays (`files=(a.tsx b.tsx); bun run lint:files "${files[@]}"`) — an unquoted `$files` string is not word-split in zsh.
@@ -227,6 +229,18 @@ Bumped `@f0rbit/lint` 0.1.4 → 0.3.0 (spans the 0.2.0 and 0.3.0 rule waves in o
 - Light/dark: demos render inside `DemoContainer` and follow the site's theme toggle (`data-theme`).
 - Demos for controlled components must wire every close path (`onCancel`/`onClose`/`onConfirm`) back into their `open` signal. Demos are neither typechecked nor run by `gate`, so a missing import or a demo that never closes only surfaces in docs-shots.
 - docs-shots conventions: call `settle(page)` (two frames + 250ms) before reading computed style or hit-testing after any interaction — `reducedMotion` shortens transitions, it doesn't remove them. Corner hit probes are 3px inset (a 1px inset falls outside a 4px border-radius and doesn't hit-test even on fine pointers). `noSteal` skips disabled and `pointer-events: none` controls, and tolerates the later sibling of a stacked Checkbox/Toggle pair (D5 rule 4; e.g. a `.stack-sm` column, whose gap is below the spacing rule). Locate demos by id hooks, never `nth` locators. `--only <name>` selects pages, interaction shots AND checks by name (0.5.0), and `--keep-going` runs every selected check and reports all failures at the end instead of stopping at the first crashed one (measure failures were always collected; `--keep-going` is about a Playwright timeout inside `prepare`/`measure`, reported as `crashed:`). `Check` supports `touch`, `compareFine` and `prepare`.
+
+### Docs on Astro 7 (phase 3 findings)
+
+- **`docs/` is outside every root lint, format and typecheck config.** Its only checks are `docs:build` and `docs:shots`. Docs coders can't self-check with lint, format or typecheck.
+- **Astro 7 settings pinned on purpose:** `compressHTML: true` (Astro 7's default `"jsx"` changes whitespace) and `scopedStyleStrategy: "where"` (Starlight 0.43 stopped forcing it; the `"attribute"` default would raise specificity above the library CSS).
+- **ThemeSelect override:** `StarlightThemeProvider.updatePickers()` was removed in Starlight 0.43. The override writes `document.documentElement.dataset.theme` and `localStorage["starlight-theme"]` directly.
+- **Mobile menu:** Starlight 0.42 removed the `starlight-menu-button` element. The mobile toggle is now `.sl-menu-button`, and its open state is `sl-sidebar-pane:popover-open`.
+- **Demo exports:** every component `.mdx` imports its demo by name. Demos keep a named export (plus `export default` if Astro 7 islands need one). Never ship a default export alone, or every mdx import breaks.
+- **No module-scope JSX.** A component or element built at module level throws `getNextContextId cannot be used under non-hydrating context` during SSR. Build it inside the component. CommandPaletteDemo and TimelineDemo both hit this.
+- **Behaviour that only shows in a real browser needs docs-shots.** happy-dom hydration missed the useAnchoredPanel `align` timing and the Textarea value hydration. Run the affected checks after every overlay or form change.
+- **`test:hydration --only` splits on commas,** so a hydration case key can never contain a comma.
+- **Demos are consumer JSX — they were already Solid 2-clean.** Only CommandPaletteDemo needed `onMount` → `onSettled`.
 
 ## CI
 
