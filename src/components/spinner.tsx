@@ -1,4 +1,5 @@
-import { type JSX, splitProps } from "solid-js";
+import { omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 export type SpinnerSize = "sm" | "md" | "lg";
 
@@ -13,19 +14,8 @@ const sizeClasses: Record<SpinnerSize, string> = {
 };
 
 export function Spinner(props: SpinnerProps) {
-	const [local, rest] = splitProps(props, ["size", "class"]);
+	const rest = omit(props, "size", "class");
+	const size = () => props.size ?? "md";
 
-	const classes = () => {
-		const parts = ["spinner"];
-		const size = local.size ?? "md";
-		if (size !== "md") {
-			parts.push(sizeClasses[size]);
-		}
-		if (local.class) {
-			parts.push(local.class);
-		}
-		return parts.join(" ");
-	};
-
-	return <span class={classes()} {...rest} />;
+	return <span class={["spinner", size() !== "md" && sizeClasses[size()], props.class]} {...rest} />;
 }

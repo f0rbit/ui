@@ -1,4 +1,5 @@
-import { type JSX, splitProps } from "solid-js";
+import { omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 export type ToggleProps = {
 	label?: string;
@@ -7,21 +8,19 @@ export type ToggleProps = {
 } & Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "type" | "size">;
 
 export function Toggle(props: ToggleProps) {
-	const [local, rest] = splitProps(props, ["label", "description", "size", "class", "disabled"]);
-	const size = () => local.size ?? "md";
-	const classes = () =>
-		`toggle ${size() === "sm" ? "toggle-sm" : ""} ${local.disabled ? "toggle-disabled" : ""} ${local.class ?? ""}`.trim();
+	const rest = omit(props, "label", "description", "size", "class", "disabled");
+	const size = () => props.size ?? "md";
 
 	return (
-		<label class={classes()}>
-			<input type="checkbox" class="toggle-input" role="switch" disabled={local.disabled} {...rest} />
+		<label class={["toggle", { "toggle-sm": size() === "sm", "toggle-disabled": !!props.disabled }, props.class]}>
+			<input type="checkbox" class="toggle-input" role="switch" disabled={props.disabled} {...rest} />
 			<span class="toggle-track">
 				<span class="toggle-knob" />
 			</span>
-			{(local.label || local.description) && (
+			{(props.label || props.description) && (
 				<span class="toggle-content">
-					{local.label && <span class="toggle-label">{local.label}</span>}
-					{local.description && <span class="toggle-description">{local.description}</span>}
+					{props.label && <span class="toggle-label">{props.label}</span>}
+					{props.description && <span class="toggle-description">{props.description}</span>}
 				</span>
 			)}
 		</label>

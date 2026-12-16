@@ -1,4 +1,5 @@
-import { type JSX, Show, createMemo, splitProps } from "solid-js";
+import { omit, Show, createMemo } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 export type StatDeltaTone = "success" | "error" | "warning" | "info" | "neutral";
 export type StatDeltaDirection = "up" | "down" | "flat";
@@ -21,14 +22,14 @@ type StatProps = {
 const arrows: Record<StatDeltaDirection, string> = { up: "↑", down: "↓", flat: "→" };
 
 export function Stat(props: StatProps): JSX.Element {
-	const [local, rest] = splitProps(props, ["value", "label", "delta", "class"]);
+	const rest = omit(props, "value", "label", "delta", "class");
 	// Read once: an inline `delta={{ value: <b>…</b> }}` is a getter that rebuilds its JSX per read.
-	const delta = createMemo(() => local.delta);
+	const delta = createMemo(() => props.delta);
 
 	return (
-		<div class={local.class ? `stat ${local.class}` : "stat"} {...rest}>
-			<span class="stat-value">{local.value}</span>
-			<span class="stat-label">{local.label}</span>
+		<div class={["stat", props.class]} {...rest}>
+			<span class="stat-value">{props.value}</span>
+			<span class="stat-label">{props.label}</span>
 			<Show when={delta()}>
 				{(d) => (
 					<span class="stat-delta" data-tone={d().tone} data-direction={d().direction}>

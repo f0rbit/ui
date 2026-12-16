@@ -1,4 +1,5 @@
-import { type JSX, splitProps, Show } from "solid-js";
+import { omit, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 export type StatusState = "active" | "inactive" | "error" | "pending";
 export type StatusVariant = "pill" | "dot";
@@ -25,27 +26,16 @@ const defaultLabels: Record<StatusState, string> = {
 };
 
 export function Status(props: StatusProps) {
-	const [local, rest] = splitProps(props, ["state", "variant", "label", "class"]);
+	const rest = omit(props, "state", "variant", "label", "class");
 
-	const isDot = () => local.variant === "dot";
-
-	const classes = () => {
-		const parts = ["status", stateClasses[local.state]];
-		if (isDot()) {
-			parts.push("status-variant-dot");
-		}
-		if (local.class) {
-			parts.push(local.class);
-		}
-		return parts.join(" ");
-	};
+	const isDot = () => props.variant === "dot";
 
 	const displayLabel = () =>
-		local.label === undefined || local.label === "" ? defaultLabels[local.state] : local.label;
+		props.label === undefined || props.label === "" ? defaultLabels[props.state] : props.label;
 
 	return (
 		<span
-			class={classes()}
+			class={["status", stateClasses[props.state], { "status-variant-dot": isDot() }, props.class]}
 			role={isDot() ? "img" : undefined}
 			aria-label={isDot() ? displayLabel() : undefined}
 			{...rest}

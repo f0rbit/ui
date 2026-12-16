@@ -1,4 +1,5 @@
-import { type JSX, splitProps, Show } from "solid-js";
+import { omit, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
 import { IconClose } from "./icon";
 
@@ -29,58 +30,37 @@ const variantClasses: Record<BadgeVariant, string> = {
 };
 
 export function Badge(props: BadgeProps) {
-	const [local, rest] = splitProps(props, [
-		"variant",
-		"dot",
-		"size",
-		"shape",
-		"class",
-		"children",
-		"onRemove",
-		"removeLabel",
-	]);
-
-	const classes = () => {
-		const parts = ["badge"];
-		const variant = local.variant ?? "default";
-		if (variant !== "default") {
-			parts.push(variantClasses[variant]);
-		}
-		if (local.size === "sm") {
-			parts.push("badge-sm");
-		}
-		if (local.shape === "square") {
-			parts.push("badge-square");
-		}
-		if (local.shape === "plain") {
-			parts.push("badge-plain");
-		}
-		if (local.onRemove) {
-			parts.push("badge-removable");
-		}
-		if (local.class) {
-			parts.push(local.class);
-		}
-		return parts.join(" ");
-	};
+	const rest = omit(props, "variant", "dot", "size", "shape", "class", "children", "onRemove", "removeLabel");
+	const variant = () => props.variant ?? "default";
 
 	return (
-		<span class={classes()} {...rest}>
-			<Show when={local.dot}>
+		<span
+			class={[
+				"badge",
+				variant() !== "default" && variantClasses[variant()],
+				props.size === "sm" && "badge-sm",
+				props.shape === "square" && "badge-square",
+				props.shape === "plain" && "badge-plain",
+				props.onRemove && "badge-removable",
+				props.class,
+			]}
+			{...rest}
+		>
+			<Show when={props.dot}>
 				<span class="badge-dot" aria-hidden="true" />
 			</Show>
-			{local.children}
-			<Show when={local.onRemove}>
+			{props.children}
+			<Show when={props.onRemove}>
 				<Button
 					variant="ghost"
 					icon
 					size="sm"
 					class="badge-remove"
-					label={local.removeLabel ?? "Remove"}
-					aria-label={local.removeLabel ?? "Remove"}
+					label={props.removeLabel ?? "Remove"}
+					aria-label={props.removeLabel ?? "Remove"}
 					onClick={(e) => {
 						e.stopPropagation();
-						local.onRemove?.(e);
+						props.onRemove?.(e);
 					}}
 				>
 					<IconClose size={12} />

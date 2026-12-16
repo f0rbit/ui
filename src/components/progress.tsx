@@ -1,4 +1,5 @@
-import { createUniqueId, type JSX, Show, splitProps } from "solid-js";
+import { createUniqueId, omit, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 export type ProgressTone = "accent" | "success" | "warning" | "error" | "info" | "neutral";
 
@@ -76,40 +77,31 @@ export type ProgressProps = {
 	Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">;
 
 export function Progress(props: ProgressProps) {
-	const [local, rest] = splitProps(props, [
-		"value",
-		"max",
-		"indeterminate",
-		"tone",
-		"label",
-		"valueText",
-		"hideLabel",
-		"class",
-	]);
+	const rest = omit(props, "value", "max", "indeterminate", "tone", "label", "valueText", "hideLabel", "class");
 
 	const labelId = createUniqueId();
-	const indeterminate = () => local.indeterminate === true;
-	const value = () => progressValue(local.value ?? 0, local.max);
+	const indeterminate = () => props.indeterminate === true;
+	const value = () => progressValue(props.value ?? 0, props.max);
 
-	const classes = () => {
-		const parts = ["progress"];
-		if (indeterminate()) parts.push("progress-indeterminate");
-		if (local.tone) parts.push(`progress-${local.tone}`);
-		if (local.class) parts.push(local.class);
-		return parts.join(" ");
-	};
-
-	const display = () => (indeterminate() ? (local.valueText ?? "") : (local.valueText ?? value().text));
+	const display = () => (indeterminate() ? (props.valueText ?? "") : (props.valueText ?? value().text));
 
 	const fill = () =>
 		indeterminate() ? undefined : { "--progress-value": `${String(Math.round(value().fraction * 100))}%` };
 
 	return (
-		<div class={classes()} {...rest}>
-			<Show when={!local.hideLabel}>
+		<div
+			class={[
+				"progress",
+				indeterminate() && "progress-indeterminate",
+				props.tone && `progress-${props.tone}`,
+				props.class,
+			]}
+			{...rest}
+		>
+			<Show when={!props.hideLabel}>
 				<div class="progress-head">
 					<span id={labelId} class="progress-label">
-						{local.label}
+						{props.label}
 					</span>
 					<span class="progress-value">{display()}</span>
 				</div>
@@ -117,12 +109,12 @@ export function Progress(props: ProgressProps) {
 			<div
 				class="progress-track"
 				role="progressbar"
-				aria-labelledby={local.hideLabel ? undefined : labelId}
-				aria-label={local.hideLabel ? local.label : undefined}
+				aria-labelledby={props.hideLabel ? undefined : labelId}
+				aria-label={props.hideLabel ? props.label : undefined}
 				aria-valuemin={indeterminate() ? undefined : 0}
 				aria-valuemax={indeterminate() ? undefined : value().max}
 				aria-valuenow={indeterminate() ? undefined : value().now}
-				aria-valuetext={local.valueText}
+				aria-valuetext={props.valueText}
 			>
 				<div class="progress-fill" style={fill()} />
 			</div>
@@ -152,55 +144,37 @@ export type MeterProps = {
 } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">;
 
 export function Meter(props: MeterProps) {
-	const [local, rest] = splitProps(props, [
-		"value",
-		"min",
-		"max",
-		"low",
-		"high",
-		"optimum",
-		"label",
-		"valueText",
-		"hideLabel",
-		"class",
-	]);
+	const rest = omit(props, "value", "min", "max", "low", "high", "optimum", "label", "valueText", "hideLabel", "class");
 
 	const labelId = createUniqueId();
 	const bounds = () => {
-		const min = local.min ?? 0;
-		const max = local.max ?? 1;
+		const min = props.min ?? 0;
+		const max = props.max ?? 1;
 		return { min, max };
 	};
 	const tone = () =>
 		meterTone({
 			min: bounds().min,
 			max: bounds().max,
-			low: local.low,
-			high: local.high,
-			optimum: local.optimum,
-			value: local.value,
+			low: props.low,
+			high: props.high,
+			optimum: props.optimum,
+			value: props.value,
 		});
 	const value = () => {
-		const clamped = clamp(local.value, bounds().min, bounds().max);
+		const clamped = clamp(props.value, bounds().min, bounds().max);
 		return progressValue(clamped - bounds().min, bounds().max - bounds().min);
 	};
 	const now = () => value().now + bounds().min;
 
-	const classes = () => {
-		const parts = ["progress", "meter"];
-		parts.push(`progress-${tone()}`);
-		if (local.class) parts.push(local.class);
-		return parts.join(" ");
-	};
-
-	const display = () => local.valueText ?? value().text;
+	const display = () => props.valueText ?? value().text;
 
 	return (
-		<div class={classes()} {...rest}>
-			<Show when={!local.hideLabel}>
+		<div class={["progress", "meter", `progress-${tone()}`, props.class]} {...rest}>
+			<Show when={!props.hideLabel}>
 				<div class="progress-head">
 					<span id={labelId} class="progress-label">
-						{local.label}
+						{props.label}
 					</span>
 					<span class="progress-value">{display()}</span>
 				</div>
@@ -208,12 +182,12 @@ export function Meter(props: MeterProps) {
 			<div
 				class="progress-track"
 				role="meter"
-				aria-labelledby={local.hideLabel ? undefined : labelId}
-				aria-label={local.hideLabel ? local.label : undefined}
+				aria-labelledby={props.hideLabel ? undefined : labelId}
+				aria-label={props.hideLabel ? props.label : undefined}
 				aria-valuemin={bounds().min}
 				aria-valuemax={bounds().max}
 				aria-valuenow={now()}
-				aria-valuetext={local.valueText}
+				aria-valuetext={props.valueText}
 			>
 				<div class="progress-fill" style={{ "--progress-value": `${String(Math.round(value().fraction * 100))}%` }} />
 			</div>
