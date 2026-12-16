@@ -27,3 +27,5 @@ export function PageHeaderDemo() {
 		</DemoContainer>
 	);
 }
+
+export default PageHeaderDemo;

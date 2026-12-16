@@ -36,14 +36,15 @@ const toneItems: TimelineItem[] = [
 	{ id: 5, title: "retrying deployment", tone: "default", timestamp: "10:15 am" },
 ];
 
-const customIconItems: TimelineItem[] = [
+// Functions, not module constants: the icon JSX needs a render context (SSR throws at module scope).
+const makeCustomIconItems = (): TimelineItem[] => [
 	{ id: 1, title: "account created", icon: <CheckIcon />, tone: "success", timestamp: "jan 1" },
 	{ id: 2, title: "profile completed", icon: <CheckIcon />, tone: "success", timestamp: "jan 2" },
 	{ id: 3, title: "verification pending", icon: <AlertIcon />, tone: "warning", timestamp: "jan 3" },
 	{ id: 4, title: "review in progress", icon: <InfoIcon />, tone: "info", timestamp: "jan 4" },
 ];
 
-const detailedItems: TimelineItem[] = [
+const makeDetailedItems = (): TimelineItem[] => [
 	{
 		id: 1,
 		title: "pull request opened",
@@ -75,7 +76,7 @@ const detailedItems: TimelineItem[] = [
 	},
 ];
 
-const eventItems: TimelineItem[] = [
+const makeEventItems = (): TimelineItem[] => [
 	{ id: 1, title: "deployed to production", tone: "success", timestamp: "4 dec", meta: "run_7f3a" },
 	{
 		id: 2,
@@ -104,18 +105,20 @@ export function TimelineDemo() {
 
 			<div class="demo-section">
 				<h4>with custom icons</h4>
-				<Timeline items={customIconItems} />
+				<Timeline items={makeCustomIconItems()} />
 			</div>
 
 			<div class="demo-section">
 				<h4>meta and an expandable body</h4>
-				<Timeline items={eventItems} />
+				<Timeline items={makeEventItems()} />
 			</div>
 
 			<div class="demo-section">
 				<h4>with descriptions</h4>
-				<Timeline items={detailedItems} />
+				<Timeline items={makeDetailedItems()} />
 			</div>
 		</DemoContainer>
 	);
 }
+
+export default TimelineDemo;

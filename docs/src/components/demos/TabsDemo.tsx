@@ -80,3 +80,5 @@ export function TabsDemo() {
 		</DemoContainer>
 	);
 }
+
+export default TabsDemo;

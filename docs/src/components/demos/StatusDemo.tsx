@@ -56,3 +56,5 @@ export function StatusDemo() {
 		</DemoContainer>
 	);
 }
+
+export default StatusDemo;

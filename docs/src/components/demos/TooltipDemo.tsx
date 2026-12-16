@@ -18,3 +18,5 @@ export function TooltipDemo() {
 		</DemoContainer>
 	);
 }
+
+export default TooltipDemo;

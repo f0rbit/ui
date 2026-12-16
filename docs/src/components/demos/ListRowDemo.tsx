@@ -87,3 +87,5 @@ export function ListRowDemo() {
 		</DemoContainer>
 	);
 }
+
+export default ListRowDemo;

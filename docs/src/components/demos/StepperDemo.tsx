@@ -36,3 +36,5 @@ export function StepperDemo() {
 		</DemoContainer>
 	);
 }
+
+export default StepperDemo;

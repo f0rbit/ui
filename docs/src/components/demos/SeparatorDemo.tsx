@@ -55,3 +55,5 @@ export function SeparatorDemo() {
 		</DemoContainer>
 	);
 }
+
+export default SeparatorDemo;

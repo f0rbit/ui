@@ -31,3 +31,5 @@ export function SpinnerDemo() {
 		</DemoContainer>
 	);
 }
+
+export default SpinnerDemo;

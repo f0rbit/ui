@@ -129,3 +129,5 @@ export function ToolbarDemo() {
 		</DemoContainer>
 	);
 }
+
+export default ToolbarDemo;

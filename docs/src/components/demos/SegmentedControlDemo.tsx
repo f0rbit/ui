@@ -42,3 +42,5 @@ export function SegmentedControlDemo() {
 		</DemoContainer>
 	);
 }
+
+export default SegmentedControlDemo;

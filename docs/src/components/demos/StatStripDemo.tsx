@@ -58,3 +58,5 @@ export function StatStripDemo() {
 		</DemoContainer>
 	);
 }
+
+export default StatStripDemo;

@@ -25,3 +25,5 @@ export function KeyValueDemo() {
 		</DemoContainer>
 	);
 }
+
+export default KeyValueDemo;

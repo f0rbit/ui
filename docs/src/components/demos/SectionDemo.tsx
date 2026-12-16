@@ -18,3 +18,5 @@ export function SectionDemo() {
 		</DemoContainer>
 	);
 }
+
+export default SectionDemo;

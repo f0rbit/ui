@@ -56,3 +56,5 @@ export function ToggleDemo() {
 		</DemoContainer>
 	);
 }
+
+export default ToggleDemo;
