@@ -1,10 +1,12 @@
-import { type JSX, For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
+import { For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
 import { IconClose } from "./icon";
 import { Input } from "./input";
 import { type Rank, rankItems, substringRank } from "./rank";
 import { slot } from "./slot";
 import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
+import { ariaBool } from "./aria";
 
 export type ComboboxOption<T> = {
 	value: T;
@@ -294,16 +296,16 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 		align: () => "start",
 	});
 
-	const wrapperClass = () => `combobox ${props.class ?? ""}`.trim();
+	const wrapperClass = () => ["combobox", { "combobox-disabled": props.disabled }, props.class];
 
 	return (
-		<div ref={(el) => (container_ref = el)} class={wrapperClass()} classList={{ "combobox-disabled": props.disabled }}>
-			<div class="combobox-field" classList={{ "combobox-error": props.error === true }} ref={(el) => (field_ref = el)}>
+		<div ref={(el) => (container_ref = el)} class={wrapperClass()}>
+			<div class={["combobox-field", { "combobox-error": props.error === true }]} ref={(el) => (field_ref = el)}>
 				<Input
 					role="combobox"
 					aria-label={props.label}
 					aria-autocomplete="list"
-					aria-expanded={open()}
+					aria-expanded={ariaBool(open())}
 					aria-controls={listId}
 					aria-activedescendant={highlightedId()}
 					autocomplete="off"
@@ -342,8 +344,8 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 									role="option"
 									id={`${baseId}-opt-${String(entry.index)}`}
 									class="dropdown-item combobox-option"
-									aria-selected={props.isSelected(entry.item)}
-									aria-disabled={entry.item.disabled || undefined}
+									aria-selected={ariaBool(props.isSelected(entry.item))}
+									aria-disabled={entry.item.disabled ? "true" : undefined}
 									data-highlighted={highlighted() === entry ? "" : undefined}
 									// Keep focus on the input while an option is clicked, so the blur
 									// handler can't close the panel before the click lands.

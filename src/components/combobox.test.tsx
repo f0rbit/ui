@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render, within } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
+import { cleanup, fireEvent, render, within } from "../../test/solid";
 import { Combobox, type ComboboxOption } from "./combobox";
 import { Modal, ModalBody } from "./modal";
 
