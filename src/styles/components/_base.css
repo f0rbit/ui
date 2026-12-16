@@ -38,11 +38,14 @@
 
 /* The 1.0 label rule (Q2 = A): every component that takes `label` renders this caption unless
    hideLabel, and `label` stays the accessible name in both cases (aria-label / sr-only legend /
-   aria-labelledby, never a <label>). One class here; a component's own file may theme it
-   (progress-head's smaller size) — its file concatenates after this one. */
+   aria-labelledby, never a <label>). One class here — THE label recipe (14px / 500 / --fg-muted,
+   --fg-muted on --bg is documented at 4.5:1): field labels, the RadioGroup legend and FormField's
+   label all render it; a component's own file may theme it (progress-head's smaller size, the
+   FormField/RadioGroup margin cancel) — its file concatenates after this one. */
 .field-caption {
 	display: block;
 	font-size: var(--text-sm);
+	font-weight: 500;
 	line-height: var(--text-sm-lh);
 	color: var(--fg-muted);
 	margin-bottom: var(--space-xs);

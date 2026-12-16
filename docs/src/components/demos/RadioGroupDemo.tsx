@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { RadioGroup } from "@f0rbit/ui";
+import { KeyValue, KeyValueRow, RadioGroup } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 const plan_options = [
@@ -81,12 +81,26 @@ export function RadioGroupDemo() {
 			</div>
 
 			<div class="demo-section" id="radio-group-dense-demo">
-				<h4>in a table cell</h4>
+				<h4>in a KeyValue row</h4>
 				<p class="demo-hint">
 					hideLabel turns the legend into an sr-only name — the group still reads as "Plan", without the
 					visible caption a dense row has no room for.
 				</p>
-				<RadioGroup label="Plan" hideLabel value={plan()} onChange={setPlan} options={plan_options} />
+				<KeyValue>
+					<KeyValueRow
+						label="plan"
+						value={
+							<RadioGroup
+								label="Plan"
+								hideLabel
+								orientation="horizontal"
+								value={plan()}
+								onChange={setPlan}
+								options={plan_options}
+							/>
+						}
+					/>
+				</KeyValue>
 			</div>
 		</DemoContainer>
 	);

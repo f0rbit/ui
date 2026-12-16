@@ -15,7 +15,7 @@ export function FormField(props: FormFieldProps) {
 
 	return (
 		<div class={["form-field", { "form-field-has-error": !!props.error }, props.class]} {...rest}>
-			<label class="form-field-label" for={props.id}>
+			<label class={["field-caption", "form-field-label"]} for={props.id}>
 				{props.label}
 				<Show when={props.required}>
 					<span class="form-field-required" aria-hidden="true">

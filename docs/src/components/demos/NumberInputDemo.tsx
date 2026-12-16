@@ -1,12 +1,38 @@
 import { createSignal } from "solid-js";
-import { FormField, NumberInput } from "@f0rbit/ui";
+import { DataTable, FormField, NumberInput, type DataTableColumn } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
+
+type Service = { name: string; replicas: number };
+
+const services: Service[] = [
+	{ name: "api", replicas: 3 },
+	{ name: "worker", replicas: 2 },
+];
 
 export function NumberInputDemo() {
 	const [replicas, setReplicas] = createSignal<number | null>(2);
 	const [warn, setWarn] = createSignal<number | null>(3);
 	const [share, setShare] = createSignal<number | null>(null);
-	const [quota, setQuota] = createSignal<number | null>(1);
+	const [quota, setQuota] = createSignal<Record<string, number | null>>({ api: 2, worker: 4 });
+
+	const columns: DataTableColumn<Service>[] = [
+		{ key: "name", header: "service" },
+		{ key: "replicas", header: "replicas", numeric: true },
+		{
+			key: "quota",
+			header: "quota",
+			render: (row) => (
+				<NumberInput
+					label={`quota for ${row.name}`}
+					hideLabel
+					min={0}
+					max={12}
+					value={quota()[row.name] ?? null}
+					onChange={(value) => setQuota((current) => ({ ...current, [row.name]: value }))}
+				/>
+			),
+		},
+	];
 	return (
 		<DemoContainer title="NumberInput">
 			<div class="demo-section" data-demo="steppers">
@@ -51,9 +77,7 @@ export function NumberInputDemo() {
 				<p class="demo-hint">
 					hideLabel drops the caption; the label stays the accessible name, so the field fits a dense row.
 				</p>
-				<div class="stack stack-sm" style="max-width: 320px">
-					<NumberInput label="quota" min={0} max={12} value={quota()} onChange={setQuota} hideLabel />
-				</div>
+				<DataTable label="service quotas" rows={services} rowKey={(row) => row.name} columns={columns} />
 			</div>
 		</DemoContainer>
 	);

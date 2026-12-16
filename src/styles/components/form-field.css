@@ -5,11 +5,10 @@
 	gap: var(--space-xs);
 }
 
-.form-field-label {
-	display: block;
-	font-size: var(--text-sm);
-	font-weight: 500;
-	color: var(--fg-muted);
+/* Size, weight and colour come from the shared .field-caption recipe (in _base.css); this cancels
+   the caption's bottom margin (the flex gap already spaces the label from its control). */
+.form-field .form-field-label {
+	margin-bottom: 0;
 }
 
 .form-field-required {
