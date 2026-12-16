@@ -224,6 +224,81 @@ describe("AlertDialog", () => {
 		});
 		await expectNoRejections(recorded);
 	});
+
+	test("an attempt keeps focus inside the dialog: parked on Cancel, back on the Confirm retry after a rejection", async () => {
+		const recorded = recordRejections();
+		const rejects: Array<(reason?: unknown) => void> = [];
+		const { screen } = renderAlert(() => (
+			<AlertDialog
+				open
+				title="Delete item?"
+				onConfirm={() =>
+					new Promise<void>((_resolve, reject) => {
+						rejects.push(reject);
+					})
+				}
+			/>
+		));
+		const cancelButton = screen.getByRole("button", { name: "Cancel" });
+		const confirmButton = screen.getByRole("button", { name: "Confirm" });
+		// The browser focuses the clicked button; happy-dom may not, so make the
+		// disable-drop scenario explicit before the attempt starts.
+		confirmButton.focus();
+		fireEvent.click(confirmButton);
+		// Disabling the busy Confirm must not leave focus on <body>: it parks on Cancel.
+		expect(document.activeElement).toBe(cancelButton);
+		rejects.at(0)?.(new Error("denied"));
+		await waitFor(() => {
+			expect(screen.getByRole("alert").textContent).toBe("That didn't work. Try again.");
+		});
+		// The error tells the user to try again, so the retry affordance takes focus.
+		expect(document.activeElement).toBe(confirmButton);
+		await expectNoRejections(recorded);
+	});
+
+	test("an onConfirm that reads a signal is untracked: a later write does not auto-retry", async () => {
+		const recorded = recordRejections();
+		const rejects: Array<(reason?: unknown) => void> = [];
+		const calls: Array<string> = [];
+
+		function Consumer() {
+			const [profile, setProfile] = createSignal("stale");
+			return (
+				<>
+					<button type="button" onClick={() => setProfile("fresh")}>
+						bump
+					</button>
+					<AlertDialog
+						open
+						title="Deploy?"
+						onConfirm={() => {
+							calls.push(profile());
+							return calls.length === 1
+								? new Promise<void>((_resolve, reject) => {
+										rejects.push(reject);
+									})
+								: Promise.resolve();
+						}}
+					/>
+				</>
+			);
+		}
+
+		const { screen } = renderAlert(() => <Consumer />);
+		fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+		rejects.at(0)?.(new Error("denied"));
+		await waitFor(() => {
+			expect(screen.getByRole("alert").textContent).toBe("That didn't work. Try again.");
+		});
+
+		// A consumer-side write to a signal onConfirm read must not re-run the
+		// attempt memo: no second call, the dialog stays in the error state.
+		fireEvent.click(screen.getByRole("button", { name: "bump" }));
+		expect(calls.length).toBe(1);
+		expect(screen.queryByRole("alertdialog")).not.toBeNull();
+		expect(screen.queryByRole("alert")).not.toBeNull();
+		await expectNoRejections(recorded);
+	});
 });
 
 const renderHost = () => {
