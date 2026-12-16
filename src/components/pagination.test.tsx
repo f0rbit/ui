@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render } from "../../test/solid";
 import { Pagination, paginationItems } from "./pagination";
 
 afterEach(cleanup);

@@ -1,4 +1,5 @@
-import { For, type JSX, Match, Show, splitProps, Switch } from "solid-js";
+import { For, Match, Show, Switch, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
 
 export type PaginationItem = number | "ellipsis";
@@ -81,11 +82,13 @@ type PageControlProps = {
 };
 
 function PageControl(props: PageControlProps) {
-	const classes = () => {
-		const parts = ["btn", `btn-${props.variant}`, "btn-sm", "pagination-control"];
-		if (props.current) parts.push("pagination-current");
-		return parts.join(" ");
-	};
+	const classes = () => [
+		"btn",
+		`btn-${props.variant}`,
+		"btn-sm",
+		"pagination-control",
+		props.current && "pagination-current",
+	];
 
 	return (
 		<Switch>
@@ -128,30 +131,21 @@ function PageControl(props: PageControlProps) {
 }
 
 export function Pagination(props: PaginationProps) {
-	const [local, rest] = splitProps(props, [
-		"page",
-		"pageCount",
-		"onPageChange",
-		"hrefFor",
-		"siblings",
-		"label",
-		"class",
-	]);
+	const rest = omit(props, "page", "pageCount", "onPageChange", "hrefFor", "siblings", "label", "class");
 
-	const classes = () => (local.class ? `pagination ${local.class}` : "pagination");
-	const items = () => paginationItems(local.page, local.pageCount, local.siblings ?? 1);
+	const items = () => paginationItems(props.page, props.pageCount, props.siblings ?? 1);
 
 	return (
-		<nav class={classes()} aria-label={local.label ?? "Pagination"} {...rest}>
+		<nav class={["pagination", props.class]} aria-label={props.label ?? "Pagination"} {...rest}>
 			<ul class="pagination-list">
 				<li>
 					<PageControl
-						target={local.page - 1}
-						disabled={local.page <= 1}
+						target={props.page - 1}
+						disabled={props.page <= 1}
 						label="Previous page"
 						variant="secondary"
-						hrefFor={local.hrefFor}
-						onPageChange={local.onPageChange}
+						hrefFor={props.hrefFor}
+						onPageChange={props.onPageChange}
 					>
 						<ChevronLeft />
 					</PageControl>
@@ -171,11 +165,11 @@ export function Pagination(props: PaginationProps) {
 									<PageControl
 										target={p()}
 										disabled={false}
-										current={p() === local.page}
-										label={p() === local.page ? `Page ${String(p())}, current page` : `Page ${String(p())}`}
+										current={p() === props.page}
+										label={p() === props.page ? `Page ${String(p())}, current page` : `Page ${String(p())}`}
 										variant="ghost"
-										hrefFor={local.hrefFor}
-										onPageChange={local.onPageChange}
+										hrefFor={props.hrefFor}
+										onPageChange={props.onPageChange}
 									>
 										{p()}
 									</PageControl>
@@ -186,12 +180,12 @@ export function Pagination(props: PaginationProps) {
 				</For>
 				<li>
 					<PageControl
-						target={local.page + 1}
-						disabled={local.page >= local.pageCount}
+						target={props.page + 1}
+						disabled={props.page >= props.pageCount}
 						label="Next page"
 						variant="secondary"
-						hrefFor={local.hrefFor}
-						onPageChange={local.onPageChange}
+						hrefFor={props.hrefFor}
+						onPageChange={props.onPageChange}
 					>
 						<ChevronRight />
 					</PageControl>

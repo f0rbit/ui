@@ -1,4 +1,5 @@
-import { For, type JSX, Show, createMemo, splitProps } from "solid-js";
+import { For, Show, createMemo, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 export type DataTableAlign = "left" | "right" | "center";
 
@@ -37,10 +38,8 @@ function alignOf<T>(column: DataTableColumn<T>): DataTableAlign {
 	return column.align ?? (column.numeric ? "right" : "left");
 }
 
-function cellClass<T>(column: DataTableColumn<T>): string {
-	const parts = [`data-table-align-${alignOf(column)}`];
-	if (column.numeric || alignOf(column) === "right") parts.push("data-table-num");
-	return parts.join(" ");
+function cellClass<T>(column: DataTableColumn<T>) {
+	return [`data-table-align-${alignOf(column)}`, (column.numeric || alignOf(column) === "right") && "data-table-num"];
 }
 
 function labelOf<T>(column: DataTableColumn<T>): string {
@@ -49,15 +48,14 @@ function labelOf<T>(column: DataTableColumn<T>): string {
 }
 
 export function DataTable<T extends object>(props: DataTableProps<T>) {
-	const [local, rest] = splitProps(props, ["columns", "rows", "rowKey", "empty", "onRowClick", "label", "class"]);
+	const rest = omit(props, "columns", "rows", "rowKey", "empty", "onRowClick", "label", "class");
 
 	// Read once: inline `columns={[…]}`/`rows={[…]}` are getters, so each read would rebuild JSX headers.
-	const columns = createMemo(() => local.columns);
-	const rows = createMemo(() => local.rows);
-	const classes = () => (local.class ? `data-table ${local.class}` : "data-table");
+	const columns = createMemo(() => props.columns);
+	const rows = createMemo(() => props.rows);
 
 	const activate = (row: T, index: number) => {
-		local.onRowClick?.(row, index);
+		props.onRowClick?.(row, index);
 	};
 
 	const onKeyDown = (e: KeyboardEvent, row: T, index: number) => {
@@ -67,9 +65,9 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 	};
 
 	return (
-		<div class={classes()} {...rest}>
-			<Show when={rows().length > 0} fallback={<div class="data-table-empty">{local.empty ?? "No rows"}</div>}>
-				<table class="data-table-table" aria-label={local.label}>
+		<div class={["data-table", props.class]} {...rest}>
+			<Show when={rows().length > 0} fallback={<div class="data-table-empty">{props.empty ?? "No rows"}</div>}>
+				<table class="data-table-table" aria-label={props.label}>
 					<thead>
 						<tr>
 							<For each={columns()}>
@@ -85,18 +83,18 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 						<For each={rows()}>
 							{(row, index) => (
 								<tr
-									data-key={local.rowKey(row, index())}
-									class={local.onRowClick ? "data-table-row-clickable" : undefined}
-									tabindex={local.onRowClick ? 0 : undefined}
+									data-key={props.rowKey(row, index())}
+									class={props.onRowClick ? "data-table-row-clickable" : undefined}
+									tabindex={props.onRowClick ? 0 : undefined}
 									onClick={
-										local.onRowClick
+										props.onRowClick
 											? () => {
 													activate(row, index());
 												}
 											: undefined
 									}
 									onKeyDown={
-										local.onRowClick
+										props.onRowClick
 											? (e) => {
 													onKeyDown(e, row, index());
 												}
