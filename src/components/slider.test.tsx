@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render } from "@solidjs/testing-library";
 import { afterEach, describe, expect, test } from "bun:test";
+import { cleanup, fireEvent, render } from "../../test/solid";
 import { Slider, clampRange } from "./slider";
 
 afterEach(cleanup);

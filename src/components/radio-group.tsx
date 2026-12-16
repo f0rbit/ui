@@ -27,15 +27,16 @@ export function RadioGroup<T extends string>(props: RadioGroupProps<T>) {
 
 	return (
 		<fieldset
-			class={`radio-group ${props.error ? "radio-group-error" : ""} ${
-				props.orientation === "horizontal" ? "radio-group-horizontal" : ""
-			}`.trim()}
+			class={[
+				"radio-group",
+				{ "radio-group-error": !!props.error, "radio-group-horizontal": props.orientation === "horizontal" },
+			]}
 		>
 			<legend class="radio-group-legend">{props.label}</legend>
 			<div class="radio-group-options">
 				<For each={props.options}>
 					{(option) => (
-						<label class={`radio ${option.disabled || props.disabled ? "radio-disabled" : ""}`.trim()}>
+						<label class={["radio", { "radio-disabled": option.disabled || props.disabled }]}>
 							<input
 								type="radio"
 								class="radio-input"

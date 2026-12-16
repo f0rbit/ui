@@ -58,7 +58,7 @@ function SingleSlider(props: SliderSingleProps) {
 	const value = () => clamp(props.value, min(), max());
 
 	return (
-		<div class="slider slider-single" classList={{ "slider-disabled": props.disabled }}>
+		<div class={["slider", "slider-single", { "slider-disabled": props.disabled }]}>
 			{props.formatValue ? (
 				<div class="slider-head">
 					<span class="slider-label">{props.label}</span>
@@ -131,7 +131,7 @@ function RangeSlider(props: SliderRangeProps) {
 	);
 
 	return (
-		<div class="slider slider-range" classList={{ "slider-disabled": props.disabled }}>
+		<div class={["slider", "slider-range", { "slider-disabled": props.disabled }]}>
 			{props.formatValue ? (
 				<div class="slider-head">
 					<span class="slider-label">{props.label}</span>
