@@ -1,0 +1,16 @@
+{
+	"name": "@f0rbit/ui-astro7-probe",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "astro build",
+		"preview": "astro preview"
+	},
+	"dependencies": {
+		"@astrojs/solid-js": "8.0.1",
+		"@f0rbit/ui": "file:../..",
+		"@solidjs/web": "2.0.5",
+		"astro": "7.5.2",
+		"solid-js": "2.0.5"
+	}
+}
