@@ -163,22 +163,22 @@ export function toastPromise<T>(promise: Promise<T>, options: ToastPromiseOption
 	return id;
 }
 
-const iconPaths: Record<ToastTone, JSX.Element> = {
-	success: <path d="M20 6 9 17l-5-5" />,
-	info: (
+const iconPaths: Record<ToastTone, () => JSX.Element> = {
+	success: () => <path d="M20 6 9 17l-5-5" />,
+	info: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="M12 16v-4M12 8h.01" />
 		</>
 	),
-	neutral: (
+	neutral: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="M12 16v-4M12 8h.01" />
 		</>
 	),
-	warning: <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" />,
-	error: (
+	warning: () => <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" />,
+	error: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="m15 9-6 6M9 9l6 6" />
@@ -201,7 +201,7 @@ function ToastIcon(props: { tone: ToastTone }) {
 			stroke-linejoin="round"
 			aria-hidden="true"
 		>
-			{iconPaths[props.tone]}
+			{iconPaths[props.tone]()}
 		</svg>
 	);
 }

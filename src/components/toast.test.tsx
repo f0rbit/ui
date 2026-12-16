@@ -168,6 +168,67 @@ describe("toastPromise", () => {
 		});
 	});
 
+	test("after success settle the tone icon matches a plain success toast's icon", async () => {
+		const def = deferred<string>();
+		const screen = render(() => <Toaster />);
+		track(
+			toastPromise(def.promise, {
+				loading: "Saving…",
+				success: { title: "Saved", duration: 0 },
+				error: { title: "Failed", duration: 0 },
+			}),
+		);
+		flush();
+		const loadingItem = screen.getByRole("status");
+		expect(loadingItem.querySelector(".spinner") !== null).toBe(true);
+		def.resolve("done");
+		await waitFor(() => {
+			expect(screen.getByRole("status").textContent.includes("Saved")).toBe(true);
+		});
+		const settledItem = screen.getByRole("status");
+		expect(settledItem === loadingItem).toBe(true);
+		const settledIcon = settledItem.querySelector(".toast-icon");
+		expect(settledIcon !== null).toBe(true);
+		expect((settledIcon?.querySelectorAll("path, circle").length ?? 0) > 0).toBe(true);
+		track(toast({ tone: "success", title: "plain success", duration: 0 }));
+		flush();
+		const plainItem = [...screen.container.querySelectorAll(".toast")].at(-1);
+		expect(plainItem !== undefined).toBe(true);
+		const plainIcon = plainItem?.querySelector(".toast-icon");
+		expect(settledIcon?.outerHTML === plainIcon?.outerHTML).toBe(true);
+		expect(settledItem.querySelector(".spinner") === null).toBe(true);
+	});
+
+	test("after error settle the tone icon matches a plain error toast's icon", async () => {
+		const def = deferred<null>();
+		const screen = render(() => <Toaster />);
+		track(
+			toastPromise(def.promise, {
+				loading: "Saving…",
+				success: { title: "Saved", duration: 0 },
+				error: { title: "Failed", duration: 0 },
+			}),
+		);
+		flush();
+		const loadingItem = screen.getByRole("status");
+		def.reject(new Error("disk full"));
+		await waitFor(() => {
+			expect(screen.getByRole("alert").textContent.includes("Failed")).toBe(true);
+		});
+		const settledItem = screen.getByRole("alert");
+		expect(settledItem === loadingItem).toBe(true);
+		const settledIcon = settledItem.querySelector(".toast-icon");
+		expect(settledIcon !== null).toBe(true);
+		expect((settledIcon?.querySelectorAll("path, circle").length ?? 0) > 0).toBe(true);
+		track(toast({ tone: "error", title: "plain failure", duration: 0 }));
+		flush();
+		const plainItem = [...screen.container.querySelectorAll(".toast")].at(-1);
+		expect(plainItem !== undefined).toBe(true);
+		const plainIcon = plainItem?.querySelector(".toast-icon");
+		expect(settledIcon?.outerHTML === plainIcon?.outerHTML).toBe(true);
+		expect(settledItem.querySelector(".spinner") === null).toBe(true);
+	});
+
 	test("a settled success toast auto-dismisses after its duration", async () => {
 		const def = deferred<string>();
 		const screen = render(() => <Toaster />);
