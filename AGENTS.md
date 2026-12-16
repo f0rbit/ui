@@ -269,6 +269,15 @@ Bumped `@f0rbit/lint` 0.1.4 → 0.3.0 (spans the 0.2.0 and 0.3.0 rule waves in o
 - **The hydration runner's two sides must compile with the same `dev` flag** (`test/hydration.ts` compiles the server child and the client both with `dev: true`): dev adds owner/key bookkeeping, and an asymmetric pair breaks keys for any rendered `<Show>`.
 - **Build: `bun --bun tsup`** (the esbuild plugin and `solid-compile.ts` use `Bun.*`; plain `tsup` runs under node and fails with `Bun is not defined`). The `.jsx` builds (`solid` condition) need `esbuild` option `jsx: "preserve"` set explicitly in `tsup.config.ts` — tsup does not forward tsconfig's `jsx`, and without it esbuild lowers the JSX to `React.createElement` (invisible in `dist/*.js`, and fatal for an Astro/Vite consumer). Always assert `grep -c "React.createElement" dist/*.jsx` is 0.
 
+- **Async state (phase 2).** A component holds async state only if it starts the async work itself.
+- **Boundaries replace only the DOM they wrap.** State that must stay on the same node (tone, role, class) needs a mirror a handler writes when the promise settles. toastPromise keeps the `<li>` and flips its role between status and alert this way.
+- **`isPending(() => asyncMemo())` outside `<Loading>` trips `ASYNC_OUTSIDE_LOADING_BOUNDARY`** and defers the root mount. Keep every read of the memo, including a JSX attribute that calls `isPending`, inside one boundary; after its first render the boundary keeps showing its content during later attempts. `isPending` on an always-answered deferred is safe outside `<Loading>`; on an uninitialised node it isn't.
+- **A memo whose compute is `async () => {}`** always returns a promise: pending on first read, deferring mount. Use a synchronous compute that returns a promise only when it has to.
+- **A compute that returns a never-settling promise** (`createDeferred` included) leaves every reader parked across later landings. Answer synchronously and surface the state through `isPending` plus the committed value (`useAsyncOptions` returns `previous ?? []` while closed).
+- **An effect consuming an async source needs `createEffect(compute, { effect, error })`.** The plain two-arg form crashes on rejection.
+- **Tests:** a deferred that never settles hits bun's 5s timeout and leaks module-level queue state into later tests, so make every fake attempt settle. Write `await waitFor(() => { … })` with braces. Accessible names include `description`, so an exact `getByRole` name match fails when one is present.
+- **Free-mode async Combobox closes on any landed-empty search after typing.** The flag lives until `close()`/`openPanel()`, not per landing.
+
 ## Astro 7 probe (Phase 0.6, spike/astro)
 
 - **The `file:../..` dep is a COPY, not a link** (same as docs): `spike/astro/node_modules/@f0rbit/ui` snapshots the worktree root at install time. After any later rebuild of `dist/`, re-run `(cd spike/astro && bun install)` or the site keeps consuming stale dist output.
