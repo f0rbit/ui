@@ -18,12 +18,6 @@ export default define_lint_config({
 			ignores: ["tsup.config.ts"],
 		},
 		{
-			// Temporary G6 consumer probe (deleted in task 3.2 once the real docs site runs on
-			// Astro 7): the probe's Astro project has its own generated build output and
-			// island sources linted by Astro's own tooling.
-			ignores: ["spike/astro/**", "spike/probe.ts"],
-		},
-		{
 			// The hydration harness swaps console.error/warn for a capture while it hydrates: Solid's
 			// dev build reports some hydration problems there instead of throwing.
 			files: ["test/hydration.ts"],
