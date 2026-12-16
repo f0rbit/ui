@@ -26,6 +26,22 @@ const dayButton = (root: Element | Document, iso: string): HTMLButtonElement =>
 
 function noopShowPopover(): void {}
 
+describe("DatePicker caption", () => {
+	test("the caption renders above the field and names the entry input, with no double label", () => {
+		const screen = render(() => <DatePicker label="release date" today={TODAY} />);
+		const caption = screen.container.querySelector(".field-caption");
+		expect(caption?.textContent).toBe("release date");
+		expect(screen.getByRole("textbox", { name: "release date" })).toBeTruthy();
+		expect(screen.container.querySelector("label")).toBeNull();
+	});
+
+	test("hideLabel hides the caption but keeps the accessible name", () => {
+		const screen = render(() => <DatePicker label="release date" today={TODAY} hideLabel />);
+		expect(screen.container.querySelector(".field-caption")).toBeNull();
+		expect(screen.getByRole("textbox", { name: "release date" })).toBeTruthy();
+	});
+});
+
 describe("DatePicker", () => {
 	test("opens the calendar panel and focuses the selected date", () => {
 		const screen = render(() => <DatePicker label="release date" value="2026-12-18" today={TODAY} />);

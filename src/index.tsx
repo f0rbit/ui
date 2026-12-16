@@ -238,7 +238,7 @@ export {
 	type MeterProps,
 	type MeterTone,
 } from "./components/progress";
-export { ProgressRing, type ProgressRingProps, type ProgressRingTone } from "./components/progress-ring";
+export { ProgressRing, type ProgressRingProps } from "./components/progress-ring";
 export {
 	MiniChart,
 	type MiniChartProps,

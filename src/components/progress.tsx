@@ -100,7 +100,7 @@ export function Progress(props: ProgressProps) {
 		>
 			<Show when={!props.hideLabel}>
 				<div class="progress-head">
-					<span id={labelId} class="progress-label">
+					<span id={labelId} class="field-caption">
 						{props.label}
 					</span>
 					<span class="progress-value">{display()}</span>
@@ -173,7 +173,7 @@ export function Meter(props: MeterProps) {
 		<div class={["progress", "meter", `progress-${tone()}`, props.class]} {...rest}>
 			<Show when={!props.hideLabel}>
 				<div class="progress-head">
-					<span id={labelId} class="progress-label">
+					<span id={labelId} class="field-caption">
 						{props.label}
 					</span>
 					<span class="progress-value">{display()}</span>

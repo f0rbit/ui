@@ -82,7 +82,7 @@ describe("NumberInput rendering", () => {
 
 	test("error sets the error class and aria-invalid", () => {
 		const screen = render(() => <NumberInput label="port" value={1} onChange={noop} error />);
-		expect(screen.container.querySelector(".number-input.number-input-error")).not.toBeNull();
+		expect(screen.container.querySelector(".number-input-box.number-input-error")).not.toBeNull();
 		expect(inputOf(screen.container).getAttribute("aria-invalid")).toBe("true");
 	});
 
@@ -93,6 +93,22 @@ describe("NumberInput rendering", () => {
 		const input = inputOf(screen.container);
 		expect(input.value).toBe("25%");
 		expect(input.getAttribute("aria-valuetext")).toBe("25%");
+	});
+});
+
+describe("NumberInput caption", () => {
+	test("the caption renders above the field and names the spinbutton, with no double label", () => {
+		const screen = render(() => <NumberInput label="replicas" value={4} onChange={noop} />);
+		const caption = screen.container.querySelector(".field-caption");
+		expect(caption?.textContent).toBe("replicas");
+		expect(screen.getByRole("spinbutton", { name: "replicas" })).toBeTruthy();
+		expect(screen.container.querySelector("label")).toBeNull();
+	});
+
+	test("hideLabel hides the caption but keeps the accessible name", () => {
+		const screen = render(() => <NumberInput label="replicas" value={4} hideLabel onChange={noop} />);
+		expect(screen.container.querySelector(".field-caption")).toBeNull();
+		expect(screen.getByRole("spinbutton", { name: "replicas" })).toBeTruthy();
 	});
 });
 

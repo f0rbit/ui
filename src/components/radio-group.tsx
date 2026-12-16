@@ -12,8 +12,10 @@ export type RadioGroupProps<T extends string = string> = {
 	/** The controlled selection; undefined selects nothing. */
 	value: T | undefined;
 	onChange: (value: T) => void;
-	/** The group's accessible name, rendered as the legend. */
+	/** The group's accessible name, rendered as the legend unless hideLabel (then sr-only). */
 	label: string;
+	/** Hide the visible legend; `label` stays the accessible name via the (sr-only) legend. */
+	hideLabel?: boolean;
 	/** The shared form name of the radios; defaults to a generated id. */
 	name?: string;
 	orientation?: "vertical" | "horizontal";
@@ -32,7 +34,7 @@ export function RadioGroup<T extends string>(props: RadioGroupProps<T>) {
 				{ "radio-group-error": !!props.error, "radio-group-horizontal": props.orientation === "horizontal" },
 			]}
 		>
-			<legend class="radio-group-legend">{props.label}</legend>
+			<legend class={props.hideLabel ? "sr-only" : ["field-caption", "radio-group-legend"]}>{props.label}</legend>
 			<div class="radio-group-options">
 				<For each={props.options}>
 					{(option) => (

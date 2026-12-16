@@ -3,8 +3,6 @@ import type { JSX } from "@solidjs/web";
 import { progressValue, type ProgressTone } from "./progress";
 import { slot } from "./slot";
 
-export type ProgressRingTone = ProgressTone;
-
 export type ProgressRingProps = {
 	/** Progress, 0..max */
 	value: number;
@@ -13,7 +11,7 @@ export type ProgressRingProps = {
 	/** Diameter in px (default 18) */
 	size?: number;
 	/** Arc colour; defaults to muted, switching to success when complete */
-	tone?: ProgressRingTone;
+	tone?: ProgressTone;
 	/** Accessible name */
 	label: string;
 	/** Optional centre content (e.g. a percentage); only legible at larger sizes */

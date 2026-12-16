@@ -38,6 +38,7 @@ import {
 	NumberInput,
 	PageHeader,
 	Popover,
+	Progress,
 	ProgressRing,
 	RadioGroup,
 	Section,
@@ -133,6 +134,16 @@ export const cases: Record<string, () => JSX.Element> = {
 			onChange={noop}
 		/>
 	),
+	"Combobox (hideLabel)": () => (
+		<Combobox
+			label="repo"
+			options={[{ value: "atlas", label: "Atlas" }]}
+			value="atlas"
+			onChange={noop}
+			clearable
+			hideLabel
+		/>
+	),
 	RadioGroup: () => (
 		<RadioGroup
 			label="Rollout"
@@ -145,14 +156,32 @@ export const cases: Record<string, () => JSX.Element> = {
 			]}
 		/>
 	),
+	"RadioGroup (legend sr-only)": () => (
+		<RadioGroup
+			label="Rollout"
+			name="rollout"
+			value="onebox"
+			onChange={noop}
+			hideLabel
+			options={[{ value: "onebox", label: "Onebox" }]}
+		/>
+	),
 	Slider: () => <Slider label="deploy size" value={40} onChange={noop} />,
 	"Slider (range)": () => <Slider label="price" range value={[20, 70]} onChange={noop} />,
+	"Slider (hideLabel)": () => <Slider label="deploy size" value={40} hideLabel onChange={noop} />,
 	NumberInput: () => <NumberInput label="replicas" min={0} max={12} value={4} onChange={noop} />,
+	"NumberInput (hideLabel)": () => (
+		<NumberInput label="replicas" min={0} max={12} value={4} hideLabel onChange={noop} />
+	),
 	FileDrop: () => (
 		<FileDrop onFiles={noop} accept=".csv" hint="or drop .csv here · up to 10 MB" dropHint="release to import" />
 	),
 	Calendar: () => <Calendar value="2026-12-18" today="2026-12-14" onChange={noop} />,
 	DatePicker: () => <DatePicker label="release date" value="2026-12-18" today="2026-12-14" onChange={noop} />,
+	"DatePicker (hideLabel)": () => (
+		<DatePicker label="release date" value="2026-12-18" today="2026-12-14" onChange={noop} hideLabel />
+	),
+	"Progress (hideLabel)": () => <Progress value={0.5} label="quota" hideLabel />,
 	Splitter: () => (
 		<Splitter
 			label="editor"
@@ -515,6 +544,15 @@ const asyncLoaderNeverRan = (root: Element): string[] => {
 	];
 };
 
+/** The caption names the control on first paint; absent under hideLabel. */
+const captionIs =
+	(expected: string | null) =>
+	(root: Element): string[] => {
+		const caption = root.querySelector(".field-caption");
+		if (expected === null) return caption === null ? [] : ["caption rendered under hideLabel"];
+		return caption?.textContent === expected ? [] : [`caption shows ${JSON.stringify(caption?.textContent)}`];
+	};
+
 /** Assertions on the parsed server markup and on the hydrated DOM (`test/hydration.ts`). */
 export const checks: Partial<Record<string, (root: Element, phase: "server" | "hydrated") => string[]>> = {
 	Textarea: valueIs("textarea", 'hello <b> & "you"'),
@@ -528,12 +566,26 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 	Checkbox: checkedIs("input", true),
 	Toggle: checkedIs("input", true),
 	RadioGroup: checkedIs('input[value="onebox"]', true),
-	Slider: valueIs("input", "40"),
+	"RadioGroup (legend sr-only)": (root) => {
+		const legend = root.querySelector("legend");
+		return [
+			legend?.classList.contains("sr-only") ? "" : "hidden legend is not sr-only",
+			legend?.textContent === "Rollout" ? "" : "hidden legend lost its text",
+			checkedIs('input[value="onebox"]', true)(root).join(""),
+		].filter(Boolean);
+	},
+	Slider: (root, phase) => [...valueIs("input", "40")(root, phase), ...captionIs("deploy size")(root)],
 	"Slider (range)": valueIs("input", "20"),
-	"Combobox (select)": valueIs("input", "Atlas"),
+	"Slider (hideLabel)": (root, phase) => [...valueIs("input", "40")(root, phase), ...captionIs(null)(root)],
+	"Combobox (select)": (root, phase) => [...valueIs("input", "Atlas")(root, phase), ...captionIs("repo")(root)],
 	"Combobox (free)": valueIs("input", 'typed "text" & more'),
 	"Combobox (async select)": asyncLoaderNeverRan,
-	NumberInput: valueIs(".number-input-field", "4"),
+	"Combobox (hideLabel)": (root, phase) => [...valueIs("input", "Atlas")(root, phase), ...captionIs(null)(root)],
+	NumberInput: (root, phase) => [...valueIs(".number-input-field", "4")(root, phase), ...captionIs("replicas")(root)],
+	"NumberInput (hideLabel)": (root, phase) => [
+		...valueIs(".number-input-field", "4")(root, phase),
+		...captionIs(null)(root),
+	],
 	FileDrop: (root) => {
 		const hint = root.querySelector(".file-drop-hint");
 		return hint?.textContent === "or drop .csv here · up to 10 MB" ? [] : ["file-drop hint lost on hydration"];
@@ -544,7 +596,15 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 		// aria-selected sits on the gridcell wrapper, not the day button.
 		return day.parentElement?.getAttribute("aria-selected") === "true" ? [] : ["selected cell lost aria-selected"];
 	},
-	DatePicker: valueIs("input", "2026-12-18"),
+	DatePicker: (root, phase) => [...valueIs("input", "2026-12-18")(root, phase), ...captionIs("release date")(root)],
+	"DatePicker (hideLabel)": (root, phase) => [...valueIs("input", "2026-12-18")(root, phase), ...captionIs(null)(root)],
+	"Progress (hideLabel)": (root) => {
+		const bar = root.querySelector('[role="progressbar"]');
+		return [
+			bar?.getAttribute("aria-label") === "quota" ? "" : "hidden progress bar lost its aria-label",
+			root.querySelector(".progress-head") === null ? "" : "head row rendered under hideLabel",
+		].filter(Boolean);
+	},
 	Splitter: (root) => {
 		const pane = root.querySelector(".splitter-pane");
 		if (!pane) return ["no splitter pane"];

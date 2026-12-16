@@ -6,12 +6,13 @@
 	border: 0;
 }
 
+/* The caption look comes from .field-caption (in _base.css); this keeps the legend's own
+   weight/colour and cancels the caption's bottom margin (the options row already has one). */
 .radio-group-legend {
 	padding: 0;
-	font-size: var(--text-sm);
-	line-height: var(--text-sm-lh);
 	font-weight: 500;
 	color: var(--fg);
+	margin-bottom: 0;
 }
 
 .radio-group-error .radio-group-legend {

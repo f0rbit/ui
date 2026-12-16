@@ -22,8 +22,13 @@ export type ComboboxOption<T> = {
 export type ComboboxLoader<T> = (query: string, signal: AbortSignal) => Promise<readonly ComboboxOption<T>[]>;
 
 export type ComboboxBase<T> = {
-	/** Accessible name of the input and its listbox. */
+	/**
+	 * Accessible name of the input and its listbox, shown as a visible caption unless hideLabel
+	 * is set.
+	 */
 	label: string;
+	/** Hide the visible caption; `label` stays the accessible name. */
+	hideLabel?: boolean;
 	/**
 	 * Scores each option for the query: lower is better, null hides the option — a non-finite
 	 * score (NaN, ±Infinity) also hides. Default: case-insensitive substring over label + keywords.
@@ -292,6 +297,7 @@ type ComboboxCoreProps<T> = {
 	mode: "select" | "free";
 	options?: readonly ComboboxOption<T>[];
 	label: string;
+	hideLabel?: boolean;
 	rank?: Rank<ComboboxOption<T>>;
 	placeholder?: string;
 	emptyState?: JSX.Element;
@@ -567,6 +573,9 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 
 	return (
 		<div ref={(el) => (container_ref = el)} class={wrapperClass()}>
+			<Show when={!props.hideLabel}>
+				<span class="field-caption">{props.label}</span>
+			</Show>
 			<div class={["combobox-field", { "combobox-error": props.error === true }]} ref={(el) => (field_ref = el)}>
 				<Input
 					role="combobox"

@@ -107,6 +107,45 @@ describe("Slider (single)", () => {
 	});
 });
 
+describe("Slider caption", () => {
+	test("the caption renders above the input and names it, with no <label> wrapping it", () => {
+		const screen = render(() => <Slider label="deploy size" value={40} onChange={noop} />);
+		const caption = screen.container.querySelector(".field-caption");
+		expect(caption?.textContent).toBe("deploy size");
+		expect(screen.getByRole("slider", { name: "deploy size" })).toBeTruthy();
+		expect(screen.container.querySelector("label")).toBeNull();
+	});
+
+	test("hideLabel removes the caption (and the head) but keeps the accessible name", () => {
+		const screen = render(() => <Slider label="deploy size" value={40} hideLabel onChange={noop} />);
+		expect(screen.container.querySelector(".field-caption")).toBeNull();
+		expect(screen.container.querySelector(".slider-head")).toBeNull();
+		expect(screen.getByRole("slider", { name: "deploy size" })).toBeTruthy();
+	});
+
+	test("hideLabel hides the range head too; both thumbs keep their names", () => {
+		const screen = render(() => <Slider label="price" range value={[20, 80]} hideLabel onChange={noop} />);
+		expect(screen.container.querySelector(".field-caption")).toBeNull();
+		expect(screen.getByRole("slider", { name: "price minimum" })).toBeTruthy();
+		expect(screen.getByRole("slider", { name: "price maximum" })).toBeTruthy();
+	});
+
+	test("with formatValue the caption sits in the head row next to the value", () => {
+		const screen = render(() => (
+			<Slider
+				label="brightness"
+				min={0}
+				max={1}
+				value={0.5}
+				formatValue={(value) => `${String(Math.round(value * 100))}%`}
+				onChange={noop}
+			/>
+		));
+		const head = screen.container.querySelector(".slider-head");
+		expect(head?.querySelector(".field-caption")?.textContent).toBe("brightness");
+	});
+});
+
 describe("Slider formatted value display", () => {
 	test("formatValue renders the formatted value in the head row", () => {
 		const screen = render(() => (
@@ -122,15 +161,15 @@ describe("Slider formatted value display", () => {
 		));
 		const head = screen.container.querySelector(".slider-head");
 		expect(head === null).toBe(false);
-		expect(head?.querySelector(".slider-label")?.textContent).toBe("brightness");
+		expect(head?.querySelector(".field-caption")?.textContent).toBe("brightness");
 		expect(head?.querySelector(".slider-value")?.textContent).toBe("50%");
 	});
 
-	test("without formatValue the markup keeps a bare label row", () => {
+	test("without formatValue the markup keeps a bare caption row", () => {
 		const screen = render(() => <Slider label="deploy size" value={40} onChange={noop} />);
 		expect(screen.container.querySelector(".slider-head") === null).toBe(true);
 		expect(screen.container.querySelector(".slider-value") === null).toBe(true);
-		expect(screen.container.querySelector(".slider-label")?.textContent).toBe("deploy size");
+		expect(screen.container.querySelector(".field-caption")?.textContent).toBe("deploy size");
 	});
 
 	test("range formatValue joins both formatted thumbs", () => {

@@ -13,8 +13,11 @@
 	font-size: var(--text-xs);
 }
 
-.progress-label {
-	color: var(--fg-muted);
+/* The caption is the shared .field-caption (in _base.css): the head row keeps its smaller
+   size and drops the caption's bottom margin (the flex gap column already provides one). */
+.progress-head .field-caption {
+	font-size: var(--text-xs);
+	margin-bottom: 0;
 }
 
 .progress-value {

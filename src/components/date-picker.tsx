@@ -18,8 +18,11 @@ export type DatePickerProps = {
 	isDateDisabled?: (iso: IsoDate) => boolean;
 	locale?: string;
 	weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
-	/** Accessible name shared by the entry input and the calendar dialog. */
+	/** Accessible name shared by the entry input and the calendar dialog, shown as a visible
+	 *  caption unless hideLabel is set. */
 	label: string;
+	/** Hide the visible caption; `label` stays the accessible name. */
+	hideLabel?: boolean;
 } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "onChange" | "value" | "label">;
 
 /**
@@ -39,6 +42,7 @@ export function DatePicker(props: DatePickerProps) {
 		"locale",
 		"weekStartsOn",
 		"label",
+		"hideLabel",
 		"class",
 	);
 
@@ -145,6 +149,9 @@ export function DatePicker(props: DatePickerProps) {
 
 	return (
 		<div {...rest} ref={(el) => (container_ref = el)} class={["date-picker", props.class]}>
+			<Show when={!props.hideLabel}>
+				<span class="field-caption">{props.label}</span>
+			</Show>
 			<div class="date-picker-field" ref={(el) => (field_ref = el)}>
 				<input
 					ref={(el) => (input_ref = el)}

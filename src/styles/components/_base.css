@@ -36,6 +36,18 @@
 	padding-bottom: 0;
 }
 
+/* The 1.0 label rule (Q2 = A): every component that takes `label` renders this caption unless
+   hideLabel, and `label` stays the accessible name in both cases (aria-label / sr-only legend /
+   aria-labelledby, never a <label>). One class here; a component's own file may theme it
+   (progress-head's smaller size) — its file concatenates after this one. */
+.field-caption {
+	display: block;
+	font-size: var(--text-sm);
+	line-height: var(--text-sm-lh);
+	color: var(--fg-muted);
+	margin-bottom: var(--space-xs);
+}
+
 /* Shared eyebrow for group titles (NavGroup, CommandPalette). One ramp; never redeclared elsewhere. */
 .group-label {
 	font-size: var(--text-2xs);

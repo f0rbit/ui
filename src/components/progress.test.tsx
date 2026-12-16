@@ -13,8 +13,9 @@ describe("Progress", () => {
 		expect(bar.getAttribute("aria-valuemax")).toBe("100");
 		expect(bar.getAttribute("aria-labelledby")).not.toBeNull();
 		const head = screen.container.querySelector(".progress-head");
-		expect(head?.querySelector(".progress-label")?.textContent).toBe("deploy");
+		expect(head?.querySelector(".field-caption")?.textContent).toBe("deploy");
 		expect(head?.querySelector(".progress-value")?.textContent).toBe("62 of 100");
+		expect(screen.container.querySelector("label")).toBeNull();
 	});
 
 	test("derives a percent value when max is omitted", () => {
@@ -154,7 +155,7 @@ describe("Meter", () => {
 		expect(bar.getAttribute("aria-valuenow")).toBe("38");
 		expect(bar.getAttribute("aria-valuemin")).toBe("0");
 		expect(bar.getAttribute("aria-valuemax")).toBe("50");
-		expect(screen.container.querySelector(".progress-label")?.textContent).toBe("disk");
+		expect(screen.container.querySelector(".field-caption")?.textContent).toBe("disk");
 		expect(screen.container.querySelector(".progress-value")?.textContent).toBe("38 of 50");
 	});
 });

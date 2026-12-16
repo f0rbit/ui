@@ -1,8 +1,10 @@
-import { createSignal } from "solid-js";
+import { Show, createSignal } from "solid-js";
 
 export type SliderSingleProps = {
-	/** Accessible name for the thumb. */
+	/** Accessible name for the thumb, shown as a visible caption unless hideLabel is set. */
 	label: string;
+	/** Hide the caption row (head included); `label` stays the accessible name. */
+	hideLabel?: boolean;
 	value: number;
 	onChange: (value: number) => void;
 	min?: number;
@@ -59,14 +61,16 @@ function SingleSlider(props: SliderSingleProps) {
 
 	return (
 		<div class={["slider", "slider-single", { "slider-disabled": props.disabled }]}>
-			{props.formatValue ? (
-				<div class="slider-head">
-					<span class="slider-label">{props.label}</span>
-					<span class="slider-value">{props.formatValue(value())}</span>
-				</div>
-			) : (
-				<span class="slider-label">{props.label}</span>
-			)}
+			<Show when={!props.hideLabel}>
+				{props.formatValue ? (
+					<div class="slider-head">
+						<span class="field-caption">{props.label}</span>
+						<span class="slider-value">{props.formatValue(value())}</span>
+					</div>
+				) : (
+					<span class="field-caption">{props.label}</span>
+				)}
+			</Show>
 			<input
 				type="range"
 				class="slider-input"
@@ -132,16 +136,18 @@ function RangeSlider(props: SliderRangeProps) {
 
 	return (
 		<div class={["slider", "slider-range", { "slider-disabled": props.disabled }]}>
-			{props.formatValue ? (
-				<div class="slider-head">
-					<span class="slider-label">{props.label}</span>
-					<span class="slider-value">
-						{props.formatValue(values().start)}–{props.formatValue(values().end)}
-					</span>
-				</div>
-			) : (
-				<span class="slider-label">{props.label}</span>
-			)}
+			<Show when={!props.hideLabel}>
+				{props.formatValue ? (
+					<div class="slider-head">
+						<span class="field-caption">{props.label}</span>
+						<span class="slider-value">
+							{props.formatValue(values().start)}–{props.formatValue(values().end)}
+						</span>
+					</div>
+				) : (
+					<span class="field-caption">{props.label}</span>
+				)}
+			</Show>
 			<div
 				class="slider-zone"
 				style={{

@@ -411,6 +411,37 @@ describe("Combobox types", () => {
 	});
 });
 
+describe("Combobox caption", () => {
+	test("the caption renders above the field and names the input, with no double label (select)", () => {
+		const { screen } = selectCombobox();
+		const caption = screen.container.querySelector(".field-caption");
+		expect(caption?.textContent).toBe("repo");
+		expect(screen.getByRole("combobox", { name: "repo" })).toBeTruthy();
+		expect(screen.container.querySelector("label")).toBeNull();
+	});
+
+	test("the caption renders in all four modes", () => {
+		expect(selectCombobox().screen.container.querySelector(".field-caption")?.textContent).toBe("repo");
+		expect(freeCombobox().screen.container.querySelector(".field-caption")?.textContent).toBe("search");
+
+		const asyncSelect = render(() => (
+			<Combobox label="person" loadOptions={() => Promise.resolve(people)} value={null} onChange={noop} />
+		));
+		expect(asyncSelect.container.querySelector(".field-caption")?.textContent).toBe("person");
+
+		const asyncFree = render(() => (
+			<Combobox mode="free" label="search" loadOptions={() => Promise.resolve(people)} value="" onChange={noop} />
+		));
+		expect(asyncFree.container.querySelector(".field-caption")?.textContent).toBe("search");
+	});
+
+	test("hideLabel hides the caption but keeps the accessible name", () => {
+		const screen = render(() => <Combobox label="repo" options={repos} value={null} onChange={noop} hideLabel />);
+		expect(screen.container.querySelector(".field-caption")).toBeNull();
+		expect(screen.getByRole("combobox", { name: "repo" })).toBeTruthy();
+	});
+});
+
 const people: ComboboxOption<string>[] = [
 	{ value: "grace", label: "Grace Hopper" },
 	{ value: "alan", label: "Alan Turing" },

@@ -1,11 +1,13 @@
 import type { JSX } from "@solidjs/web";
-import { createSignal, omit } from "solid-js";
+import { Show, createSignal, omit } from "solid-js";
 import { Button } from "./button";
 import { IconMinus, IconPlus } from "./icon";
 
 export type NumberInputProps = {
-	/** Accessible name for the spinbutton. */
+	/** Accessible name for the spinbutton, shown as a visible caption unless hideLabel is set. */
 	label: string;
+	/** Hide the visible caption; `label` stays the accessible name. */
+	hideLabel?: boolean;
 	/** Controlled value; null renders an empty field. */
 	value: number | null;
 	onChange: (value: number | null) => void;
@@ -74,6 +76,7 @@ export function NumberInput(props: NumberInputProps) {
 	const rest = omit(
 		props,
 		"label",
+		"hideLabel",
 		"value",
 		"onChange",
 		"min",
@@ -161,52 +164,57 @@ export function NumberInput(props: NumberInputProps) {
 	const upDisabled = () => props.disabled === true || nextUp() === null || nextUp() === value();
 
 	return (
-		<span class={["number-input", { "number-input-error": props.error === true }, props.class]}>
-			<input
-				type="text"
-				inputmode="decimal"
-				role="spinbutton"
-				class="number-input-field"
-				aria-label={props.label}
-				aria-valuenow={value() ?? undefined}
-				aria-valuemin={min()}
-				aria-valuemax={max()}
-				aria-valuetext={valuetext()}
-				aria-invalid={props.error ? "true" : undefined}
-				disabled={props.disabled}
-				{...rest}
-				value={display()}
-				onInput={(event) => setDraft(event.currentTarget.value)}
-				onKeyDown={handleKeyDown}
-				onBlur={() => {
-					commit();
-				}}
-			/>
-			<span class="number-input-steppers">
-				<Button
-					variant="ghost"
-					icon
-					label="Decrease"
-					tabindex={-1}
-					disabled={downDisabled()}
-					onClick={() => {
-						stepTo(-1);
+		<span class={["number-input", props.class]}>
+			<Show when={!props.hideLabel}>
+				<span class="field-caption">{props.label}</span>
+			</Show>
+			<span class={["number-input-box", { "number-input-error": props.error === true }]}>
+				<input
+					type="text"
+					inputmode="decimal"
+					role="spinbutton"
+					class="number-input-field"
+					aria-label={props.label}
+					aria-valuenow={value() ?? undefined}
+					aria-valuemin={min()}
+					aria-valuemax={max()}
+					aria-valuetext={valuetext()}
+					aria-invalid={props.error ? "true" : undefined}
+					disabled={props.disabled}
+					{...rest}
+					value={display()}
+					onInput={(event) => setDraft(event.currentTarget.value)}
+					onKeyDown={handleKeyDown}
+					onBlur={() => {
+						commit();
 					}}
-				>
-					<IconMinus />
-				</Button>
-				<Button
-					variant="ghost"
-					icon
-					label="Increase"
-					tabindex={-1}
-					disabled={upDisabled()}
-					onClick={() => {
-						stepTo(1);
-					}}
-				>
-					<IconPlus />
-				</Button>
+				/>
+				<span class="number-input-steppers">
+					<Button
+						variant="ghost"
+						icon
+						label="Decrease"
+						tabindex={-1}
+						disabled={downDisabled()}
+						onClick={() => {
+							stepTo(-1);
+						}}
+					>
+						<IconMinus />
+					</Button>
+					<Button
+						variant="ghost"
+						icon
+						label="Increase"
+						tabindex={-1}
+						disabled={upDisabled()}
+						onClick={() => {
+							stepTo(1);
+						}}
+					>
+						<IconPlus />
+					</Button>
+				</span>
 			</span>
 		</span>
 	);
