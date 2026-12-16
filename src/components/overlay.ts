@@ -63,7 +63,9 @@ export function useAnchoredPanel(options: AnchoredPanelOptions): void {
 			if (!trigger || !panel) return;
 			const stop = anchorPanel(trigger, panel, {
 				side: state.side,
-				align: state.align,
+				// Re-read: a plain-variable align (Dropdown's, set by the menu's ref) isn't known in the
+				// compute, which runs before the open panel's `<Show>` body exists.
+				align: options.align(),
 				avoidCollisions: state.avoidCollisions,
 				keepSide: state.keepSide,
 			});
