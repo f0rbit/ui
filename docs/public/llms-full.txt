@@ -4465,15 +4465,16 @@ export function CommandPalette(props: CommandPaletteProps) {
 ### combobox.tsx
 
 ```tsx
-import { For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
+import { Errored, For, Loading, Show, createEffect, createMemo, createSignal, createUniqueId } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
 import { IconClose } from "./icon";
 import { Input } from "./input";
-import { type Rank, rankItems, substringRank } from "./rank";
+import { type Rank, type Ranked, rankItems, substringRank } from "./rank";
 import { slot } from "./slot";
 import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
 import { ariaBool } from "./aria";
+import { useAsyncOptions } from "./async-options";
 
 export type ComboboxOption<T> = {
 	value: T;
@@ -4484,13 +4485,16 @@ export type ComboboxOption<T> = {
 	disabled?: boolean;
 };
 
+/** Loads the options for a query; the server's order is kept as-is. */
+export type ComboboxLoader<T> = (query: string, signal: AbortSignal) => Promise<readonly ComboboxOption<T>[]>;
+
 export type ComboboxBase<T> = {
-	options: readonly ComboboxOption<T>[];
 	/** Accessible name of the input and its listbox. */
 	label: string;
 	/**
 	 * Scores each option for the query: lower is better, null hides the option — a non-finite
 	 * score (NaN, ±Infinity) also hides. Default: case-insensitive substring over label + keywords.
+	 * Async modes keep the server's order, so a rank there is a type error.
 	 */
 	rank?: Rank<ComboboxOption<T>>;
 	placeholder?: string;
@@ -4503,6 +4507,9 @@ export type ComboboxBase<T> = {
 
 export type ComboboxSelectProps<T> = ComboboxBase<T> & {
 	mode?: "select";
+	options: readonly ComboboxOption<T>[];
+	/** Sync modes take no loader — `never` keeps the modes exclusive. */
+	loadOptions?: never;
 	value: T | null;
 	onChange: (value: T | null) => void;
 	/** Renders a clear button that calls onChange(null). */
@@ -4514,6 +4521,8 @@ export type ComboboxSelectProps<T> = ComboboxBase<T> & {
 export type ComboboxFreeProps = ComboboxBase<string> & {
 	mode: "free";
 	/** The typed text IS the value; options are suggestions. */
+	options: readonly ComboboxOption<string>[];
+	loadOptions?: never;
 	value: string;
 	/** Every keystroke, and on accepting a suggestion. */
 	onChange: (value: string) => void;
@@ -4523,16 +4532,79 @@ export type ComboboxFreeProps = ComboboxBase<string> & {
 	clearable?: never;
 };
 
-export type ComboboxProps<T> = ComboboxSelectProps<T> | ComboboxFreeProps;
+export type ComboboxAsyncSelectProps<T> = ComboboxBase<T> & {
+	mode?: "select";
+	/** Loads the options for the (debounced) query; server order is kept. */
+	loadOptions: ComboboxLoader<T>;
+	/** The loader replaces the option list — `never` makes passing both a type error. */
+	options?: never;
+	/** No client re-ranking in async mode — `never` makes a rank a type error. */
+	rank?: never;
+	/** The whole OPTION, not T: its label may not be in the current results. */
+	value: ComboboxOption<T> | null;
+	onChange: (option: ComboboxOption<T> | null) => void;
+	/** Renders a clear button that calls onChange(null). */
+	clearable?: boolean;
+	onCommit?: never;
+	/** Delay between a keystroke and the load it triggers (default 200ms). */
+	debounceMs?: number;
+	/** Shown by <Loading> while the first load is in flight (default "Searching…"). */
+	loadingState?: JSX.Element;
+	/** Shown by <Errored> when the load rejects; `retry` re-calls the loader. */
+	errorState?: (error: unknown, retry: () => void) => JSX.Element;
+};
+
+export type ComboboxAsyncFreeProps = ComboboxBase<string> & {
+	mode: "free";
+	loadOptions: ComboboxLoader<string>;
+	options?: never;
+	rank?: never;
+	value: string;
+	onChange: (value: string) => void;
+	onCommit?: (value: string) => void;
+	clearable?: never;
+	debounceMs?: number;
+	loadingState?: JSX.Element;
+	errorState?: (error: unknown, retry: () => void) => JSX.Element;
+};
+
+export type ComboboxProps<T> =
+	| ComboboxSelectProps<T>
+	| ComboboxFreeProps
+	| ComboboxAsyncSelectProps<T>
+	| ComboboxAsyncFreeProps;
+
+/** Async results render in the loader's order: no rank, no filtering. */
+const rankedList = <T,>(items: readonly ComboboxOption<T>[]): Ranked<ComboboxOption<T>>[] =>
+	items.map((item, index) => ({ item, index, score: 0 }));
+
+const statusRow = () => (
+	<div class="combobox-status" role="status">
+		Searching…
+	</div>
+);
+
+const countRow = (count: number) => (
+	<div class="sr-only" role="status">
+		{count === 1 ? "1 result" : `${String(count)} results`}
+	</div>
+);
+
+const isAsync = <T,>(props: ComboboxProps<T>): props is ComboboxAsyncSelectProps<T> | ComboboxAsyncFreeProps =>
+	props.loadOptions !== undefined;
 
 /**
  * One component with a `mode` discriminant: the mode decides the value's type (`T | null` vs
  * `string`), so the compiler rejects a free-text handler on a select combobox and vice versa.
  * Narrowing by mode crosses generic boundaries (a free combobox is always strings), so the
  * exported component dispatches to two mode components — the Accordion pattern — that feed a
- * mode-agnostic core. Behaviour per mode follows the plan's D10 table.
+ * mode-agnostic core. Behaviour per mode follows the plan's D10 table; `loadOptions` selects
+ * the async variant of each mode, whose options come from a debounced, abortable loader.
  */
 export function Combobox<T>(props: ComboboxProps<T>) {
+	if (isAsync(props)) {
+		return props.mode === "free" ? <AsyncFreeCombobox {...props} /> : <AsyncSelectCombobox {...props} />;
+	}
 	return props.mode === "free" ? <FreeCombobox {...props} /> : <SelectCombobox {...props} />;
 }
 
@@ -4586,6 +4658,54 @@ function SelectCombobox<T>(props: ComboboxSelectProps<T>) {
 	);
 }
 
+function AsyncSelectCombobox<T>(props: ComboboxAsyncSelectProps<T>) {
+	// The text being typed; null = the input shows the selected option's label. Blur and Escape
+	// (while closed) drop the edit, so a half-typed value never becomes the value.
+	const [typed, setTyped] = createSignal<string | null>(null);
+
+	return (
+		<ComboboxCore<T>
+			{...props}
+			mode="select"
+			highlightOnType
+			showEmptyState
+			text={() => typed() ?? props.value?.label ?? ""}
+			query={() => typed() ?? ""}
+			onText={(text_value) => {
+				setTyped(text_value);
+			}}
+			accept={(option) => {
+				// Async select carries the whole option: its label may not be in the current results.
+				props.onChange(option);
+				setTyped(null);
+			}}
+			commit={() => undefined}
+			onDismiss={() => setTyped(null)}
+			isSelected={(option) => {
+				const selected = props.value;
+				return selected !== null && option.value === selected.value;
+			}}
+			trailing={
+				<Show when={props.clearable && props.value !== null}>
+					<Button
+						variant="ghost"
+						icon
+						label={`Clear ${props.label}`}
+						class="combobox-clear"
+						disabled={props.disabled}
+						onClick={() => {
+							props.onChange(null);
+							setTyped(null);
+						}}
+					>
+						<IconClose />
+					</Button>
+				</Show>
+			}
+		/>
+	);
+}
+
 function FreeCombobox(props: ComboboxFreeProps) {
 	return (
 		<ComboboxCore
@@ -4610,15 +4730,45 @@ function FreeCombobox(props: ComboboxFreeProps) {
 		/>
 	);
 }
+
+function AsyncFreeCombobox(props: ComboboxAsyncFreeProps) {
+	return (
+		<ComboboxCore
+			{...props}
+			mode="free"
+			highlightOnType={false}
+			showEmptyState={false}
+			text={() => props.value}
+			query={() => props.value}
+			onText={(text_value) => {
+				props.onChange(text_value);
+			}}
+			accept={(option) => {
+				props.onChange(option.value);
+			}}
+			commit={(text_value) => {
+				props.onCommit?.(text_value);
+			}}
+			onDismiss={() => undefined}
+			isSelected={(option) => option.value === props.value}
+		/>
+	);
+}
+
 type ComboboxCoreProps<T> = {
 	mode: "select" | "free";
-	options: readonly ComboboxOption<T>[];
+	options?: readonly ComboboxOption<T>[];
 	label: string;
 	rank?: Rank<ComboboxOption<T>>;
 	placeholder?: string;
 	emptyState?: JSX.Element;
 	disabled?: boolean;
 	error?: boolean;
+	/** Async option source; absent = the sync array in `options`. */
+	loadOptions?: ComboboxLoader<T>;
+	debounceMs?: number;
+	loadingState?: JSX.Element;
+	errorState?: (error: unknown, retry: () => void) => JSX.Element;
 	/** Highlight the first enabled match on each keystroke (select mode); free mode stays unhighlighted. */
 	highlightOnType: boolean;
 	/** A no-match panel shows `emptyState` (select mode); free mode never opens without matches. */
@@ -4655,27 +4805,47 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 	let panel_ref: HTMLDivElement | undefined;
 
 	const defaultRank = substringRank((option: ComboboxOption<T>) => `${option.label} ${option.keywords ?? ""}`);
-	const enabledFor = (query: string) =>
-		rankItems(props.options, query, props.rank ?? defaultRank).filter((entry) => !entry.item.disabled);
+	const sourceOptions = () => props.options ?? [];
+
+	const asyncState = useAsyncOptions<ComboboxOption<T>>({
+		enabled: () => open() && props.loadOptions !== undefined,
+		query: () => props.query(),
+		load: (query_value, signal) => {
+			const load = props.loadOptions;
+			return load === undefined ? Promise.resolve([]) : load(query_value, signal);
+		},
+		debounceMs: () => props.debounceMs ?? 200,
+	});
 
 	// One scoring pass: matches() is the DOM order (score, then input order); enabledMatches() is
-	// the roving set — the arrow keys wrap over it and disabled options never enter it.
-	const matches = createMemo(() => rankItems(props.options, props.query(), props.rank ?? defaultRank));
+	// the roving set — the arrow keys wrap over it and disabled options never enter it. Async
+	// mode keeps the server's order: the loader already ranked and filtered.
+	const matches = createMemo(() =>
+		props.loadOptions !== undefined
+			? rankedList(asyncState.list())
+			: rankItems(sourceOptions(), props.query(), props.rank ?? defaultRank),
+	);
 	const enabledMatches = createMemo(() => matches().filter((entry) => !entry.item.disabled));
 
 	const highlighted = () => (highlight() < 0 ? undefined : enabledMatches().at(highlight()));
 	const highlightedId = () => {
 		const entry = highlighted();
-		// Ids come from the option's index in `options`, so they survive refiltering.
+		// Ids come from the option's index in the list, so they survive refiltering.
 		return entry === undefined ? undefined : `${baseId}-opt-${String(entry.index)}`;
 	};
 
+	let expecting_landing = false;
+	let seen_landing = 0;
+
 	const close = () => {
+		expecting_landing = false;
 		setOpen(false);
 		setHighlight(-1);
 	};
 
 	const openPanel = () => {
+		// An explicit open (arrow key) is not a search: an empty answer keeps it open.
+		expecting_landing = false;
 		setOpen(true);
 		setHighlight(enabledMatches().length > 0 ? 0 : -1);
 	};
@@ -4688,6 +4858,20 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 
 	const handleInput = (text_value: string) => {
 		props.onText(text_value);
+		if (props.loadOptions !== undefined) {
+			// Async: the loader decides the matches. The panel stays open while the
+			// search runs (previous results, then the status row); free mode closes
+			// again when a search lands empty.
+			expecting_landing = true;
+			if (props.highlightOnType) {
+				setOpen(true);
+				setHighlight(enabledFor(text_value).length > 0 ? 0 : -1);
+			} else {
+				setOpen(true);
+				setHighlight(-1);
+			}
+			return;
+		}
 		const hasMatches = enabledFor(text_value).length > 0;
 		if (props.highlightOnType) {
 			// Select mode: the panel stays open on no matches and the empty state shows.
@@ -4699,6 +4883,31 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 			setHighlight(-1);
 		}
 	};
+
+	const enabledFor = (query_value: string) =>
+		(props.loadOptions !== undefined
+			? rankedList(asyncState.list())
+			: rankItems(sourceOptions(), query_value, props.rank ?? defaultRank)
+		).filter((entry) => !entry.item.disabled);
+
+	// Free mode: a landed search re-evaluates "open" the way the sync keystroke
+	// path does — the panel closes when the landed results are empty.
+	createEffect(
+		() => ({
+			landed: asyncState.landed(),
+			free: props.mode === "free",
+			open: open(),
+			expecting: expecting_landing,
+			rows: asyncState.list(),
+		}),
+		({ landed: landed_value, free, open: open_value, expecting, rows }) => {
+			if (landed_value === seen_landing) return;
+			seen_landing = landed_value;
+			// The flag outlives landings (cleared by close/openPanel): any landed-empty
+			// search after typing closes, however many landings preceded it.
+			if (free && open_value && expecting && rows.length === 0) close();
+		},
+	);
 
 	const handleBlur = () => {
 		if (open()) close();
@@ -4763,6 +4972,64 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 		align: () => "start",
 	});
 
+	// Async rows read the deferred answer: the first read suspends to <Loading>,
+	// a refetch keeps the previous answer. The list rendering must therefore
+	// stay inside the <Loading> boundary below; everything outside it (handlers,
+	// aria attributes) reads the never-suspending mirrors instead.
+	const panelEntries = createMemo(() => asyncState.results().map((item, index) => ({ item, index, score: 0 })));
+
+	// Async rows come from a different list object than the highlight memo, so
+	// the comparison goes by position; sync rows compare by identity.
+	const isHighlighted = (entry: Ranked<ComboboxOption<T>>) =>
+		props.loadOptions !== undefined ? highlighted()?.index === entry.index : highlighted() === entry;
+
+	const optionRow = (entry: Ranked<ComboboxOption<T>>) => (
+		<div
+			role="option"
+			id={`${baseId}-opt-${String(entry.index)}`}
+			class="dropdown-item combobox-option"
+			aria-selected={ariaBool(props.isSelected(entry.item))}
+			aria-disabled={entry.item.disabled ? "true" : undefined}
+			data-highlighted={isHighlighted(entry) ? "" : undefined}
+			// Keep focus on the input while an option is clicked, so the blur
+			// handler can't close the panel before the click lands.
+			onMouseDown={(e) => {
+				e.preventDefault();
+			}}
+			onClick={() => {
+				if (entry.item.disabled) return;
+				props.accept(entry.item);
+				close();
+			}}
+		>
+			<span>{entry.item.label}</span>
+			<Show when={entry.item.description}>
+				<span class="text-muted text-xs">{entry.item.description}</span>
+			</Show>
+		</div>
+	);
+
+	const emptyRow = () =>
+		props.showEmptyState ? (
+			<div class="combobox-empty" role="presentation">
+				{props.emptyState ?? "No matches"}
+			</div>
+		) : undefined;
+
+	const loadingRow = () => props.loadingState ?? statusRow();
+
+	const errorRow = (error: unknown, retry: () => void) =>
+		props.errorState !== undefined ? (
+			props.errorState(error, retry)
+		) : (
+			<div class="combobox-failed">
+				<span>Couldn't load results</span>
+				<Button variant="ghost" size="sm" onClick={retry}>
+					Retry
+				</Button>
+			</div>
+		);
+
 	const wrapperClass = () => ["combobox", { "combobox-disabled": props.disabled }, props.class];
 
 	return (
@@ -4793,46 +5060,24 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 					id={listId}
 					role="listbox"
 					aria-label={props.label}
+					aria-busy={props.loadOptions !== undefined ? (asyncState.pending() ? "true" : undefined) : undefined}
 					class="dropdown-menu combobox-menu"
 				>
-					<Show
-						when={matches().length > 0}
-						fallback={
-							props.showEmptyState ? (
-								<div class="combobox-empty" role="presentation">
-									{props.emptyState ?? "No matches"}
-								</div>
-							) : undefined
-						}
-					>
-						<For each={matches()}>
-							{(entry) => (
-								<div
-									role="option"
-									id={`${baseId}-opt-${String(entry.index)}`}
-									class="dropdown-item combobox-option"
-									aria-selected={ariaBool(props.isSelected(entry.item))}
-									aria-disabled={entry.item.disabled ? "true" : undefined}
-									data-highlighted={highlighted() === entry ? "" : undefined}
-									// Keep focus on the input while an option is clicked, so the blur
-									// handler can't close the panel before the click lands.
-									onMouseDown={(e) => {
-										e.preventDefault();
-									}}
-									onClick={() => {
-										if (entry.item.disabled) return;
-										props.accept(entry.item);
-										close();
-									}}
-								>
-									<span>{entry.item.label}</span>
-									<Show when={entry.item.description}>
-										<span class="text-muted text-xs">{entry.item.description}</span>
-									</Show>
-								</div>
-							)}
-						</For>
-					</Show>
+					{props.loadOptions !== undefined ? (
+						<Errored fallback={(error, retry) => errorRow(error(), retry)}>
+							<Loading fallback={loadingRow()}>
+								<Show when={asyncState.pending() || panelEntries().length > 0} fallback={emptyRow()}>
+									<For each={panelEntries()}>{(entry) => optionRow(entry)}</For>
+									<Show when={asyncState.pending()}>{panelEntries().length === 0 ? loadingRow() : statusRow()}</Show>
+								</Show>
+								<Show when={!asyncState.pending() && panelEntries().length > 0}>{countRow(panelEntries().length)}</Show>
+							</Loading>
+						</Errored>
+					) : (
+						<Show when={matches().length > 0} fallback={props.showEmptyState ? emptyRow() : undefined}>
+							<For each={matches()}>{(entry) => optionRow(entry)}</For>
+						</Show>
+					)}
 				</div>
 			</Show>
 		</div>
@@ -5123,10 +5368,11 @@ export function Banner(props: BannerProps) {
 ### toast.tsx
 
 ```tsx
-import { For, Show, createSignal, omit } from "solid-js";
+import { Errored, For, Loading, Show, createMemo, createSignal, omit } from "solid-js";
 import { isServer, type JSX } from "@solidjs/web";
 import { Button } from "./button";
 import { IconClose } from "./icon";
+import { Spinner } from "./spinner";
 
 export type ToastTone = "info" | "success" | "warning" | "error" | "neutral";
 
@@ -5144,7 +5390,39 @@ export type ToastOptions = {
 	duration?: number;
 };
 
-export type ToastItem = ToastOptions & { id: string };
+export type ToastItem = ToastOptions & {
+	id: string;
+	/** Present when the item came from `toastPromise`; its view renders through `<Loading>`/`<Errored>`. */
+	promise?: Promise<unknown>;
+	success?: ToastPromiseMessage<unknown>;
+	error?: ToastPromiseMessage<unknown>;
+};
+
+/**
+ * One `toastPromise` message: a string shorthand for `{ title }`, full options, or a function of the settled value.
+ */
+export type ToastPromiseMessage<T> =
+	| string
+	| Omit<ToastOptions, "tone">
+	| ((value: T) => string | Omit<ToastOptions, "tone">);
+
+export type ToastPromiseOptions<T> = {
+	/** Shown while the promise is in flight; it never auto-dismisses. */
+	loading: string | Omit<ToastOptions, "tone" | "duration">;
+	/** Shown when the promise resolves; auto-dismisses like any toast. */
+	success: ToastPromiseMessage<T>;
+	/** Shown when the promise rejects; auto-dismisses like any toast. */
+	error: ToastPromiseMessage<unknown>;
+};
+
+type ToastPromisePhase = "loading" | "success" | "error";
+
+/** A promise-backed item as stored: the plain toast options are its loading display, and the promise and settled messages are always present. */
+type ToastPromiseItem = ToastItem & {
+	promise: Promise<unknown>;
+	success: ToastPromiseMessage<unknown>;
+	error: ToastPromiseMessage<unknown>;
+};
 
 export type ToasterProps = {
 	/** Accessible name of the notification region. */
@@ -5154,24 +5432,12 @@ export type ToasterProps = {
 const DEFAULT_DURATION = 5000;
 
 const [toasts, setToasts] = createSignal<ToastItem[]>([]);
+const [promisePhases, setPromisePhases] = createSignal<Record<string, ToastPromisePhase | undefined>>({});
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
+const promiseLive = new Set<string>();
 let next_id = 0;
 
-/** Removes a toast by id. */
-export function dismissToast(id: string): void {
-	const timer = timers.get(id);
-	if (timer !== undefined) clearTimeout(timer);
-	timers.delete(id);
-	setToasts((list) => list.filter((item) => item.id !== id));
-}
-
-/** Queues a toast for every mounted `<Toaster/>`. A no-op on the server; returns the toast id in the browser. */
-export function toast(options: ToastOptions): string | undefined {
-	if (isServer) return undefined;
-	next_id += 1;
-	const id = `toast-${String(next_id)}`;
-	setToasts((list) => [...list, { ...options, id }]);
-	const duration = options.duration ?? DEFAULT_DURATION;
+function startTimer(id: string, duration: number): void {
 	if (duration > 0 && Number.isFinite(duration)) {
 		timers.set(
 			id,
@@ -5180,6 +5446,90 @@ export function toast(options: ToastOptions): string | undefined {
 			}, duration),
 		);
 	}
+}
+
+/** Removes a toast by id. */
+export function dismissToast(id: string): void {
+	const timer = timers.get(id);
+	if (timer !== undefined) clearTimeout(timer);
+	timers.delete(id);
+	promiseLive.delete(id);
+	setToasts((list) => list.filter((item) => item.id !== id));
+	setPromisePhases((map) => {
+		if (map[id] === undefined) return map;
+		return { ...map, [id]: undefined };
+	});
+}
+
+/** Queues a toast for every mounted `<Toaster/>`. A no-op on the server; returns the toast id in the browser. */
+export function toast(options: ToastOptions): string | undefined {
+	if (isServer) return undefined;
+	next_id += 1;
+	const id = `toast-${String(next_id)}`;
+	setToasts((list) => [...list, { ...options, id }]);
+	startTimer(id, options.duration ?? DEFAULT_DURATION);
+	return id;
+}
+
+/** Resolves a toastPromise message to its options; a bare string is shorthand for `{ title }`. */
+function resolveMessage<T>(message: ToastPromiseMessage<T>, value: T): Omit<ToastOptions, "tone"> {
+	const resolved = typeof message === "function" ? message(value) : message;
+	return typeof resolved === "string" ? { title: resolved } : resolved;
+}
+
+/** Resolves the loading message the same way; it has no duration, because a loading toast never auto-dismisses. */
+function resolveLoadingOptions(
+	message: string | Omit<ToastOptions, "tone" | "duration">,
+): Omit<ToastOptions, "tone" | "duration"> {
+	return typeof message === "string" ? { title: message } : message;
+}
+
+/** The stored message is keyed by `unknown`; the value it is called with is the promised `T` at runtime. */
+function toStoredMessage<T>(message: ToastPromiseMessage<T>): ToastPromiseMessage<unknown> {
+	return typeof message === "function" ? (value: unknown) => message(value as T) : message;
+}
+
+function isPromiseItem(item: ToastItem): item is ToastPromiseItem {
+	return item.promise !== undefined;
+}
+
+/**
+ * Applies a settled state to a promise-backed toast: the phase (for the shell's tone and role) and the
+ * settle duration timer. A loading toast has no timer, and an item dismissed before settling is skipped.
+ */
+function settlePromiseToast(item: ToastPromiseItem, phase: "success" | "error", arg: unknown): void {
+	if (!promiseLive.has(item.id)) return;
+	promiseLive.delete(item.id);
+	setPromisePhases((map) => ({ ...map, [item.id]: phase }));
+	const options = resolveMessage(phase === "success" ? item.success : item.error, arg);
+	startTimer(item.id, options.duration ?? DEFAULT_DURATION);
+}
+
+/**
+ * Shows a loading toast for `promise` and swaps it in place for the success or error message when it
+ * settles. A no-op on the server; returns the toast id in the browser, so the caller can dismiss it.
+ */
+export function toastPromise<T>(promise: Promise<T>, options: ToastPromiseOptions<T>): string | undefined {
+	if (isServer) return undefined;
+	next_id += 1;
+	const id = `toast-${String(next_id)}`;
+	const item: ToastPromiseItem = {
+		id,
+		...resolveLoadingOptions(options.loading),
+		promise,
+		success: toStoredMessage(options.success),
+		error: toStoredMessage(options.error),
+	};
+	promiseLive.add(id);
+	setToasts((list) => [...list, item]);
+	promise.then(
+		(value) => {
+			settlePromiseToast(item, "success", value);
+		},
+		(reason: unknown) => {
+			settlePromiseToast(item, "error", reason);
+		},
+	);
 	return id;
 }
 
@@ -5206,27 +5556,33 @@ const iconPaths: Record<ToastTone, JSX.Element> = {
 	),
 };
 
+function ToastIcon(props: { tone: ToastTone }) {
+	return (
+		<svg
+			class="toast-icon"
+			xmlns="http://www.w3.org/2000/svg"
+			width="16"
+			height="16"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			{iconPaths[props.tone]}
+		</svg>
+	);
+}
+
 function ToastView(props: { item: ToastItem }) {
 	const tone = () => props.item.tone ?? "neutral";
 	const urgent = () => tone() === "error" || tone() === "warning";
 
 	return (
 		<li class={["toast", `toast-${tone()}`]} role={urgent() ? "alert" : "status"}>
-			<svg
-				class="toast-icon"
-				xmlns="http://www.w3.org/2000/svg"
-				width="16"
-				height="16"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				aria-hidden="true"
-			>
-				{iconPaths[tone()]}
-			</svg>
+			<ToastIcon tone={tone()} />
 			<div class="toast-content">
 				<div class="toast-title">{props.item.title}</div>
 				<Show when={props.item.body}>
@@ -5266,6 +5622,96 @@ function ToastView(props: { item: ToastItem }) {
 	);
 }
 
+/** The state-dependent body of a promise-backed toast: leading indicator, title/body and per-state action. */
+function ToastPromiseBody(props: {
+	item: ToastPromiseItem;
+	options: Omit<ToastOptions, "tone">;
+	leading: JSX.Element;
+}) {
+	return (
+		<>
+			{props.leading}
+			<div class="toast-content">
+				<div class="toast-title">{props.options.title}</div>
+				<Show when={props.options.body}>
+					<div class="toast-body">{props.options.body}</div>
+				</Show>
+			</div>
+			<Show when={props.options.action}>
+				{(action) => (
+					<Button
+						variant="ghost"
+						size="sm"
+						type="button"
+						class="toast-action"
+						onClick={() => {
+							action().onClick();
+							dismissToast(props.item.id);
+						}}
+					>
+						{action().label}
+					</Button>
+				)}
+			</Show>
+		</>
+	);
+}
+
+/**
+ * A toast created by `toastPromise`: the promise settles through `<Loading>`/`<Errored>` inside the
+ * item, so the same `<li>` swaps its body in place. The shell's tone and role follow the settled
+ * phase; the boundary itself replaces only the wrapped region, so the phase comes from the settle
+ * mirror rather than from reading the pending memo (a first-load read suspends).
+ */
+function ToastPromiseView(props: { item: ToastPromiseItem }) {
+	const settled = createMemo(() => props.item.promise);
+	const phase = (): ToastPromisePhase => promisePhases()[props.item.id] ?? "loading";
+	const tone = (): ToastTone => {
+		const state = phase();
+		return state === "loading" ? "neutral" : state;
+	};
+	const urgent = () => tone() === "error" || tone() === "warning";
+
+	return (
+		<li class={["toast", `toast-${tone()}`]} role={urgent() ? "alert" : "status"}>
+			<Errored
+				fallback={(error) => (
+					<ToastPromiseBody
+						item={props.item}
+						options={resolveMessage(props.item.error, error())}
+						leading={<ToastIcon tone="error" />}
+					/>
+				)}
+			>
+				<Loading
+					fallback={
+						<ToastPromiseBody item={props.item} options={props.item} leading={<Spinner class="toast-icon" />} />
+					}
+				>
+					<ToastPromiseBody
+						item={props.item}
+						options={resolveMessage(props.item.success, settled())}
+						leading={<ToastIcon tone="success" />}
+					/>
+				</Loading>
+			</Errored>
+			<Button
+				variant="ghost"
+				size="sm"
+				icon
+				label="Dismiss notification"
+				type="button"
+				class="toast-dismiss"
+				onClick={() => {
+					dismissToast(props.item.id);
+				}}
+			>
+				<IconClose size={14} />
+			</Button>
+		</li>
+	);
+}
+
 /** The fixed notification region. Mount once per page; `toast()` feeds it. */
 export function Toaster(props: ToasterProps) {
 	const rest = omit(props, "label", "class");
@@ -5273,7 +5719,9 @@ export function Toaster(props: ToasterProps) {
 	return (
 		<section class={["toaster", props.class]} aria-label={props.label ?? "Notifications"} {...rest}>
 			<ol class="toaster-list">
-				<For each={toasts()}>{(item) => <ToastView item={item} />}</For>
+				<For each={toasts()}>
+					{(item) => (isPromiseItem(item) ? <ToastPromiseView item={item} /> : <ToastView item={item} />)}
+				</For>
 			</ol>
 		</section>
 	);
@@ -5286,7 +5734,17 @@ export function Toaster(props: ToasterProps) {
 ### alert-dialog.tsx
 
 ```tsx
-import { Show, createSignal, createUniqueId, omit } from "solid-js";
+import {
+	Errored,
+	Loading,
+	Show,
+	createEffect,
+	createMemo,
+	createSignal,
+	createUniqueId,
+	isPending,
+	omit,
+} from "solid-js";
 import { isServer, type JSX } from "@solidjs/web";
 import { Button } from "./button";
 import { Modal, ModalBody, ModalFooter, ModalTitle } from "./modal";
@@ -5301,28 +5759,36 @@ export type AlertDialogProps = {
 	cancelLabel?: string;
 	/** `"destructive"` renders the confirm button as `variant="secondary" tone="error"`. Default `"default"`. */
 	tone?: AlertDialogTone;
-	/** May return a promise; the confirm button shows a loading state until it settles. */
+	/**
+	 * May return a promise; the confirm button shows its loading state while it is in
+	 * flight. A rejection shows an inline error (see `errorMessage`) and keeps the
+	 * dialog open so Confirm can retry.
+	 */
 	onConfirm?: () => void | Promise<void>;
 	onCancel?: () => void;
+	/** Renders the inline error shown when `onConfirm` rejects. Default: "That didn't work. Try again.". */
+	errorMessage?: (error: unknown) => JSX.Element;
 	// `onClose` is omitted: it collides with the native <dialog> close event, and the
 	// dialog's close is the cancel path, which stays internal.
 } & Omit<JSX.DialogHtmlAttributes<HTMLDialogElement>, "onClose">;
 
 export type ConfirmDialogOptions = Omit<AlertDialogProps, "open" | "onConfirm" | "onCancel"> & {
-	/** May return a promise; the confirm button shows a loading state until it settles. */
+	/** May return a promise; the confirm button shows its loading state while it is in flight. */
 	onConfirm?: () => void | Promise<void>;
 	onCancel?: () => void;
 };
 
 const DEFAULT_CONFIRM_LABEL = "Confirm";
 const DEFAULT_CANCEL_LABEL = "Cancel";
+const DEFAULT_ERROR_MESSAGE = "That didn't work. Try again.";
 
 /**
  * A modal confirmation dialog: `role="alertdialog"`, labelled by its title, described
  * by its description. The scrim never closes it and there is no × — the only ways out
  * are the two buttons and Escape, which cancels. Focus lands on the Cancel button.
  * The dialog is controlled via `open`; a confirming caller closes it after
- * `onConfirm` settles.
+ * `onConfirm` settles. A rejected `onConfirm` shows an inline error and keeps the
+ * dialog open; Confirm retries, Cancel and Escape still resolve the cancel path.
  */
 export function AlertDialog(props: AlertDialogProps) {
 	const rest = omit(
@@ -5335,24 +5801,39 @@ export function AlertDialog(props: AlertDialogProps) {
 		"tone",
 		"onConfirm",
 		"onCancel",
+		"errorMessage",
 		"class",
 	);
-	const [pending, setPending] = createSignal(false);
+	const [attempt, setAttempt] = createSignal(0);
+	// The confirm attempt lives in the graph: the memo returns `onConfirm`'s promise,
+	// so a rejection is caught here and surfaces through the <Errored> region — never
+	// as an unhandled rejection. Attempt 0 answers synchronously (no promise), so
+	// nothing is pending before the first click and nothing suspends at mount.
+	const outcome = createMemo((): "confirmed" | undefined | Promise<"confirmed"> => {
+		if (attempt() === 0) return undefined;
+		return Promise.resolve(props.onConfirm?.()).then(() => "confirmed");
+	});
+	// A reopened controlled dialog is a fresh session: dropping the attempt also
+	// clears the previous run's error and loading state.
+	createEffect(
+		() => props.open,
+		(is_open) => {
+			if (!is_open) setAttempt(0);
+		},
+	);
 	const descriptionId = createUniqueId();
 	const destructive = () => props.tone === "destructive";
 
 	let cancel_ref: HTMLButtonElement | undefined;
 
 	const handleCancel = () => {
-		if (pending()) return;
+		if (isPending(() => outcome())) return;
 		props.onCancel?.();
 	};
 
 	const handleConfirm = () => {
-		if (pending()) return;
-		setPending(true);
-		// `finally` resets the loading state even when the consumer's promise rejects.
-		void Promise.resolve(props.onConfirm?.()).finally(() => setPending(false));
+		if (isPending(() => outcome())) return;
+		setAttempt(attempt() + 1);
 	};
 
 	return (
@@ -5366,30 +5847,46 @@ export function AlertDialog(props: AlertDialogProps) {
 			initialFocus={() => cancel_ref}
 			class={["alert-dialog", props.class]}
 		>
-			<div class="modal-header">
-				<ModalTitle>{props.title}</ModalTitle>
-			</div>
-			<ModalBody>
-				<Show when={props.description !== undefined}>
-					<p class="alert-dialog-description" id={descriptionId}>
-						{props.description}
-					</p>
-				</Show>
-			</ModalBody>
-			<ModalFooter>
-				<Button variant="secondary" type="button" ref={(el) => (cancel_ref = el)} onClick={handleCancel}>
-					{props.cancelLabel ?? DEFAULT_CANCEL_LABEL}
-				</Button>
-				<Button
-					variant={destructive() ? "secondary" : "primary"}
-					tone={destructive() ? "error" : undefined}
-					type="button"
-					loading={pending()}
-					onClick={handleConfirm}
-				>
-					{props.confirmLabel ?? DEFAULT_CONFIRM_LABEL}
-				</Button>
-			</ModalFooter>
+			{/* The boundary owns every read of the attempt's outcome: at mount attempt 0 has
+			    already settled, so the content renders once and afterwards the boundary HOLDS
+			    it while a new attempt is in flight — `isPending` inside it flips meanwhile. */}
+			<Loading fallback={null}>
+				<div class="modal-header">
+					<ModalTitle>{props.title}</ModalTitle>
+				</div>
+				<ModalBody>
+					<Show when={props.description !== undefined}>
+						<p class="alert-dialog-description" id={descriptionId}>
+							{props.description}
+						</p>
+					</Show>
+					<Errored
+						fallback={(err) => (
+							<div class="alert-dialog-error" role="alert">
+								{props.errorMessage ? props.errorMessage(err()) : DEFAULT_ERROR_MESSAGE}
+							</div>
+						)}
+					>
+						{/* The read surfaces the memo's rejection to the <Errored> region; on
+						    success the confirming caller closes the dialog, so nothing renders. */}
+						<Show when={outcome()}>{null}</Show>
+					</Errored>
+				</ModalBody>
+				<ModalFooter>
+					<Button variant="secondary" type="button" ref={(el) => (cancel_ref = el)} onClick={handleCancel}>
+						{props.cancelLabel ?? DEFAULT_CANCEL_LABEL}
+					</Button>
+					<Button
+						variant={destructive() ? "secondary" : "primary"}
+						tone={destructive() ? "error" : undefined}
+						type="button"
+						loading={isPending(() => outcome())}
+						onClick={handleConfirm}
+					>
+						{props.confirmLabel ?? DEFAULT_CONFIRM_LABEL}
+					</Button>
+				</ModalFooter>
+			</Loading>
 		</Modal>
 	);
 }
@@ -5409,7 +5906,8 @@ const queuedConfirms: ConfirmItem[] = [];
 /**
  * Imperative confirm, mirroring `toast()`/`<Toaster />`: call it anywhere, mount one
  * `<AlertDialogHost />` near the root. Calls are queued and shown one at a time;
- * resolves `true` after `onConfirm` settles, `false` on Cancel or Escape. On the
+ * resolves `true` after `onConfirm` settles, `false` on Cancel or Escape — including
+ * after a rejection. It never hangs, and there's no unhandled rejection. On the
  * server it resolves `false`.
  */
 export function confirmDialog(options: ConfirmDialogOptions): Promise<boolean> {
@@ -5435,19 +5933,21 @@ function finishConfirm(confirmed: boolean): void {
 
 /** The imperative-confirm region. Mount once per page; `confirmDialog()` feeds it. */
 export function AlertDialogHost() {
+	// Keyed: each queued dialog is a fresh <AlertDialog> session, so one item's
+	// attempt state (loading/error) can never leak into the next.
 	return (
-		<Show when={activeConfirm()}>
+		<Show when={activeConfirm()} keyed>
 			{(item) => (
 				<AlertDialog
-					{...item().options}
+					{...item.options}
 					open
-					onConfirm={() =>
-						Promise.resolve(item().options.onConfirm?.()).then(() => {
-							finishConfirm(true);
-						})
-					}
+					onConfirm={async () => {
+						await item.options.onConfirm?.();
+						// Success only — a rejection is surfaced by the <Errored> region.
+						finishConfirm(true);
+					}}
 					onCancel={() => {
-						item().options.onCancel?.();
+						item.options.onCancel?.();
 						finishConfirm(false);
 					}}
 				/>
@@ -9619,6 +10119,17 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		color: var(--fg-muted);
 	}
 
+	.alert-dialog-error {
+		margin: var(--space-sm) 0 0;
+		padding: var(--space-sm) var(--space-md);
+		border: 1px solid var(--error-border);
+		border-radius: var(--radius-lg);
+		background: var(--error-bg);
+		color: var(--error-fg);
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-lh);
+	}
+
 	/* avatar */
 	.avatar {
 		display: inline-flex;
@@ -10746,6 +11257,26 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		padding: var(--space-sm);
 		font-size: var(--text-sm);
 		color: var(--fg-faint);
+		text-align: center;
+	}
+
+	/* Async rows reuse the empty-row padding: the searching status (default
+	   loadingState and the refetch row) and the failed-load row with its Retry. */
+	.combobox-status {
+		padding: var(--space-sm);
+		font-size: var(--text-sm);
+		color: var(--fg-faint);
+		text-align: center;
+	}
+
+	.combobox-failed {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-sm);
+		padding: var(--space-sm);
+		font-size: var(--text-sm);
+		color: var(--error-fg);
 		text-align: center;
 	}
 

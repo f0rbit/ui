@@ -62,6 +62,8 @@ import {
 } from "../src/index";
 
 const noop = () => undefined;
+// Counts loader runs across the async Combobox case: the loader must never run at first paint.
+let async_loader_calls = 0;
 const rows = [
 	{ chip: "deploy", title: "deploy", sha: "abc1234", detail: "staging", count: 3 },
 	{ chip: "rollback", title: "rollback", sha: "", detail: "production", count: 0 },
@@ -118,6 +120,17 @@ export const cases: Record<string, () => JSX.Element> = {
 			value={'typed "text" & more'}
 			onChange={noop}
 			onCommit={noop}
+		/>
+	),
+	"Combobox (async select)": () => (
+		<Combobox
+			label="person"
+			loadOptions={() => {
+				async_loader_calls += 1;
+				return Promise.resolve([{ value: "grace", label: "Grace Hopper" }]);
+			}}
+			value={null}
+			onChange={noop}
 		/>
 	),
 	RadioGroup: () => (
@@ -492,6 +505,16 @@ const checkedIs =
 		return el.checked === expected ? [] : [`${selector}.checked is ${String(el.checked)}`];
 	};
 
+/** The async Combobox's loader only runs while the panel is open — never at first paint. */
+const asyncLoaderNeverRan = (root: Element): string[] => {
+	const input = field(root, "input");
+	return [
+		...(input?.getAttribute("aria-expanded") === "false" ? [] : ["async combobox is not aria-expanded=false"]),
+		...(root.querySelector('[role="listbox"]') === null ? [] : ["async combobox rendered a listbox"]),
+		...(async_loader_calls === 0 ? [] : [`loader ran ${String(async_loader_calls)} time(s)`]),
+	];
+};
+
 /** Assertions on the parsed server markup and on the hydrated DOM (`test/hydration.ts`). */
 export const checks: Partial<Record<string, (root: Element, phase: "server" | "hydrated") => string[]>> = {
 	Textarea: valueIs("textarea", 'hello <b> & "you"'),
@@ -509,6 +532,7 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 	"Slider (range)": valueIs("input", "20"),
 	"Combobox (select)": valueIs("input", "Atlas"),
 	"Combobox (free)": valueIs("input", 'typed "text" & more'),
+	"Combobox (async select)": asyncLoaderNeverRan,
 	NumberInput: valueIs(".number-input-field", "4"),
 	FileDrop: (root) => {
 		const hint = root.querySelector(".file-drop-hint");

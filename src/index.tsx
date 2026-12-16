@@ -130,6 +130,9 @@ export {
 	type ComboboxOption,
 	type ComboboxSelectProps,
 	type ComboboxFreeProps,
+	type ComboboxAsyncSelectProps,
+	type ComboboxAsyncFreeProps,
+	type ComboboxLoader,
 } from "./components/combobox";
 export { ContextMenu, type ContextMenuProps } from "./components/context-menu";
 
@@ -139,6 +142,9 @@ export {
 	Toaster,
 	toast,
 	dismissToast,
+	toastPromise,
+	type ToastPromiseOptions,
+	type ToastPromiseMessage,
 	type ToasterProps,
 	type ToastOptions,
 	type ToastTone,
