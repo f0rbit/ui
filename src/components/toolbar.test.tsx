@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render, within } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, within } from "../../test/solid";
 import { Button } from "./button";
 import { Dropdown, DropdownItem, DropdownMenu } from "./dropdown";
 import { Toolbar, ToolbarSeparator } from "./toolbar";

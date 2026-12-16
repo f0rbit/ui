@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createSignal } from "solid-js";
-import { cleanup, fireEvent, render } from "@solidjs/testing-library";
+import { createSignal, flush } from "solid-js";
+import { cleanup, fireEvent, render } from "../../test/solid";
 import { Tab, TabList, TabPanel, Tabs } from "./tabs";
 
 afterEach(cleanup);
@@ -83,6 +83,21 @@ describe("Tabs", () => {
 		expect(grants.getAttribute("tabindex")).toBe("0");
 		expect(runs.getAttribute("aria-selected")).toBe("true");
 	});
+
+	test("a Tab and a TabPanel without a Tabs parent render without a context (Astro islands)", () => {
+		// Default-less contexts throw ContextNotFoundError in Solid 2; TabsContext is
+		// `| null` so an island-hydrated Tab never needs a Provider (G2).
+		const screen = render(() => (
+			<>
+				<Tab value="solo">Solo</Tab>
+				<TabPanel value="solo">solo panel</TabPanel>
+			</>
+		));
+		const solo = screen.getByRole("tab", { name: "Solo" });
+		expect(solo.getAttribute("aria-selected")).toBe("false");
+		expect(solo.getAttribute("tabindex")).toBe("-1");
+		expect(screen.getByText("solo panel").hidden).toBe(true);
+	});
 });
 
 const renderControlled = (initial: string, on_value_change?: (value: string) => void) => {
@@ -108,6 +123,7 @@ describe("Tabs (controlled)", () => {
 		const b = screen.getByRole("tab", { name: "B" });
 
 		setValue("b");
+		flush();
 		expect(b.getAttribute("aria-selected")).toBe("true");
 		expect(a.getAttribute("aria-selected")).toBe("false");
 		expect(screen.getByText("panel b").hidden).toBe(false);

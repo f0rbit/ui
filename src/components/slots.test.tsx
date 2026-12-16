@@ -5,7 +5,7 @@
  * proves the hydration symptom; this counts the reads directly, including across a re-render.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, render } from "@solidjs/testing-library";
+import { cleanup, render } from "../../test/solid";
 import { type Component, createComponent, createSignal } from "solid-js";
 import { Banner } from "./banner";
 import { Breadcrumb } from "./breadcrumb";

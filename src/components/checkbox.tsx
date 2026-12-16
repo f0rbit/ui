@@ -1,4 +1,5 @@
-import { type JSX, splitProps, createEffect, onMount } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
 
 export type CheckboxProps = {
 	label?: string;
@@ -7,30 +8,21 @@ export type CheckboxProps = {
 } & Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "type">;
 
 export function Checkbox(props: CheckboxProps) {
-	const [local, rest] = splitProps(props, ["label", "description", "indeterminate", "class", "disabled", "id"]);
+	const rest = omit(props, "label", "description", "indeterminate", "class", "disabled", "id");
 
-	let input_ref: HTMLInputElement | undefined;
-
-	const setIndeterminate = () => {
-		if (input_ref) input_ref.indeterminate = local.indeterminate ?? false;
-	};
-
-	onMount(setIndeterminate);
-	createEffect(setIndeterminate);
-
-	const classes = () => `checkbox ${local.disabled ? "checkbox-disabled" : ""} ${local.class ?? ""}`.trim();
+	const classes = () => ["checkbox", { "checkbox-disabled": !!props.disabled }, props.class];
 
 	const inputId = () =>
-		local.id ?? (local.label ? `checkbox-${local.label.toLowerCase().replace(/\s+/g, "-")}` : undefined);
+		props.id ?? (props.label ? `checkbox-${props.label.toLowerCase().replace(/\s+/g, "-")}` : undefined);
 
 	return (
 		<label class={classes()}>
 			<input
-				ref={(el) => (input_ref = el)}
+				prop:indeterminate={!!props.indeterminate}
 				type="checkbox"
 				class="checkbox-input"
 				id={inputId()}
-				disabled={local.disabled}
+				disabled={props.disabled}
 				{...rest}
 			/>
 			<span class="checkbox-box" aria-hidden="true">
@@ -45,10 +37,10 @@ export function Checkbox(props: CheckboxProps) {
 				</svg>
 				<span class="checkbox-indeterminate" />
 			</span>
-			{(local.label || local.description) && (
+			{(props.label || props.description) && (
 				<span class="checkbox-content">
-					{local.label && <span class="checkbox-label">{local.label}</span>}
-					{local.description && <span class="checkbox-description">{local.description}</span>}
+					{props.label && <span class="checkbox-label">{props.label}</span>}
+					{props.description && <span class="checkbox-description">{props.description}</span>}
 				</span>
 			)}
 		</label>

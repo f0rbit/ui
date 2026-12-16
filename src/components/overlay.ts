@@ -1,5 +1,5 @@
-import { type Accessor, createEffect, onCleanup, onMount } from "solid-js";
-import { isServer } from "solid-js/web";
+import { type Accessor, createEffect, onSettled } from "solid-js";
+import { isServer } from "@solidjs/web";
 import { anchorPanel, type AnchorAlign, type AnchorSide, type AnchorTarget } from "./anchor";
 
 /**
@@ -15,9 +15,11 @@ import { anchorPanel, type AnchorAlign, type AnchorSide, type AnchorTarget } fro
  *   capture-phase document listener and never Solid's delegated `onKeyDown` (which runs at
  *   document), or an overlay inside a Modal would close the Modal too.
  * - Document-level listeners (outside-click, keydown) go through `useDocumentListener`, which owns
- *   the onMount/onCleanup + isServer lifecycle.
- * - `useAnchoredPanel` is the ONE place a `createEffect` lives: anchor first (a display:none panel
- *   can't take focus), then `onShown` runs the open-time focus logic.
+ *   the onSettled/isServer lifecycle.
+ * - `useAnchoredPanel` is the ONE place a `createEffect` lives, in the 2.0 split form: the compute
+ *   reads the anchor settings, the apply reads the trigger/panel refs (they exist only after the
+ *   DOM commit) and does the DOM work (anchor first — a display:none panel can't take focus — then
+ *   `onShown`), and the apply's returned cleanup tears the anchoring down.
  */
 
 export type AnchoredPanelOptions = {
@@ -39,27 +41,36 @@ export type AnchoredPanelOptions = {
 };
 
 /**
- * Anchors `panel` to `trigger` while `open()`. The effect re-runs on open (and on side/align/
- * avoidCollisions changes) and tears the previous anchoring down on re-run and on close, so a
- * panel that reopens (new element from `<Show>`) is re-anchored.
+ * Anchors `panel` to `trigger` while `open()`. The compute re-runs on open (and on side/align/
+ * avoidCollisions changes), so the apply re-anchors and the previous apply's cleanup tears the
+ * previous anchoring down — a panel that reopens (new element from `<Show>`) is re-anchored.
  */
 export function useAnchoredPanel(options: AnchoredPanelOptions): void {
-	createEffect(() => {
-		if (isServer || !options.open()) return;
-		const trigger = options.trigger();
-		const panel = options.panel();
-		if (!trigger || !panel) return;
-		const stop = anchorPanel(trigger, panel, {
+	createEffect(
+		() => ({
+			open: options.open(),
 			side: options.side(),
 			align: options.align(),
 			avoidCollisions: (options.avoidCollisions ?? (() => true))(),
 			keepSide: (options.keepSide ?? (() => false))(),
-		});
-		onCleanup(() => {
-			stop?.();
-		});
-		options.onShown?.(panel);
-	});
+		}),
+		(state) => {
+			if (isServer || !state.open) return;
+			// The refs are plain variables, read here (the apply runs after this flush's DOM commit) and
+			// not in the compute: the compute runs before the open panel's `<Show>` body exists.
+			const trigger = options.trigger();
+			const panel = options.panel();
+			if (!trigger || !panel) return;
+			const stop = anchorPanel(trigger, panel, {
+				side: state.side,
+				align: state.align,
+				avoidCollisions: state.avoidCollisions,
+				keepSide: state.keepSide,
+			});
+			options.onShown?.(panel);
+			return () => stop?.();
+		},
+	);
 }
 
 /** A document listener for the component's lifetime, with the isServer guards in one place. */
@@ -68,13 +79,12 @@ export function useDocumentListener<K extends keyof DocumentEventMap>(
 	handler: (event: DocumentEventMap[K]) => void,
 	options?: AddEventListenerOptions,
 ): void {
-	onMount(() => {
+	onSettled(() => {
 		if (isServer) return;
 		document.addEventListener(type, handler, options);
-	});
-	onCleanup(() => {
-		if (isServer) return;
-		document.removeEventListener(type, handler, options);
+		return () => {
+			document.removeEventListener(type, handler, options);
+		};
 	});
 }
 
@@ -88,13 +98,13 @@ export function useElementListener<K extends keyof HTMLElementEventMap>(
 	type: K,
 	handler: (event: HTMLElementEventMap[K]) => void,
 ): void {
-	onMount(() => {
+	onSettled(() => {
 		if (isServer) return;
 		const target = get_target();
 		if (!target) return;
 		target.addEventListener(type, handler);
-		onCleanup(() => {
+		return () => {
 			target.removeEventListener(type, handler);
-		});
+		};
 	});
 }
