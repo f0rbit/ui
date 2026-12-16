@@ -78,6 +78,7 @@
 		"build:llm": "bun scripts/generate-llm-docs.js",
 		"dev": "bun --bun tsup --watch",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p test && tsc --noEmit -p scripts",
+		"typecheck:docs": "tsc --noEmit -p docs/tsconfig.json",
 		"typecheck:files": "bash scripts/typecheck-files.sh",
 		"test": "bun test",
 		"test:ssr": "bun test/ssr.ts",
