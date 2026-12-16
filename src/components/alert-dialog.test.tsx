@@ -44,6 +44,39 @@ const openAlert = (markup: () => JSX.Element) => {
 	return result;
 };
 
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Records promise rejections the runtime would otherwise report as unhandled,
+ * via the `process` and `window` `unhandledrejection` channels. Always call
+ * `stop()` (ordered inline cleanup) before the assertions.
+ */
+const recordRejections = () => {
+	const seen: Array<unknown> = [];
+	const onProcess = (reason: unknown) => {
+		seen.push(reason);
+	};
+	const onWindow = (event: PromiseRejectionEvent) => {
+		seen.push(event.reason);
+	};
+	process.on("unhandledRejection", onProcess);
+	window.addEventListener("unhandledrejection", onWindow);
+	return {
+		seen,
+		stop: () => {
+			process.off("unhandledRejection", onProcess);
+			window.removeEventListener("unhandledrejection", onWindow);
+		},
+	};
+};
+
+/** No unhandled rejection may appear in the settle window after the flow ends. */
+const expectNoRejections = async (recorded: ReturnType<typeof recordRejections>) => {
+	await sleep(10);
+	recorded.stop();
+	expect(recorded.seen).toEqual([]);
+};
+
 describe("AlertDialog", () => {
 	test("renders an alertdialog labelled by its title and described by its description", () => {
 		const { screen } = openAlert(() => <Harness />);
@@ -86,12 +119,12 @@ describe("AlertDialog", () => {
 	});
 
 	test("the confirm button awaits its promise and shows a loading state", async () => {
-		let resolveConfirm: (() => void) | undefined;
+		const resolvers: Array<() => void> = [];
 		const { screen } = openAlert(() => (
 			<Harness
 				onConfirm={() =>
 					new Promise<void>((resolve) => {
-						resolveConfirm = resolve;
+						resolvers.push(resolve);
 					})
 				}
 			/>
@@ -102,7 +135,7 @@ describe("AlertDialog", () => {
 			expect(confirmButton.getAttribute("aria-busy")).toBe("true");
 		});
 		expect(screen.queryByRole("alertdialog")).not.toBeNull();
-		resolveConfirm?.();
+		resolvers.at(0)?.();
 		await waitFor(() => {
 			expect(screen.queryByRole("alertdialog")).toBeNull();
 		});
@@ -144,11 +177,58 @@ describe("AlertDialog", () => {
 		expect(dialog.hasAttribute("aria-describedby")).toBe(false);
 		expect(screen.queryByText("This action cannot be undone.")).toBeNull();
 	});
+
+	test("a rejected onConfirm shows the default inline error and keeps the dialog open", async () => {
+		const recorded = recordRejections();
+		const rejects: Array<(reason?: unknown) => void> = [];
+		const { screen, base } = renderAlert(() => (
+			<AlertDialog
+				open
+				title="Delete item?"
+				onConfirm={() =>
+					new Promise<void>((_resolve, reject) => {
+						rejects.push(reject);
+					})
+				}
+			/>
+		));
+		const confirmButton = screen.getByRole("button", { name: "Confirm" });
+		fireEvent.click(confirmButton);
+		await waitFor(() => {
+			expect(confirmButton.getAttribute("aria-busy")).toBe("true");
+		});
+		rejects.at(0)?.(new Error("denied"));
+		await waitFor(() => {
+			expect(screen.getByRole("alert").textContent).toBe("That didn't work. Try again.");
+		});
+		expect(screen.queryByRole("alertdialog")).not.toBeNull();
+		expect(confirmButton.getAttribute("aria-busy")).toBeNull();
+		const button = base.querySelector<HTMLButtonElement>(".alert-dialog .btn-primary");
+		expect(button?.disabled).toBe(false);
+		await expectNoRejections(recorded);
+	});
+
+	test("a custom errorMessage renders in the alert region", async () => {
+		const recorded = recordRejections();
+		const { screen } = renderAlert(() => (
+			<AlertDialog
+				open
+				title="Delete item?"
+				errorMessage={(err) => <span>Failed: {String(err)}</span>}
+				onConfirm={() => Promise.reject(new Error("quota exceeded"))}
+			/>
+		));
+		fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+		await waitFor(() => {
+			expect(screen.getByRole("alert").textContent).toBe("Failed: Error: quota exceeded");
+		});
+		await expectNoRejections(recorded);
+	});
 });
 
 const renderHost = () => {
 	const rendered = render(() => <AlertDialogHost />);
-	return { screen: within(rendered.baseElement) };
+	return { screen: within(rendered.baseElement), base: rendered.baseElement };
 };
 
 describe("confirmDialog", () => {
@@ -174,12 +254,12 @@ describe("confirmDialog", () => {
 
 	test("a second call queues until the first resolves", async () => {
 		const { screen } = renderHost();
-		let resolveFirst: (() => void) | undefined;
+		const resolvers: Array<() => void> = [];
 		const first = confirmDialog({
 			title: "first",
 			onConfirm: () =>
 				new Promise<void>((resolve) => {
-					resolveFirst = resolve;
+					resolvers.push(resolve);
 				}),
 		});
 		const second = confirmDialog({ title: "second" });
@@ -188,7 +268,7 @@ describe("confirmDialog", () => {
 
 		fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 		expect(screen.queryByText("second")).toBeNull();
-		resolveFirst?.();
+		resolvers.at(0)?.();
 		expect(await first).toBe(true);
 		await screen.findByText("second");
 
@@ -224,5 +304,100 @@ describe("confirmDialog", () => {
 		await waitFor(() => {
 			expect(screen.queryByRole("alertdialog")).toBeNull();
 		});
+	});
+
+	test("a rejection shows the error, does not resolve, and a retry succeeds", async () => {
+		const recorded = recordRejections();
+		const { screen, base } = renderHost();
+		const rejects: Array<(reason?: unknown) => void> = [];
+		let attempts = 0;
+		const promise = confirmDialog({
+			title: "Deploy?",
+			onConfirm: () =>
+				new Promise<void>((resolve, reject) => {
+					attempts += 1;
+					// The first attempt rejects on demand; the retry succeeds at once.
+					if (attempts === 1) rejects.push(reject);
+					else resolve();
+				}),
+		});
+		const confirmButton = await screen.findByRole("button", { name: "Confirm" });
+		fireEvent.click(confirmButton);
+		await waitFor(() => {
+			expect(confirmButton.getAttribute("aria-busy")).toBe("true");
+		});
+		rejects.at(0)?.(new Error("denied"));
+		await waitFor(() => {
+			expect(screen.getByRole("alert").textContent).toBe("That didn't work. Try again.");
+		});
+		expect(screen.queryByRole("alertdialog")).not.toBeNull();
+		const settled = await Promise.race([promise.then(() => true), sleep(20).then(() => false)]);
+		expect(settled).toBe(false);
+		expect(confirmButton.getAttribute("aria-busy")).toBeNull();
+		const button = base.querySelector<HTMLButtonElement>(".alert-dialog .btn-primary");
+		expect(button?.disabled).toBe(false);
+
+		fireEvent.click(confirmButton);
+		expect(await promise).toBe(true);
+		flush();
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		await expectNoRejections(recorded);
+	});
+
+	test("Cancel after an error resolves false", async () => {
+		const recorded = recordRejections();
+		const { screen } = renderHost();
+		const rejects: Array<(reason?: unknown) => void> = [];
+		const promise = confirmDialog({
+			title: "Deploy?",
+			onConfirm: () =>
+				new Promise<void>((_resolve, reject) => {
+					rejects.push(reject);
+				}),
+		});
+		const confirmButton = await screen.findByRole("button", { name: "Confirm" });
+		fireEvent.click(confirmButton);
+		await waitFor(() => {
+			expect(confirmButton.getAttribute("aria-busy")).toBe("true");
+		});
+		rejects.at(0)?.(new Error("denied"));
+		await waitFor(() => {
+			expect(screen.queryByRole("alert")).not.toBeNull();
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(await promise).toBe(false);
+		flush();
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		await expectNoRejections(recorded);
+	});
+
+	test("the queue still works when the first dialog's onConfirm rejects", async () => {
+		const recorded = recordRejections();
+		const { screen } = renderHost();
+		const rejects: Array<(reason?: unknown) => void> = [];
+		const first = confirmDialog({
+			title: "first",
+			onConfirm: () =>
+				new Promise<void>((_resolve, reject) => {
+					rejects.push(reject);
+				}),
+		});
+		const second = confirmDialog({ title: "second" });
+		await screen.findByText("first");
+		expect(screen.queryByText("second")).toBeNull();
+
+		fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+		rejects.at(0)?.(new Error("denied"));
+		await waitFor(() => {
+			expect(screen.queryByRole("alert")).not.toBeNull();
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(await first).toBe(false);
+		await screen.findByText("second");
+		expect(screen.queryByRole("alert")).toBeNull();
+
+		fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+		expect(await second).toBe(true);
+		await expectNoRejections(recorded);
 	});
 });
