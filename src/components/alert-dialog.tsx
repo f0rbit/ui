@@ -1,5 +1,5 @@
-import { type JSX, splitProps, Show, createSignal, createUniqueId } from "solid-js";
-import { isServer } from "solid-js/web";
+import { Show, createSignal, createUniqueId, omit } from "solid-js";
+import { isServer, type JSX } from "@solidjs/web";
 import { Button } from "./button";
 import { Modal, ModalBody, ModalFooter, ModalTitle } from "./modal";
 
@@ -16,7 +16,8 @@ export type AlertDialogProps = {
 	/** May return a promise; the confirm button shows a loading state until it settles. */
 	onConfirm?: () => void | Promise<void>;
 	onCancel?: () => void;
-	// `onClose` is omitted: the dialog's close is the cancel path and stays internal.
+	// `onClose` is omitted: it collides with the native <dialog> close event, and the
+	// dialog's close is the cancel path, which stays internal.
 } & Omit<JSX.DialogHtmlAttributes<HTMLDialogElement>, "onClose">;
 
 export type ConfirmDialogOptions = Omit<AlertDialogProps, "open" | "onConfirm" | "onCancel"> & {
@@ -36,7 +37,8 @@ const DEFAULT_CANCEL_LABEL = "Cancel";
  * `onConfirm` settles.
  */
 export function AlertDialog(props: AlertDialogProps) {
-	const [local, rest] = splitProps(props, [
+	const rest = omit(
+		props,
 		"open",
 		"title",
 		"description",
@@ -46,49 +48,49 @@ export function AlertDialog(props: AlertDialogProps) {
 		"onConfirm",
 		"onCancel",
 		"class",
-	]);
+	);
 	const [pending, setPending] = createSignal(false);
 	const descriptionId = createUniqueId();
-	const destructive = () => local.tone === "destructive";
+	const destructive = () => props.tone === "destructive";
 
 	let cancel_ref: HTMLButtonElement | undefined;
 
 	const handleCancel = () => {
 		if (pending()) return;
-		local.onCancel?.();
+		props.onCancel?.();
 	};
 
 	const handleConfirm = () => {
 		if (pending()) return;
 		setPending(true);
 		// `finally` resets the loading state even when the consumer's promise rejects.
-		void Promise.resolve(local.onConfirm?.()).finally(() => setPending(false));
+		void Promise.resolve(props.onConfirm?.()).finally(() => setPending(false));
 	};
 
 	return (
 		<Modal
-			open={local.open}
+			open={props.open}
 			onClose={handleCancel}
 			dismissOnScrim={false}
 			{...rest}
 			role="alertdialog"
-			aria-describedby={local.description !== undefined ? descriptionId : undefined}
+			aria-describedby={props.description !== undefined ? descriptionId : undefined}
 			initialFocus={() => cancel_ref}
-			class={`alert-dialog ${local.class ?? ""}`.trim()}
+			class={["alert-dialog", props.class]}
 		>
 			<div class="modal-header">
-				<ModalTitle>{local.title}</ModalTitle>
+				<ModalTitle>{props.title}</ModalTitle>
 			</div>
 			<ModalBody>
-				<Show when={local.description !== undefined}>
+				<Show when={props.description !== undefined}>
 					<p class="alert-dialog-description" id={descriptionId}>
-						{local.description}
+						{props.description}
 					</p>
 				</Show>
 			</ModalBody>
 			<ModalFooter>
 				<Button variant="secondary" type="button" ref={(el) => (cancel_ref = el)} onClick={handleCancel}>
-					{local.cancelLabel ?? DEFAULT_CANCEL_LABEL}
+					{props.cancelLabel ?? DEFAULT_CANCEL_LABEL}
 				</Button>
 				<Button
 					variant={destructive() ? "secondary" : "primary"}
@@ -97,7 +99,7 @@ export function AlertDialog(props: AlertDialogProps) {
 					loading={pending()}
 					onClick={handleConfirm}
 				>
-					{local.confirmLabel ?? DEFAULT_CONFIRM_LABEL}
+					{props.confirmLabel ?? DEFAULT_CONFIRM_LABEL}
 				</Button>
 			</ModalFooter>
 		</Modal>
@@ -109,7 +111,11 @@ type ConfirmItem = {
 	resolve: (confirmed: boolean) => void;
 };
 
+// The queue decision reads the plain `current_confirm` mirror, not the signal: under
+// Solid 2 a signal read returns the last committed value, and two back-to-back
+// `confirmDialog()` calls in one frame would otherwise queue in the wrong order.
 const [activeConfirm, setActiveConfirm] = createSignal<ConfirmItem>();
+let current_confirm: ConfirmItem | undefined;
 const queuedConfirms: ConfirmItem[] = [];
 
 /**
@@ -122,19 +128,21 @@ export function confirmDialog(options: ConfirmDialogOptions): Promise<boolean> {
 	if (isServer) return Promise.resolve(false);
 	return new Promise((resolve) => {
 		const item: ConfirmItem = { options, resolve };
-		if (activeConfirm()) {
+		if (current_confirm) {
 			queuedConfirms.push(item);
 		} else {
+			current_confirm = item;
 			setActiveConfirm(item);
 		}
 	});
 }
 
 function finishConfirm(confirmed: boolean): void {
-	const item = activeConfirm();
+	const item = current_confirm;
 	if (!item) return;
 	item.resolve(confirmed);
-	setActiveConfirm(queuedConfirms.shift());
+	current_confirm = queuedConfirms.shift();
+	setActiveConfirm(current_confirm);
 }
 
 /** The imperative-confirm region. Mount once per page; `confirmDialog()` feeds it. */

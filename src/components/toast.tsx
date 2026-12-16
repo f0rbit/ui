@@ -1,5 +1,5 @@
-import { type JSX, For, Show, createSignal, splitProps } from "solid-js";
-import { isServer } from "solid-js/web";
+import { For, Show, createSignal, omit } from "solid-js";
+import { isServer, type JSX } from "@solidjs/web";
 import { Button } from "./button";
 import { IconClose } from "./icon";
 
@@ -86,7 +86,7 @@ function ToastView(props: { item: ToastItem }) {
 	const urgent = () => tone() === "error" || tone() === "warning";
 
 	return (
-		<li class={`toast toast-${tone()}`} role={urgent() ? "alert" : "status"}>
+		<li class={["toast", `toast-${tone()}`]} role={urgent() ? "alert" : "status"}>
 			<svg
 				class="toast-icon"
 				xmlns="http://www.w3.org/2000/svg"
@@ -143,10 +143,10 @@ function ToastView(props: { item: ToastItem }) {
 
 /** The fixed notification region. Mount once per page; `toast()` feeds it. */
 export function Toaster(props: ToasterProps) {
-	const [local, rest] = splitProps(props, ["label", "class"]);
+	const rest = omit(props, "label", "class");
 
 	return (
-		<section class={`toaster ${local.class ?? ""}`.trim()} aria-label={local.label ?? "Notifications"} {...rest}>
+		<section class={["toaster", props.class]} aria-label={props.label ?? "Notifications"} {...rest}>
 			<ol class="toaster-list">
 				<For each={toasts()}>{(item) => <ToastView item={item} />}</For>
 			</ol>

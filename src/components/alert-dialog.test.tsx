@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { JSX } from "solid-js";
-import { cleanup, fireEvent, render, waitFor, within } from "@solidjs/testing-library";
+import type { JSX } from "@solidjs/web";
 import { createSignal } from "solid-js";
+import { cleanup, fireEvent, flush, render, waitFor, within } from "../../test/solid";
 import { AlertDialog, AlertDialogHost, confirmDialog, type AlertDialogTone } from "./alert-dialog";
 
 afterEach(cleanup);
@@ -166,6 +166,8 @@ describe("confirmDialog", () => {
 		expect(await first).toBe(false);
 
 		const second = confirmDialog({ title: "Deploy?" });
+		// The dialog only exists once the write commits; flush before acting on it.
+		flush();
 		fireEvent.keyDown(document, { key: "Escape" });
 		expect(await second).toBe(false);
 	});
@@ -199,6 +201,28 @@ describe("confirmDialog", () => {
 		const promise = confirmDialog({ title: "done" });
 		fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
 		expect(await promise).toBe(true);
+		// The resolve and the close land in the same microtask chain; flush before asserting the DOM.
+		flush();
 		expect(screen.queryByRole("alertdialog")).toBeNull();
+	});
+
+	test("a call from an event handler shows the dialog and resolves after flush", async () => {
+		const { screen } = renderHost();
+		render(() => (
+			<button
+				type="button"
+				onClick={() => {
+					void confirmDialog({ title: "From handler" });
+				}}
+			>
+				ask
+			</button>
+		));
+		fireEvent.click(screen.getByRole("button", { name: "ask" }));
+		const confirmButton = await screen.findByRole("button", { name: "Confirm" });
+		fireEvent.click(confirmButton);
+		await waitFor(() => {
+			expect(screen.queryByRole("alertdialog")).toBeNull();
+		});
 	});
 });

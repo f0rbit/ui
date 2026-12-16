@@ -1,4 +1,6 @@
-import { type JSX, splitProps, createSignal, onMount, onCleanup, createUniqueId, Show } from "solid-js";
+import { Show, createSignal, createUniqueId, omit, onSettled } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { ariaBool } from "./aria";
 
 export type ClampProps = {
 	lines?: number;
@@ -8,11 +10,11 @@ export type ClampProps = {
 
 /** Clamps its content to `lines`, re-measuring whenever the content box resizes. */
 export function Clamp(props: ClampProps) {
-	const [local, rest] = splitProps(props, ["lines", "showMoreText", "showLessText", "class", "children"]);
+	const rest = omit(props, "lines", "showMoreText", "showLessText", "class", "children");
 
-	const lines = () => local.lines ?? 3;
-	const showMoreText = () => local.showMoreText ?? "show more";
-	const showLessText = () => local.showLessText ?? "show less";
+	const lines = () => props.lines ?? 3;
+	const showMoreText = () => props.showMoreText ?? "show more";
+	const showLessText = () => props.showLessText ?? "show less";
 	const contentId = `clamp-${createUniqueId()}`;
 
 	const [expanded, setExpanded] = createSignal(false);
@@ -25,37 +27,33 @@ export function Clamp(props: ClampProps) {
 		setOverflows(content_ref.scrollHeight > content_ref.clientHeight);
 	};
 
-	onMount(() => {
+	onSettled(() => {
 		checkOverflow();
 		if (!content_ref || typeof ResizeObserver === "undefined") return;
 		const observer = new ResizeObserver(checkOverflow);
 		observer.observe(content_ref);
-		onCleanup(() => {
+		return () => {
 			observer.disconnect();
-		});
+		};
 	});
 
 	const toggle = () => setExpanded((prev) => !prev);
 
-	const wrapperClasses = () => `clamp ${local.class ?? ""}`.trim();
-
-	const contentClasses = () => (expanded() ? "clamp-content" : "clamp-content clamp-clamped");
-
 	return (
-		<div class={wrapperClasses()} {...rest}>
+		<div class={["clamp", props.class]} {...rest}>
 			<div
 				ref={(el) => (content_ref = el)}
 				id={contentId}
-				class={contentClasses()}
+				class={["clamp-content", { "clamp-clamped": !expanded() }]}
 				style={`--clamp-lines: ${String(lines())}`}
 			>
-				{local.children}
+				{props.children}
 			</div>
 			<Show when={overflows() || expanded()}>
 				<button
 					type="button"
 					class="clamp-toggle"
-					aria-expanded={expanded()}
+					aria-expanded={ariaBool(expanded())}
 					aria-controls={contentId}
 					onClick={toggle}
 				>

@@ -1,4 +1,5 @@
-import { createSignal, type JSX, onCleanup, Show, splitProps } from "solid-js";
+import { Show, createSignal, omit, onSettled } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
 
 export type ClipboardWriter = (text: string) => Promise<void>;
@@ -50,13 +51,16 @@ const CheckIcon = () => (
 const defaultClipboard: ClipboardWriter = (text) => navigator.clipboard.writeText(text);
 
 export function CodeBlock(props: CodeBlockProps) {
-	const [local, rest] = splitProps(props, ["code", "language", "copy", "clipboard", "copiedDuration", "class"]);
+	const rest = omit(props, "code", "language", "copy", "clipboard", "copiedDuration", "class");
 	const [copied, setCopied] = createSignal(false);
 	const [failed, setFailed] = createSignal(false);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
-	onCleanup(() => {
-		clearTimeout(timer);
+	// The flash timer is only armed from click handlers; the settle hook owns its teardown.
+	onSettled(() => {
+		return () => {
+			clearTimeout(timer);
+		};
 	});
 
 	const flash = (setter: (v: boolean) => void) => {
@@ -66,12 +70,12 @@ export function CodeBlock(props: CodeBlockProps) {
 		setter(true);
 		timer = setTimeout(() => {
 			setter(false);
-		}, local.copiedDuration ?? 1500);
+		}, props.copiedDuration ?? 1500);
 	};
 
 	const onCopy = () => {
-		const write = local.clipboard ?? defaultClipboard;
-		write(local.code).then(
+		const write = props.clipboard ?? defaultClipboard;
+		write(props.code).then(
 			() => {
 				flash(setCopied);
 			},
@@ -81,8 +85,7 @@ export function CodeBlock(props: CodeBlockProps) {
 		);
 	};
 
-	const showCopy = () => local.copy !== false;
-	const classes = () => (local.class ? `code-block ${local.class}` : "code-block");
+	const showCopy = () => props.copy !== false;
 	const buttonText = () => {
 		if (copied()) return "copied";
 		if (failed()) return "copy failed";
@@ -90,10 +93,10 @@ export function CodeBlock(props: CodeBlockProps) {
 	};
 
 	return (
-		<div class={classes()} {...rest}>
-			<Show when={local.language !== undefined || showCopy()}>
+		<div class={["code-block", props.class]} {...rest}>
+			<Show when={props.language !== undefined || showCopy()}>
 				<div class="code-block-header">
-					<span class="code-block-language">{local.language}</span>
+					<span class="code-block-language">{props.language}</span>
 					<Show when={showCopy()}>
 						<Button variant="ghost" size="sm" class="code-block-copy" onClick={onCopy}>
 							<Show when={copied()} fallback={<CopyIcon />}>
@@ -104,8 +107,8 @@ export function CodeBlock(props: CodeBlockProps) {
 					</Show>
 				</div>
 			</Show>
-			<pre class="code-block-pre" tabindex="0" aria-label={local.language ? `${local.language} code` : "code"}>
-				<code>{local.code}</code>
+			<pre class="code-block-pre" tabindex="0" aria-label={props.language ? `${props.language} code` : "code"}>
+				<code>{props.code}</code>
 			</pre>
 		</div>
 	);
