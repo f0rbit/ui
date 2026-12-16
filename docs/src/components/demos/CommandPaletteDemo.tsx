@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount } from "solid-js";
+import { createSignal, onSettled } from "solid-js";
 import {
 	Button,
 	CommandPalette,
@@ -9,7 +9,8 @@ import {
 } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
-const demoCommands: CommandPaletteCommand[] = [
+// A function, not a module constant: the Kbd JSX needs a render context (SSR throws at module scope).
+const makeDemoCommands = (): CommandPaletteCommand[] => [
 	{ id: "search", label: "Search items…", shortcut: <Kbd>/</Kbd> },
 	{
 		id: "mark-read",
@@ -32,9 +33,10 @@ const demoCommands: CommandPaletteCommand[] = [
 export function CommandPaletteDemo() {
 	const [open, setOpen] = createSignal(false);
 	const [lastRun, setLastRun] = createSignal("");
+	const demoCommands = makeDemoCommands();
 
 	// The ⌘K/Ctrl+K wiring belongs to the app, not the component.
-	onMount(() => {
+	onSettled(() => {
 		const handleKeyDown = (e: KeyboardEvent) => {
 			if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
 				e.preventDefault();
@@ -42,9 +44,9 @@ export function CommandPaletteDemo() {
 			}
 		};
 		document.addEventListener("keydown", handleKeyDown);
-		onCleanup(() => {
+		return () => {
 			document.removeEventListener("keydown", handleKeyDown);
-		});
+		};
 	});
 
 	const runCommand = (command: CommandPaletteCommand) => {
