@@ -3,7 +3,7 @@
  * `test/ssr.ts` compiles this file with `generate: "ssr"` and fails if an exported
  * component has no case here, so a new component can't skip the SSR smoke.
  */
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import {
 	Accordion,
 	AccordionItem,

@@ -3,3 +3,5 @@ dist/
 coverage/
 docs/
 .plans/
+spike/astro/
+spike/probe.ts

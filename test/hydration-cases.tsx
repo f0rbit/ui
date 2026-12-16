@@ -3,7 +3,7 @@
  * slot read twice would evaluate the caller's JSX twice and break hydration. A component that
  * takes a JSX slot belongs here.
  */
-import { For, type JSX, Show } from "solid-js";
+import { For, Show, type JSX } from "@solidjs/web";
 import {
 	Accordion,
 	AccordionItem,
@@ -11,6 +11,7 @@ import {
 	Banner,
 	Button,
 	Calendar,
+	Collapsible,
 	ContextMenu,
 	DataTable,
 	DatePicker,
@@ -30,6 +31,7 @@ import {
 	KeyValue,
 	KeyValueRow,
 	ListRow,
+	MiniChart,
 	NavGroup,
 	NavItem,
 	NavList,
@@ -47,7 +49,12 @@ import {
 	Status,
 	Step,
 	Stepper,
+	Tab,
+	TabList,
+	TabPanel,
+	Tabs,
 	Textarea,
+	Timeline,
 	Toggle,
 	Toolbar,
 	ToolbarSeparator,
@@ -157,6 +164,12 @@ export const cases: Record<string, () => JSX.Element> = {
 				<p>content b</p>
 			</AccordionItem>
 		</Accordion>
+	),
+	// Open item + heading wrapper: the open path through Collapsible's `<Show when={isOpen()}>`.
+	"Collapsible (open)": () => (
+		<Collapsible trigger="more" headingLevel={3} defaultOpen>
+			hidden
+		</Collapsible>
 	),
 
 	Banner: () => (
@@ -357,6 +370,9 @@ export const cases: Record<string, () => JSX.Element> = {
 			<Step title="two" status="current" icon={<i>2</i>} />
 		</Stepper>
 	),
+	"Timeline (expandable body)": () => (
+		<Timeline items={[{ id: 1, title: "gate verdict", children: <span>approved by you</span> }]} />
+	),
 	// A slot passed to a branch that doesn't render must not be built: the server would spend a
 	// hydration key on JSX the client never claims.
 	"Step (completed, icon unused)": () => (
@@ -404,6 +420,21 @@ export const cases: Record<string, () => JSX.Element> = {
 		/>
 	),
 	"Status (dot)": () => <Status state="pending" variant="dot" />,
+	// The table rendered directly beneath a `<Show>` slot, with JSX in `header` and `empty`, so a
+	// slot read twice would break hydration.
+	DataTable: () => (
+		<Show when={true}>
+			<DataTable
+				columns={[{ key: "name", header: <span>name</span> }]}
+				rows={[{ name: "row" }]}
+				rowKey={(row) => row.name}
+				empty={<em>no rows</em>}
+			/>
+		</Show>
+	),
+	MiniChart: () => (
+		<MiniChart ariaLabel="requests" series={[{ id: "r", label: "requests", points: [] }]} empty={<b>none</b>} />
+	),
 	Tree: () => (
 		<Tree
 			nodes={[{ id: "1", label: "root", data: "root body", children: [{ id: "2", label: "leaf", data: "leaf body" }] }]}
@@ -411,6 +442,20 @@ export const cases: Record<string, () => JSX.Element> = {
 			renderBody={(node) => <p>body for {node.data}</p>}
 		/>
 	),
+	Tabs: () => (
+		<Tabs defaultValue="a">
+			<TabList>
+				<Tab value="a">a</Tab>
+				<Tab value="b" href="/b">
+					b
+				</Tab>
+			</TabList>
+			<TabPanel value="a">panel</TabPanel>
+		</Tabs>
+	),
+	// Tab must work without a Tabs parent (the Astro-island path): its context is
+	// nullable after the port, so a standalone Tab hydrates unchanged.
+	"Tab (no Tabs parent)": () => <Tab value="a">a</Tab>,
 };
 
 const field = (root: Element, selector: string) => {
@@ -508,6 +553,36 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 			content.textContent.includes("content a") ? "" : "open item's content missing",
 		].filter(Boolean);
 	},
+	"Collapsible (open)": (root) => {
+		const trigger = root.querySelector(".collapsible-trigger");
+		if (!trigger) return ["missing collapsible trigger"];
+		const heading = root.querySelector("h3.collapsible-heading");
+		const content = root.querySelector(".collapsible-content");
+		return [
+			heading === null ? "missing h3 heading wrapper" : "",
+			content?.textContent.includes("hidden") ? "" : "open item's content missing",
+			trigger.getAttribute("aria-expanded") === "true" ? "" : "trigger not aria-expanded",
+		].filter(Boolean);
+	},
+	"Timeline (expandable body)": (root) => {
+		const body = root.querySelector(".timeline-body");
+		if (!body) return ["missing timeline body"];
+		return [
+			body.textContent === "approved by you" ? "" : "timeline body content lost on hydration",
+			body.hasAttribute("hidden") ? "" : "closed timeline body is not hidden",
+		].filter(Boolean);
+	},
+	NavList: (root) => {
+		const current = root.querySelector('[data-nav-item="hacker-news"]');
+		if (!current) return ["missing current nav item"];
+		return [
+			current.getAttribute("aria-current") === "page" ? "" : "link item lost aria-current=page",
+			current.getAttribute("tabindex") === "0" ? "" : "the current item lost the SSR tab stop",
+			root.querySelector('[data-nav-item="atlas"]')?.getAttribute("aria-current") === null
+				? ""
+				: "item inside the collapsed group wrongly aria-current",
+		].filter(Boolean);
+	},
 	"Separator (labelled horizontal)": (root, phase) => {
 		const labelled = root.querySelector(".separator-has-label");
 		if (!labelled) return ["missing labelled separator"];
@@ -522,5 +597,25 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 	Tree: (root) => {
 		const body = root.querySelector(".tree-body");
 		return body?.textContent === "body for root body" ? [] : ["renderBody content lost on hydration"];
+	},
+	DataTable: (root) => {
+		const cell = [...root.querySelectorAll("td")].find((el) => el.textContent === "row");
+		return cell ? [] : ["data-table cell lost on hydration"];
+	},
+	MiniChart: (root) => {
+		const message = root.querySelector(".mini-chart-msg");
+		return message?.textContent === "none" ? [] : ["mini-chart empty slot lost on hydration"];
+	},
+	Tabs: (root) => {
+		const active = root.querySelector('[data-tab-value="a"]');
+		if (!active) return ["missing tab a"];
+		return [
+			active.getAttribute("aria-selected") === "true" ? "" : "active tab lost aria-selected",
+			root.querySelector(".tab-panel")?.textContent === "panel" ? "" : "panel content lost",
+		].filter(Boolean);
+	},
+	"Tab (no Tabs parent)": (root) => {
+		const tab = root.querySelector('[data-tab-value="a"]');
+		return tab?.textContent === "a" ? [] : ["standalone tab markup lost on hydration"];
 	},
 };

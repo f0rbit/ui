@@ -18,11 +18,10 @@ export default define_lint_config({
 			ignores: ["tsup.config.ts"],
 		},
 		{
-			// Phase 0 spike (temporary, deleted in task 1.5): the spike barrel and
-			// case files exist to prove the toolchain mid-port; their JSX types
-			// churn with every Phase 1 unit landing around them, so linting them
-			// is noise until the port closes and they fold back into test/.
-			ignores: ["spike/**"],
+			// Temporary G6 consumer probe (deleted in task 3.2 once the real docs site runs on
+			// Astro 7): the probe's Astro project has its own generated build output and
+			// island sources linted by Astro's own tooling.
+			ignores: ["spike/astro/**", "spike/probe.ts"],
 		},
 		{
 			// The hydration harness swaps console.error/warn for a capture while it hydrates: Solid's
