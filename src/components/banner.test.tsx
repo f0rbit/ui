@@ -34,6 +34,18 @@ describe("Banner", () => {
 		expect(screen.getByRole("status").textContent).toContain("baking");
 	});
 
+	test.each(TONES)("every %s banner keeps its icon when several share a tone", (tone) => {
+		const screen = render(() => (
+			<>
+				<Banner tone={tone} title="one" />
+				<Banner tone={tone} title="two" />
+			</>
+		));
+		const counts = [...screen.container.querySelectorAll(".banner-icon")].map((icon) => icon.children.length);
+		expect(counts.length).toBe(2);
+		expect(counts.every((count) => count > 0)).toBe(true);
+	});
+
 	test("renders no dismiss button without onDismiss", () => {
 		const screen = render(() => <Banner tone="warning" title="CI never reported back" />);
 		expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();

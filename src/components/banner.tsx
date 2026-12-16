@@ -26,27 +26,28 @@ export const bannerToneVars = (tone: BannerTone): Record<string, string> => ({
 	"--btn-tone": `var(--${tone}-fg)`,
 });
 
-const iconPaths: Record<BannerTone, JSX.Element> = {
-	info: (
+// Factories, not nodes: a module-level JSX element is one DOM node that each new mount steals from the last.
+const iconPaths: Record<BannerTone, () => JSX.Element> = {
+	info: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="M12 16v-4M12 8h.01" />
 		</>
 	),
-	neutral: (
+	neutral: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="M12 16v-4M12 8h.01" />
 		</>
 	),
-	success: (
+	success: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="m9 12 2 2 4-4" />
 		</>
 	),
-	warning: <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" />,
-	error: (
+	warning: () => <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" />,
+	error: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="m15 9-6 6M9 9l6 6" />
@@ -69,7 +70,7 @@ function BannerIcon(props: { tone: BannerTone }) {
 			stroke-linejoin="round"
 			aria-hidden="true"
 		>
-			{iconPaths[props.tone]}
+			{iconPaths[props.tone]()}
 		</svg>
 	);
 }
