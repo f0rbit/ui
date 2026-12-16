@@ -380,6 +380,23 @@ const treeSiblingScan = () => {
 	return { groups };
 };
 
+/**
+ * State of one toastPromise `<li>` (runs in the page on a captured element handle): the class
+ * attribute (not the deprecated `className` property), role, title and spinner presence.
+ */
+type ToastRead = {
+	class_attr: string | null;
+	role: string | null;
+	title: string | null;
+	spinner: boolean;
+};
+const readToastHandle = (el: SVGElement | HTMLElement): ToastRead => ({
+	class_attr: el.getAttribute("class"),
+	role: el.getAttribute("role"),
+	title: el.querySelector(".toast-title")?.textContent ?? null,
+	spinner: el.querySelector(".spinner") !== null,
+});
+
 /** Rect + computed style of the open side sheet, placement-independent. */
 const sideSheetMeasure = async (page: Page): Promise<Record<string, unknown>> => {
 	await settle(page);
@@ -979,12 +996,15 @@ const tapNoStealChecks: Check[] = noStealRoutes.map(({ slug, prepare, within }) 
 const CHECKS: Check[] = [
 	{
 		// Starlight's chrome relies on its own reset winning over the library reset (critic pass 2 regression).
+		// Starlight 0.42 dropped the <starlight-menu-button> custom element: the mobile toggle is now a
+		// plain .sl-menu-button button holding an open-menu and a close-menu icon, one of which is
+		// display:none per state (open state = sl-sidebar-pane:popover-open).
 		name: "header-390",
 		route: `${BASE}/components/button/`,
 		viewport: MOBILE,
 		measure: (page) =>
 			page.evaluate(() => {
-				const menuIcons = [...document.querySelectorAll("starlight-menu-button button svg")].filter(
+				const menuIcons = [...document.querySelectorAll(".sl-menu-button svg")].filter(
 					(el) => getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0,
 				).length;
 				const search = document.querySelector("site-search button svg");
@@ -3431,11 +3451,14 @@ const CHECKS: Check[] = [
 			const accent = await probeColor(page, "var(--accent)");
 			const section = page.locator('.demo-section[data-demo="steppers"]');
 			await section.scrollIntoViewIfNeeded();
+			// Since 3.1 the error marker sits on the inner .number-input-box, so the exclusion must
+			// look there; on the wrapper it stopped filtering the error demo ("Increase" ×2).
 			const scope =
-				'.demo-section[data-demo="steppers"] .number-input:not(.number-input-error):not(:has(.number-input-field:disabled))';
+				'.demo-section[data-demo="steppers"] .number-input:has(.number-input-box:not(.number-input-error)):not(:has(.number-input-field:disabled))';
 			const read = () =>
 				page.evaluate((sel) => {
 					const root = document.querySelector<HTMLElement>(sel);
+					const box = root?.querySelector<HTMLElement>(".number-input-box") ?? null;
 					const field = root?.querySelector<HTMLInputElement>(".number-input-field") ?? null;
 					const buttons = [...(root?.querySelectorAll<HTMLButtonElement>(".number-input-steppers .btn") ?? [])];
 					return {
@@ -3445,7 +3468,7 @@ const CHECKS: Check[] = [
 						buttonWidth: buttons.at(0)?.getBoundingClientRect().width ?? null,
 						buttonHeight: buttons.at(0)?.getBoundingClientRect().height ?? null,
 						fieldHeight: field?.getBoundingClientRect().height ?? null,
-						border: root ? getComputedStyle(root).borderTopColor : null,
+						border: box ? getComputedStyle(box).borderTopColor : null,
 						decreaseDisabled: buttons.at(0)?.disabled ?? null,
 					};
 				}, scope);
@@ -3503,8 +3526,9 @@ const CHECKS: Check[] = [
 		measure: async (page) => {
 			await page.locator('.demo-section[data-demo="steppers"]').scrollIntoViewIfNeeded();
 			return page.evaluate(() => {
+				// Same 3.1 scope fix as number-input-steppers: the error marker lives on the box.
 				const root = document.querySelector<HTMLElement>(
-					'.demo-section[data-demo="steppers"] .number-input:not(.number-input-error)',
+					'.demo-section[data-demo="steppers"] .number-input:has(.number-input-box:not(.number-input-error))',
 				);
 				if (!root) return { found: false, scrollHeight: 0, rects: [], "hit.fieldRight": null };
 				const field = root.querySelector<HTMLElement>(".number-input-field");
@@ -4174,18 +4198,21 @@ const CHECKS: Check[] = [
 		],
 	},
 	{
-		// The −/+ steppers sit inside the field's border box, not outside it.
+		// The −/+ steppers sit inside the field's border box, not outside it. Since 3.1 the chrome
+		// (border + radius) and the error marker live on .number-input-box, and the .number-input
+		// wrapper gained the caption row — measure the box, like .combobox-field/.date-picker-field.
 		name: "field-trailing-inside-number-input",
 		route: `${BASE}/components/number-input/`,
 		viewport: DESKTOP,
 		measure: (page) =>
 			page.evaluate(() => {
 				const root = document.querySelector<HTMLElement>(
-					'.demo-section[data-demo="steppers"] .number-input:not(.number-input-error):not(:has(.number-input-field:disabled))',
+					'.demo-section[data-demo="steppers"] .number-input:has(.number-input-box:not(.number-input-error)):not(:has(.number-input-field:disabled))',
 				);
+				const field = root?.querySelector<HTMLElement>(".number-input-box") ?? null;
 				const steppers = root?.querySelector<HTMLElement>(".number-input-steppers") ?? null;
-				if (!root || !steppers) return { found: false, inside: false, fills: false };
-				const f = root.getBoundingClientRect();
+				if (!root || !field || !steppers) return { found: false, inside: false, fills: false };
+				const f = field.getBoundingClientRect();
 				const s = steppers.getBoundingClientRect();
 				return {
 					found: true,
@@ -4197,6 +4224,210 @@ const CHECKS: Check[] = [
 			...expectEqual("the stepper field renders", seen.found, true),
 			...expectEqual("the steppers stay inside the field's border box (±1px)", seen.inside, true),
 			...expectEqual("the steppers span the field's full inner height", seen.fills, true),
+		],
+	},
+	// --- phase 3 registrations (3.2d async demos + Astro 7 fixes) -----------------
+
+	{
+		// 3.2d: reopening with the slow loader catches the refetch's pending state — the
+		// "Searching…" row over the previous results with aria-busy on the listbox — which then
+		// settles back to the plain rows.
+		name: "combobox-async-pending",
+		route: `${BASE}/components/combobox/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const section = page.locator("#combobox-async-demo");
+			await section.scrollIntoViewIfNeeded();
+			const input = section.locator('[role="combobox"]');
+			// First open: the fast (200ms) load lands, so the refetch later is unambiguously pending.
+			await input.click();
+			await page.keyboard.press("ArrowDown");
+			await section.locator(".combobox-option").first().waitFor({ state: "visible" });
+			await settle(page);
+			// Clicking the "slow search" toggle blurs the panel closed (Combobox closes on any
+			// outside blur); reopening starts the 1200ms refetch with the old rows on screen.
+			await section.locator("label.toggle").filter({ hasText: "slow search" }).click();
+			await section.locator(".combobox-menu").waitFor({ state: "hidden" });
+			await input.click();
+			await page.keyboard.press("ArrowDown");
+			await section.locator(".combobox-status").waitFor({ state: "visible" });
+			const pending = await page.evaluate(() => ({
+				busy: document.querySelector("#combobox-async-demo .combobox-menu")?.getAttribute("aria-busy") ?? null,
+				rows: document.querySelectorAll("#combobox-async-demo .combobox-option").length,
+				status: document.querySelector<HTMLElement>("#combobox-async-demo .combobox-status")?.textContent ?? null,
+			}));
+			// Settle: wait on the state (status row gone, aria-busy cleared), never a fixed sleep.
+			await section.locator(".combobox-status").waitFor({ state: "hidden", timeout: 5000 });
+			await page.waitForFunction(
+				() => document.querySelector("#combobox-async-demo .combobox-menu")?.getAttribute("aria-busy") !== "true",
+				undefined,
+				{ timeout: 5000 },
+			);
+			const landed = await page.evaluate(() => ({
+				busy: document.querySelector("#combobox-async-demo .combobox-menu")?.getAttribute("aria-busy") ?? null,
+				rows: document.querySelectorAll("#combobox-async-demo .combobox-option").length,
+			}));
+			return {
+				"pending.busy": pending.busy,
+				"pending.rows": pending.rows,
+				"pending.status": pending.status,
+				"landed.busy": landed.busy,
+				"landed.rows": landed.rows,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual("the refetch marks the listbox aria-busy", seen["pending.busy"], "true"),
+			...expectEqual("the previous rows stay on screen while pending", seen["pending.rows"], 5),
+			...expectEqual("the status row reads Searching…", seen["pending.status"], "Searching…"),
+			...expectEqual("aria-busy clears once the refetch lands", seen["landed.busy"], null),
+			...expectEqual("the landed rows are the refetched results", seen["landed.rows"], 5),
+		],
+	},
+	{
+		// 3.2d: the first load rejects; the demo's custom error row (which keeps the input focused
+		// on mousedown) shows "Couldn't load results" with a Retry button, and Retry lands the rows.
+		name: "combobox-async-error",
+		route: `${BASE}/components/combobox/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const section = page.locator("#combobox-async-error-demo");
+			await section.scrollIntoViewIfNeeded();
+			await section.locator('[role="combobox"]').click();
+			await page.keyboard.press("ArrowDown");
+			await section.locator(".combobox-failed").waitFor({ state: "visible" });
+			const errorRowSeen = await page.evaluate(() => ({
+				text: document.querySelector<HTMLElement>("#combobox-async-error-demo .combobox-failed")?.textContent ?? null,
+				retry:
+					document.querySelector<HTMLElement>("#combobox-async-error-demo .combobox-failed button")?.textContent ??
+					null,
+			}));
+			await section.locator(".combobox-failed").getByRole("button", { name: "Retry" }).click();
+			await section.locator(".combobox-option").first().waitFor({ state: "visible" });
+			await settle(page);
+			const recovered = await page.evaluate(() => ({
+				failed: document.querySelector("#combobox-async-error-demo .combobox-failed") !== null,
+				rows: document.querySelectorAll("#combobox-async-error-demo .combobox-option").length,
+			}));
+			return {
+				"error.text": errorRowSeen.text,
+				"error.retry": errorRowSeen.retry,
+				"recovered.failed": recovered.failed,
+				"recovered.rows": recovered.rows,
+			};
+		},
+		failures: (seen) => [
+			...(typeof seen["error.text"] === "string" && seen["error.text"].startsWith("Couldn't load results")
+				? []
+				: [`the error row reads ${JSON.stringify(seen["error.text"])}, expected "Couldn't load results (…)"`]),
+			...expectEqual("the error row offers Retry", seen["error.retry"], "Retry"),
+			...expectEqual("retrying removes the error row", seen["recovered.failed"], false),
+			...expectEqual("the retried load lands the rows", seen["recovered.rows"], 5),
+		],
+	},
+	{
+		// 3.2d: a rejected onConfirm renders the inline alert, keeps the dialog open with focus
+		// inside it, and a retried confirm closes after the 250ms success delay.
+		name: "alert-dialog-confirm-error",
+		route: `${BASE}/components/alert-dialog/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const section = page.locator("#alert-dialog-error-demo");
+			await section.scrollIntoViewIfNeeded();
+			await section.getByRole("button", { name: "retire worker" }).click();
+			const dialog = page.locator("dialog[open][role='alertdialog']");
+			await dialog.waitFor({ state: "visible" });
+			await dialog.getByRole("button", { name: "Retire" }).click();
+			await dialog.locator(".alert-dialog-error").waitFor({ state: "visible" });
+			const afterError = await page.evaluate(() => {
+				const dialogEl = document.querySelector<HTMLElement>("dialog[open][role='alertdialog']");
+				const active = document.activeElement;
+				return {
+					open: dialogEl !== null,
+					role: dialogEl?.querySelector(".alert-dialog-error")?.getAttribute("role") ?? null,
+					text: dialogEl?.querySelector(".alert-dialog-error")?.textContent ?? null,
+					focusInside: dialogEl !== null && active !== null && dialogEl.contains(active),
+				};
+			});
+			await dialog.getByRole("button", { name: "Retire" }).click();
+			await dialog.waitFor({ state: "hidden", timeout: 5000 });
+			const closed = await page.evaluate(() => document.querySelector("dialog[open][role='alertdialog']") === null);
+			return {
+				"error.open": afterError.open,
+				"error.role": afterError.role,
+				"error.text": afterError.text,
+				"error.focusInside": afterError.focusInside,
+				closed,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual("the failed attempt keeps the dialog open", seen["error.open"], true),
+			...expectEqual("the inline error is an alert", seen["error.role"], "alert"),
+			...expectEqual(
+				"the alert renders the demo's errorMessage",
+				seen["error.text"],
+				"Retire failed: the worker didn't drain in time. Try again.",
+			),
+			...expectEqual("focus stays inside the dialog", seen["error.focusInside"], true),
+			...expectEqual("the retried confirm closes the dialog", seen.closed, true),
+		],
+	},
+	{
+		// 3.2d: one toastPromise <li> carries loading → settled in place. The settled state is
+		// asserted on the SAME captured element (a replaced node fails or crashes the handle
+		// read, never passes vacuously), and the failing promise reuses the toast as an alert.
+		name: "toast-promise-settle",
+		route: `${BASE}/components/toast/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const section = page.locator("#toast-promise-demo");
+			await section.scrollIntoViewIfNeeded();
+			await page.getByRole("button", { name: "deploy (settles)" }).click();
+			const toast = page.locator(".toaster .toast").first();
+			await toast.waitFor({ state: "visible" });
+			const handle = await toast.elementHandle();
+			const loading = await handle?.evaluate(readToastHandle);
+			await page.locator(".toaster .toast-success").first().waitFor({ state: "visible", timeout: 5000 });
+			const settled = await handle?.evaluate(readToastHandle);
+			await page.getByRole("button", { name: "deploy (fails)" }).click();
+			await page.locator(".toaster .toast-error").first().waitFor({ state: "visible", timeout: 5000 });
+			const failed = await page.evaluate(() => {
+				const el = document.querySelector<HTMLElement>(".toaster .toast-error");
+				return {
+					role: el?.getAttribute("role") ?? null,
+					title: el?.querySelector(".toast-title")?.textContent ?? null,
+				};
+			});
+			return {
+				"loading.class": loading?.class_attr ?? null,
+				"loading.role": loading?.role ?? null,
+				"loading.title": loading?.title ?? null,
+				"loading.spinner": loading?.spinner ?? null,
+				"settled.class": settled?.class_attr ?? null,
+				"settled.role": settled?.role ?? null,
+				"settled.title": settled?.title ?? null,
+				"settled.spinner": settled?.spinner ?? null,
+				"failed.role": failed.role,
+				"failed.title": failed.title,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual(
+				"the loading toast is a neutral status with a spinner",
+				[seen["loading.class"], seen["loading.role"], seen["loading.spinner"]],
+				["toast toast-neutral", "status", true],
+			),
+			...expectEqual("the loading title is 'deploying devpad…'", seen["loading.title"], "deploying devpad…"),
+			...expectEqual(
+				"the SAME element settles to toast-success",
+				[seen["settled.class"], seen["settled.role"], seen["settled.spinner"]],
+				["toast toast-success", "status", false],
+			),
+			...expectEqual("the settled title is 'deployed'", seen["settled.title"], "deployed"),
+			...expectEqual(
+				"the failed promise reuses the toast as an alert",
+				[seen["failed.role"], seen["failed.title"]],
+				["alert", "couldn't deploy"],
+			),
 		],
 	},
 ];
