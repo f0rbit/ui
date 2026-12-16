@@ -682,6 +682,93 @@ describe("Combobox async option source (select)", () => {
 		expect(base.queryByText("Couldn't load results")).toBeNull();
 	});
 
+	/**
+	 * The browser's mousedown default moves focus off the input, and blur closes
+	 * the panel before the click can land — exactly what a real browser does and
+	 * happy-dom doesn't chain. Reproduce the chain here only when the mousedown's
+	 * default leaked through (not prevented): that is the behaviour under test.
+	 */
+	const pressInPanel = (screen: ReturnType<typeof render>, target: HTMLElement) => {
+		if (fireEvent.mouseDown(target)) fireEvent.blur(within(screen.baseElement).getByRole("combobox"));
+		return panelOf(screen) !== null;
+	};
+
+	test("mousedown on the default Retry keeps the panel open and the click reloads", async () => {
+		const fake = loaderFake();
+		const { screen, base } = asyncSelectCombobox(fake.load);
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(new Error("boom"));
+		await waitFor(() => {
+			expect(base.getByRole("button", { name: "Retry" })).not.toBeNull();
+		});
+		expect(fake.calls.length).toBe(1);
+
+		const retry = base.getByRole("button", { name: "Retry" });
+		expect(pressInPanel(screen, retry)).toBe(true);
+
+		fireEvent.click(retry);
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(2);
+		});
+		fake.settle(people);
+		await waitFor(() => {
+			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
+		});
+		expect(base.queryByText("Couldn't load results")).toBeNull();
+	});
+
+	test("a custom errorState row stays interactive under the same press sequence", async () => {
+		const fake = loaderFake();
+		const { screen, base } = asyncSelectCombobox(fake.load, {
+			errorState: (_error, retry) => (
+				<button type="button" onClick={retry}>
+					try again
+				</button>
+			),
+		});
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(new Error("boom"));
+		await waitFor(() => {
+			expect(base.getByRole("button", { name: "try again" })).not.toBeNull();
+		});
+
+		const again = base.getByRole("button", { name: "try again" });
+		expect(pressInPanel(screen, again)).toBe(true);
+
+		fireEvent.click(again);
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(2);
+		});
+		fake.settle(people);
+		await waitFor(() => {
+			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
+		});
+	});
+
+	test("blur with the focus moving into the panel is not a dismissal", async () => {
+		const fake = loaderFake();
+		const { screen, base } = asyncSelectCombobox(fake.load);
+		const input = screen.getByRole("combobox");
+		fireEvent.keyDown(input, { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(base.queryByRole("listbox")).not.toBeNull();
+		});
+
+		const panel = base.getByRole("listbox");
+		fireEvent.blur(input, { relatedTarget: panel });
+		expect(panelOf(screen)).not.toBeNull();
+
+		// Focus leaving the panel region still closes.
+		fireEvent.blur(input, { relatedTarget: document.body });
+		expect(panelOf(screen)).toBeNull();
+	});
+
 	test("a custom errorState receives the error and its retry re-calls the loader", async () => {
 		const fake = loaderFake();
 		const { screen, base } = asyncSelectCombobox(fake.load, {

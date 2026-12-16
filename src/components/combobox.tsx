@@ -448,7 +448,17 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 		},
 	);
 
-	const handleBlur = () => {
+	const handleBlur = (event: FocusEvent) => {
+		// Focus moving INTO the panel (a browser-initiated focus() on custom
+		// errorState/loadingState content) is not a dismissal — the interaction
+		// continues with the panel open and the text intact.
+		if (
+			open() &&
+			event.relatedTarget instanceof Node &&
+			panel_ref !== undefined &&
+			panel_ref.contains(event.relatedTarget)
+		)
+			return;
 		if (open()) close();
 		props.onDismiss();
 	};
@@ -530,11 +540,6 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 			aria-selected={ariaBool(props.isSelected(entry.item))}
 			aria-disabled={entry.item.disabled ? "true" : undefined}
 			data-highlighted={isHighlighted(entry) ? "" : undefined}
-			// Keep focus on the input while an option is clicked, so the blur
-			// handler can't close the panel before the click lands.
-			onMouseDown={(e) => {
-				e.preventDefault();
-			}}
 			onClick={() => {
 				if (entry.item.disabled) return;
 				props.accept(entry.item);
@@ -604,6 +609,13 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 					aria-label={props.label}
 					aria-busy={props.loadOptions !== undefined ? (asyncState.pending() ? "true" : undefined) : undefined}
 					class="dropdown-menu combobox-menu"
+					// Keep focus on the input for every press inside the panel (option rows, the
+					// default Retry, custom errorState/loadingState controls): the standard combobox
+					// pattern — a mousedown's default would move focus off the input, and the blur
+					// handler closes the panel before the click lands.
+					onMouseDown={(event) => {
+						event.preventDefault();
+					}}
 				>
 					{props.loadOptions !== undefined ? (
 						<Errored fallback={(error, retry) => errorRow(error(), retry)}>
