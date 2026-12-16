@@ -110,8 +110,8 @@
 	background: var(--code-background);
 }
 
-/* Markdown tables (the upgrade page): long inline code tokens wrap instead of widening the table past the column. */
-.sl-markdown-content :is(td, th) code {
+/* Opt-in (`<div class="wrap-table-code">` around a markdown table): long inline code wraps instead of widening the table past the column. */
+.wrap-table-code :is(td, th) code {
 	overflow-wrap: anywhere;
 }
 

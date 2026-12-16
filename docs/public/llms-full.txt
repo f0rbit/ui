@@ -5787,6 +5787,8 @@ import {
 	createUniqueId,
 	isPending,
 	omit,
+	onFlush,
+	untrack,
 } from "solid-js";
 import { isServer, type JSX } from "@solidjs/web";
 import { Button } from "./button";
@@ -5832,6 +5834,9 @@ const DEFAULT_ERROR_MESSAGE = "That didn't work. Try again.";
  * The dialog is controlled via `open`; a confirming caller closes it after
  * `onConfirm` settles. A rejected `onConfirm` shows an inline error and keeps the
  * dialog open; Confirm retries, Cancel and Escape still resolve the cancel path.
+ * Focus never leaves the dialog: while an attempt is pending it parks on Cancel
+ * (the busy Confirm gets disabled), and when an attempt settles with an error it
+ * moves to the Confirm retry.
  */
 export function AlertDialog(props: AlertDialogProps) {
 	const rest = omit(
@@ -5852,9 +5857,20 @@ export function AlertDialog(props: AlertDialogProps) {
 	// so a rejection is caught here and surfaces through the <Errored> region — never
 	// as an unhandled rejection. Attempt 0 answers synchronously (no promise), so
 	// nothing is pending before the first click and nothing suspends at mount.
+	// `onConfirm` runs untracked: its internal signal reads must never become
+	// dependencies, or a consumer that reads and writes a signal would re-run the
+	// attempt on its own write — an auto-retry.
 	const outcome = createMemo((): "confirmed" | undefined | Promise<"confirmed"> => {
 		if (attempt() === 0) return undefined;
-		return Promise.resolve(props.onConfirm?.()).then(() => "confirmed");
+		const pendingAttempt = Promise.resolve(untrack(() => props.onConfirm?.()));
+		// Settle path (mirrors toastPromise's settle writes): a failed attempt brings
+		// focus back to the Confirm retry — disabling the busy Confirm dropped its
+		// focus to <body>. `onFlush` runs the refocus after the flush that re-enables
+		// the button commits, since a disabled button cannot take focus.
+		pendingAttempt.then(undefined, () => {
+			onFlush(refocusConfirm);
+		});
+		return pendingAttempt.then(() => "confirmed");
 	});
 	// A reopened controlled dialog is a fresh session: dropping the attempt also
 	// clears the previous run's error and loading state.
@@ -5868,6 +5884,19 @@ export function AlertDialog(props: AlertDialogProps) {
 	const destructive = () => props.tone === "destructive";
 
 	let cancel_ref: HTMLButtonElement | undefined;
+	let confirm_ref: HTMLButtonElement | undefined;
+
+	/**
+	 * The retry affordance after a failed attempt. The un-disable commit may still be
+	 * in flight when the settle handler runs and a disabled button cannot take focus,
+	 * so a still-busy target waits for the next flush to commit.
+	 */
+	const refocusConfirm = () => {
+		const target = confirm_ref;
+		if (!target?.isConnected) return;
+		if (target.disabled) onFlush(refocusConfirm);
+		else target.focus();
+	};
 
 	const handleCancel = () => {
 		if (isPending(() => outcome())) return;
@@ -5876,6 +5905,10 @@ export function AlertDialog(props: AlertDialogProps) {
 
 	const handleConfirm = () => {
 		if (isPending(() => outcome())) return;
+		// Disabling the busy Confirm on commit would drop its focus to <body>: park it
+		// on Cancel (which stays enabled) so focus never leaves the dialog while the
+		// attempt is in flight. The failed-attempt settle path moves it back.
+		if (document.activeElement === confirm_ref) cancel_ref?.focus();
 		setAttempt(attempt() + 1);
 	};
 
@@ -5923,6 +5956,7 @@ export function AlertDialog(props: AlertDialogProps) {
 						variant={destructive() ? "secondary" : "primary"}
 						tone={destructive() ? "error" : undefined}
 						type="button"
+						ref={(el) => (confirm_ref = el)}
 						loading={isPending(() => outcome())}
 						onClick={handleConfirm}
 					>

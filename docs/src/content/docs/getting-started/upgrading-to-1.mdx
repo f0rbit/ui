@@ -22,6 +22,8 @@ See [Installation](/ui/getting-started/installation/) for the full setup.
 
 ## Migration table
 
+<div class="wrap-table-code">
+
 | Area | 0.5.x | 1.0.0 | What to do |
 | --- | --- | --- | --- |
 | Solid | `solid-js ^1.8` | `solid-js ^2.0.5` + `@solidjs/web ^2.0.5` | Migrate the app to Solid 2 first (Vite: `@solidjs/vite-plugin` 3 on Vite 8/9; Astro: Astro 7 + `@astrojs/solid-js` 8), set `jsxImportSource: "@solidjs/web"`, then bump to `^1.0.0`. |
@@ -37,6 +39,8 @@ See [Installation](/ui/getting-started/installation/) for the full setup.
 | Calendar / DatePicker visible month | Ignored external `value` changes | Follows `value` | Remove any remount/`key` workaround. |
 | AlertDialog / `confirmDialog()` with a rejecting `onConfirm` | Spinner stopped, no message, dialog stayed open; `confirmDialog()` never resolved; unhandled rejection | Inline error (`errorMessage`), Confirm retries, Cancel resolves `false` | Remove hand-rolled error toasts or timeouts around `confirmDialog()`; optionally pass `errorMessage`. |
 | Testing your app | Synchronous updates after events | Microtask-batched | `flush()` (from `solid-js`) before asserting, per Solid's own guide. |
+
+</div>
 
 ## Consumer-side gotchas
 
