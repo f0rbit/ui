@@ -1,4 +1,6 @@
-import { type JSX, splitProps, createSignal, createUniqueId, For, Show } from "solid-js";
+import { createSignal, createUniqueId, For, omit, Show, untrack } from "solid-js";
+import { type JSX } from "@solidjs/web";
+import { ariaBool } from "./aria";
 import { Chevron } from "./chevron";
 
 export type TimelineTone = "default" | "success" | "error" | "warning" | "info";
@@ -40,7 +42,7 @@ function DefaultDot() {
 }
 
 function TimelineEntry(props: { item: TimelineItem }) {
-	const [expanded, setExpanded] = createSignal(props.item.defaultExpanded ?? false);
+	const [expanded, setExpanded] = createSignal(untrack(() => props.item.defaultExpanded) ?? false);
 	const bodyId = `timeline-body-${createUniqueId()}`;
 	const tone = () => props.item.tone ?? props.item.variant ?? "default";
 	const hasBody = () => props.item.children !== undefined;
@@ -50,7 +52,7 @@ function TimelineEntry(props: { item: TimelineItem }) {
 			<button
 				type="button"
 				class="timeline-title timeline-toggle"
-				aria-expanded={expanded()}
+				aria-expanded={ariaBool(expanded())}
 				aria-controls={bodyId}
 				onClick={() => setExpanded((prev) => !prev)}
 			>
@@ -61,7 +63,7 @@ function TimelineEntry(props: { item: TimelineItem }) {
 	);
 
 	return (
-		<div role="listitem" class={`timeline-item vertical-connector-item ${toneClasses[tone()]}`.trim()}>
+		<div role="listitem" class={["timeline-item", "vertical-connector-item", toneClasses[tone()]]}>
 			<div class="timeline-indicator vertical-indicator">
 				<Show when={props.item.icon} fallback={<DefaultDot />}>
 					<span class="timeline-icon">{props.item.icon}</span>
@@ -96,17 +98,10 @@ function TimelineEntry(props: { item: TimelineItem }) {
  * expandable `children` body, so it doubles as an event timeline (deploys, runs, audits).
  */
 export function Timeline(props: TimelineProps) {
-	const [local, rest] = splitProps(props, ["items", "class"]);
-
-	const classes = () => {
-		const parts = ["timeline"];
-		if (local.class) parts.push(local.class);
-		return parts.join(" ");
-	};
-
+	const rest = omit(props, "items", "class");
 	return (
-		<div role="list" class={classes()} {...rest}>
-			<For each={local.items}>{(item) => <TimelineEntry item={item} />}</For>
+		<div role="list" class={["timeline", props.class]} {...rest}>
+			<For each={props.items}>{(item) => <TimelineEntry item={item} />}</For>
 		</div>
 	);
 }
