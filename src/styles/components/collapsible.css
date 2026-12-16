@@ -3,6 +3,11 @@
 	flex-direction: column;
 }
 
+/* Neutralise the browser's default heading size; the trigger's own font-size rules. */
+.collapsible-heading {
+	font-size: 1em;
+}
+
 .collapsible-trigger {
 	display: flex;
 	align-items: center;
@@ -35,7 +40,10 @@
 }
 
 .collapsible-content {
-	padding: var(--space-sm) 0;
+	padding: var(--space-2xs) 0;
+	/* Body text stays below the trigger's rank (trigger is --text-sm/500). */
+	font-size: var(--text-sm);
+	line-height: var(--text-sm-lh);
 }
 
 .collapsible-trigger:focus-visible {

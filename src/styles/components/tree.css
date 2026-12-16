@@ -1,19 +1,72 @@
 /* Tree */
 .tree {
 	font-size: var(--text-sm);
-	line-height: 0;
+	/* Indent per depth level, and the minimum header-line height. Declared here (not tokens.ts)
+	   so a consuming app can override them per instance; --tree-row-height is the elbow offset
+	   base for lines without a chevron. */
+	--tree-indent: 20px;
+	--tree-row-height: 24px;
+	/* The chevron toggle's square (mirrors .btn-icon.btn-sm); the toggle is sized from it so the
+	   elbow offset below stays in sync when overridden. */
+	--tree-toggle-size: 1.875rem;
 }
 
-.tree-node {
+.tree .tree-toggle {
+	--btn-icon-size: var(--tree-toggle-size);
+	flex-shrink: 0;
+}
+
+/* Leaf rows in a tree that has toggles anywhere reserve the same square, so their content starts
+   where sibling branch rows' content starts. The spacer is empty, so the header line keeps its
+   --tree-row-height instead of growing to the toggle's square. */
+.tree-toggle-spacer {
+	flex: 0 0 var(--tree-toggle-size);
+}
+
+/* role=treeitem. The header line + body zone get the focus ring; nested children (role=group)
+   sit outside it, so the ring never wraps the subtree. */
+.tree-main {
+	/* The header line is at least the toggle's square on rows that have one, else --tree-row-height. */
+	--tree-line-min: var(--tree-row-height);
+	display: flex;
+	align-items: stretch;
+	gap: var(--space-xs);
+}
+
+.tree-main.has-toggle {
+	--tree-line-min: var(--tree-toggle-size);
+}
+
+/* Where the guides' elbow sits: the header-line centre. A node without a body is one line, however
+   tall its content (e.g. a 30px action button), so 50% keeps the elbow on its centre. */
+.tree-main {
+	--tree-elbow: calc(var(--tree-line-min) / 2);
+}
+
+.tree-main:not(:has(.tree-body)) {
+	--tree-elbow: 50%;
+}
+
+.tree-node:focus-visible > .tree-main {
+	border-radius: var(--radius);
+	box-shadow: var(--focus-ring);
+}
+
+/* The column the header line and body zone share, so bodies align with the content. */
+.tree-col {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+}
+
+/* The header line: toggle, content and actions centre on it; guides' elbows point at its centre. */
+.tree-line {
 	display: flex;
 	align-items: center;
 	gap: var(--space-xs);
 	line-height: var(--text-sm-lh);
-}
-
-.tree-toggle {
-	flex-shrink: 0;
-	padding: 2px;
+	min-height: var(--tree-line-min);
 }
 
 /* min-width: 0 lets a long row shrink below its text, so it can truncate on a narrow screen. */
@@ -40,17 +93,33 @@
 	opacity: 1;
 }
 
-.tree-guides {
-	display: flex;
-	align-items: stretch;
-	height: 24px;
+/* The body zone sits under the header line, inside the content column: on rows that reserve the
+   toggle square (a chevron, or a leaf's spacer) it is inset past that square, so it lines up with
+   the row's content. */
+.tree-body {
+	line-height: var(--text-sm-lh);
+	padding-bottom: var(--space-xs);
 }
 
+.tree-main.has-toggle .tree-body,
+.tree-main:has(.tree-toggle-spacer) .tree-body {
+	padding-left: calc(var(--tree-toggle-size) + var(--space-xs));
+}
+
+/* line-height: 0 belongs to the guide chrome only, so header lines and bodies lay out normally. */
+.tree-guides {
+	line-height: 0;
+	display: flex;
+}
+
+/* Guides stretch over the whole node (header line + body), keeping rails continuous through tall
+   siblings. The elbow is pinned to the header-line centre (--tree-line-min / 2), not the row's
+   middle, so it stays on the header line when a body makes the node tall. */
 .tree-guide-line,
 .tree-guide-empty,
 .tree-guide-corner,
 .tree-guide-tee {
-	width: 20px;
+	width: var(--tree-indent);
 	position: relative;
 	flex-shrink: 0;
 }
@@ -58,7 +127,7 @@
 .tree-guide-line::before {
 	content: "";
 	position: absolute;
-	left: 9px;
+	left: calc(var(--tree-indent) / 2 - 1px);
 	top: 0;
 	bottom: 0;
 	width: 1px;
@@ -69,9 +138,9 @@
 .tree-guide-tee::before {
 	content: "";
 	position: absolute;
-	left: 9px;
+	left: calc(var(--tree-indent) / 2 - 1px);
 	top: 0;
-	height: 50%;
+	height: var(--tree-elbow);
 	width: 1px;
 	background: var(--border);
 }
@@ -80,23 +149,18 @@
 .tree-guide-tee::after {
 	content: "";
 	position: absolute;
-	left: 9px;
-	top: 50%;
-	width: 10px;
+	left: calc(var(--tree-indent) / 2 - 1px);
+	top: var(--tree-elbow);
+	width: calc(var(--tree-indent) / 2);
 	height: 1px;
 	background: var(--border);
 }
 
+/* A tee's rail passes through the whole node (including a tall body) to the next sibling. */
 .tree-guide-tee::before {
 	height: 100%;
 }
 
 .tree-empty {
 	color: var(--fg-faint);
-}
-
-.tree-node:focus-visible {
-	outline: none;
-	border-radius: var(--radius);
-	box-shadow: var(--focus-ring);
 }

@@ -1,7 +1,8 @@
 import { type JSX, Show, splitProps } from "solid-js";
+import { progressValue, type ProgressTone } from "./progress";
 import { slot } from "./slot";
 
-export type ProgressRingTone = "accent" | "success" | "warning" | "error" | "info" | "neutral";
+export type ProgressRingTone = ProgressTone;
 
 export type ProgressRingProps = {
 	/** Progress, 0..max */
@@ -18,16 +19,12 @@ export type ProgressRingProps = {
 	children?: JSX.Element;
 } & Omit<JSX.HTMLAttributes<HTMLSpanElement>, "children">;
 
-function clamp(n: number, lo: number, hi: number): number {
-	return Math.min(Math.max(n, lo), hi);
-}
-
 export function ProgressRing(props: ProgressRingProps) {
 	const [local, rest] = splitProps(props, ["value", "max", "size", "tone", "label", "children", "class", "style"]);
 
 	const centre = slot(() => local.children);
-	const max = () => (local.max !== undefined && local.max > 0 ? local.max : 1);
-	const fraction = () => (Number.isFinite(local.value) ? clamp(local.value / max(), 0, 1) : 0);
+	const value = () => progressValue(local.value, local.max);
+	const fraction = () => value().fraction;
 	const size = () => local.size ?? 18;
 	const stroke = () => Math.max(2, size() * 0.125);
 	const radius = () => (size() - stroke()) / 2;
@@ -47,10 +44,7 @@ export function ProgressRing(props: ProgressRingProps) {
 		return typeof local.style === "object" ? { ...local.style, ...own } : own;
 	};
 
-	const valueText = () =>
-		local.max !== undefined
-			? `${String(local.value)} of ${String(local.max)}`
-			: `${String(Math.round(fraction() * 100))}%`;
+	const valueText = () => value().text;
 
 	return (
 		<span
@@ -59,8 +53,8 @@ export function ProgressRing(props: ProgressRingProps) {
 			role="progressbar"
 			aria-label={local.label}
 			aria-valuemin={0}
-			aria-valuemax={max()}
-			aria-valuenow={clamp(local.value, 0, max())}
+			aria-valuemax={value().max}
+			aria-valuenow={value().now}
 			aria-valuetext={valueText()}
 			{...rest}
 		>

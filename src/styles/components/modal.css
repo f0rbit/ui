@@ -71,6 +71,58 @@
 	min-height: 0;
 }
 
+/* ── Side sheets (start/end): full-height drawers on the logical inline edges, so RTL flips for free. ── */
+.overlay[data-placement="start"],
+.overlay[data-placement="end"] {
+	align-items: stretch;
+	padding: 0;
+}
+
+.overlay[data-placement="start"] {
+	justify-content: flex-start;
+}
+
+.overlay[data-placement="end"] {
+	justify-content: flex-end;
+}
+
+.modal.modal-side {
+	max-width: min(28rem, 100vw);
+	/* .modal's calc(100vh − xl) cap would otherwise still clamp the dialog. */
+	max-height: none;
+	height: 100dvh;
+	border: none;
+	border-radius: 0;
+}
+
+/* The flex-column .modal with overflow:hidden keeps the header fixed; the body takes the rest. */
+.modal-side .modal-body {
+	flex: 1;
+	min-height: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.overlay[data-placement="start"] .modal {
+		animation: modal-slide-start 0.2s ease-out;
+	}
+
+	.overlay[data-placement="end"] .modal {
+		animation: modal-slide-end 0.2s ease-out;
+	}
+}
+
+@keyframes modal-slide-start {
+	from {
+		translate: -100% 0;
+	}
+}
+
+@keyframes modal-slide-end {
+	from {
+		translate: 100% 0;
+	}
+}
+
 .modal-header {
 	display: flex;
 	align-items: center;

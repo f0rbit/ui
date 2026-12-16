@@ -5,12 +5,17 @@
  */
 import type { JSX } from "solid-js";
 import {
+	Accordion,
+	AccordionItem,
+	AlertDialog,
+	AlertDialogHost,
 	Avatar,
 	AvatarGroup,
 	Badge,
 	Banner,
 	Breadcrumb,
 	Button,
+	Calendar,
 	Card,
 	CardContent,
 	CardDescription,
@@ -23,8 +28,11 @@ import {
 	Clamp,
 	CodeBlock,
 	Collapsible,
+	Combobox,
 	CommandPalette,
+	ContextMenu,
 	DataTable,
+	DatePicker,
 	Dropdown,
 	DropdownDivider,
 	DropdownItem,
@@ -32,11 +40,17 @@ import {
 	Empty,
 	ErrorState,
 	Fieldset,
+	FileDrop,
 	FormField,
 	IconBookmark,
+	IconCalendar,
+	IconChevronLeft,
+	IconChevronRight,
 	IconClose,
 	IconExternal,
+	IconMinus,
 	IconMore,
+	IconPlus,
 	IconSearch,
 	Input,
 	Kbd,
@@ -44,6 +58,7 @@ import {
 	KeyValueRow,
 	ListRow,
 	ListRowGroup,
+	Meter,
 	MiniChart,
 	Modal,
 	ModalBody,
@@ -54,15 +69,21 @@ import {
 	NavGroup,
 	NavItem,
 	NavList,
+	NumberInput,
 	PageHeader,
 	Pagination,
 	Popover,
+	Progress,
 	ProgressRing,
+	RadioGroup,
 	Section,
 	SegmentedControl,
 	Select,
+	Separator,
 	Skeleton,
+	Slider,
 	Spinner,
+	Splitter,
 	Stat,
 	StatStrip,
 	Status,
@@ -76,6 +97,8 @@ import {
 	Timeline,
 	Toaster,
 	Toggle,
+	Toolbar,
+	ToolbarSeparator,
 	Tooltip,
 	Tree,
 } from "../src/index";
@@ -84,6 +107,23 @@ const noop = () => undefined;
 const DAY = 86_400_000;
 
 export const cases: Partial<Record<string, () => JSX.Element>> = {
+	Accordion: () => (
+		<Accordion type="single" defaultValue="a">
+			<AccordionItem value="a" trigger="Item A">
+				Content A
+			</AccordionItem>
+			<AccordionItem value="b" trigger="Item B">
+				Content B
+			</AccordionItem>
+		</Accordion>
+	),
+	AccordionItem: () => (
+		<AccordionItem value="a" trigger="Item A">
+			Content A
+		</AccordionItem>
+	),
+	AlertDialog: () => <AlertDialog open={false} title="Delete item?" description="This cannot be undone." />,
+	AlertDialogHost: () => <AlertDialogHost />,
 	Avatar: () => <Avatar name="Ada Lovelace" />,
 	AvatarGroup: () => <AvatarGroup items={[{ name: "Ada" }, { name: "Grace" }]} />,
 	Badge: () => (
@@ -109,6 +149,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			</Button>
 		</>
 	),
+	Calendar: () => <Calendar value="2026-12-18" today="2026-12-14" />,
 	Card: () => <Card>body</Card>,
 	CardContent: () => <CardContent>content</CardContent>,
 	CardDescription: () => <CardDescription>description</CardDescription>,
@@ -120,7 +161,19 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	ChipInput: () => <ChipInput value={["a"]} onChange={noop} />,
 	Clamp: () => <Clamp>long text</Clamp>,
 	CodeBlock: () => <CodeBlock code="bun run gate" />,
+	ContextMenu: () => (
+		<ContextMenu
+			menu={
+				<DropdownMenu align="start">
+					<DropdownItem>cut</DropdownItem>
+				</DropdownMenu>
+			}
+		>
+			<div>right-click region</div>
+		</ContextMenu>
+	),
 	Collapsible: () => <Collapsible trigger="more">hidden</Collapsible>,
+	Combobox: () => <Combobox label="repo" options={[{ value: "a", label: "A" }]} value={null} onChange={noop} />,
 	CommandPalette: () => (
 		<CommandPalette
 			open={false}
@@ -137,6 +190,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	DataTable: () => (
 		<DataTable columns={[{ key: "name", header: "name" }]} rows={[{ name: "row" }]} rowKey={(row) => row.name} />
 	),
+	DatePicker: () => <DatePicker label="release date" value="2026-12-18" today="2026-12-14" />,
 	Dropdown: () => (
 		<Dropdown trigger={(p) => <button {...p}>open</button>}>
 			<DropdownMenu>
@@ -157,15 +211,21 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	Empty: () => <Empty title="nothing here" />,
 	ErrorState: () => <ErrorState code="404" title="page not found" />,
 	Fieldset: () => <Fieldset legend="group">fields</Fieldset>,
+	FileDrop: () => <FileDrop onFiles={noop} accept=".csv" hint="or drop .csv here · up to 10 MB" />,
 	FormField: () => (
 		<FormField label="name">
 			<Input />
 		</FormField>
 	),
 	IconBookmark: () => <IconBookmark filled />,
+	IconCalendar: () => <IconCalendar />,
+	IconChevronLeft: () => <IconChevronLeft />,
+	IconChevronRight: () => <IconChevronRight />,
 	IconClose: () => <IconClose size={20} />,
 	IconExternal: () => <IconExternal class="extra" />,
+	IconMinus: () => <IconMinus />,
 	IconMore: () => <IconMore />,
+	IconPlus: () => <IconPlus />,
 	IconSearch: () => <IconSearch size={12} />,
 	Input: () => <Input placeholder="name" />,
 	Kbd: () => <Kbd>⌘K</Kbd>,
@@ -194,6 +254,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			<ListRow title="two" />
 		</ListRowGroup>
 	),
+	Meter: () => <Meter value={84} min={0} max={100} low={50} high={80} optimum={80} label="score" />,
 	MiniChart: () => (
 		<MiniChart
 			ariaLabel="requests"
@@ -253,6 +314,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			</NavItem>
 		</NavList>
 	),
+	NumberInput: () => <NumberInput label="replicas" min={0} max={12} value={4} onChange={noop} />,
 	PageHeader: () => <PageHeader title="pipelines" />,
 	Pagination: () => <Pagination page={2} pageCount={9} />,
 	Popover: () => (
@@ -260,7 +322,20 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			content
 		</Popover>
 	),
+	Progress: () => <Progress value={62} max={100} label="deploy" />,
 	ProgressRing: () => <ProgressRing value={0.4} label="progress" />,
+	RadioGroup: () => (
+		<RadioGroup
+			label="Rollout"
+			name="rollout"
+			value="onebox"
+			onChange={noop}
+			options={[
+				{ value: "staging", label: "Staging" },
+				{ value: "onebox", label: "Onebox" },
+			]}
+		/>
+	),
 	Section: () => <Section title="section">body</Section>,
 	SegmentedControl: () => (
 		<SegmentedControl items={[{ value: "a" }, { value: "b", count: 2 }]} value="a" onChange={noop} />
@@ -270,8 +345,24 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			<option>one</option>
 		</Select>
 	),
+	Separator: () => (
+		<div class="stack stack-sm">
+			<Separator />
+			<Separator orientation="vertical" />
+			<Separator decorative={false}>or</Separator>
+		</div>
+	),
 	Skeleton: () => <Skeleton />,
+	Slider: () => (
+		<>
+			<Slider label="deploy size" value={40} onChange={noop} />
+			<Slider label="price" range min={0} max={100} minGap={10} value={[20, 70]} onChange={noop} />
+		</>
+	),
 	Spinner: () => <Spinner />,
+	Splitter: () => (
+		<Splitter label="editor" start={<div>left pane</div>} end={<div>right pane</div>} value={40} onChange={noop} />
+	),
 	Stat: () => <Stat label="runs" value="12" />,
 	StatStrip: () => (
 		<StatStrip
@@ -333,10 +424,31 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	Timeline: () => <Timeline items={[{ id: 1, title: "deployed", tone: "success", meta: "2m" }]} />,
 	Toaster: () => <Toaster />,
 	Toggle: () => <Toggle label="on" />,
+	Toolbar: () => (
+		<Toolbar label="Format">
+			<Button variant="secondary">one</Button>
+			<ToolbarSeparator />
+			<Button variant="secondary" disabled>
+				two
+			</Button>
+		</Toolbar>
+	),
+	ToolbarSeparator: () => (
+		<Toolbar label="Sep">
+			<button type="button">one</button>
+			<ToolbarSeparator />
+		</Toolbar>
+	),
 	Tooltip: () => (
 		<Tooltip content="hint">
 			<span>hover</span>
 		</Tooltip>
 	),
-	Tree: () => <Tree nodes={[{ id: "1", label: "root", children: [{ id: "2", label: "leaf" }] }]} />,
+	Tree: () => (
+		<Tree
+			nodes={[{ id: "1", label: "root", data: "root body", children: [{ id: "2", label: "leaf", data: "leaf body" }] }]}
+			defaultExpanded={["1"]}
+			renderBody={(node) => <p>body for {node.data}</p>}
+		/>
+	),
 };

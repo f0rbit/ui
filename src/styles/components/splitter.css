@@ -1,0 +1,51 @@
+/* Splitter — two panes around a 6px gutter bar (look 5:C).
+   The gutter's --focus edges are its focus indicator: no outline, no ring.
+   The root has no frame of its own; the consumer frames it. It fills the
+   frame's block size, so the frame must set one (auto height = content panes). */
+.splitter {
+	display: grid;
+	block-size: 100%;
+	grid-template-columns: minmax(0, calc(var(--split) * 1%)) 6px minmax(0, 1fr);
+}
+
+.splitter-vertical {
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: minmax(0, calc(var(--split) * 1%)) 6px minmax(0, 1fr);
+}
+
+.splitter-pane {
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+}
+
+/* Both axes carry a border declaration; only the split axis paints (style none on
+   the other). The active rule below flips the colour longhand on BOTH axes
+   because a none-styled border never paints, so this stays one recipe per orientation. */
+.splitter-gutter {
+	box-sizing: border-box;
+	background: var(--bg-alt);
+	border-inline: 1px solid var(--border-card);
+	border-block: none;
+	cursor: col-resize;
+	touch-action: none;
+}
+
+.splitter-vertical .splitter-gutter {
+	border-inline: none;
+	border-block: 1px solid var(--border-card);
+	cursor: row-resize;
+}
+
+.splitter-gutter:focus,
+.splitter-gutter:focus-visible {
+	outline: none;
+}
+
+.splitter-gutter:hover,
+.splitter-gutter:focus-visible,
+.splitter-gutter[data-dragging] {
+	background: var(--primary-tint-active);
+	border-block-color: var(--focus);
+	border-inline-color: var(--focus);
+}

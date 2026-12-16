@@ -52,6 +52,27 @@ Dropdowns are composed of several sub-components:
 - **DropdownItem**: Individual menu item, with an optional `shortcut` slot
 - **DropdownDivider**: Visual separator between groups
 
+## As a Context Menu
+
+The menu core is shared: the same `DropdownMenu`, `DropdownItem` and `DropdownDivider` power `ContextMenu`, which opens them on right-click (or `Shift+F10` / the ContextMenu key) over an arbitrary target region instead of a trigger:
+
+```tsx
+import { ContextMenu, DropdownMenu, DropdownItem } from "@f0rbit/ui";
+
+<ContextMenu
+  menu={
+    <DropdownMenu align="start">
+      <DropdownItem onClick={handleCopy}>Copy</DropdownItem>
+      <DropdownItem disabled>Paste</DropdownItem>
+    </DropdownMenu>
+  }
+>
+  <div>Right-click me</div>
+</ContextMenu>
+```
+
+It opens at a virtual anchor at the pointer, re-anchors on a second right-click, and closes with focus returning to the element the menu was opened from — see [ContextMenu](/components/context-menu).
+
 ## Active Items
 
 Mark the currently selected item with the `active` prop:

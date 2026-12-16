@@ -1,0 +1,65 @@
+---
+title: ContextMenu
+description: A right-click menu over an arbitrary target region, built on the shared menu core
+---
+
+import { ContextMenuDemo } from '../../../components/demos/ContextMenuDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<ContextMenuDemo client:load />
+
+## Usage
+
+`ContextMenu` wraps a target region and reuses Dropdown's menu components as its content:
+
+```tsx
+import { ContextMenu, DropdownMenu, DropdownItem, DropdownDivider } from "@f0rbit/ui";
+
+<ContextMenu
+  menu={
+    <DropdownMenu align="start">
+      <DropdownItem onClick={() => console.log("Cut")}>Cut</DropdownItem>
+      <DropdownItem onClick={() => console.log("Copy")}>Copy</DropdownItem>
+      <DropdownDivider />
+      <DropdownItem disabled>Paste</DropdownItem>
+    </DropdownMenu>
+  }
+>
+  <div>Right-click me</div>
+</ContextMenu>
+```
+
+The menu element is a `DropdownMenu`, so everything about items carries over: `active`, `shortcut`, `disabled`, icons, dividers, row states. Pass `align="start"` so the menu grows to the right of the pointer; the default `"end"` would grow leftward from it.
+
+## Opening
+
+- A `contextmenu` event (right-click) on the region prevents the native menu and opens at a virtual anchor at the pointer. Right-clicking again while open re-anchors the menu at the new pointer position.
+- `Shift+F10` or the `ContextMenu` key on the focused element opens the menu anchored to that element instead.
+- `disabled` leaves the target's native context menu alone entirely.
+
+## Positioning
+
+Like Dropdown, the open menu renders in the [top layer](https://developer.mozilla.org/en-US/docs/Web/API/Popover_API), so no ancestor can clip it — including inside a Modal. The pointer anchor is a zero-size rect, so the menu appears below-right of the pointer with the standard `--space-xs` gap, flipping above when there is no room below. `avoidCollisions` is always on: the menu shifts into the viewport gutter rather than running off-screen.
+
+## Focus
+
+Focus moves to the first enabled item when the menu opens (the arrow keys work immediately). On close — an item activation or Escape — focus returns to the element that had focus when the menu opened; on the keyboard path that is the element the menu was anchored to.
+
+## Props
+
+<PropsTable props={getComponent("ContextMenu").props} client:load />
+
+## Keyboard
+
+- Right-click opens at the pointer; `Shift+F10` or the `ContextMenu` key opens at the focused element.
+- ArrowDown/ArrowUp move between enabled items and wrap around; Home and End jump to the ends; disabled items are skipped.
+- Enter or Space activates the focused item: its `onClick` runs, the menu closes and focus returns to the opening element.
+- Escape closes the menu and returns focus — even inside an open Modal, only the menu closes.
+- Tab closes the menu without moving focus and without swallowing the event.
+
+## Accessibility
+
+- The menu has `role="menu"`, items `role="menuitem"` (with `tabindex="-1"`), and dividers `role="separator"` — the same structure as Dropdown.
+- The menu closes on an outside pointer press, on Escape or on Tab.
+- The wrapper renders `display: contents`, so the target region's own layout and semantics are untouched.

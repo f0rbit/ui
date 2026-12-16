@@ -1,0 +1,68 @@
+---
+title: NumberInput
+description: A numeric spinbutton field with a trailing −/+ pair — arrows, PageUp/Down and Home/End step the value; commits clamp and snap on blur or Enter.
+---
+
+import { NumberInputDemo } from '../../../components/demos/NumberInputDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<NumberInputDemo client:load />
+
+## Usage
+
+```tsx
+import { NumberInput } from "@f0rbit/ui";
+
+const [replicas, setReplicas] = createSignal(2);
+
+<NumberInput label="Replicas" min={0} max={12} value={replicas()} onChange={setReplicas} />
+```
+
+The field is a `role="spinbutton"` text input (`inputmode="decimal"`), so the keyboard always works:
+`ArrowUp`/`ArrowDown` step by one, `PageUp`/`PageDown` step by ten, `Home`/`End` jump to `min`/`max`.
+`label` is the accessible name only; wrap the field in a `FormField` for a visible label.
+The trailing −/+ buttons carry `tabindex="-1"`, so they never add tab stops — the native input owns
+the keyboard and the buttons are the pointer affordance.
+
+## Committing typed values
+
+The value commits on blur or Enter with a clamp onto `min`/`max` and a snap to the nearest step-grid
+value. Typing garbage and blurring reverts to the last committed value without firing `onChange`.
+A `null` value renders an empty field; stepping from empty goes toward the near end (increase →
+`min`, decrease → `max`). Clearing the field and committing calls `onChange(null)`, so `onChange`
+always receives `number | null`.
+
+```tsx
+<NumberInput label="Weight" min={0} max={10} step={0.5} value={weight()} onChange={setWeight} />
+```
+
+Step arithmetic undoes float error: with `step={0.1}`, `0.2 + 0.1` lands on exactly `0.3`.
+
+## Formatting and parsing
+
+`format` controls how a committed value is displayed (and its `aria-valuetext`); `parse` controls
+what typed text means. The defaults use `Intl.NumberFormat` and `Number()`. If you format with
+grouping or units, pair a custom `parse` so the displayed form round-trips:
+
+```tsx
+<NumberInput
+  label="Disk quota"
+  value={quota()}
+  onChange={setQuota}
+  format={(v) => `${String(v)} GB`}
+  parse={(text) => {
+    const parsed = Number(text.replace(" GB", ""));
+    return Number.isFinite(parsed) ? parsed : null;
+  }}
+/>
+```
+
+## Touch
+
+On coarse pointers the stepper buttons get the shared invisible tap extensions, with one scoped
+clamp so the − button's extension never covers the text field.
+
+## Props
+
+<PropsTable props={getComponent("NumberInput").props} client:load />

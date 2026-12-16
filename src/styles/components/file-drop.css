@@ -1,0 +1,50 @@
+/* FileDrop */
+.file-drop {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--space-ms);
+	padding: var(--space-xs);
+	/* dashed transparent at rest: dragging boxes the row without a layout shift */
+	border: 1px dashed transparent;
+	border-radius: var(--radius-lg);
+	cursor: pointer;
+	transition:
+		border-color var(--transition),
+		background var(--transition);
+}
+
+.file-drop[data-dragging] {
+	border-color: var(--accent);
+	background: var(--primary-tint-hover);
+}
+
+.file-drop-disabled {
+	opacity: var(--opacity-disabled);
+	cursor: not-allowed;
+}
+
+/* visually hidden; the label activates it, so the whole row opens the picker */
+.file-drop-input {
+	position: absolute;
+	opacity: 0;
+	width: 0;
+	height: 0;
+	pointer-events: none;
+}
+
+/* secondary Button recipe; the label hover gets the ghost wash */
+.file-drop-button:hover {
+	background: var(--bg-alt);
+}
+
+/* the ring lives on the button span, never on the row */
+.file-drop-input:focus-visible + .file-drop-button {
+	box-shadow: var(--focus-ring);
+}
+
+.file-drop-hint {
+	font-size: var(--text-xs);
+	line-height: var(--text-xs-lh);
+	color: var(--fg-faint);
+}

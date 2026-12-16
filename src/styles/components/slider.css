@@ -1,0 +1,150 @@
+/* Slider — native <input type="range">; look 1:B: 14px ring thumb on a 4px track.
+   The 1.25rem box is a "can't extend" control (like Input/Select): no coarse-pointer sizing. */
+.slider {
+	--slider-track: 4px;
+	--slider-thumb: 14px;
+	display: block;
+}
+
+.slider-label {
+	display: block;
+	font-size: var(--text-sm);
+	color: var(--fg-muted);
+	margin-bottom: var(--space-xs);
+}
+
+/* Same header pattern as .progress-head: label left, formatted value right. */
+.slider-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: var(--space-ms);
+	margin-bottom: var(--space-xs);
+	font-size: var(--text-sm);
+}
+
+.slider-head .slider-label {
+	margin-bottom: 0;
+}
+
+.slider-value {
+	color: var(--fg-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.slider-disabled {
+	opacity: var(--opacity-disabled);
+}
+
+.slider-input {
+	-webkit-appearance: none;
+	appearance: none;
+	display: block;
+	width: 100%;
+	height: 1.25rem;
+	margin: 0;
+	background: transparent;
+	cursor: pointer;
+}
+
+.slider-input:focus {
+	outline: none;
+}
+
+.slider-input:disabled {
+	cursor: not-allowed;
+}
+
+/* Single: the fill is a gradient on the track. */
+.slider-single .slider-input::-webkit-slider-runnable-track {
+	height: var(--slider-track);
+	border-radius: var(--radius-full);
+	background: linear-gradient(to right, var(--accent) 0 var(--slider-fill), var(--border) var(--slider-fill) 100%);
+}
+
+.slider-single .slider-input::-moz-range-track {
+	height: var(--slider-track);
+	border-radius: var(--radius-full);
+	background: linear-gradient(to right, var(--accent) 0 var(--slider-fill), var(--border) var(--slider-fill) 100%);
+}
+
+/* Range: the inputs' tracks are transparent; the zone ::before draws the fill
+   between --slider-start and --slider-end. */
+.slider-range .slider-input::-webkit-slider-runnable-track {
+	height: var(--slider-track);
+	border-radius: var(--radius-full);
+	background: transparent;
+}
+
+.slider-range .slider-input::-moz-range-track {
+	height: var(--slider-track);
+	border-radius: var(--radius-full);
+	background: transparent;
+}
+
+.slider-range .slider-input {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+.slider-zone {
+	position: relative;
+	height: 1.25rem;
+}
+
+.slider-zone::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 50%;
+	height: var(--slider-track);
+	transform: translateY(-50%);
+	border-radius: var(--radius-full);
+	background: linear-gradient(
+		to right,
+		var(--border) 0 var(--slider-start),
+		var(--accent) var(--slider-start) var(--slider-end),
+		var(--border) var(--slider-end) 100%
+	);
+}
+
+.slider-range .slider-input::-webkit-slider-thumb {
+	pointer-events: auto;
+}
+
+.slider-range .slider-input::-moz-range-thumb {
+	pointer-events: auto;
+}
+
+/* 14px ring thumb: --bg fill, 2px --accent edge. */
+.slider-input::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	appearance: none;
+	box-sizing: border-box;
+	width: var(--slider-thumb);
+	height: var(--slider-thumb);
+	margin-top: calc((var(--slider-track) - var(--slider-thumb)) / 2);
+	border-radius: var(--radius-full);
+	background: var(--bg);
+	border: 2px solid var(--accent);
+	transition: box-shadow var(--transition);
+}
+
+.slider-input::-moz-range-thumb {
+	box-sizing: border-box;
+	width: var(--slider-thumb);
+	height: var(--slider-thumb);
+	border-radius: var(--radius-full);
+	background: var(--bg);
+	border: 2px solid var(--accent);
+}
+
+.slider-input:focus-visible::-webkit-slider-thumb {
+	box-shadow: var(--focus-ring);
+}
+
+.slider-input:focus-visible::-moz-range-thumb {
+	box-shadow: var(--focus-ring);
+}

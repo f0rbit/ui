@@ -1,0 +1,76 @@
+---
+title: DatePicker
+description: An ISO date field with an inline calendar trigger and an anchored Calendar panel; the Calendar is also exported on its own
+---
+
+import { DatePickerDemo } from '../../../components/demos/DatePickerDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<DatePickerDemo client:load />
+
+## Usage
+
+```tsx
+import { DatePicker, Calendar } from "@f0rbit/ui";
+
+<DatePicker label="release date" value={value()} onChange={setValue} today={today()} />
+```
+
+`DatePicker` is a text input (ISO `YYYY-MM-DD` entry, validated on blur) with the calendar trigger
+inside the field's border — a full-height icon button behind a `--border` divider, the NumberInput
+trailing-control recipe. The trigger opens an anchored `role="dialog"` panel containing a
+`Calendar`. `today` is always passed in — the components never read the clock, so renders are
+deterministic.
+
+`Calendar` is also exported on its own:
+
+```tsx
+<Calendar value={value()} onChange={setValue} today={today()} min={min()} max={max()} />
+```
+
+The pure date helpers it builds on (`IsoDate`, `parseIsoDate`, `addDays`, `addMonths`, `compareIso`,
+`todayIso`, `monthWeeks`) are exported too — UTC-based, so DST boundaries never shift a date.
+
+## Only the month's own weeks
+
+The grid shows 4–6 rows: from the week containing day 1 through the week containing the last day.
+Days from the neighbouring months in the partial rows are real, focusable, selectable cells, styled
+faint. The height change between months is intended — see the next section.
+
+## Paging keeps its side
+
+The panel's height changes between months (4 rows ↔ 6 rows is ≈64px under the compact grid). The
+panel therefore opens with `keepSide: true`: the side (top/bottom) is chosen on the first placement
+and kept until close, so paging months never flips the panel under the pointer. Horizontal clamping
+and the `--anchor-available-height` cap still apply — a 6-row month that doesn't fit on the kept
+side scrolls inside the panel.
+
+## ISO entry
+
+Typed values are validated on blur (and on Enter): a malformed, out-of-range or disabled date keeps
+the previous value. A valid date reports `onChange` and shows in the input.
+
+## Accessibility
+
+- The grid uses the APG date-picker pattern: `role="grid"` with a roving tabindex — one cell is a
+  tab stop, arrows move ±1/±7 days, PageUp/PageDown change month, Shift+PageUp/PageDown change year,
+  Home/End jump to the start/end of the week. Moving outside the visible month switches the view and
+  focus lands on the same date in the new grid. `min`, `max` and `isDateDisabled` dates are
+  `aria-disabled` and skipped by the arrows.
+- The trigger carries `aria-expanded`, `aria-controls` and `aria-haspopup="dialog"`; the panel is
+  labelled with the `label` prop. On open, focus moves to the selected date (or today); Escape and
+  Enter return focus to the trigger.
+- When a DatePicker is open inside a Modal, Escape closes only the panel; the next Escape closes the
+  Modal.
+
+## Props
+
+`label` is the accessible name only (`aria-label` on the entry input and the panel); wrap the field
+in `FormField` for a visible label.
+
+<PropsTable props={getComponent("DatePicker").props} client:load />
+
+### Calendar
+
+<PropsTable props={getComponent("Calendar").props} client:load />

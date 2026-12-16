@@ -126,7 +126,8 @@ export const components: ComponentMeta[] = [
 		props: [
 			{ name: "open", type: "boolean", description: "Controls modal visibility" },
 			{ name: "onClose", type: "() => void", description: "Callback when modal is closed" },
-			{ name: "placement", type: '"center" | "sheet" | "full"', default: '"center"', description: "sheet anchors the dialog to the bottom edge of the viewport (the mobile pattern); full covers the viewport edge to edge, square-cornered" },
+			{ name: "placement", type: '"center" | "sheet" | "full" | "start" | "end"', default: '"center"', description: "sheet anchors the dialog to the bottom edge of the viewport (the mobile pattern); start/end are full-height side sheets on the logical inline edges (there is no separate Drawer component); full covers the viewport edge to edge, square-cornered" },
+			{ name: "dismissOnScrim", type: "boolean", default: "true", description: "Whether a click on the scrim closes the modal; set false for must-answer dialogs (AlertDialog does this automatically)" },
 			{ name: "initialFocus", type: 'ModalInitialFocus — "dialog" | (() => HTMLElement | null | undefined)', description: "Where focus lands on open, instead of the default order: an element with autofocus, then the first focusable that isn't the header ×, then the dialog" },
 		],
 		examples: [
@@ -139,7 +140,7 @@ export const components: ComponentMeta[] = [
 			"Focus is trapped inside modal when open",
 			"On open, focus lands on an element with autofocus, then the first focusable that isn't the header ×, then the dialog — the × is never the default target",
 			"ESC key closes the modal",
-			"Clicking backdrop closes the modal",
+			"Clicking the scrim closes the modal (dismissOnScrim={false} opts out)",
 			"Uses aria-modal and role='dialog'",
 			"ModalTitle is announced as the dialog label",
 		],
@@ -199,6 +200,7 @@ export const components: ComponentMeta[] = [
 			"Danger item: Use text-danger class for destructive actions",
 			'With Button: trigger={(p) => <Button variant="primary" icon label="More" {...p}><MoreIcon /></Button>}',
 			"Keyboard shortcuts: <DropdownItem shortcut={<Kbd>⌘K</Kbd>}>Command palette</DropdownItem>",
+			"ContextMenu uses the same DropdownMenu/DropdownItem/DropdownDivider as its menu content",
 		],
 		commonMistakes: [
 			"Putting complex interactive content in DropdownItem - keep items simple",
@@ -215,6 +217,8 @@ export const components: ComponentMeta[] = [
 			{ name: "defaultOpen", type: "boolean", default: "false", description: "Initial open state (uncontrolled)" },
 			{ name: "open", type: "boolean", description: "Controlled open state" },
 			{ name: "onOpenChange", type: "(open: boolean) => void", description: "Callback when open state changes" },
+			{ name: "headingLevel", type: "2 | 3 | 4 | 5 | 6", default: "3", description: "Wrap the trigger in an <h2>–<h6> heading" },
+			{ name: "disabled", type: "boolean", default: "false", description: "Disable the trigger" },
 		],
 		examples: [
 			{ title: "Basic", code: '<Collapsible trigger="Click to expand">\n  <p>This content is collapsible.</p>\n</Collapsible>' },
@@ -233,6 +237,36 @@ export const components: ComponentMeta[] = [
 		commonMistakes: [
 			"Using both defaultOpen and open props - pick controlled or uncontrolled",
 			"Complex interactive content in trigger - keep trigger simple",
+		],
+	},
+	{
+		name: "Accordion",
+		description: "Grouped disclosures with single or multiple open mode, built on Collapsible.",
+		importStatement: 'import { Accordion, AccordionItem } from "@f0rbit/ui";',
+		props: [
+			{ name: "type", type: '"single" | "multiple"', description: "Whether one or many items can be open at once" },
+			{ name: "value", type: "string | null (single) | string[] (multiple)", description: "Controlled open item(s); null (single) closes all" },
+			{ name: "defaultValue", type: "string | null (single) | string[] (multiple)", description: "Initially open item(s) (uncontrolled)" },
+			{ name: "onValueChange", type: "(value: string | null) => void (single) | (value: string[]) => void (multiple)", description: "Called with the next open value(s)" },
+			{ name: "collapsible", type: "boolean", default: "true", description: "single mode: allow the last open item to be closed" },
+			{ name: "headingLevel", type: "2 | 3 | 4 | 5 | 6", default: "3", description: "Heading level wrapping each item's trigger" },
+		],
+		examples: [
+			{ title: "Single", code: '<Accordion type="single" collapsible>\n  <AccordionItem value="a" trigger="Item A">Content A</AccordionItem>\n  <AccordionItem value="b" trigger="Item B">Content B</AccordionItem>\n</Accordion>' },
+			{ title: "Multiple", code: '<Accordion type="multiple" defaultValue={["a"]}>\n  <AccordionItem value="a" trigger="Item A">Content A</AccordionItem>\n  <AccordionItem value="b" trigger="Item B">Content B</AccordionItem>\n</Accordion>' },
+		],
+		accessibilityNotes: [
+			"Each trigger sits inside a heading (h3 by default; headingLevel to change)",
+			"aria-expanded/aria-controls on the trigger; the content is a region labelled by the trigger",
+			"ArrowUp/ArrowDown/Home/End move focus between triggers, skipping disabled items",
+		],
+		compositionPatterns: [
+			'FAQ list: <Accordion type="single">{faqs.map(faq => <AccordionItem value={faq.id} trigger={faq.q}>{faq.a}</AccordionItem>)}</Accordion>',
+			'Settings groups: type="multiple" so several sections stay open while configuring',
+		],
+		commonMistakes: [
+			"Using AccordionItem outside an Accordion — there it degrades to an uncontrolled Collapsible",
+			"Mixing modes — the value's type follows type (string | null vs string[])",
 		],
 	},
 	{
@@ -352,6 +386,37 @@ export const components: ComponentMeta[] = [
 		commonMistakes: [
 			"Using Select without FormField - missing accessible label",
 			"Forgetting empty first option for placeholder",
+		],
+	},
+	{
+		name: "NumberInput",
+		description: "A numeric spinbutton field with a trailing −/+ pair — arrows, PageUp/Down and Home/End step the value; commits clamp and snap on blur or Enter.",
+		importStatement: 'import { NumberInput } from "@f0rbit/ui";',
+		props: [
+			{ name: "label", type: "string", description: "Accessible name only; wrap in FormField for a visible label" },
+			{ name: "value", type: "number | null", description: "Controlled value; null renders an empty field" },
+			{ name: "onChange", type: "(value: number | null) => void", description: "Called with the committed, clamped + snapped value; clearing the field commits null" },
+			{ name: "min", type: "number", default: "0", description: "Lower bound" },
+			{ name: "max", type: "number", default: "100", description: "Upper bound" },
+			{ name: "step", type: "number", default: "1", description: "Grid the value snaps to; PageUp/Down move 10 steps" },
+			{ name: "format", type: "(value: number) => string", default: "Intl.NumberFormat", description: "Formats the committed value for display" },
+			{ name: "parse", type: "(text: string) => number | null", default: "Number()", description: "Parses typed text on commit; returning null reverts the edit (empty/whitespace commits null without calling parse)" },
+			{ name: "error", type: "boolean", default: "false", description: "Error styling on the field" },
+			{ name: "disabled", type: "boolean", default: "false", description: "Disable the field and both steppers" },
+		],
+		examples: [
+			{ title: "Basic", code: '<NumberInput label="replicas" min={0} max={12} value={4} onChange={setReplicas} />' },
+		],
+		accessibilityNotes: [
+			"The field is a text input with role=\"spinbutton\" and aria-valuenow/min/max (plus aria-valuetext from format)",
+			"The −/+ steppers have tabindex -1 and are labelled Decrease / Increase",
+			"No mouse-wheel stepping",
+			"Arrow keys step, PageUp/PageDown step 10×, Home/End jump to the bounds; commits clamp and snap on blur or Enter",
+		],
+		commonMistakes: [
+			"Treating the displayed text as the value while editing — it is a draft; only commit applies it",
+			"Expecting a garbage entry to show as an error — parse returning null silently reverts the edit",
+			"Forgetting that an empty field is a real value here — clearing commits null, so value must accept null",
 		],
 	},
 	{
@@ -531,15 +596,15 @@ export const components: ComponentMeta[] = [
 	},
 	{
 		name: "IconClose",
-		description: "A small stroke glyph rendered through one shared <svg>: close, search, more, external and bookmark.",
-		importStatement: 'import { IconClose, IconSearch, IconMore, IconExternal, IconBookmark } from "@f0rbit/ui";',
+		description: "A small stroke glyph rendered through one shared <svg>: close, search, more, external, bookmark, minus, plus, chevron-left, chevron-right and calendar.",
+		importStatement: 'import { IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar } from "@f0rbit/ui";',
 		props: [
 			{ name: "size", type: "number | string", default: "16", description: "Edge length in px (or any CSS length)" },
 			{ name: "IconBookmark filled", type: "boolean", default: "false", description: "Fill the bookmark glyph with the current colour" },
 			{ name: "…svg attrs", type: "JSX.SvgSVGAttributes", description: "class and other svg attributes pass through; class merges onto the base .icon class" },
 		],
 		examples: [
-			{ title: "Basic", code: '<IconClose />\n<IconSearch size={20} />\n<IconBookmark filled />' },
+			{ title: "Basic", code: '<IconClose />\n<IconSearch size={20} />\n<IconBookmark filled />\n<IconPlus /> <IconMinus />\n<IconChevronLeft /> <IconChevronRight /> <IconCalendar />' },
 			{ title: "In a Button", code: '<Button variant="ghost" icon label="bookmark"><IconBookmark /></Button>' },
 		],
 		accessibilityNotes: [
@@ -618,6 +683,66 @@ export const components: ComponentMeta[] = [
 		],
 	},
 	{
+		name: "RadioGroup",
+		description: "A set of native radio buttons in a fieldset for choosing exactly one option.",
+		importStatement: 'import { RadioGroup } from "@f0rbit/ui";',
+		props: [
+			{ name: "options", type: "readonly RadioOption<T>[]", description: "The choices: { value, label, description?, disabled? }" },
+			{ name: "value", type: "T | undefined", description: "The controlled selected value; undefined selects nothing" },
+			{ name: "onChange", type: "(value: T) => void", description: "Called with the chosen value when the selection changes" },
+			{ name: "label", type: "string", description: "The group's accessible name, rendered as the fieldset legend" },
+			{ name: "name", type: "string", default: "generated id", description: "The shared form name of the radios" },
+			{ name: "orientation", type: '"vertical" | "horizontal"', default: '"vertical"', description: "Layout direction of the options" },
+			{ name: "disabled", type: "boolean", default: "false", description: "Disables every radio in the group" },
+			{ name: "error", type: "boolean", default: "false", description: "Error styling: error-coloured legend and box edges, aria-invalid on the inputs" },
+		],
+		examples: [
+			{ title: "Basic", code: '<RadioGroup label="Plan" value="free" onChange={setPlan} options={[{ value: "free", label: "Free" }, { value: "team", label: "Team" }]} />' },
+			{ title: "With Descriptions", code: '<RadioGroup label="Rollout" value={rollout()} onChange={setRollout} options={[{ value: "staging", label: "Staging", description: "Straight to staging on every push" }]} />' },
+		],
+		accessibilityNotes: [
+			"Native fieldset + legend + radios: the browser provides arrow-key roving selection and form participation",
+			"Each option's label wraps its radio, so clicking the text selects it; the description joins the radio's accessible name",
+			"Disabled options are skipped by keyboard navigation",
+		],
+		compositionPatterns: [
+			'Controlled: <RadioGroup label="Rollout" value={value()} onChange={setValue} options={options} />',
+			'Per-option disable: options={[...options, { value: "full", label: "Full", disabled: true }]}',
+		],
+		commonMistakes: [
+			"Passing a non-string value — RadioGroup is generic over string values only",
+			"Omitting onChange in controlled use — the selection freezes",
+		],
+	},
+	{
+		name: "Slider",
+		description: "A native range input for picking a single value or a start–end range with a minimum gap.",
+		importStatement: 'import { Slider } from "@f0rbit/ui";',
+		props: [
+			{ name: "label", type: "string", description: "Accessible name; range thumbs get \"<label> minimum\"/\"<label> maximum\"" },
+			{ name: "value", type: "number | readonly [number, number]", description: "Controlled value; a tuple requires range" },
+			{ name: "onChange", type: "(value: number) => void | (value: [number, number]) => void", description: "Fires on every input event with the clamped value" },
+			{ name: "range", type: "true", description: "Enables range mode: value becomes a [start, end] tuple" },
+			{ name: "minGap", type: "number", default: "0", description: "Range mode: smallest distance between the thumbs" },
+			{ name: "min", type: "number", default: "0", description: "Minimum value" },
+			{ name: "max", type: "number", default: "100", description: "Maximum value" },
+			{ name: "step", type: "number", default: "1", description: "Step size" },
+			{ name: "formatValue", type: "(value: number) => string", description: "Shown right-aligned in the label row and used as aria-valuetext" },
+			{ name: "disabled", type: "boolean", default: "false", description: "Disables both thumbs" },
+		],
+		examples: [
+			{ title: "Single", code: '<Slider label="Deploy size" value={40} onChange={setSize} />' },
+			{ title: "Range", code: '<Slider label="Price" range minGap={10} value={[20, 80]} onChange={setPrice} />' },
+			{ title: "Formatted", code: '<Slider label="Brightness" min={0} max={1} step={0.05} value={b()} formatValue={(v) => `${String(Math.round(v * 100))}%`} onChange={setB} />' },
+			{ title: "Disabled", code: '<Slider label="Locked" value={30} disabled />' },
+		],
+		accessibilityNotes: [
+			"Native <input type=\"range\">: keyboard (arrows, PageUp/Down, Home/End) and form participation come for free",
+			"Use formatValue so screen readers announce a useful aria-valuetext instead of the raw number",
+			"Range thumbs are individually named \"<label> minimum\" and \"<label> maximum\"",
+		],
+	},
+	{
 		name: "Toggle",
 		description: "A switch component for toggling between on/off states.",
 		importStatement: 'import { Toggle } from "@f0rbit/ui";',
@@ -674,6 +799,35 @@ export const components: ComponentMeta[] = [
 		commonMistakes: [
 			"Mismatched id between FormField and Input - label won't associate",
 			"Setting error on FormField but forgetting error prop on Input - visual mismatch",
+		],
+	},
+	{
+		name: "FileDrop",
+		description: "A compact choose-files row that boxes itself only while a file is dragged over it, with accept, size and count validation.",
+		importStatement: 'import { FileDrop } from "@f0rbit/ui";',
+		props: [
+			{ name: "onFiles", type: "(accepted: File[], rejected: FileRejection[]) => void", description: "Called on drop and on picker change; rejected carries { file, reason: \"type\" | \"size\" | \"count\" }" },
+			{ name: "accept", type: "string", description: "Native input accept: comma-separated MIME types (with `*` wildcards) and extensions" },
+			{ name: "multiple", type: "boolean", default: "false", description: "Allow several files in one pick or drop" },
+			{ name: "maxSize", type: "number", description: "Files larger than this (bytes) are rejected with reason \"size\"" },
+			{ name: "maxFiles", type: "number", description: "Files past this many accepted files are rejected with reason \"count\" (first-come-first-served)" },
+			{ name: "disabled", type: "boolean", default: "false", description: "Disable the input and ignore drags" },
+			{ name: "buttonLabel", type: "string", default: '"Choose files"', description: "Label of the button and the input's accessible name" },
+			{ name: "hint", type: "JSX.Element", description: "Faint hint beside the button, e.g. \"or drop .csv here · up to 10 MB\"" },
+			{ name: "dropHint", type: "JSX.Element", default: '"release to import"', description: "Replaces the hint while a file is dragged over the row" },
+		],
+		examples: [
+			{ title: "Basic", code: '<FileDrop accept=".csv" onFiles={(accepted) => parse(accepted[0])} hint="or drop .csv here · up to 10 MB" />' },
+		],
+		accessibilityNotes: [
+			"A label wraps a visually hidden native <input type=\"file\"> — the input is the only focusable element and the ring shows on the button span",
+			"The visible button is a decorative .btn span inside the label, so clicking it opens the picker",
+			"dropHint is announced through aria-live while a file is dragged over the row",
+			"No window-wide reveal: all drag listeners live on the row's label",
+		],
+		commonMistakes: [
+			"Putting a real <button> in the row — the row is a label; a nested button would not open the picker",
+			"Validating files yourself before onFiles — accept/maxSize/maxFiles already split them for you",
 		],
 	},
 	{
@@ -767,7 +921,8 @@ export const components: ComponentMeta[] = [
 		importStatement: 'import { Tree, buildTree, type TreeNode, type FlatTreeItem } from "@f0rbit/ui";',
 		props: [
 			{ name: "nodes", type: "TreeNode[] | TreeNode", description: "Tree node(s) to render" },
-			{ name: "renderNode", type: "(node: TreeNode, depth: number) => JSX.Element", description: "Custom node label rendering" },
+			{ name: "renderNode", type: "(node: TreeNode, depth: number, state: TreeNodeState) => JSX.Element", description: "Custom node label rendering; state has reactive expanded, toggle() and childCount" },
+			{ name: "renderBody", type: "(node: TreeNode, depth: number, state: TreeNodeState) => JSX.Element", description: "Block zone under the row's header, aligned to the content column (rich/tall rows, e.g. threaded comments)" },
 			{ name: "renderActions", type: "(node: TreeNode, depth: number) => JSX.Element", description: "Render action buttons for each node" },
 			{ name: "showGuides", type: "boolean", default: "true", description: "Show tree guide lines" },
 			{ name: "defaultExpanded", type: "boolean | string[]", default: "true", description: "Initial expansion state (uncontrolled)" },
@@ -790,6 +945,7 @@ export const components: ComponentMeta[] = [
 			"File browser: <Tree nodes={files} renderNode={(n) => <><FileIcon /> {n.label}</>} />",
 			"With actions: <Tree renderActions={(node) => <Dropdown>...</Dropdown>} />",
 			"Controlled: <Tree expanded={expanded()} onExpandedChange={setExpanded} />",
+			"Threaded discussion: <Tree renderBody={(node, d, state) => <div><p>{node.data.text}</p>{!state.expanded && state.childCount > 0 && <p>{state.childCount} replies hidden</p>}</div>} />",
 		],
 		commonMistakes: [
 			"Using both defaultExpanded and expanded - pick controlled or uncontrolled",
@@ -875,6 +1031,39 @@ export const components: ComponentMeta[] = [
 		],
 	},
 	{
+		name: "AlertDialog",
+		description: "A modal confirmation with confirm and cancel, raised imperatively with confirmDialog() and rendered by one AlertDialogHost.",
+		importStatement: 'import { AlertDialog, AlertDialogHost, confirmDialog } from "@f0rbit/ui";',
+		props: [
+			{ name: "open", type: "boolean", description: "Controls dialog visibility" },
+			{ name: "title", type: "string", description: "Dialog title; labels the dialog (aria-labelledby)" },
+			{ name: "description", type: "string", description: "Explains the consequence; wired as aria-describedby" },
+			{ name: "confirmLabel", type: "string", default: '"Confirm"', description: "Label of the confirm button" },
+			{ name: "cancelLabel", type: "string", default: '"Cancel"', description: "Label of the cancel button, which is focused on open" },
+			{ name: "tone", type: '"default" | "destructive"', default: '"default"', description: 'destructive renders the confirm button as variant="secondary" tone="error"' },
+			{ name: "onConfirm", type: "() => void | Promise<void>", description: "Runs on confirm; a returned promise shows a loading state until it settles" },
+			{ name: "onCancel", type: "() => void", description: "Runs on Cancel or Escape" },
+		],
+		examples: [
+			{ title: "Imperative confirm", code: "import { AlertDialogHost, confirmDialog } from \"@f0rbit/ui\";\n\n// once, near the root of the app\n<AlertDialogHost />\n\n// anywhere\nconst confirmed = await confirmDialog({ title: \"Deploy to production?\" });" },
+		],
+		accessibilityNotes: [
+			"role='alertdialog', aria-labelledby the title, aria-describedby the description",
+			"The scrim never closes it and there is no × — the ways out are the buttons and Escape",
+			"Escape cancels; focus returns to the opener",
+			"Focus lands on the Cancel button on open, so Enter takes the safe path",
+		],
+		compositionPatterns: [
+			"confirmDialog() anywhere + one <AlertDialogHost /> near the root, mirroring toast()/Toaster",
+			"Controlled alternative: <AlertDialog open={open()} onConfirm={async () => { await doDelete(); setOpen(false); }} />",
+		],
+		commonMistakes: [
+			"Mounting more than one AlertDialogHost — confirmDialog() feeds every mounted host, like Toaster",
+			"Using confirmDialog for information-only notices — use toast() instead",
+			"Skipping the description for destructive actions",
+		],
+	},
+	{
 		name: "Tooltip",
 		description: "A short hint shown on hover and focus, linked to its trigger with aria-describedby. The open bubble renders in the top layer and flips or shifts to stay inside the viewport.",
 		importStatement: 'import { Tooltip } from "@f0rbit/ui";',
@@ -903,6 +1092,63 @@ export const components: ComponentMeta[] = [
 		],
 		examples: [
 			{ title: "Basic", code: "import { Popover, Button } from \"@f0rbit/ui\";\n\n<Popover label=\"Run details\" trigger={(trigger) => <Button variant=\"secondary\" {...trigger}>Details</Button>}>\n  <p>Started 2 minutes ago by CI.</p>\n</Popover>" },
+		],
+	},
+	{
+		name: "DatePicker",
+		description: "An ISO date field (YYYY-MM-DD) with an icon trigger that opens an anchored Calendar — the panel is the exported Calendar component. Paging keeps the panel's side, so the month never moves under the pointer.",
+		importStatement: 'import { DatePicker, type IsoDate } from "@f0rbit/ui";',
+		props: [
+			{ name: "label", type: "string", description: "Accessible name only; wrap in FormField for a visible label" },
+			{ name: "value", type: "IsoDate | null", description: "Selected date (controlled); omit or null for no selection" },
+			{ name: "onChange", type: "(iso: IsoDate) => void", description: "Called with a valid, selectable ISO date — from the calendar, a committed entry or Enter" },
+			{ name: "today", type: "IsoDate", description: "Today, passed in — the component never reads the clock" },
+			{ name: "min", type: "IsoDate", description: "Earliest selectable date" },
+			{ name: "max", type: "IsoDate", description: "Latest selectable date" },
+			{ name: "isDateDisabled", type: "(iso: IsoDate) => boolean", description: "Predicate over selectable dates" },
+			{ name: "locale", type: "string", default: '"en-US"', description: "BCP 47 tag for month/weekday names; fixed default so SSR and hydration agree" },
+			{ name: "weekStartsOn", type: "0–6", default: "1", description: "First day of the week (0 = Sunday … 6 = Saturday)" },
+		],
+		examples: [
+			{ title: "Basic", code: '<DatePicker label="release date" value="2026-12-18" today="2026-12-14" onChange={setRelease} />' },
+		],
+		accessibilityNotes: [
+			"A text input (aria-haspopup=dialog) plus an icon trigger; the panel is role=dialog named by label",
+			"Escape inside a Modal closes only the panel; a second Escape closes the Modal. Focus returns to the trigger",
+			"An invalid typed date keeps the previous value on blur",
+			"The panel opens with keepSide: paging between 4–6-row months never flips the panel",
+		],
+		commonMistakes: [
+			"Passing a Date object — dates are YYYY-MM-DD strings (IsoDate)",
+			"Omitting today — it is required, since the component never reads the clock",
+		],
+	},
+	{
+		name: "Calendar",
+		description: "A month grid of selectable days — the panel DatePicker opens, exported on its own. Shows only the month's own weeks (4–6 rows).",
+		importStatement: 'import { Calendar } from "@f0rbit/ui";',
+		props: [
+			{ name: "value", type: "IsoDate | null", description: "Selected date (controlled); omit or null for no selection" },
+			{ name: "onChange", type: "(iso: IsoDate) => void", description: "Called when a selectable day is picked" },
+			{ name: "today", type: "IsoDate", description: "Today, passed in — the component never reads the clock" },
+			{ name: "min", type: "IsoDate", description: "Earliest selectable date" },
+			{ name: "max", type: "IsoDate", description: "Latest selectable date" },
+			{ name: "isDateDisabled", type: "(iso: IsoDate) => boolean", description: "Predicate over selectable dates" },
+			{ name: "locale", type: "string", default: '"en-US"', description: "BCP 47 tag for month/weekday names" },
+			{ name: "weekStartsOn", type: "0–6", default: "1", description: "First day of the week; shifts headers and the grid together" },
+		],
+		examples: [
+			{ title: "Basic", code: '<Calendar value="2026-12-18" today="2026-12-14" onChange={setRelease} />' },
+		],
+		accessibilityNotes: [
+			"role=grid with roving focus: one tab stop, the focused day keeps it",
+			"Arrows move ±1 day / ±7 days; PageUp/PageDown ±1 month; Shift+PageUp/PageDown ±1 year; Home/End jump to the week's bounds",
+			"Disabled days are never arrow-key targets; the chevron buttons page the month",
+			"An external value change does not move the visible month",
+		],
+		commonMistakes: [
+			"Passing a Date object — dates are YYYY-MM-DD strings (IsoDate)",
+			"Omitting today — it is required, since the component never reads the clock",
 		],
 	},
 	{
@@ -983,6 +1229,89 @@ export const components: ComponentMeta[] = [
 		],
 		examples: [
 			{ title: "Basic", code: "import { Fieldset, FormField, Input } from \"@f0rbit/ui\";\n\n<Fieldset legend=\"deploy targets\" count={2}>\n  <FormField label=\"Repository\"><Input /></FormField>\n</Fieldset>" },
+		],
+	},
+	{
+		name: "Separator",
+		description: "A horizontal or vertical divider line, decorative by default, with an optional centred label.",
+		importStatement: 'import { Separator } from "@f0rbit/ui";',
+		props: [
+			{ name: "orientation", type: '"horizontal" | "vertical"', default: '"horizontal"', description: "vertical separators stretch to fill their flex container and cannot carry a label" },
+			{ name: "decorative", type: "boolean", default: "true", description: 'hidden from assistive tech (aria-hidden, role="none"); false renders role="separator" with aria-orientation' },
+			{ name: "children", type: "JSX.Element", description: "centred label text (e.g. \"or\"), horizontal only — a type error on vertical" },
+		],
+		examples: [
+			{ title: "Basic", code: "<Separator />" },
+			{ title: "Labelled", code: "<Separator>or</Separator>" },
+			{ title: "Vertical", code: '<Separator orientation="vertical" />' },
+		],
+		accessibilityNotes: [
+			'Decorative by default: role="none" + aria-hidden="true", screen readers skip it',
+			'decorative={false} renders role="separator" with aria-orientation',
+		],
+		compositionPatterns: [
+			"Between sign-in / sign-up buttons: <Separator>or</Separator>",
+			'In flex toolbars between button groups: <Separator orientation="vertical" />',
+		],
+		commonMistakes: ["Passing children to a vertical separator (compile error) - labels are horizontal-only"],
+	},
+	{
+		name: "Toolbar",
+		description: "A labelled container of controls with one tab stop: arrow keys move focus between the toolbar's entries (APG toolbar pattern).",
+		importStatement: 'import { Toolbar, ToolbarSeparator } from "@f0rbit/ui";',
+		props: [
+			{ name: "label", type: "string", description: "Accessible name for the toolbar; required by the APG toolbar pattern" },
+			{ name: "orientation", type: '"horizontal" | "vertical"', default: '"horizontal"', description: "vertical lays the entries out in a column and moves focus with Up/Down" },
+			{ name: "children", type: "JSX.Element", description: "The entries: Buttons, links, Dropdown triggers — ToolbarSeparator between groups" },
+		],
+		examples: [
+			{ title: "Basic", code: '<Toolbar label="Format">\n  <Button variant="ghost">bold</Button>\n  <ToolbarSeparator />\n  <Dropdown trigger={(p) => <Button variant="secondary" {...p}>more</Button>}>…</Dropdown>\n</Toolbar>' },
+		],
+		accessibilityNotes: [
+			"A single tab stop: the first enabled entry keeps its natural tabbability, every other entry gets tabindex -1 and focus moves with the arrows (roving)",
+			"Arrows wrap and skip disabled items; Home/End jump to the ends",
+			"A horizontal toolbar ignores Up/Down, so a Dropdown trigger opens its menu on ArrowDown",
+			"Arrow keys typed in text inputs inside the toolbar are left alone",
+			"Menu items inside an open panel never take the toolbar's tab stop",
+		],
+		compositionPatterns: [
+			"With Dropdown: <Dropdown trigger={(p) => <Button variant=\"secondary\" {...p}>more</Button>}>…</Dropdown> inside the toolbar",
+			"Groups: put a ToolbarSeparator between button groups",
+		],
+		commonMistakes: [
+			"Forgetting label — the toolbar pattern requires an accessible name",
+			"Expecting Tab to move between entries — Tab enters and leaves the toolbar; arrows move inside it",
+		],
+	},
+	{
+		name: "Splitter",
+		description: "Two resizable panes around a 6px gutter bar, with pointer drag and full keyboard support.",
+		importStatement: 'import { Splitter } from "@f0rbit/ui";',
+		props: [
+			{ name: "start", type: "JSXElement", description: "First (resizable) pane content" },
+			{ name: "end", type: "JSXElement", description: "Second pane content" },
+			{ name: "label", type: "string", description: "Accessible name for the separator" },
+			{ name: "value", type: "number", description: "First pane percentage, controlled. Omit to use defaultValue" },
+			{ name: "onChange", type: "(value: number) => void", description: "Called with the clamped value on drag and every key move" },
+			{ name: "defaultValue", type: "number", default: "50", description: "Initial percentage when uncontrolled" },
+			{ name: "orientation", type: '"horizontal" | "vertical"', default: '"horizontal"', description: "horizontal = side-by-side panes with a vertical gutter; vertical = the block-axis variant" },
+			{ name: "min", type: "number", default: "0", description: "Smallest first-pane percentage" },
+			{ name: "max", type: "number", default: "100", description: "Largest first-pane percentage" },
+			{ name: "measure", type: "(element: HTMLElement) => DOMRect", description: "Measure hook for the container rect; tests inject a fake" },
+		],
+		examples: [
+			{ title: "Basic", code: '<Splitter label="editor" start={<div>editor</div>} end={<div>preview</div>} value={split()} onChange={setSplit} />' },
+		],
+		accessibilityNotes: [
+			"The gutter is a focusable role=separator with aria-valuenow/min/max (and aria-controls on the start pane)",
+			"The --focus edges on the gutter are the focus indicator (no outline ring)",
+			"Arrows move ±2% (Shift ±10%); Home/End jump to the bounds; Enter collapses to min and restores the previous value",
+			"Pointer capture is released on pointercancel, so an interrupted drag never sticks",
+		],
+		commonMistakes: [
+			"Not wiring onChange in controlled use — the panes then never move",
+			"Expecting a frame around the splitter — the root is frameless; pane content brings its own chrome",
+			"The root fills its parent's block size — give the surrounding frame a height.",
 		],
 	},
 	{
@@ -1128,6 +1457,54 @@ export const components: ComponentMeta[] = [
 		],
 	},
 	{
+		name: "Progress",
+		description: "A linear progress bar with a label and value row above a 6px track on --border; striped when indeterminate.",
+		importStatement: 'import { Progress } from "@f0rbit/ui";',
+		props: [
+			{ name: "value", type: "number", description: "Progress, 0..max; mutually exclusive with indeterminate" },
+			{ name: "max", type: "number", default: "1", description: "Upper bound" },
+			{ name: "indeterminate", type: "true", description: "Striped activity state; omits aria-valuenow. Cannot be combined with value" },
+			{ name: "tone", type: '"accent" | "success" | "warning" | "error" | "info" | "neutral"', description: "Fill colour; accent by default" },
+			{ name: "label", type: "string", description: "Accessible name, rendered above the bar (required)" },
+			{ name: "valueText", type: "string", description: "Value column text; derived \"62 of 100\" / \"62%\" when unset" },
+			{ name: "hideLabel", type: "boolean", default: "false", description: "Hide the header row and name the bar via aria-label, for table cells" },
+		],
+		examples: [
+			{ title: "Determinate", code: '<Progress value={62} max={100} label="deploy" />\n<Progress value={0.62} label="uploading" />' },
+			{ title: "Indeterminate", code: '<Progress indeterminate label="syncing" />\n<Progress indeterminate label="syncing" valueText="Working…" />' },
+		],
+		accessibilityNotes: [
+			"role=progressbar: aria-valuemin/max/now when determinate, aria-valuenow omitted when indeterminate",
+			"hideLabel renders the bar with aria-label instead of the visible header row",
+			"Indeterminate stripes stop moving under prefers-reduced-motion but stay painted",
+		],
+		commonMistakes: [
+			"Passing value together with indeterminate - the props are mutually exclusive at the type level",
+			"Restyling the track to --bg-alt - the track is --border because --bg-alt is invisible on --bg in light mode",
+		],
+	},
+	{
+		name: "Meter",
+		description: "A 6px measurement gauge sharing Progress's look; the tone is derived from the HTML meter algorithm.",
+		importStatement: 'import { Meter } from "@f0rbit/ui";',
+		props: [
+			{ name: "value", type: "number", description: "Current value, clamped into [min, max]" },
+			{ name: "min", type: "number", default: "0", description: "Lower bound" },
+			{ name: "max", type: "number", default: "1", description: "Upper bound" },
+			{ name: "low", type: "number", description: "Upper bound of the low region" },
+			{ name: "high", type: "number", description: "Lower bound of the high region" },
+			{ name: "optimum", type: "number", description: "Optimal value; defaults to the range midpoint (HTML meter rules)" },
+			{ name: "label", type: "string", description: "Accessible name, rendered above the bar (required)" },
+			{ name: "valueText", type: "string", description: "Value column text; derived \"38 of 50\" when unset" },
+			{ name: "hideLabel", type: "boolean", default: "false", description: "Hide the header row and name the bar via aria-label" },
+		],
+		examples: [{ title: "Regions", code: '<Meter value={84} min={0} max={100} low={50} high={80} optimum={80} label="score" />' }],
+		accessibilityNotes: [
+			"role=meter with aria-valuenow/valuemin/valuemax",
+			"Tone follows the HTML meter algorithm: optimum region success, adjacent warning, far error",
+		],
+	},
+	{
 		name: "ProgressRing",
 		description: "A small circular progress indicator.",
 		importStatement: 'import { ProgressRing } from "@f0rbit/ui";',
@@ -1230,6 +1607,66 @@ export const components: ComponentMeta[] = [
 			"Forgetting onClose — Escape and backdrop click can't close the palette",
 			"Changing commands without stable ids — the highlight points at ids",
 			"Relying on the palette to wire ⌘K itself — listen for the key in your app",
+		],
+	},
+	{
+		name: "Combobox",
+		description: "An input with a filtered list of options — pick a value (select mode) or type free text with suggestions (free mode). The mode decides the value's type (T | null vs string), so the compiler rejects the wrong handler.",
+		importStatement: 'import { Combobox, type ComboboxOption } from "@f0rbit/ui";',
+		props: [
+			{ name: "mode", type: '"select" | "free"', default: '"select"', description: "Decides the value's type: T | null in select mode, the typed string in free mode" },
+			{ name: "options", type: "ComboboxOption<T>[]", description: "{ value, label, description?, keywords?, disabled? }" },
+			{ name: "label", type: "string", description: "Accessible name only; wrap in FormField for a visible label" },
+			{ name: "value", type: "T | null (select) | string (free)", description: "Controlled value" },
+			{ name: "onChange", type: "(value: T | null) => void | (value: string) => void", description: "Select: the picked value. Free: every keystroke and accepted suggestions" },
+			{ name: "onCommit", type: "(value: string) => void", description: "Free mode only: Enter with no suggestion highlighted; fires with the panel closed too" },
+			{ name: "clearable", type: "boolean", default: "false", description: "Select mode: renders a clear button that calls onChange(null)" },
+			{ name: "rank", type: "(query, option) => number | null", description: "Lower is better, null hides; default is substring over label + keywords (same contract as CommandPalette)" },
+			{ name: "placeholder", type: "string", description: "Input placeholder" },
+			{ name: "emptyState", type: "JSX.Element", default: '"No matches"', description: "Select mode only: shown when nothing matches; free mode closes the list instead" },
+			{ name: "disabled", type: "boolean", default: "false", description: "Disable the input" },
+			{ name: "error", type: "boolean", default: "false", description: "Error styling on the input" },
+		],
+		examples: [
+			{ title: "Select mode", code: '<Combobox label="repo" options={repos} value={repo()} onChange={setRepo} clearable />' },
+			{ title: "Free-text mode", code: '<Combobox mode="free" label="search runs" options={recent} value={query()} onChange={setQuery} onCommit={setCommitted} />' },
+		],
+		accessibilityNotes: [
+			"role=combobox input with aria-autocomplete=list, aria-expanded, aria-controls and aria-activedescendant only while an option is highlighted",
+			"Select mode auto-highlights the first enabled match; free mode highlights nothing until an arrow key, so Enter keeps what was typed",
+			"Arrows wrap over enabled matches and skip disabled options",
+			"The open panel renders in the top layer and escapes clipping; Escape inside a Modal closes only the listbox (a second Escape closes the Modal)",
+		],
+		commonMistakes: [
+			"Passing onCommit to a select combobox or clearable to a free one — the mode keys are never-typed and the compiler rejects them",
+			"Expecting blur to select the typed text in free mode — free mode keeps the text exactly as typed",
+			"Treating the typed text as the value in select mode — it is a query only; blur and Escape revert it to the selected label",
+		],
+	},
+	{
+		name: "ContextMenu",
+		description: "A menu opened where the pointer is: right-click (or Shift+F10 / the ContextMenu key) over a target region opens a DropdownMenu at a virtual anchor at the pointer.",
+		importStatement: 'import { ContextMenu, DropdownMenu, DropdownItem } from "@f0rbit/ui";',
+		props: [
+			{ name: "menu", type: "JSX.Element", description: "The menu element, e.g. menu={<DropdownMenu align=\"start\"><DropdownItem … /></DropdownMenu>}" },
+			{ name: "children", type: "JSX.Element", description: "The target region: right-click it, or press Shift+F10 / the ContextMenu key on it, to open" },
+			{ name: "disabled", type: "boolean", default: "false", description: "Leave the target's native context menu alone" },
+		],
+		examples: [
+			{ title: "Basic", code: '<ContextMenu\n  menu={\n    <DropdownMenu align="start">\n      <DropdownItem>Cut</DropdownItem>\n      <DropdownItem>Paste</DropdownItem>\n    </DropdownMenu>\n  }\n>\n  <div class="pane">Right-click me</div>\n</ContextMenu>' },
+		],
+		accessibilityNotes: [
+			"Right-click, Shift+F10 or the ContextMenu key opens the menu; the same menu/menuitem structure as Dropdown",
+			"Focus starts on the first enabled item and returns to the element the menu was opened from",
+			"Escape inside a Modal closes only the menu; a second Escape closes the Modal",
+			"Right-clicking inside the open menu keeps it where it is and suppresses the native one",
+		],
+		compositionPatterns: [
+			"Menu content: the menu prop is a plain <DropdownMenu align=\"start\"> — DropdownItem, DropdownDivider and DropdownItem shortcut all work unchanged",
+		],
+		commonMistakes: [
+			"Building the menu content with raw <ul>/<li> — pass a DropdownMenu so focus, roving and Escape handling come for free",
+			"Expecting the menu to be a child of the region in the DOM — it renders in the top layer only while open",
 		],
 	},
 ];

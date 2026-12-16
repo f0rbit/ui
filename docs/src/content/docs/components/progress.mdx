@@ -1,0 +1,66 @@
+---
+title: Progress
+description: A linear determinate or indeterminate progress bar with a label and value row, plus a Meter for measurements.
+---
+
+import { ProgressDemo } from '../../../components/demos/ProgressDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<ProgressDemo client:load />
+
+## Usage
+
+```tsx
+import { Progress, Meter } from "@f0rbit/ui";
+
+<Progress value={62} max={100} label="deploy" />
+<Progress indeterminate label="uploading" />
+<Meter value={84} min={0} max={100} low={50} high={80} optimum={100} label="score" />
+```
+
+## Determinate Progress
+
+The value is a fraction of `max`. Pass `max` to count up to a number, or omit it and use a 0..1 value:
+
+```tsx
+const [done, setDone] = createSignal(0);
+const total = 12;
+
+<Progress value={done()} max={total} label={`${String(done())} of ${String(total)} tasks`} />
+<Progress value={0.62} label="uploading" />
+```
+
+The value column shows `valueText` when given, otherwise a derived `62 of 100` / `62%` text.
+
+## Indeterminate Progress
+
+Use `indeterminate` when the duration is unknown. A `value` cannot be combined with it — the props are mutually exclusive at the type level. Moving diagonal stripes signal activity; under `prefers-reduced-motion` they stop but stay visible, so the bar still reads as indeterminate:
+
+```tsx
+<Progress indeterminate label="syncing" />
+<Progress indeterminate label="syncing" valueText="Working…" />
+```
+
+## Meter
+
+`Meter` measures a value in a known range and derives its tone from the HTML meter algorithm: values in the region containing `optimum` render success, the adjacent region warning, and the far region (only when `optimum` sits outside `low`..`high`) error. The default `optimum` is the range midpoint, per the HTML `<meter>` rules — set it explicitly when "good" lives at an end of the range:
+
+```tsx
+<Meter value={84} min={0} max={100} low={50} high={80} optimum={100} label="exam score" />
+<Meter value={12} min={0} max={100} low={20} high={50} optimum={100} label="battery" />
+```
+
+## Compact rows
+
+For table cells and dense rows, hide the header row with `hideLabel`; the label moves to `aria-label`:
+
+```tsx
+<Progress value={0.4} label="wave2 rollout" hideLabel />
+```
+
+## Props
+
+<PropsTable props={getComponent("Progress").props} client:load />
+
+<PropsTable props={getComponent("Meter").props} client:load />

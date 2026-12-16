@@ -4,6 +4,7 @@ description: A hierarchical tree view for nested data structures with expand/col
 ---
 
 import { TreeDemo } from '../../../components/demos/TreeDemo';
+import { TreeThreadDemo } from '../../../components/demos/TreeThreadDemo';
 import { PropsTable } from '../../../components/shared/PropsTable';
 import { getComponent } from '../../../data/components';
 
@@ -114,6 +115,36 @@ Add action buttons to nodes with `renderActions`:
   )}
 />
 ```
+
+## Rich Rows (header + body)
+
+`renderBody` adds a block zone below the row's header, inside the same treeitem and aligned to the content column — for threaded content where a row is a post plus its text. The row callbacks receive a third argument, a `state` object with reactive `expanded`, a `toggle()` function and the node's `childCount`:
+
+```tsx
+import type { TreeNodeState } from "@f0rbit/ui";
+
+<Tree
+  nodes={posts}
+  renderNode={(node, depth, state) => <span>{node.label}</span>}
+  renderBody={(node, depth, state) => (
+    <div>
+      <p>{node.data.text}</p>
+      {!state.expanded && state.childCount > 0 && (
+        <p>{state.childCount} replies hidden</p>
+      )}
+    </div>
+  )}
+/>
+```
+
+<TreeThreadDemo client:load />
+
+Notes:
+
+- The body zone renders whenever `renderBody` is provided, collapsed or not — a collapsed node's body is where a "N replies hidden" note belongs. Without `renderBody`, rows render exactly as before.
+- Guide rails stretch over the full node height (header line + body) and stay continuous through tall siblings; the corner/tee elbow stays pinned to the header line, where the chevron is.
+- Rows can override the geometry per instance with two CSS custom properties declared on `.tree`: `--tree-indent` (guide indent per level, default `20px`) and `--tree-row-height` (minimum header-line height and elbow offset base, default `24px`).
+- Keyboard navigation ignores events from interactive descendants inside content or bodies (`a`, `button`, `input`, `textarea`, `select`, `[contenteditable]`), so links in a body keep focus and arrow keys.
 
 ## Guides
 

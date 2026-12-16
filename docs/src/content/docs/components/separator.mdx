@@ -1,0 +1,55 @@
+---
+title: Separator
+description: A horizontal or vertical divider line, decorative by default, with an optional centred label.
+---
+
+import { SeparatorDemo } from '../../../components/demos/SeparatorDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<SeparatorDemo client:load />
+
+## Usage
+
+```tsx
+import { Separator } from "@f0rbit/ui";
+
+<Separator />
+```
+
+## Orientation
+
+`horizontal` is the default and spans the full width of its container. A `vertical`
+separator is a 1px column that stretches to fill its flex container (`align-self: stretch`):
+
+```tsx
+<Separator />
+<Separator orientation="vertical" />
+```
+
+## Label
+
+A horizontal separator can carry a centred label between its two lines — for the
+"or" between two actions. Labels are a horizontal-only feature; passing `children`
+to a vertical separator is a type error:
+
+```tsx
+<Separator>or</Separator>
+<Button variant="secondary">Sign in</Button>
+```
+
+## Decorative
+
+Separators are decorative by default: `role="none"` and `aria-hidden="true"`, so
+screen readers skip them entirely. Set `decorative={false}` when the separator
+carries meaning (e.g. it divides regions of a dialog) — it then renders
+`role="separator"` with an `aria-orientation`, and remains focusable as a group
+boundary when given `tabindex`:
+
+```tsx
+<Separator decorative={false} />
+```
+
+## Props
+
+<PropsTable props={getComponent("Separator").props} client:load />

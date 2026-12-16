@@ -55,6 +55,32 @@ const [isOpen, setIsOpen] = createSignal(false);
 </Collapsible>
 ```
 
+## Heading Level
+
+To match the document outline, `headingLevel` wraps the trigger in an `<h2>`–`<h6>` heading:
+
+```tsx
+<Collapsible trigger="Section" headingLevel={3}>
+  <p>The trigger button lives inside the heading.</p>
+</Collapsible>
+```
+
+## Disabled
+
+`disabled` prevents the trigger from toggling:
+
+```tsx
+<Collapsible trigger="Locked" disabled>
+  <p>Not reachable while disabled.</p>
+</Collapsible>
+```
+
+## Accordion
+
+For a group of disclosures where opening one can close the others, use
+[Accordion](/components/accordion) — it composes controlled Collapsibles per item, adds
+single/multiple modes and arrow-key navigation.
+
 ## Props
 
 <PropsTable props={getComponent("Collapsible").props} client:load />

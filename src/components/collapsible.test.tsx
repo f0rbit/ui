@@ -43,4 +43,33 @@ describe("Collapsible", () => {
 		expect(changes).toEqual([true]);
 		expect(trigger.getAttribute("aria-expanded")).toBe("false");
 	});
+
+	test("headingLevel wraps the trigger in the requested heading", () => {
+		const screen = render(() => (
+			<Collapsible trigger="details" headingLevel={4}>
+				body
+			</Collapsible>
+		));
+		const heading = screen.getByRole("heading");
+		expect(heading.tagName).toBe("H4");
+		expect(heading.querySelector("button")?.textContent).toContain("details");
+	});
+
+	test("without headingLevel no heading is rendered", () => {
+		const screen = render(() => <Collapsible trigger="details">body</Collapsible>);
+		expect(screen.queryByRole("heading")).toBeNull();
+	});
+
+	test("disabled: the trigger cannot be toggled", () => {
+		const screen = render(() => (
+			<Collapsible trigger="details" disabled>
+				body
+			</Collapsible>
+		));
+		const trigger = screen.getByRole("button", { name: "details" });
+		expect(trigger.hasAttribute("disabled")).toBe(true);
+		fireEvent.click(trigger);
+		expect(trigger.getAttribute("aria-expanded")).toBe("false");
+		expect(screen.queryByText("body")).toBeNull();
+	});
 });

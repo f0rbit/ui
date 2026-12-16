@@ -30,6 +30,7 @@ scripts/
 ├── generate-llm-docs.js  # writes llms.txt, llms-full.txt, llms.mdx and README's component list; --check diffs
 ├── gate.sh            # `bun run gate`
 ├── lint-files.sh      # `bun run lint:files <paths…>`
+├── typecheck-files.sh # `bun run typecheck:files <paths…>`
 ├── test-files.sh      # `bun run test:files <paths…>`
 └── fmt-files.sh       # `bun run fmt:files <paths…>`
 CHANGELOG.md           # per-release notes + migration table
@@ -54,11 +55,12 @@ CHANGELOG.md           # per-release notes + migration table
   - **Axis rule:** contiguous rows (list rows, segmented items) don't extend along their stacking axis.
   - **Adjacent-button rule:** adjacent buttons don't extend into each other, including through Tooltip/Popover/Dropdown wrappers and Pagination `li`s.
   - **Destructive-adjacent rule:** Badge remove never covers its own chip label.
-  - **Can't extend:** scroll containers (Tabs) clip extensions, and replaced elements (Input/Select) can't host `::after`.
+  - **Can't extend:** scroll containers (Tabs) clip extensions, and replaced elements (Input/Select) can't host `::after`; Slider stays at its 1.25rem box (owner decision, 0.5.0).
   - **docs-shots:** touch checks use `hasTouch + isMobile`, assert `matchMedia("(pointer: coarse)")` first, compare rects against a fine-pointer run (`compareFine`), and probe hits with `elementFromPoint`.
 - **Row-state recipes:** hover = `--bg-alt`; keyboard highlight or focus on any row (Dropdown `:focus-visible`, CommandPalette `[aria-selected]`, MultiSelect `[data-highlighted]`, NavItem, ListRow) = `--bg-alt` + `outline: 2px solid var(--focus); outline-offset: -2px`; current/selected = `--primary-tint-active`. No accent bars anywhere. `.dropdown-item.active` means "selected" only.
 - **Pressed:** `.btn[aria-pressed="true"]` = the 14% `--btn-tone` wash, latched, tone-coloured text, 18% while also hovered. It keys on the attribute, so a raw `aria-pressed` gets the look and the `pressed` prop wins over it.
 - **Icons:** every glyph renders through `Svg` in `icon.tsx` (24-grid, stroke 2, `aria-hidden`, `class="icon"`); public glyphs are `Icon*` with a 16px default. Don't inline a new `<svg>` in a component. Chevron `facing` is `"right" | "down"` only — use the `Icon*` set for other glyphs.
+- **Modal `onClose` collides with the native `<dialog>` `onClose` event** in the props intersection — a component that wraps Modal and owns its close path (AlertDialog) must `Omit<…, "onClose">` from the attrs it forwards.
 - **Modal focus order:** `[autofocus]` → the first focusable that isn't `.modal-close` → the dialog. The trap treats the dialog itself as "before first".
 - **CommandPalette:** `rank` is the only matching hook. `order="group"` (default) orders groups by their best score, ties by first appearance with ungrouped first; the default rank (all 0) reproduces input order.
 - **Docs catalog:** `test/catalog.test.ts` requires a `docs/src/data/components.ts` entry named after the FIRST capitalised export of each `./components/*` export block in `src/index.tsx` (e.g. `IconClose` for `icon.tsx`). Order the export blocks with that in mind.
@@ -69,6 +71,27 @@ CHANGELOG.md           # per-release notes + migration table
 - **Tooltip is anchored like Popover:** `anchorPanel()` on open, `align: "center"` added to `AnchorAlign` for the trigger-centred bubble (`place()` clamps it like start/end). The UA `[popover]` sheet reset lives in `tooltip.css` (`:popover-open` resets position/inset/margin **and `transform: none`** — the fallback's `translateX(-50%)` would offset the pinned bubble); the closed bubble is hidden by the `hidden` attribute plus the UA's not-open popover rule.
 - **Font-fallback gotcha for metric work:** `document.fonts.check()` reports `true` for uninstalled families — use CDP `CSS.getPlatformFontsForNode` for the truth. On a stock mac the `--font` stack resolves to **Helvetica** (neue-haas-grotesk-text/Inter are not installed), whose hhea metrics put cap-height ink ~0.3px above the line-box centre.
 - **Optical text centring pattern:** `text-box: trim-both cap alphabetic` on the label span behind `@supports`, with the item's `min-height` set to `line-height + vertical padding + border` so trimming the line box does not shrink the control (`align-items: center` then centres the cap-height band). Measure with a playwright ink-bounds pixel scan (`measureText` canvas metrics lie about what renders); Chrome's flex containers do NOT apply `text-box` to their anonymous text — it must target a real element (`.segmented-label`), so Badge (text is an anonymous flex item) cannot use this pattern without a markup change.
+
+## Trailing-control fields (NumberInput / Combobox / DatePicker)
+
+One recipe: the field wrapper (`.number-input`, `.combobox-field`, `.date-picker-field`) owns the
+chrome — `--field-bg`, 1px `--field-border`, `--radius`, `overflow: hidden`, edges via
+`:focus-within` and hover/error — and every trailing control (steppers, clear ×, calendar trigger)
+is a full-height inner `.btn` with `border-inline-start: 1px solid var(--border)`, `width: 1.75rem`,
+`height: 100%`, radius 0. The inner input is bare (`border: 0; background: transparent`).
+
+- **input.css concatenates after combobox.css and date-picker.css** (alphabetical), so bare-input
+  overrides need raised specificity (`.combobox-field > .input`, `.date-picker-field .date-picker-input`);
+  a same-specificity `.date-picker-input` rule silently loses — the all-four-corners bug the
+  DatePicker critic crop showed.
+- **Coarse-pointer tap bands for the inner buttons need no `_base.css` rule**: the inline-start band
+  is clamped by a PLAIN (non-media) rule in the component css
+  (`.combobox-clear::after, .date-picker-trigger::after { inset-inline-start: 0 }`) that beats `_base.css`'s earlier coarse
+  block by source order, and the outer band is clipped by the wrapper's `overflow: hidden`.
+- Panels of Combobox/DatePicker anchor to the field WRAPPER (`trigger: () => field_ref`), so the
+  panel aligns with the field's start edge, not a trailing control inside it.
+- `label` on these fields is the accessible name only; demos wrap them in `FormField` for a visible
+  label (the `<label>` has no `for`, so nothing is double-labelled).
 
 ## Scripts
 
@@ -86,6 +109,9 @@ bun run dev               # tsup --watch
 bun run lint              # oxlint . && eslint .
 bun run lint:fix          # oxlint --fix . && eslint --fix .
 bun run lint:files a.tsx b.ts  # oxlint + eslint + oxfmt --check on just those files
+bun run typecheck:files a.tsx b.ts  # run every tsc project and keep only the diagnostics for
+                           #   those paths — exits non-zero only when they have errors (tsc has
+                           #   no per-file mode; unrelated project errors are filtered out)
 bun run test:files a.test.tsx  # bun test on just those files
 bun run fmt:files a.tsx        # oxfmt on just those files
 bun run fmt               # oxfmt .
@@ -128,10 +154,24 @@ Harness gotchas:
 - **`--focus-ring` is two box-shadows** (`0 0 0 2px var(--bg), 0 0 0 4px var(--focus)`); it is clipped by `overflow: hidden` parents. For an inset focus (table cells, list rows) use `outline: 2px solid var(--focus); outline-offset: -2px` instead.
 - **Polymorphic href/button components** (e.g. `Tab`) render through `<Dynamic component={href ? "a" : "button"}>` with props typed `Omit<JSX.HTMLAttributes<HTMLElement>, "ref">` — a `ref` typed for one element doesn't fit both.
 - **SSR is a separate runner.** The preload forces `generate: "dom"` and Solid's browser build for every `bun test` file, so `test/ssr.ts` is a plain `bun` script that registers its own `generate: "ssr"` babel plugin and keeps Solid's server build.
+- **ssr-cases keys must be exported component names.** `ssr.ts` fails both on a missing case for any exported PascalCase function (so a second component in one module — AccordionItem beside Accordion — needs its own case) and on a case key that isn't an export; variant keys like `"Tree (renderBody)"` belong in hydration-cases only.
+- **JSX-prop slots that render conditionally MUST go through `slot()`** (`src/components/slot.ts`): `const t = slot(() => props.trailing); <Show when={t.filled()}>{t()}</Show>`. Reading `props.x` in both `when` and the body compiles fine and only fails as a hydration-key mismatch (Combobox `trailing`, 0.5.0). Every component with such a slot needs a hydration case that fills it.
+- **`slot()` resolves JSX under its creation owner.** A slot that must see a context provider (ContextMenu's `menu` under `MenuContext.Provider`) has to be created inside an inner component rendered beneath the provider. Inside it, write `when={open()}`, never `when={open}`: an accessor is a truthy function, so the `Show` would always render.
+- **Collapsible/Accordion closed items render no children on the server** (`<Show when={isOpen()}>` inside the always-rendered `.collapsible-content`). Hydration checks can only assert the open item's content and the trigger label — a closed item's text is absent from the markup by design.
+- **Discriminated-union JSX props don't reject another member's keys.** With `Props = A | B`, an object literal that matches A passes excess-property checking if the extra key exists in ANY member — so `onCommit` compiled fine on a select-only `Combobox`. Enforce mode-exclusive handlers with `onCommit?: never` on the other member (the key then exists everywhere, but every member's value check fails). The resulting union-mismatch error is reported at the JSX opening-tag line, so a `@ts-expect-error` proving the mismatch goes above `<Comp`, not above the attribute.
 - **zsh**: pass file lists as arrays (`files=(a.tsx b.tsx); bun run lint:files "${files[@]}"`) — an unquoted `$files` string is not word-split in zsh.
 - **testing-library role queries exclude `[hidden]` subtrees** (collapsed NavGroup bodies) — query collapsed content via `[data-*]` attributes instead.
+- **Nested `role="group"` inside a treeitem (Tree #38) changes accessible-name computation** — a parent treeitem's name now includes its descendants' labels, so `getByRole("treeitem", { name })` is ambiguous; query rows by `[data-tree-id]` (`container.querySelector`) in tests.
 - **`createUniqueId()` returns dash-containing ids like `cl-3`** — derive id bases from a rendered attribute in tests instead of parsing the id.
 - **Solid `<For>` children run once per kept item** — pass row lists as accessors (`each={rows()}` where `rows` is a memo), never captured arrays; a new array object re-keys every row and rebuilds it (the 0.4.0 palette bug).
+- **happy-dom fires no `change` when a disabled native input is clicked** — so "disabled option is skipped" can be asserted behaviourally (click, expect no `onChange`), not just via the attribute.
+- **Solid's DOM-build `ref` runs before the element's children are inserted.** A ref callback that needs the children (e.g. Toolbar's initial roving tabindex) re-applies once via `queueMicrotask`, and tests `await Promise.resolve()` before asserting.
+- **happy-dom 21 throws on `matches(":popover-open")`.** Tests that exercise `anchorPanel`'s top-layer path patch `showPopover` on the instance and detach the panel before teardown, so the `isConnected` guard short-circuits. With no layout there are no `ResizeObserver` callbacks: trigger re-placement with `window.dispatchEvent(new Event("scroll"))`. `window.innerWidth`/`innerHeight` are settable.
+- **`functional/*` lint bans `try`/`catch`/`finally` and `throw` everywhere, including tests and scripts** (`functional/no-try-statements`, `no-throw-statements`). Handle a rejected promise with a two-argument `.then(onFulfilled, onRejected)`. Put patch-and-restore tests last in the file, with ordered inline cleanup.
+- **happy-dom's `focus()` fires no bubbling `focusin`.** Focus logic that relies on `focusin` also needs a capture-phase `focus` listener on the wrapper; real browsers fire both.
+- **Pointer handlers that call `setPointerCapture`** need the type `(event: PointerEvent & { currentTarget: HTMLElement })`. Otherwise `currentTarget` is `EventTarget` and typed lint flags `no-unsafe-call`.
+- **Read range/number inputs with `Number(input.value)`**, not `valueAsNumber` (unreliable in happy-dom). A `let` captured from a callback narrows to its initial `null` under TS control-flow analysis — push into an array instead.
+- **Typed input assertions:** `getByRole` returns `HTMLElement`, and casting to `HTMLInputElement` trips the typed lint layer — use `container.querySelector<HTMLInputElement>(…)` to read `.checked`/`.value`.
 - **Never pretty-print DOM nodes in test assertions** — `expect(el).toBeNull()` dumps the whole owner graph on failure. Compare booleans and ids instead (`el === null`, `el.id === "…"`).
 
 Writing a component test: `import { render, cleanup, fireEvent } from "@solidjs/testing-library"`, `afterEach(cleanup)`, `const screen = render(() => <Comp ... />)` then `screen.getByRole(...)` — don't destructure query methods off the render result (`@typescript-eslint/unbound-method`). No mocks (`no-test-mocks` is error-tier): inject fakes through props. Verified on bun 1.4.4 and CI's 1.3.13.
@@ -145,6 +185,9 @@ Toolchain is `@f0rbit/lint` (exact-pinned in `package.json`, no `^`/`~`) — see
 - **In short: `const` = camelCase everywhere (UPPER_CASE is also accepted for module-level constants), `let` and parameters = snake_case.**
 - **Use `.at(i)` for indexed reads**, not `arr[i]`: the tsconfig has no `noUncheckedIndexedAccess`, so `arr[i]` types as defined and `no-unnecessary-condition` then flags the guard you need; `.at(i)` is honestly `T | undefined`.
 - **Numbers in template literals need `String(n)`** (`restrict-template-expressions`).
+- **`splitProps` on a discriminated-union props type can only list keys present on EVERY member** (`keyof` of a union is the intersection), so a key unique to one mode (`collapsible` on the single Accordion) is rejected — don't loosen the public union; dispatch in the exported component to two internal mode components (`props.type === "multiple" ? <InternalMultiple {...props}/> : <InternalSingle {...props}/>`, ternary narrows) and splitProps on each concrete type.
+- **Annotate callback params passed to generic helpers** (e.g. `rank.ts`'s `substringRank`: write `(c: Command) => …`, not `(c) => …`) — unannotated, `T` infers `any` and `restrict-template-expressions` errors on the template literal inside the callback.
+- **`lint:files` runs `oxfmt --check`, it doesn't write** — run `fmt:files` first, then `lint:files`, `test:files`, `typecheck`.
 - **Base naming convention, regardless of the `camelCase` preset**: `let` variables and function parameters are always `snake_case` (e.g. `input_ref`, `parent_id`). Only function names and `const` declarations follow the repo's `naming` preset (`camelCase` here). This is a `@f0rbit/lint` factory-wide convention, not ui-specific — see `packages/eslint-config/src/presets.ts` in the `lint` repo. Destructured object parameters count as parameters (`{ scroll_left }`), even though they look like `const` bindings; a plain `const` in the same function body is still camelCase (`maxScroll`).
 - **Exceptions are config-scoped, not comment-scoped.** Repo-specific allowlists go in `overrides` as `files`-scoped blocks in `eslint.config.ts`, with a why-comment at the site. Inline `eslint-disable` needs a description and unused directives are errors — avoid them; prefer fixing the code or adding a scoped override.
 - **Solid `ref={var}` shorthand trips oxlint's `no-unassigned-vars`** — oxlint's static analysis doesn't understand that Solid's JSX ref-assignment desugars to an implicit assignment at compile time; a bare `let x: T | undefined` with only `ref={x}` looks like `x` is never assigned. Fix: use the callback form `ref={(el) => (x = el)}` instead of the shorthand — every ref in this codebase does this now.
@@ -165,10 +208,11 @@ Bumped `@f0rbit/lint` 0.1.4 → 0.3.0 (spans the 0.2.0 and 0.3.0 rule waves in o
 
 ## Docs
 
-- `docs/` is a separate Astro/Starlight project with its own `bun install`. `astro.config.mjs` aliases `@f0rbit/ui` to `../src/index.tsx`, because the `file:..` dependency is a COPY made at install time and goes stale on every edit. Styles come from `../dist/*.css`, so `docs:build` runs `bun run build` first.
+- `docs/` is a separate Astro/Starlight project with its own `bun install`. It resolves `@f0rbit/ui` through the `file:..` dependency, a COPY made at install time — `docs:sync` refreshes it before every docs run (never alias it to `../src`; see Scripts). Styles come from `../dist/*.css`, so `docs:build` runs `bun run build` first.
 - Every Button in docs/demos must pass `variant` (it's required); destructive = `variant="secondary" tone="error"`; a raw primary is `class="btn btn-primary"`.
 - Light/dark: demos render inside `DemoContainer` and follow the site's theme toggle (`data-theme`).
-- docs-shots conventions: call `settle(page)` (two frames + 250ms) before reading computed style or hit-testing after any interaction — `reducedMotion` shortens transitions, it doesn't remove them. Corner hit probes are 3px inset (a 1px inset falls outside a 4px border-radius and doesn't hit-test even on fine pointers). `noSteal` skips disabled and `pointer-events: none` controls, and tolerates the later sibling of a stacked Checkbox/Toggle pair (D5 rule 4; e.g. a `.stack-sm` column, whose gap is below the spacing rule). Locate demos by id hooks, never `nth` locators. `Check` supports `touch`, `compareFine` and `prepare`.
+- Demos for controlled components must wire every close path (`onCancel`/`onClose`/`onConfirm`) back into their `open` signal. Demos are neither typechecked nor run by `gate`, so a missing import or a demo that never closes only surfaces in docs-shots.
+- docs-shots conventions: call `settle(page)` (two frames + 250ms) before reading computed style or hit-testing after any interaction — `reducedMotion` shortens transitions, it doesn't remove them. Corner hit probes are 3px inset (a 1px inset falls outside a 4px border-radius and doesn't hit-test even on fine pointers). `noSteal` skips disabled and `pointer-events: none` controls, and tolerates the later sibling of a stacked Checkbox/Toggle pair (D5 rule 4; e.g. a `.stack-sm` column, whose gap is below the spacing rule). Locate demos by id hooks, never `nth` locators. `--only <name>` selects pages, interaction shots AND checks by name (0.5.0), and `--keep-going` runs every selected check and reports all failures at the end instead of stopping at the first crashed one (measure failures were always collected; `--keep-going` is about a Playwright timeout inside `prepare`/`measure`, reported as `crashed:`). `Check` supports `touch`, `compareFine` and `prepare`.
 
 ## CI
 

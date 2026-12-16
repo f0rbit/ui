@@ -1,0 +1,89 @@
+---
+title: RadioGroup
+description: A set of native radio buttons in a fieldset for choosing exactly one option.
+---
+
+import { RadioGroupDemo } from '../../../components/demos/RadioGroupDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<RadioGroupDemo client:load />
+
+## Usage
+
+```tsx
+import { RadioGroup } from "@f0rbit/ui";
+
+<RadioGroup
+  label="Plan"
+  value="free"
+  onChange={setPlan}
+  options={[
+    { value: "free", label: "Free" },
+    { value: "team", label: "Team" },
+    { value: "scale", label: "Scale" },
+  ]}
+/>
+```
+
+## With Descriptions
+
+Each option can carry a description below its label:
+
+```tsx
+<RadioGroup
+  label="Rollout"
+  value={rollout()}
+  onChange={setRollout}
+  options={[
+    { value: "staging", label: "Staging", description: "Straight to staging on every push" },
+    { value: "onebox", label: "Onebox", description: "1% of production traffic first" },
+  ]}
+/>
+```
+
+## Controlled State
+
+`value` and `onChange` make the group controlled — the browser's own radio behaviour
+(arrow keys to move, form participation) comes free from the native inputs:
+
+```tsx
+const [value, setValue] = createSignal<string>();
+
+<RadioGroup
+  label="Rollout"
+  value={value()}
+  onChange={setValue}
+  options={options}
+/>
+```
+
+## Orientation
+
+Options stack vertically by default; `orientation="horizontal"` lays them out in a row:
+
+```tsx
+<RadioGroup label="Region" orientation="horizontal" ... />
+```
+
+## Disabled State
+
+`disabled` disables the whole group; `disabled` on an individual option disables just
+that one — keyboard navigation skips it either way:
+
+```tsx
+<RadioGroup label="Channel" disabled ... options={options} />
+<RadioGroup label="Rollout" ... options={[...options, { value: "full", label: "Full", disabled: true }]} />
+```
+
+## Error State
+
+`error` colours the legend and the box edges and marks the inputs `aria-invalid`:
+
+```tsx
+<RadioGroup label="Rollout" error ... />
+```
+
+## Props
+
+<PropsTable props={getComponent("RadioGroup").props} client:load />
