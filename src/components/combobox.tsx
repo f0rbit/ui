@@ -5,6 +5,7 @@ import { IconClose } from "./icon";
 import { Input } from "./input";
 import { type Rank, type Ranked, rankItems, substringRank } from "./rank";
 import { slot } from "./slot";
+import { Spinner } from "./spinner";
 import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
 import { ariaBool } from "./aria";
 import { useAsyncOptions } from "./async-options";
@@ -118,9 +119,13 @@ const rankedList = <T,>(items: readonly ComboboxOption<T>[]): Ranked<ComboboxOpt
 
 const statusRow = () => (
 	<div class="combobox-status" role="status">
+		<Spinner size="sm" />
 		Searching…
 	</div>
 );
+
+const errorMessage = (error: unknown) =>
+	error instanceof Error && error.message !== "" ? error.message : "something went wrong";
 
 const countRow = (count: number) => (
 	<div class="sr-only" role="status">
@@ -400,15 +405,11 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 		if (props.loadOptions !== undefined) {
 			// Async: the loader decides the matches. The panel stays open while the
 			// search runs (previous results, then the status row); free mode closes
-			// again when a search lands empty.
+			// again when a search lands empty. The rows on screen are now stale, so
+			// the highlight is held clear until the fresh results land.
 			expecting_landing = true;
-			if (props.highlightOnType) {
-				setOpen(true);
-				setHighlight(enabledFor(text_value).length > 0 ? 0 : -1);
-			} else {
-				setOpen(true);
-				setHighlight(-1);
-			}
+			setOpen(true);
+			setHighlight(-1);
 			return;
 		}
 		const hasMatches = enabledFor(text_value).length > 0;
@@ -430,7 +431,9 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 		).filter((entry) => !entry.item.disabled);
 
 	// Free mode: a landed search re-evaluates "open" the way the sync keystroke
-	// path does — the panel closes when the landed results are empty.
+	// path does — the panel closes when the landed results are empty. Select
+	// mode: a landed typed search re-highlights per the normal rule (first
+	// enabled match); the highlight was held clear while the stale rows showed.
 	createEffect(
 		() => ({
 			landed: asyncState.landed(),
@@ -442,9 +445,14 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 		({ landed: landed_value, free, open: open_value, expecting, rows }) => {
 			if (landed_value === seen_landing) return;
 			seen_landing = landed_value;
-			// The flag outlives landings (cleared by close/openPanel): any landed-empty
-			// search after typing closes, however many landings preceded it.
-			if (free && open_value && expecting && rows.length === 0) close();
+			if (!open_value || !expecting) return;
+			if (free) {
+				// The flag outlives landings (cleared by close/openPanel): any landed-empty
+				// search after typing closes, however many landings preceded it.
+				if (rows.length === 0) close();
+				return;
+			}
+			setHighlight(rows.some((item: ComboboxOption<T>) => !item.disabled) ? 0 : -1);
 		},
 	);
 
@@ -497,7 +505,11 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 			return;
 		}
 		if (event.key === "Enter") {
-			const entry = open() ? highlighted() : undefined;
+			// While a refetch is pending, the rows on screen are stale: the
+			// highlight is held clear, select mode ignores Enter entirely, and
+			// free mode commits the typed text as usual.
+			const stale = props.loadOptions !== undefined && asyncState.pending();
+			const entry = open() && !stale ? highlighted() : undefined;
 			// Select mode keeps the list open on Enter without a match; free mode commits the text
 			// with the panel closed too (search fields).
 			if (entry !== undefined || props.mode === "free") {
@@ -567,8 +579,8 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 			props.errorState(error, retry)
 		) : (
 			<div class="combobox-failed">
-				<span>Couldn't load results</span>
-				<Button variant="ghost" size="sm" onClick={retry}>
+				<span>Couldn't load results ({errorMessage(error)})</span>
+				<Button variant="secondary" size="sm" onClick={retry}>
 					Retry
 				</Button>
 			</div>

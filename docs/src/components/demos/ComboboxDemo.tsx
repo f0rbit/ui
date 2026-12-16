@@ -80,18 +80,12 @@ export function ComboboxDemo() {
 		return search_people(q_text);
 	};
 
-	// Like the option rows, the error row keeps focus on the input while the
-	// Retry button is pressed — without the mousedown preventDefault the blur
-	// would close the panel before the click lands.
+	// The panel's own mousedown preventDefault keeps focus on the input for the
+	// Retry press; the row needs no handler of its own.
 	const error_state = (error: unknown, retry: () => void) => (
-		<div
-			class="combobox-failed"
-			onMouseDown={(e) => {
-				e.preventDefault();
-			}}
-		>
-			<span>Couldn't load results ({String(error)})</span>
-			<Button variant="ghost" size="sm" onClick={retry}>
+		<div class="combobox-failed">
+			<span>Couldn't load results ({error instanceof Error ? error.message : String(error)})</span>
+			<Button variant="secondary" size="sm" onClick={retry}>
 				Retry
 			</Button>
 		</div>
@@ -135,18 +129,20 @@ export function ComboboxDemo() {
 					refetch runs, the previous results stay on screen with a Searching… row. Flip "slow search" and
 					reopen the panel to catch the refetch — clicking away blurs the panel closed.
 				</p>
-				<div class="cluster">
-					<Toggle label="slow search" checked={slow()} onChange={() => setSlow(!slow())} />
+				<div class="stack stack-sm">
+					<div class="cluster">
+						<Toggle label="slow search" checked={slow()} onChange={() => setSlow(!slow())} />
+					</div>
+					<Combobox
+						label="assignee"
+						loadOptions={people_load}
+						value={assignee()}
+						onChange={setAssignee}
+						clearable
+						placeholder="Search people…"
+						debounceMs={150}
+					/>
 				</div>
-				<Combobox
-					label="assignee"
-					loadOptions={people_load}
-					value={assignee()}
-					onChange={setAssignee}
-					clearable
-					placeholder="Search people…"
-					debounceMs={150}
-				/>
 				<Show when={assignee()}>
 					<p class="text-muted text-xs">assigned: {assignee()?.label}</p>
 				</Show>
@@ -186,7 +182,6 @@ export function ComboboxDemo() {
 							options={repos}
 							value={modalRepo()}
 							onChange={setModalRepo}
-							autofocus
 							placeholder="Pick a repo…"
 						/>
 					</ModalBody>
@@ -208,7 +203,14 @@ export function ComboboxDemo() {
 			<div class="demo-section" id="combobox-dense-demo">
 				<h4>in a table cell</h4>
 				<p class="demo-hint">hideLabel drops the caption; the label stays the accessible name.</p>
-				<Combobox label="repo" options={repos} value={denseRepo()} onChange={setDenseRepo} hideLabel />
+				<Combobox
+				label="repo"
+				options={repos}
+				value={denseRepo()}
+				onChange={setDenseRepo}
+				hideLabel
+				placeholder="Pick a repo…"
+			/>
 			</div>
 		</DemoContainer>
 	);

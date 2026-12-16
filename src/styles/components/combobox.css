@@ -80,6 +80,12 @@
 	color: var(--fg);
 }
 
+/* While a refetch is pending (aria-busy), the rows on screen are stale: they are
+   dimmed and the highlight/Enter are held in combobox.tsx until the results land. */
+.combobox-menu[aria-busy="true"] .combobox-option {
+	opacity: 0.6;
+}
+
 .combobox-empty {
 	padding: var(--space-sm);
 	font-size: var(--text-sm);
@@ -90,19 +96,25 @@
 /* Async rows reuse the empty-row padding: the searching status (default
    loadingState and the refetch row) and the failed-load row with its Retry. */
 .combobox-status {
-	padding: var(--space-sm);
-	font-size: var(--text-sm);
-	color: var(--fg-faint);
-	text-align: center;
-}
-
-.combobox-failed {
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	gap: var(--space-sm);
 	padding: var(--space-sm);
 	font-size: var(--text-sm);
-	color: var(--error-fg);
+	color: var(--fg-faint);
 	text-align: center;
+}
+
+/* The default error row: the message starts at the option rows' padding and the
+   Retry sits at the row's end. */
+.combobox-failed {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-sm);
+	padding: var(--space-sm);
+	font-size: var(--text-sm);
+	color: var(--error-fg);
+	text-align: left;
 }

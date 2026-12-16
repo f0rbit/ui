@@ -457,17 +457,24 @@ type LoaderCall = { query: string; signal: AbortSignal };
 /** An in-memory loader fake whose answers are settled by hand — no mocks. */
 const loaderFake = () => {
 	const calls: LoaderCall[] = [];
-	const gates: Array<(answer: readonly ComboboxOption<string>[] | Error) => void> = [];
+	const gates: Array<(answer: readonly ComboboxOption<string>[] | Error | string) => void> = [];
 	const load: ComboboxLoader<string> = (query, signal) => {
 		calls.push({ query, signal });
-		return new Promise((resolve, reject_value) => {
+		// The reject parameter is narrowed to Error so a non-Error reason can only
+		// cross as a downcast — the runtime value stays whatever the gate answers.
+		return new Promise((resolve, reject_value: (reason: Error) => void) => {
 			gates.push((answer) => {
-				if (answer instanceof Error) reject_value(answer);
+				// A string answer rejects with that non-Error reason: the component's
+				// generic-fallback branch needs it.
+				if (typeof answer === "string") {
+					const reason: unknown = answer;
+					reject_value(reason as Error);
+				} else if (answer instanceof Error) reject_value(answer);
 				else resolve(answer);
 			});
 		});
 	};
-	const settle = (answer: readonly ComboboxOption<string>[] | Error) => {
+	const settle = (answer: readonly ComboboxOption<string>[] | Error | string) => {
 		const gate = gates.at(0);
 		if (gate !== undefined) {
 			gates.shift();
@@ -608,6 +615,62 @@ describe("Combobox async option source (select)", () => {
 		expect(base.queryByText("Searching…")).toBeNull();
 	});
 
+	test("while a refetch is pending, stale rows are dimmed and unhighlighted and Enter is inert", async () => {
+		const fake = loaderFake();
+		const { screen, base, chosen } = asyncSelectCombobox(fake.load, { debounceMs: 0 });
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(people);
+		await waitFor(() => {
+			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
+		});
+		// A highlight exists before the new search (the normal post-landing rule).
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		expect(screen.getByRole("combobox").getAttribute("aria-activedescendant")).toBe(
+			optionOf(screen, "Grace Hopper").id,
+		);
+
+		const input = screen.getByRole("combobox");
+		fireEvent.input(input, { target: { value: "zz" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(2);
+		});
+
+		const listbox = base.getByRole("listbox");
+		expect(listbox.getAttribute("aria-busy")).toBe("true");
+		// The active descendant clears while the rows on screen are stale.
+		expect(input.getAttribute("aria-activedescendant")).toBeNull();
+		// Enter does nothing in select mode: no selection, the panel stays open.
+		fireEvent.keyDown(input, { key: "Enter" });
+		expect(chosen).toEqual([]);
+		expect(base.queryByRole("listbox")).not.toBeNull();
+
+		// Landing re-highlights per the normal rule: the first enabled match.
+		fake.settle(others);
+		await waitFor(() => {
+			expect(optionOf(screen, "Linus Torvalds")).not.toBeNull();
+		});
+		expect(listbox.getAttribute("aria-busy")).toBeNull();
+		expect(input.getAttribute("aria-activedescendant")).toBe(optionOf(screen, "Linus Torvalds").id);
+	});
+
+	test("free mode: Enter while a search is pending still commits the typed text", async () => {
+		const fake = loaderFake();
+		const { screen, commits } = asyncFreeCombobox(fake.load, { debounceMs: 0 });
+		const input = screen.getByRole("combobox");
+		fireEvent.input(input, { target: { value: "a" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		expect(panelOf(screen)).not.toBeNull();
+
+		fireEvent.keyDown(input, { key: "Enter" });
+		expect(commits).toEqual(["a"]);
+		expect(panelOf(screen)).toBeNull();
+	});
+
 	test("typing debounces into one load with the final query", async () => {
 		const fake = loaderFake();
 		const { screen } = asyncSelectCombobox(fake.load, { debounceMs: 0 });
@@ -667,7 +730,7 @@ describe("Combobox async option source (select)", () => {
 		});
 		fake.settle(new Error("boom"));
 		await waitFor(() => {
-			expect(base.getByText("Couldn't load results")).not.toBeNull();
+			expect(base.getByText("Couldn't load results (boom)")).not.toBeNull();
 		});
 		expect(fake.calls.length).toBe(1);
 
@@ -679,7 +742,33 @@ describe("Combobox async option source (select)", () => {
 		await waitFor(() => {
 			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
 		});
-		expect(base.queryByText("Couldn't load results")).toBeNull();
+		expect(base.queryByText("Couldn't load results (boom)")).toBeNull();
+	});
+
+	test("the default error row shows the Error message, or a generic one for non-Errors, with a secondary Retry", async () => {
+		const fake = loaderFake();
+		const { screen, base } = asyncSelectCombobox(fake.load);
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(new Error("boom"));
+		await waitFor(() => {
+			expect(base.getByText("Couldn't load results (boom)")).not.toBeNull();
+		});
+		const failed = screen.container.querySelector(".combobox-failed");
+		expect(failed?.querySelector(".btn-secondary")).not.toBeNull();
+		expect(failed?.querySelector(".btn-ghost")).toBeNull();
+
+		// A rejection with a non-Error reason gets the generic fallback message.
+		fireEvent.click(base.getByRole("button", { name: "Retry" }));
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(2);
+		});
+		fake.settle("no dice");
+		await waitFor(() => {
+			expect(base.getByText("Couldn't load results (something went wrong)")).not.toBeNull();
+		});
 	});
 
 	/**
@@ -717,7 +806,7 @@ describe("Combobox async option source (select)", () => {
 		await waitFor(() => {
 			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
 		});
-		expect(base.queryByText("Couldn't load results")).toBeNull();
+		expect(base.queryByText("Couldn't load results (boom)")).toBeNull();
 	});
 
 	test("a custom errorState row stays interactive under the same press sequence", async () => {
