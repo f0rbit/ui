@@ -1,17 +1,16 @@
 import {
-	type JSX,
 	Show,
 	createContext,
 	createEffect,
 	createSignal,
 	createUniqueId,
-	on,
-	onCleanup,
-	onMount,
-	splitProps,
+	omit,
+	onSettled,
+	untrack,
 	useContext,
 } from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { dynamic, type JSX } from "@solidjs/web";
+import { ariaBool } from "./aria";
 import { Badge } from "./badge";
 import { Chevron } from "./chevron";
 import { slot } from "./slot";
@@ -33,7 +32,8 @@ type NavListContextValue = {
 	roving: () => void;
 };
 
-const NavListContext = createContext<NavListContextValue>();
+/** `null`, not default-less: NavGroup/NavItem can render without a NavList parent and must not throw. */
+const NavListContext = createContext<NavListContextValue | null>(null);
 
 const ROVING_SELECTOR = ".nav-item, button.nav-group-title";
 
@@ -43,36 +43,39 @@ const rovingOrigin = (target: EventTarget | null): HTMLElement | null =>
 const isVisible = (el: HTMLElement) => el.closest("[hidden]") === null;
 
 export function NavList(props: NavListProps) {
-	const [local, rest] = splitProps(props, ["value", "onValueChange", "label", "class", "children"]);
+	const rest = omit(props, "value", "onValueChange", "label", "class", "children");
 	let nav_ref: HTMLElement | undefined;
 	const [internal, setInternal] = createSignal("");
 
 	/** The selection: the controlled `value` when present, otherwise internal state. */
-	const current = () => local.value ?? internal();
+	const current = () => props.value ?? internal();
 
 	const select = (value: string) => {
-		if (local.value === undefined) setInternal(value);
-		local.onValueChange?.(value);
+		if (props.value === undefined) setInternal(value);
+		props.onValueChange?.(value);
 	};
 
 	/** Visible roving members in DOM order: items and collapsible group headers. */
 	const rovingSet = (): HTMLElement[] =>
 		nav_ref ? Array.from(nav_ref.querySelectorAll<HTMLElement>(ROVING_SELECTOR)).filter(isVisible) : [];
 
-	const retab = () => {
+	const retab = (current_value: string) => {
 		if (!nav_ref) return;
 		// Normalise every member (hidden ones included), so a stale stop never survives a collapse.
 		const all = Array.from(nav_ref.querySelectorAll<HTMLElement>(ROVING_SELECTOR));
-		const target = all.filter(isVisible).find((el) => el.dataset.navItem === current()) ?? all.filter(isVisible).at(0);
+		const target =
+			all.filter(isVisible).find((el) => el.dataset.navItem === current_value) ?? all.filter(isVisible).at(0);
 		for (const el of all) {
 			el.tabIndex = el === target ? 0 : -1;
 		}
 	};
 
 	// Group toggles flip `hidden` in NavGroup's render pass, which settles after this component's
-	// effects — recompute on the next microtask, once the DOM is final.
+	// effects — onSettled inside the click handler defers the retab until that transition settles.
 	const roving = () => {
-		queueMicrotask(retab);
+		onSettled(() => {
+			retab(current());
+		});
 	};
 
 	const moveStop = (target: HTMLElement | undefined) => {
@@ -129,29 +132,41 @@ export function NavList(props: NavListProps) {
 
 	// Drives the tab stop from one source: internal updates, the controlled `value` prop and
 	// programmatic writes. Visibility doesn't change here, so it can run synchronously.
-	createEffect(on(current, retab));
+	createEffect(
+		() => current(),
+		(value) => {
+			retab(value);
+		},
+	);
 
-	onMount(() => {
-		if (!nav_ref) return;
-		nav_ref.addEventListener("keydown", handleKeyDown);
-		nav_ref.addEventListener("focusin", handleFocusIn);
-		nav_ref.addEventListener("click", handleClick);
-		retab();
-		onCleanup(() => {
-			nav_ref?.removeEventListener("keydown", handleKeyDown);
-			nav_ref?.removeEventListener("focusin", handleFocusIn);
-			nav_ref?.removeEventListener("click", handleClick);
-		});
+	// The ref only captures (refs are unowned and run before the children are attached);
+	// listeners and the initial roving tab stop go here, after the tree is settled.
+	onSettled(() => {
+		const nav = nav_ref;
+		if (!nav) return;
+		// focus (capture) + focusin (bubble): happy-dom's focus() fires no bubbling focusin;
+		// real browsers fire both.
+		nav.addEventListener("focus", handleFocusIn, true);
+		nav.addEventListener("focusin", handleFocusIn);
+		nav.addEventListener("keydown", handleKeyDown);
+		nav.addEventListener("click", handleClick);
+		retab(current());
+		return () => {
+			nav.removeEventListener("focus", handleFocusIn, true);
+			nav.removeEventListener("focusin", handleFocusIn);
+			nav.removeEventListener("keydown", handleKeyDown);
+			nav.removeEventListener("click", handleClick);
+		};
 	});
 
-	const classes = () => `nav-list ${local.class ?? ""}`.trim();
+	const classes = () => ["nav-list", props.class];
 
 	return (
-		<NavListContext.Provider value={{ current, select, roving }}>
-			<nav ref={(el) => (nav_ref = el)} class={classes()} aria-label={local.label} {...rest}>
-				{local.children}
+		<NavListContext value={{ current, select, roving }}>
+			<nav ref={(el) => (nav_ref = el)} class={classes()} aria-label={props.label} {...rest}>
+				{props.children}
 			</nav>
-		</NavListContext.Provider>
+		</NavListContext>
 	);
 }
 
@@ -166,7 +181,7 @@ export type NavGroupProps = {
 
 export function NavGroup(props: NavGroupProps) {
 	const ctx = useContext(NavListContext);
-	const [open, setOpen] = createSignal(props.defaultOpen ?? true);
+	const [open, setOpen] = createSignal(untrack(() => props.defaultOpen) ?? true);
 	const groupId = createUniqueId();
 	const titleId = `nav-group-title-${groupId}`;
 	const bodyId = `nav-group-body-${groupId}`;
@@ -190,7 +205,7 @@ export function NavGroup(props: NavGroupProps) {
 					type="button"
 					class="nav-group-title group-label"
 					id={titleId}
-					aria-expanded={open()}
+					aria-expanded={ariaBool(open())}
 					aria-controls={bodyId}
 					onClick={toggle}
 				>
@@ -221,46 +236,47 @@ export type NavItemProps = {
 } & Omit<JSX.HTMLAttributes<HTMLElement>, "children" | "title" | "ref">;
 
 export function NavItem(props: NavItemProps) {
-	const [local, rest] = splitProps(props, ["value", "href", "leading", "count", "trailing", "children", "class"]);
+	const rest = omit(props, "value", "href", "leading", "count", "trailing", "children", "class");
 	const ctx = useContext(NavListContext);
-	const leadingSlot = slot(() => local.leading);
-	const labelSlot = slot(() => local.children);
-	const trailingSlot = slot(() => local.trailing);
+	const leadingSlot = slot(() => props.leading);
+	const labelSlot = slot(() => props.children);
+	const trailingSlot = slot(() => props.trailing);
 
-	const isCurrent = () => ctx?.current() === local.value;
-	// SSR puts the single tab stop on the current item only; the roving normaliser owns tabindex after mount.
-	const stopAtMount = ctx?.current() === local.value;
+	const isCurrent = () => ctx?.current() === props.value;
+	// One-time snapshot, same contract as a `default*` seed: SSR puts the single tab stop on the
+	// current item only, and the imperative roving normaliser owns tabindex after mount.
+	const stopAtMount = untrack(() => ctx?.current() === props.value);
 
-	const classes = () => ["nav-item", local.class ?? ""].filter(Boolean).join(" ");
-	const ariaCurrent = () => (isCurrent() ? (local.href !== undefined ? "page" : "true") : undefined);
+	const classes = () => ["nav-item", props.class];
+	const ariaCurrent = () => (isCurrent() ? (props.href !== undefined ? "page" : "true") : undefined);
+	const Tag = dynamic<"button" | "a">(() => (props.href === undefined ? "button" : "a"));
 
 	return (
 		<li>
-			<Dynamic
-				component={local.href !== undefined ? "a" : "button"}
-				type={local.href !== undefined ? undefined : "button"}
-				href={local.href}
+			<Tag
+				type={props.href === undefined ? "button" : undefined}
+				href={props.href}
 				class={classes()}
-				data-nav-item={local.value}
+				data-nav-item={props.value}
 				aria-current={ariaCurrent()}
-				tabIndex={stopAtMount ? 0 : undefined}
+				tabindex={stopAtMount ? 0 : undefined}
 				{...rest}
 			>
 				<Show when={leadingSlot.filled()}>
 					<span class="nav-item-leading">{leadingSlot()}</span>
 				</Show>
 				<span class="nav-item-label">{labelSlot()}</span>
-				<Show when={trailingSlot.filled() || local.count !== undefined}>
+				<Show when={trailingSlot.filled() || props.count !== undefined}>
 					<span class="nav-item-trailing">
 						<Show when={trailingSlot.filled()}>{trailingSlot()}</Show>
-						<Show when={local.count !== undefined}>
+						<Show when={props.count !== undefined}>
 							<Badge shape="plain" size="sm">
-								{local.count}
+								{props.count}
 							</Badge>
 						</Show>
 					</span>
 				</Show>
-			</Dynamic>
+			</Tag>
 		</li>
 	);
 }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
+import { cleanup, fireEvent, flush, render } from "../../test/solid";
 import { NavGroup, NavItem, NavList } from "./nav-list";
 
 afterEach(cleanup);
@@ -95,6 +95,7 @@ describe("NavList", () => {
 		expect(inbox.hasAttribute("aria-current")).toBe(false);
 		expect(seen).toEqual(["b"]);
 		setValue("a");
+		flush();
 		expect(inbox.getAttribute("aria-current")).toBe("true");
 		expect(sent.hasAttribute("aria-current")).toBe(false);
 		expect(seen).toEqual(["b"]);

@@ -1,4 +1,6 @@
-import { type JSX, splitProps, createSignal, createMemo, For, Show, onCleanup } from "solid-js";
+import { For, Show, createMemo, createSignal, omit, onCleanup, untrack } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { ariaBool } from "./aria";
 import { Chevron } from "./chevron";
 import { Button } from "./button";
 
@@ -76,7 +78,8 @@ export function buildTree<T extends FlatTreeItem>(items: T[]): TreeNode<T>[] {
 const interactiveSelector = "a, button, input, textarea, select, [contenteditable]";
 
 export function Tree<T = unknown>(props: TreeProps<T>) {
-	const [local, rest] = splitProps(props, [
+	const rest = omit(
+		props,
 		"nodes",
 		"renderNode",
 		"renderBody",
@@ -87,23 +90,24 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 		"onExpandedChange",
 		"emptyMessage",
 		"class",
-	]);
+	);
 
 	const normalizedNodes = (): TreeNode<T>[] => {
-		const n = local.nodes;
+		const n = props.nodes;
 		return Array.isArray(n) ? n : [n];
 	};
 
 	const initExpanded = (): string[] => {
-		if (local.defaultExpanded === false) return [];
-		if (Array.isArray(local.defaultExpanded)) return local.defaultExpanded;
+		if (props.defaultExpanded === false) return [];
+		if (Array.isArray(props.defaultExpanded)) return props.defaultExpanded;
 		return collectAllIds(normalizedNodes());
 	};
 
-	const [internalExpanded, setInternalExpanded] = createSignal<string[]>(initExpanded());
-	const isControlled = () => local.expanded !== undefined;
-	const expandedIds = () => (local.expanded !== undefined ? local.expanded : internalExpanded());
-	const showGuides = () => local.showGuides !== false;
+	// `defaultExpanded` is read once by contract — the one-time seed the migration guide endorses.
+	const [internalExpanded, setInternalExpanded] = createSignal<string[]>(untrack(initExpanded));
+	const isControlled = () => props.expanded !== undefined;
+	const expandedIds = () => (props.expanded !== undefined ? props.expanded : internalExpanded());
+	const showGuides = () => props.showGuides !== false;
 	/** A toggle exists anywhere in the data iff some top-level node has children (deeper toggles
 	   require a chain of them). Leaves get spacers only then, so a flat all-leaf tree keeps its
 	   zero indent. */
@@ -113,7 +117,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 		const current = expandedIds();
 		const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
 		if (!isControlled()) setInternalExpanded(next);
-		local.onExpandedChange?.(next);
+		props.onExpandedChange?.(next);
 	};
 
 	const visible = createMemo(() => flattenVisible(normalizedNodes(), expandedIds(), null));
@@ -170,15 +174,18 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 		focusRow(next);
 	};
 
+	// The row renderer is called from `<For>` row callbacks, whose bodies are owners, not
+	// tracking scopes — so every reactive read (`index()`, `isLast()`, `expanded()`) happens in
+	// JSX expressions or accessors, never at the top of the callback.
 	const renderTreeNode = (
 		node: TreeNode<T>,
 		depth: number,
-		index: number,
+		index: () => number,
 		sibling_count: number,
-		ancestor_is_last: boolean[],
+		ancestor_is_last: Array<() => boolean>,
 	): JSX.Element => {
 		const hasChildren = () => (node.children?.length ?? 0) > 0;
-		const isLast = () => index === sibling_count - 1;
+		const isLast = () => index() === sibling_count - 1;
 		const expanded = () => expandedIds().includes(node.id);
 		const nodeState: TreeNodeState = {
 			get expanded() {
@@ -197,22 +204,22 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 			<div
 				class="tree-node"
 				role="treeitem"
-				aria-expanded={hasChildren() ? expanded() : undefined}
+				aria-expanded={hasChildren() ? ariaBool(expanded()) : undefined}
 				aria-level={depth + 1}
 				aria-setsize={sibling_count}
-				aria-posinset={index + 1}
-				tabIndex={tabStopId() === node.id ? 0 : -1}
+				aria-posinset={index() + 1}
+				tabindex={tabStopId() === node.id ? 0 : -1}
 				data-tree-id={node.id}
 				onFocus={() => {
 					setFocusedId(node.id);
 				}}
 				ref={(el) => rowElements.set(node.id, el)}
 			>
-				<div class="tree-main" classList={{ "has-toggle": hasChildren() }}>
+				<div class={["tree-main", { "has-toggle": hasChildren() }]}>
 					<Show when={showGuides()}>
 						<div class="tree-guides">
 							<For each={ancestor_is_last}>
-								{(was_last) => <span class={was_last ? "tree-guide-empty" : "tree-guide-line"} />}
+								{(was_last) => <span class={was_last() ? "tree-guide-empty" : "tree-guide-line"} />}
 							</For>
 							<Show when={depth > 0}>
 								<span class={isLast() ? "tree-guide-corner" : "tree-guide-tee"} />
@@ -230,7 +237,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 									icon
 									size="sm"
 									// Rows are reached with arrow keys; the toggle stays a mouse affordance.
-									tabIndex={-1}
+									tabindex={-1}
 									onClick={() => {
 										toggle(node.id);
 									}}
@@ -240,14 +247,14 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 									<Chevron expanded={expanded()} size="0.75em" />
 								</Button>
 							</Show>
-							<Show when={local.renderNode} fallback={<span class="tree-content tree-label">{node.label}</span>}>
+							<Show when={props.renderNode} fallback={<span class="tree-content tree-label">{node.label}</span>}>
 								{(render_node) => <span class="tree-content">{render_node()(node, depth, nodeState)}</span>}
 							</Show>
-							<Show when={local.renderActions}>
+							<Show when={props.renderActions}>
 								{(render_actions) => <span class="tree-actions">{render_actions()(node, depth)}</span>}
 							</Show>
 						</div>
-						<Show when={local.renderBody}>
+						<Show when={props.renderBody}>
 							{(render_body) => <div class="tree-body">{render_body()(node, depth, nodeState)}</div>}
 						</Show>
 					</div>
@@ -256,7 +263,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 					<div role="group">
 						<For each={node.children}>
 							{(child, i) =>
-								renderTreeNode(child, depth + 1, i(), node.children?.length ?? 0, [...ancestor_is_last, isLast()])
+								renderTreeNode(child, depth + 1, i, node.children?.length ?? 0, [...ancestor_is_last, isLast])
 							}
 						</For>
 					</div>
@@ -266,11 +273,11 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 	};
 
 	return (
-		<div class={`tree ${local.class ?? ""}`.trim()} role="tree" onKeyDown={handleKeyDown} {...rest}>
+		<div class={["tree", props.class]} role="tree" onKeyDown={handleKeyDown} {...rest}>
 			<Show when={normalizedNodes().length === 0}>
-				<div class="tree-empty">{local.emptyMessage ?? "No items"}</div>
+				<div class="tree-empty">{props.emptyMessage ?? "No items"}</div>
 			</Show>
-			<For each={normalizedNodes()}>{(node, i) => renderTreeNode(node, 0, i(), normalizedNodes().length, [])}</For>
+			<For each={normalizedNodes()}>{(node, i) => renderTreeNode(node, 0, i, normalizedNodes().length, [])}</For>
 		</div>
 	);
 }
