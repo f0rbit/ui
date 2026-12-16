@@ -1,8 +1,10 @@
-import { type JSX, Show, For, createEffect, createMemo, createSignal, createUniqueId, on } from "solid-js";
+import { For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { Modal } from "./modal";
 import { Kbd } from "./kbd";
 import { IconSearch } from "./icon";
 import { rankItems, substringRank, type Ranked } from "./rank";
+import { ariaBool } from "./aria";
 
 export type CommandPaletteCommand = {
 	id: string;
@@ -67,8 +69,8 @@ function CommandOption(props: CommandOptionProps) {
 			role="option"
 			id={`${props.baseId}-${props.command.id}`}
 			class="command-palette-option"
-			aria-selected={props.selected}
-			aria-disabled={props.command.disabled || undefined}
+			aria-selected={ariaBool(props.selected)}
+			aria-disabled={props.command.disabled ? "true" : undefined}
 			onPointerMove={() => {
 				if (!props.command.disabled) props.onHighlight();
 			}}
@@ -92,8 +94,6 @@ function CommandOption(props: CommandOptionProps) {
  * closes. Escape and the focus trap belong to the Modal.
  */
 export function CommandPalette(props: CommandPaletteProps) {
-	const [query, setQuery] = createSignal("");
-	const [highlightIndex, setHighlightIndex] = createSignal(0);
 	const baseId = createUniqueId();
 	const listId = `${baseId}-list`;
 	const order = () => props.order ?? "group";
@@ -101,14 +101,17 @@ export function CommandPalette(props: CommandPaletteProps) {
 	const placeholder = () => props.placeholder ?? "Type a command…";
 	const label = () => props.label ?? "Command palette";
 
-	// The query is the palette's own state, so it is reset every time it opens.
-	createEffect(
-		on(
-			() => props.open,
-			(open) => {
-				if (open) setQuery("");
-			},
-		),
+	// The query is the palette's own state: the writable derived re-derives on every
+	// open transition (even after a manual write), so reopening always starts from an
+	// empty query — the 1.x reset-on-open effect, with no effect left.
+	const [query, setQuery] = createSignal(() => (props.open, ""));
+
+	// The highlight points at the first enabled match whenever the query, the
+	// commands, the rank, the order or the open state change: the writable derived
+	// re-derives on any of those (even after an arrow-key write) — no reset effect.
+	// Declared before its readers below.
+	const [highlightIndex, setHighlightIndex] = createSignal(
+		() => (props.open, query(), props.commands, props.rank, props.order, 0),
 	);
 
 	// One scoring pass: drop hidden commands (null or non-finite score), then
@@ -214,14 +217,6 @@ export function CommandPalette(props: CommandPaletteProps) {
 		const command = highlighted();
 		return command === undefined ? undefined : `${baseId}-${command.id}`;
 	};
-
-	// The highlight points at the first enabled match whenever the query, the
-	// commands, the rank, the order or the open state change.
-	createEffect(
-		on([() => props.open, query, () => props.commands, () => props.rank, () => props.order], () => {
-			setHighlightIndex(0);
-		}),
-	);
 
 	const moveHighlight = (direction: 1 | -1) => {
 		const count = enabledMatches().length;

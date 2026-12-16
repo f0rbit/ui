@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render, within } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
+import { cleanup, fireEvent, flush, render, within } from "../../test/solid";
 import { Modal, ModalBody } from "./modal";
 import { DatePicker } from "./date-picker";
 
@@ -140,6 +140,21 @@ describe("DatePicker", () => {
 		fireEvent.blur(input);
 		expect(picked).toEqual([]);
 		expect(input.value).toBe("2026-12-18");
+	});
+
+	test("the entry text follows an external value change (writable derived)", () => {
+		const [value, setValue] = createSignal<string | null>("2026-12-18");
+		const screen = render(() => <DatePicker label="release date" value={value()} today={TODAY} />);
+		expect(inputOf(screen).value).toBe("2026-12-18");
+
+		setValue("2027-01-05");
+		flush();
+		expect(inputOf(screen).value).toBe("2027-01-05");
+
+		// null clears the field: the derived re-derives to "".
+		setValue(null);
+		flush();
+		expect(inputOf(screen).value).toBe("");
 	});
 
 	test("paging months keeps data-side (keepSide)", async () => {
