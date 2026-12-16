@@ -8,6 +8,8 @@
  *
  * - CHECKS: computed-style regression checks (docs cascade, the 390px Starlight header, component
  *   sizes), in both themes; each also saves a viewport shot `check-<name>__<theme>.png`
+ *   checks that drive an async state (pending/error/loading) also save an element shot of the
+ *   MID-STATE as `check-<name>__<state>__<theme>.png`, taken inside `measure` before it moves on.
  *
  * Every page load is checked for console errors and uncaught exceptions (hydration breakage shows
  * up there). Console errors and failed checks are listed at the end and the script exits 1.
@@ -32,6 +34,8 @@ type Interaction = {
 type Viewport = { width: number; height: number };
 /** `measure` runs in the page and returns what it saw; `failures` turns that into messages (empty = pass). */
 type Prepare = (page: Page) => Promise<void>;
+/** Element screenshot handed to `measure`: `state` names the mid-state, `selector` the element to shoot. */
+type Capture = (state: string, selector: string) => Promise<void>;
 type Check = {
 	name: string;
 	route: string;
@@ -42,7 +46,7 @@ type Check = {
 	compareFine?: boolean;
 	/** Optional interaction to set up before measuring (open a modal or menu). */
 	prepare?: Prepare;
-	measure: (page: Page) => Promise<Record<string, unknown>>;
+	measure: (page: Page, capture: Capture) => Promise<Record<string, unknown>>;
 } & (
 	| { compareFine?: false; failures: (seen: Record<string, unknown>) => string[] }
 	| { compareFine: true; failures: (seen: Record<string, unknown>, fine: Record<string, unknown>) => string[] }
@@ -54,7 +58,8 @@ const BASE = "/ui";
 const THEMES: Theme[] = ["light", "dark"];
 const DESKTOP = { width: 1280, height: 900 };
 const MOBILE = { width: 390, height: 844 };
-// Every component page ends in a PropsTable, so these also cover the stacked props layout.
+// Every component page ends in a PropsTable, so these also cover the stacked props layout; the
+// long-form getting-started pages get 390px coverage too (wide tables, code blocks, admonitions).
 const MOBILE_PAGES = new Set([
 	"data-table",
 	"banner",
@@ -67,6 +72,8 @@ const MOBILE_PAGES = new Set([
 	"number-input",
 	"combobox",
 	"file-drop",
+	"installation",
+	"upgrading-to-1",
 ]);
 
 const args = process.argv.slice(2);
@@ -389,12 +396,15 @@ type ToastRead = {
 	role: string | null;
 	title: string | null;
 	spinner: boolean;
+	/** The tone indicator: an svg.toast-icon once settled (the loading state spins instead). */
+	icon: boolean;
 };
 const readToastHandle = (el: SVGElement | HTMLElement): ToastRead => ({
 	class_attr: el.getAttribute("class"),
 	role: el.getAttribute("role"),
 	title: el.querySelector(".toast-title")?.textContent ?? null,
 	spinner: el.querySelector(".spinner") !== null,
+	icon: el.querySelector("svg.toast-icon") !== null,
 });
 
 /** Rect + computed style of the open side sheet, placement-independent. */
@@ -718,7 +728,7 @@ const openShortcutsMenu: Prepare = async (page) => {
 const measureFine = async (browser: Browser, check: Check, theme: Theme): Promise<Record<string, unknown>> => {
 	const page = await openPage(browser, theme, check.viewport, check.route, false);
 	if (check.prepare) await check.prepare(page);
-	const seen = await check.measure(page);
+	const seen = await check.measure(page, async () => {});
 	await page.context().close();
 	return seen;
 };
@@ -1013,6 +1023,34 @@ const CHECKS: Check[] = [
 		failures: (seen) => [
 			...expectEqual("visible menu icons", seen.menuIcons, 1),
 			...expectEqual("search icon width", seen.searchIcon, "20px"),
+		],
+	},
+	{
+		// Starlight 0.43's mobile sidebar: the toggle is a plain .sl-menu-button and the open
+		// state is the sidebar pane's popover. The check's own shot shows the open menu.
+		name: "mobile-menu-390",
+		route: `${BASE}/components/button/`,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await page.locator(".sl-menu-button").click();
+			await page.locator("sl-sidebar-pane").waitFor({ state: "visible" });
+			await settle(page);
+			await capture("open", "sl-sidebar-pane");
+			return page.evaluate(() => {
+				const pane = document.querySelector("sl-sidebar-pane");
+				if (!pane) return { found: false, open: false, visible: false };
+				const box = pane.getBoundingClientRect();
+				return {
+					found: true,
+					open: pane.matches(":popover-open"),
+					visible: getComputedStyle(pane).visibility !== "hidden" && box.width > 0 && box.height > 0,
+				};
+			});
+		},
+		failures: (seen) => [
+			...expectEqual("the sidebar pane exists", seen.found, true),
+			...expectEqual("the pane matches(:popover-open)", seen.open, true),
+			...expectEqual("the open pane paints", seen.visible, true),
 		],
 	},
 	{
@@ -4235,7 +4273,7 @@ const CHECKS: Check[] = [
 		name: "combobox-async-pending",
 		route: `${BASE}/components/combobox/`,
 		viewport: DESKTOP,
-		measure: async (page) => {
+		measure: async (page, capture) => {
 			const section = page.locator("#combobox-async-demo");
 			await section.scrollIntoViewIfNeeded();
 			const input = section.locator('[role="combobox"]');
@@ -4256,6 +4294,7 @@ const CHECKS: Check[] = [
 				rows: document.querySelectorAll("#combobox-async-demo .combobox-option").length,
 				status: document.querySelector<HTMLElement>("#combobox-async-demo .combobox-status")?.textContent ?? null,
 			}));
+			await capture("pending", "#combobox-async-demo .combobox-menu");
 			// Settle: wait on the state (status row gone, aria-busy cleared), never a fixed sleep.
 			await section.locator(".combobox-status").waitFor({ state: "hidden", timeout: 5000 });
 			await page.waitForFunction(
@@ -4289,19 +4328,19 @@ const CHECKS: Check[] = [
 		name: "combobox-async-error",
 		route: `${BASE}/components/combobox/`,
 		viewport: DESKTOP,
-		measure: async (page) => {
+		measure: async (page, capture) => {
 			const section = page.locator("#combobox-async-error-demo");
 			await section.scrollIntoViewIfNeeded();
 			await section.locator('[role="combobox"]').click();
 			await page.keyboard.press("ArrowDown");
 			await section.locator(".combobox-failed").waitFor({ state: "visible" });
+			const retry = section.locator(".combobox-failed").getByRole("button", { name: "Retry" });
 			const errorRowSeen = await page.evaluate(() => ({
 				text: document.querySelector<HTMLElement>("#combobox-async-error-demo .combobox-failed")?.textContent ?? null,
-				retry:
-					document.querySelector<HTMLElement>("#combobox-async-error-demo .combobox-failed button")?.textContent ??
-					null,
 			}));
-			await section.locator(".combobox-failed").getByRole("button", { name: "Retry" }).click();
+			await capture("error", "#combobox-async-error-demo .combobox-failed");
+			const retrySeen = (await retry.count()) > 0;
+			await retry.click();
 			await section.locator(".combobox-option").first().waitFor({ state: "visible" });
 			await settle(page);
 			const recovered = await page.evaluate(() => ({
@@ -4310,7 +4349,7 @@ const CHECKS: Check[] = [
 			}));
 			return {
 				"error.text": errorRowSeen.text,
-				"error.retry": errorRowSeen.retry,
+				"error.retry": retrySeen,
 				"recovered.failed": recovered.failed,
 				"recovered.rows": recovered.rows,
 			};
@@ -4319,7 +4358,7 @@ const CHECKS: Check[] = [
 			...(typeof seen["error.text"] === "string" && seen["error.text"].startsWith("Couldn't load results")
 				? []
 				: [`the error row reads ${JSON.stringify(seen["error.text"])}, expected "Couldn't load results (…)"`]),
-			...expectEqual("the error row offers Retry", seen["error.retry"], "Retry"),
+			...(seen["error.retry"] === true ? [] : ["the error row has no Retry button"]),
 			...expectEqual("retrying removes the error row", seen["recovered.failed"], false),
 			...expectEqual("the retried load lands the rows", seen["recovered.rows"], 5),
 		],
@@ -4330,7 +4369,7 @@ const CHECKS: Check[] = [
 		name: "alert-dialog-confirm-error",
 		route: `${BASE}/components/alert-dialog/`,
 		viewport: DESKTOP,
-		measure: async (page) => {
+		measure: async (page, capture) => {
 			const section = page.locator("#alert-dialog-error-demo");
 			await section.scrollIntoViewIfNeeded();
 			await section.getByRole("button", { name: "retire worker" }).click();
@@ -4348,6 +4387,7 @@ const CHECKS: Check[] = [
 					focusInside: dialogEl !== null && active !== null && dialogEl.contains(active),
 				};
 			});
+			await capture("error", "dialog[open][role='alertdialog']");
 			await dialog.getByRole("button", { name: "Retire" }).click();
 			await dialog.waitFor({ state: "hidden", timeout: 5000 });
 			const closed = await page.evaluate(() => document.querySelector("dialog[open][role='alertdialog']") === null);
@@ -4378,7 +4418,7 @@ const CHECKS: Check[] = [
 		name: "toast-promise-settle",
 		route: `${BASE}/components/toast/`,
 		viewport: DESKTOP,
-		measure: async (page) => {
+		measure: async (page, capture) => {
 			const section = page.locator("#toast-promise-demo");
 			await section.scrollIntoViewIfNeeded();
 			await page.getByRole("button", { name: "deploy (settles)" }).click();
@@ -4386,6 +4426,7 @@ const CHECKS: Check[] = [
 			await toast.waitFor({ state: "visible" });
 			const handle = await toast.elementHandle();
 			const loading = await handle?.evaluate(readToastHandle);
+			await capture("loading", ".toaster .toast");
 			await page.locator(".toaster .toast-success").first().waitFor({ state: "visible", timeout: 5000 });
 			const settled = await handle?.evaluate(readToastHandle);
 			await page.getByRole("button", { name: "deploy (fails)" }).click();
@@ -4395,6 +4436,7 @@ const CHECKS: Check[] = [
 				return {
 					role: el?.getAttribute("role") ?? null,
 					title: el?.querySelector(".toast-title")?.textContent ?? null,
+					icon: el?.querySelector("svg.toast-icon") !== null,
 				};
 			});
 			return {
@@ -4406,8 +4448,10 @@ const CHECKS: Check[] = [
 				"settled.role": settled?.role ?? null,
 				"settled.title": settled?.title ?? null,
 				"settled.spinner": settled?.spinner ?? null,
+				"settled.icon": settled?.icon ?? null,
 				"failed.role": failed.role,
 				"failed.title": failed.title,
+				"failed.icon": failed.icon,
 			};
 		},
 		failures: (seen) => [
@@ -4418,15 +4462,15 @@ const CHECKS: Check[] = [
 			),
 			...expectEqual("the loading title is 'deploying devpad…'", seen["loading.title"], "deploying devpad…"),
 			...expectEqual(
-				"the SAME element settles to toast-success",
-				[seen["settled.class"], seen["settled.role"], seen["settled.spinner"]],
-				["toast toast-success", "status", false],
+				"the SAME element settles to toast-success with its tone icon",
+				[seen["settled.class"], seen["settled.role"], seen["settled.spinner"], seen["settled.icon"]],
+				["toast toast-success", "status", false, true],
 			),
 			...expectEqual("the settled title is 'deployed'", seen["settled.title"], "deployed"),
 			...expectEqual(
-				"the failed promise reuses the toast as an alert",
-				[seen["failed.role"], seen["failed.title"]],
-				["alert", "couldn't deploy"],
+				"the failed promise reuses the toast as an alert with its tone icon",
+				[seen["failed.role"], seen["failed.title"], seen["failed.icon"]],
+				["alert", "couldn't deploy", true],
 			),
 		],
 	},
@@ -4444,9 +4488,10 @@ const prepareAndMeasure = async (
 	theme: Theme,
 	page: Page,
 	prefix: string,
+	capture: Capture,
 ): Promise<string[]> => {
 	if (check.prepare) await check.prepare(page);
-	const seen = await check.measure(page);
+	const seen = await check.measure(page, capture);
 	log(`check ${prefix}: ${JSON.stringify(seen)}`);
 	return check.compareFine ? check.failures(seen, await measureFine(browser, check, theme)) : check.failures(seen);
 };
@@ -4515,7 +4560,16 @@ const main = async () => {
 				// A crashed check (usually a Playwright timeout) is a failed check, not a stack
 				// trace; --keep-going records it and moves on to the remaining checks. The
 				// rejection handler replaces try/catch, which the functional lint layer bans.
-				const outcome = await prepareAndMeasure(browser, check, theme, page, prefix).then(
+				// Mid-state element shots are named after the state tag the measure passes in.
+				const capture: Capture = async (state, selector) => {
+					const name = `check-${check.name}__${state}__${theme}.png`;
+					await page
+						.locator(selector)
+						.first()
+						.screenshot({ path: join(outDir, name), animations: "disabled" });
+					shots.push(name);
+				};
+				const outcome = await prepareAndMeasure(browser, check, theme, page, prefix, capture).then(
 					(messages) => ({ messages, crash: null as unknown }),
 					(crash: unknown) => ({ messages: [] as string[], crash }),
 				);
