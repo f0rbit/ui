@@ -1,4 +1,5 @@
-import { type JSX, Show, splitProps } from "solid-js";
+import { omit, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { progressValue, type ProgressTone } from "./progress";
 import { slot } from "./slot";
 
@@ -20,28 +21,28 @@ export type ProgressRingProps = {
 } & Omit<JSX.HTMLAttributes<HTMLSpanElement>, "children">;
 
 export function ProgressRing(props: ProgressRingProps) {
-	const [local, rest] = splitProps(props, ["value", "max", "size", "tone", "label", "children", "class", "style"]);
+	const rest = omit(props, "value", "max", "size", "tone", "label", "children", "class", "style");
 
-	const centre = slot(() => local.children);
-	const value = () => progressValue(local.value, local.max);
+	const centre = slot(() => props.children);
+	const value = () => progressValue(props.value, props.max);
 	const fraction = () => value().fraction;
-	const size = () => local.size ?? 18;
+	const size = () => props.size ?? 18;
 	const stroke = () => Math.max(2, size() * 0.125);
 	const radius = () => (size() - stroke()) / 2;
 	const circumference = () => 2 * Math.PI * radius();
 
-	const classes = () => {
-		const parts = ["progress-ring"];
-		if (local.tone) parts.push(`progress-ring-${local.tone}`);
-		else if (fraction() >= 1) parts.push("progress-ring-success");
-		if (local.class) parts.push(local.class);
-		return parts.join(" ");
-	};
+	const classes = () => [
+		"progress-ring",
+		props.tone && `progress-ring-${props.tone}`,
+		!props.tone && fraction() >= 1 && "progress-ring-success",
+		props.class,
+	];
 
 	const style = (): JSX.CSSProperties => {
 		const px = `${String(size())}px`;
 		const own = { width: px, height: px };
-		return typeof local.style === "object" ? { ...local.style, ...own } : own;
+		// props.style may be a string or `false` in 2.0; merging keeps the object case only.
+		return typeof props.style === "object" ? { ...props.style, ...own } : own;
 	};
 
 	const valueText = () => value().text;
@@ -51,7 +52,7 @@ export function ProgressRing(props: ProgressRingProps) {
 			class={classes()}
 			style={style()}
 			role="progressbar"
-			aria-label={local.label}
+			aria-label={props.label}
 			aria-valuemin={0}
 			aria-valuemax={value().max}
 			aria-valuenow={value().now}

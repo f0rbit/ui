@@ -1,4 +1,5 @@
-import { For, type JSX, Show, createMemo, splitProps } from "solid-js";
+import { createMemo, For, omit, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 export type BreadcrumbItem = {
 	label: JSX.Element;
@@ -29,14 +30,13 @@ const ChevronRight = () => (
 );
 
 export function Breadcrumb(props: BreadcrumbProps) {
-	const [local, rest] = splitProps(props, ["items", "label", "class"]);
+	const rest = omit(props, "items", "label", "class");
 
 	// Read once: an inline `items={[…]}` is a getter, so each read would rebuild any JSX labels.
-	const items = createMemo(() => local.items);
-	const classes = () => (local.class ? `breadcrumb ${local.class}` : "breadcrumb");
+	const items = createMemo(() => props.items);
 
 	return (
-		<nav class={classes()} aria-label={local.label ?? "Breadcrumb"} {...rest}>
+		<nav class={["breadcrumb", props.class]} aria-label={props.label ?? "Breadcrumb"} {...rest}>
 			<ol class="breadcrumb-list">
 				<For each={items()}>
 					{(item, index) => {
