@@ -86,3 +86,23 @@
 	color: var(--fg-faint);
 	text-align: center;
 }
+
+/* Async rows reuse the empty-row padding: the searching status (default
+   loadingState and the refetch row) and the failed-load row with its Retry. */
+.combobox-status {
+	padding: var(--space-sm);
+	font-size: var(--text-sm);
+	color: var(--fg-faint);
+	text-align: center;
+}
+
+.combobox-failed {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-sm);
+	padding: var(--space-sm);
+	font-size: var(--text-sm);
+	color: var(--error-fg);
+	text-align: center;
+}
