@@ -72,7 +72,6 @@ CHANGELOG.md           # per-release notes + migration table
 - **Font-fallback gotcha for metric work:** `document.fonts.check()` reports `true` for uninstalled families — use CDP `CSS.getPlatformFontsForNode` for the truth. On a stock mac the `--font` stack resolves to **Helvetica** (neue-haas-grotesk-text/Inter are not installed), whose hhea metrics put cap-height ink ~0.3px above the line-box centre.
 - **Optical text centring pattern:** `text-box: trim-both cap alphabetic` on the label span behind `@supports`, with the item's `min-height` set to `line-height + vertical padding + border` so trimming the line box does not shrink the control (`align-items: center` then centres the cap-height band). Measure with a playwright ink-bounds pixel scan (`measureText` canvas metrics lie about what renders); Chrome's flex containers do NOT apply `text-box` to their anonymous text — it must target a real element (`.segmented-label`), so Badge (text is an anonymous flex item) cannot use this pattern without a markup change.
 
-
 ## Trailing-control fields (NumberInput / Combobox / DatePicker)
 
 One recipe: the field wrapper (`.number-input`, `.combobox-field`, `.date-picker-field`) owns the
