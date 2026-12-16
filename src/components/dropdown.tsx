@@ -1,4 +1,6 @@
-import { type JSX, Show, createContext, createSignal, createUniqueId, splitProps, useContext } from "solid-js";
+import { Show, createContext, createSignal, createUniqueId, omit, useContext } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { ariaBool } from "./aria";
 import type { AnchorTarget } from "./anchor";
 import { slot } from "./slot";
 import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
@@ -11,7 +13,7 @@ export type DropdownTriggerProps = {
 	onClick: (e: MouseEvent) => void;
 	onKeyDown: (e: KeyboardEvent) => void;
 	"aria-haspopup": "menu";
-	"aria-expanded": boolean;
+	"aria-expanded": "true" | "false";
 	"aria-controls": string;
 };
 
@@ -71,7 +73,10 @@ export type MenuAnchorOptions = {
 	avoidCollisions: () => boolean;
 };
 
-export const MenuContext = createContext<MenuContextValue>();
+// Dropdown items render outside a Dropdown (docs demo fragments, ContextMenu items live under an
+// inner provider), so the context is nullable — a default-less context throws on read without a
+// Provider in 2.0.
+export const MenuContext = createContext<MenuContextValue | null>(null);
 
 /**
  * Dropdown's menu controller, shared with ContextMenu: open state, roving focus over the enabled
@@ -80,10 +85,13 @@ export const MenuContext = createContext<MenuContextValue>();
  */
 export function createMenu(anchor: MenuAnchorOptions): MenuController {
 	const [open, setOpen] = createSignal(false);
-	const [focusMode, setFocusMode] = createSignal<FocusMode>("menu");
 	const menuId = `${anchor.idPrefix}-${createUniqueId()}`;
 	let menu_ref: HTMLDivElement | undefined;
 	let menu_align: DropdownMenuAlign = "end";
+	// The focus mode for the open that follows. A plain variable, not a signal: the anchored-panel
+	// effect's apply (untracked) reads it via onShown, and a signal read there is a
+	// STRICT_READ_UNTRACKED diagnostic. Every openWith also opens, so the mode is set at the open.
+	let pending_focus: FocusMode = "menu";
 
 	const close = (restore_focus: boolean) => {
 		setOpen(false);
@@ -91,7 +99,7 @@ export function createMenu(anchor: MenuAnchorOptions): MenuController {
 	};
 
 	const openWith = (mode: FocusMode) => {
-		setFocusMode(mode);
+		pending_focus = mode;
 		setOpen(true);
 	};
 
@@ -168,9 +176,8 @@ export function createMenu(anchor: MenuAnchorOptions): MenuController {
 		avoidCollisions: anchor.avoidCollisions,
 		// Focus logic runs after the menu is anchored: a display:none menu can't take focus.
 		onShown: (panel) => {
-			const mode = focusMode();
-			if (mode === "menu") panel.focus();
-			else focusMenuItem(mode);
+			if (pending_focus === "menu") panel.focus();
+			else focusMenuItem(pending_focus);
 		},
 	});
 
@@ -178,7 +185,6 @@ export function createMenu(anchor: MenuAnchorOptions): MenuController {
 }
 
 export function Dropdown(props: DropdownProps) {
-	const [local] = splitProps(props, ["trigger", "children", "avoidCollisions"]);
 	let container_ref: HTMLDivElement | undefined;
 	// HTMLElement satisfies AnchorTarget; kept concrete for the focus-restore below.
 	let trigger_ref: HTMLElement | undefined;
@@ -187,7 +193,7 @@ export function Dropdown(props: DropdownProps) {
 		target: () => trigger_ref,
 		wrapper: () => container_ref,
 		focusRestore: () => trigger_ref,
-		avoidCollisions: () => local.avoidCollisions ?? true,
+		avoidCollisions: () => props.avoidCollisions ?? true,
 	});
 
 	// Enter/Space on a native button already arrive as click with detail 0 — that is the keyboard path.
@@ -209,30 +215,35 @@ export function Dropdown(props: DropdownProps) {
 			}
 		},
 		get "aria-expanded"() {
-			return menu.open();
+			return ariaBool(menu.open());
 		},
 		"aria-controls": menu.menuId,
 		"aria-haspopup": "menu",
 	};
 
 	return (
-		<MenuContext.Provider value={menu}>
+		<MenuContext value={menu}>
 			<div ref={(el) => (container_ref = el)} class="dropdown">
-				{local.trigger(triggerProps)}
-				{local.children}
+				{props.trigger(triggerProps)}
+				{props.children}
 			</div>
-		</MenuContext.Provider>
+		</MenuContext>
 	);
 }
 
 export function DropdownMenu(props: DropdownMenuProps) {
 	const ctx = useContext(MenuContext);
 	const align = () => props.align ?? "end";
-	const classes = () => `dropdown-menu ${align() === "start" ? "dropdown-menu-start" : ""}`.trim();
 
 	return (
 		<Show when={ctx?.open()}>
-			<div ref={(el) => ctx?.registerMenu(el, align())} id={ctx?.menuId} role="menu" tabIndex={-1} class={classes()}>
+			<div
+				ref={(el) => ctx?.registerMenu(el, align())}
+				id={ctx?.menuId}
+				role="menu"
+				tabindex={-1}
+				class={["dropdown-menu", { "dropdown-menu-start": align() === "start" }]}
+			>
 				{props.children}
 			</div>
 		</Show>
@@ -240,20 +251,25 @@ export function DropdownMenu(props: DropdownMenuProps) {
 }
 
 export function DropdownItem(props: DropdownItemProps) {
-	const [local, rest] = splitProps(props, ["onClick", "active", "shortcut", "children"]);
+	const rest = omit(props, "onClick", "active", "shortcut", "children");
 	const ctx = useContext(MenuContext);
-	const shortcut = slot(() => local.shortcut);
+	const shortcut = slot(() => props.shortcut);
 
 	const handleClick = () => {
-		local.onClick?.();
+		props.onClick?.();
 		ctx?.close(true);
 	};
 
-	const classes = () => `dropdown-item ${local.active ? "active" : ""}`.trim();
-
 	return (
-		<button type="button" role="menuitem" tabIndex={-1} class={classes()} onClick={handleClick} {...rest}>
-			{local.children}
+		<button
+			type="button"
+			role="menuitem"
+			tabindex={-1}
+			class={["dropdown-item", { active: props.active }]}
+			onClick={handleClick}
+			{...rest}
+		>
+			{props.children}
 			<Show when={shortcut.filled()}>
 				<span class="dropdown-shortcut">{shortcut()}</span>
 			</Show>

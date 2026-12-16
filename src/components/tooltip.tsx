@@ -1,5 +1,5 @@
-import { type JSX, children, createEffect, createSignal, createUniqueId, onCleanup, splitProps } from "solid-js";
-import { isServer } from "solid-js/web";
+import { children, createEffect, createSignal, createUniqueId, omit } from "solid-js";
+import { isServer, type JSX } from "@solidjs/web";
 import { anchorPanel } from "./anchor";
 
 export type TooltipPlacement = "top" | "bottom";
@@ -18,37 +18,49 @@ export type TooltipProps = {
  * the Popover API the bubble keeps the CSS-placed fallback.
  */
 export function Tooltip(props: TooltipProps) {
-	const [local, rest] = splitProps(props, ["content", "children", "placement", "class"]);
+	const rest = omit(props, "content", "children", "placement", "class");
 	const id = createUniqueId();
 	const tooltipId = `tooltip-${id}`;
 	const [open, setOpen] = createSignal(false);
-	const trigger = children(() => local.children);
+	const trigger = children(() => props.children);
 	let wrapper_ref: HTMLSpanElement | undefined;
 	let bubble_ref: HTMLSpanElement | undefined;
 
-	createEffect(() => {
-		if (isServer) return;
-		const first = trigger.toArray().find((node): node is Element => node instanceof Element);
-		if (!first) return;
-		const existing = first.getAttribute("aria-describedby");
-		const ids = new Set((existing ?? "").split(" ").filter(Boolean));
-		ids.add(tooltipId);
-		first.setAttribute("aria-describedby", [...ids].join(" "));
-	});
+	// The trigger's first element points at the tooltip. The compute tracks the resolved children;
+	// the apply does the DOM write (with the isServer guard kept for SSR). The predicate is
+	// SSR-safe: 2.0 effects run their compute during SSR, where the `Element` global doesn't exist.
+	createEffect(
+		() => trigger.toArray().find((node): node is Element => typeof Element === "function" && node instanceof Element),
+		(first) => {
+			if (isServer || !first) return;
+			const existing = first.getAttribute("aria-describedby");
+			const ids = new Set((existing ?? "").split(" ").filter(Boolean));
+			ids.add(tooltipId);
+			first.setAttribute("aria-describedby", [...ids].join(" "));
+		},
+	);
 
-	// Anchoring takes over while open; the cleanup hides the bubble when open flips false. Without
-	// the Popover API (happy-dom) stop is undefined and the `hidden` attribute drives visibility.
-	createEffect(() => {
-		if (isServer || !open() || !wrapper_ref || !bubble_ref) return;
-		const stop = anchorPanel(wrapper_ref, bubble_ref, {
-			side: local.placement ?? "top",
-			align: "center",
-			avoidCollisions: true,
-		});
-		if (stop) onCleanup(stop);
-	});
+	// Anchoring takes over while open; the apply's returned cleanup unpins when open flips (or the
+	// placement changes). Without the Popover API (happy-dom) stop is undefined and the `hidden`
+	// attribute drives visibility. The refs are read in the APPLY (the phase-0 Popover bug: the
+	// compute runs before the open bubble's DOM commit, so a ref read there is undefined).
+	createEffect(
+		() => ({ open: open(), side: props.placement ?? "top" }),
+		(state) => {
+			if (isServer || !state.open) return;
+			const wrapper = wrapper_ref;
+			const bubble = bubble_ref;
+			if (!wrapper || !bubble) return;
+			const stop = anchorPanel(wrapper, bubble, {
+				side: state.side,
+				align: "center",
+				avoidCollisions: true,
+			});
+			return () => stop?.();
+		},
+	);
 
-	const classes = () => `tooltip tooltip-${local.placement ?? "top"} ${local.class ?? ""}`.trim();
+	const classes = () => ["tooltip", `tooltip-${props.placement ?? "top"}`, props.class];
 
 	return (
 		<span
@@ -75,7 +87,7 @@ export function Tooltip(props: TooltipProps) {
 				ref={(el) => (bubble_ref = el)}
 				hidden={!open()}
 			>
-				{local.content}
+				{props.content}
 			</span>
 		</span>
 	);
