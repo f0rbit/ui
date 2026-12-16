@@ -1,4 +1,6 @@
-import { type JSX, For, Show, createMemo, splitProps } from "solid-js";
+import { For, Show, createMemo, omit } from "solid-js";
+import { type JSX } from "@solidjs/web";
+import { ariaBool } from "./aria";
 import { Badge } from "./badge";
 
 export type SegmentedItem = {
@@ -41,24 +43,20 @@ function SegmentContent(props: { item: SegmentedItem }) {
 	);
 }
 
-/** `class` is merged by `itemClass`; everything else is spread before the control's own attributes. */
+/** `class` is merged by the class array below; everything else is spread before the control's own attributes. */
 const ownAttrs = (item: SegmentedItem): Record<string, string | undefined> =>
 	Object.fromEntries(Object.entries(item.attrs ?? {}).filter(([name]) => name !== "class"));
 
-const itemClass = (item: SegmentedItem, active: boolean) =>
-	["segmented-item", active ? "segmented-active" : "", item.attrs?.class ?? ""].filter(Boolean).join(" ");
-
 export function SegmentedControl(props: SegmentedControlProps) {
-	const [local, rest] = splitProps(props, ["items", "value", "onChange", "size", "label", "class"]);
+	const rest = omit(props, "items", "value", "onChange", "size", "label", "class");
 
 	// Read once: an inline `items={[…]}` is a getter, so each read would rebuild any JSX labels.
-	const items = createMemo(() => local.items);
+	const items = createMemo(() => props.items);
 	const asLinks = () => items().length > 0 && items().every((item) => item.href !== undefined);
-	const classes = () => `segmented ${local.size === "sm" ? "segmented-sm" : ""} ${local.class ?? ""}`.trim();
 
 	const enabled = () => items().filter((item) => !item.disabled);
 	const focusIndex = () => {
-		const index = enabled().findIndex((item) => item.value === local.value);
+		const index = enabled().findIndex((item) => item.value === props.value);
 		return index === -1 ? 0 : index;
 	};
 
@@ -76,7 +74,7 @@ export function SegmentedControl(props: SegmentedControlProps) {
 		if (target === undefined) return;
 		e.preventDefault();
 		const next = options[target];
-		local.onChange?.(next.value);
+		props.onChange?.(next.value);
 		const group = e.currentTarget instanceof HTMLElement ? e.currentTarget : undefined;
 		const buttons = group ? [...group.querySelectorAll<HTMLElement>("[data-value]")] : [];
 		buttons.find((button) => button.dataset.value === next.value)?.focus();
@@ -86,22 +84,28 @@ export function SegmentedControl(props: SegmentedControlProps) {
 		<Show
 			when={asLinks()}
 			fallback={
-				<div role="radiogroup" aria-label={local.label} class={classes()} onKeyDown={handleKeyDown} {...rest}>
+				<div
+					role="radiogroup"
+					aria-label={props.label}
+					class={["segmented", props.size === "sm" && "segmented-sm", props.class]}
+					onKeyDown={handleKeyDown}
+					{...rest}
+				>
 					<For each={items()}>
 						{(item) => {
-							const checked = () => item.value === local.value;
+							const checked = () => item.value === props.value;
 							const tabbable = () => !item.disabled && enabled()[focusIndex()]?.value === item.value;
 							return (
 								<button
 									{...ownAttrs(item)}
 									type="button"
 									role="radio"
-									aria-checked={checked()}
-									tabIndex={tabbable() ? 0 : -1}
+									aria-checked={ariaBool(checked())}
+									tabindex={tabbable() ? 0 : -1}
 									disabled={item.disabled}
 									data-value={item.value}
-									class={itemClass(item, checked())}
-									onClick={() => local.onChange?.(item.value)}
+									class={["segmented-item", checked() && "segmented-active", item.attrs?.class]}
+									onClick={() => props.onChange?.(item.value)}
 								>
 									<SegmentContent item={item} />
 								</button>
@@ -111,17 +115,17 @@ export function SegmentedControl(props: SegmentedControlProps) {
 				</div>
 			}
 		>
-			<nav aria-label={local.label} class={classes()} {...rest}>
+			<nav aria-label={props.label} class={["segmented", props.size === "sm" && "segmented-sm", props.class]} {...rest}>
 				<For each={items()}>
 					{(item) => {
-						const active = () => item.value === local.value;
+						const active = () => item.value === props.value;
 						return (
 							<a
 								{...ownAttrs(item)}
 								href={item.href}
 								aria-current={active() ? "page" : undefined}
 								aria-disabled={item.disabled ? "true" : undefined}
-								class={itemClass(item, active())}
+								class={["segmented-item", active() && "segmented-active", item.attrs?.class]}
 							>
 								<SegmentContent item={item} />
 							</a>
