@@ -49,6 +49,7 @@ export default defineConfig({
 						{ label: "TypeScript", slug: "getting-started/typescript" },
 						{ label: "Theming", slug: "getting-started/theming" },
 						{ label: "Troubleshooting", slug: "getting-started/troubleshooting" },
+						{ label: "Upgrading to 1.0", slug: "getting-started/upgrading-to-1" },
 					],
 				},
 				// Starlight 0.39: autogenerate configs are entries inside an `items` array.

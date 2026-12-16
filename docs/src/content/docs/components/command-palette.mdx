@@ -40,7 +40,7 @@ const commands: CommandPaletteCommand[] = [
 The global shortcut belongs to the app — the palette only renders when `open`:
 
 ```tsx
-onMount(() => {
+onSettled(() => {
   const handleKeyDown = (e: KeyboardEvent) => {
     if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
@@ -48,7 +48,7 @@ onMount(() => {
     }
   };
   document.addEventListener("keydown", handleKeyDown);
-  onCleanup(() => document.removeEventListener("keydown", handleKeyDown));
+  return () => document.removeEventListener("keydown", handleKeyDown);
 });
 ```
 

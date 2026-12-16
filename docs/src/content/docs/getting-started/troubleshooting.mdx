@@ -67,16 +67,19 @@ For Node.js 16+ style resolution, use `"node16"` or `"nodenext"`.
 
 **Symptom**: JSX element type errors or conflicting React/Solid types.
 
-**Solution**: Ensure SolidJS is the JSX source:
+**Solution**: Ensure Solid 2's JSX source is configured:
 
 ```json
 {
   "compilerOptions": {
     "jsx": "preserve",
-    "jsxImportSource": "solid-js"
+    "jsxImportSource": "@solidjs/web"
   }
 }
 ```
+
+Solid 1 projects using `solid-js` as the JSX source cannot use @f0rbit/ui 1.x — see
+[Upgrading to 1.0](/ui/getting-started/upgrading-to-1/).
 
 ### Props type inference
 
@@ -135,8 +138,8 @@ import { Button, Modal } from "@f0rbit/ui";
 **Cause**: Usually a JavaScript error during hydration.
 
 **Solution**: Check browser console for errors. Common causes:
-- Missing peer dependency (`solid-js`)
-- Mismatched SolidJS versions
+- Missing peer dependencies (`solid-js`, `@solidjs/web`)
+- Mismatched SolidJS versions (the app and @f0rbit/ui must both be on Solid 2)
 - Server/client state mismatch
 
 ---

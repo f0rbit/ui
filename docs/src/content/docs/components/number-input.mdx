@@ -21,7 +21,8 @@ const [replicas, setReplicas] = createSignal(2);
 
 The field is a `role="spinbutton"` text input (`inputmode="decimal"`), so the keyboard always works:
 `ArrowUp`/`ArrowDown` step by one, `PageUp`/`PageDown` step by ten, `Home`/`End` jump to `min`/`max`.
-`label` is the accessible name only; wrap the field in a `FormField` for a visible label.
+`label` is the accessible name and renders as a visible caption above the field; pass `hideLabel`
+to drop the caption in dense rows and tables — the name stays.
 The trailing −/+ buttons carry `tabindex="-1"`, so they never add tab stops — the native input owns
 the keyboard and the buttons are the pointer affordance.
 

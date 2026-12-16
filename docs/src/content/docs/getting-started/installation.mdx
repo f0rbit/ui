@@ -18,11 +18,27 @@ pnpm add @f0rbit/ui
 
 ### Peer Dependencies
 
-This library requires SolidJS ^1.8.0 as a peer dependency. If you don't have it installed:
+@f0rbit/ui 1.x requires **Solid 2** — `solid-js` `^2.0.5` and `@solidjs/web` `^2.0.5`:
 
 ```bash
-bun add solid-js
+bun add solid-js @solidjs/web
 ```
+
+Set `jsxImportSource: "@solidjs/web"` in your tsconfig so your JSX and the library's compile
+against the same renderer:
+
+```json
+{
+  "compilerOptions": {
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web"
+  }
+}
+```
+
+Coming from 0.x on Solid 1? Move your app to Solid 2 first — see
+[Upgrading to 1.0](/ui/getting-started/upgrading-to-1/) for the toolchain steps and the full
+migration table.
 
 ## Import styles
 
@@ -59,36 +75,48 @@ import { Button, Card } from "@f0rbit/ui";
 
 ### Vite + SolidJS
 
-For a standard Vite + SolidJS project:
+For a standard Vite + SolidJS project, use `@solidjs/vite-plugin` (version 3, on Vite 8 or 9):
+
+```bash
+bun add @solidjs/vite-plugin
+```
+
+```ts
+// vite.config.ts
+import { defineConfig } from "vite";
+import solid from "@solidjs/vite-plugin";
+
+export default defineConfig({
+  plugins: [solid()],
+});
+```
 
 ```tsx
 // src/index.tsx (or main.tsx)
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import "@f0rbit/ui/styles";
 import App from "./App";
 
 render(() => <App />, document.getElementById("root")!);
 ```
 
-Your `vite.config.ts` typically requires no special configuration:
-
-```ts
-import { defineConfig } from "vite";
-import solidPlugin from "vite-plugin-solid";
-
-export default defineConfig({
-  plugins: [solidPlugin()],
-});
-```
-
 ### Astro + SolidJS
 
-For Astro with the SolidJS integration:
-
-1. Ensure you have the SolidJS integration installed:
+@f0rbit/ui 1.x requires Astro 7 with `@astrojs/solid-js` 8:
 
 ```bash
 bun add @astrojs/solid-js
+```
+
+1. Register the integration in `astro.config.mjs`:
+
+```js
+import { defineConfig } from "astro/config";
+import solidJs from "@astrojs/solid-js";
+
+export default defineConfig({
+  integrations: [solidJs()],
+});
 ```
 
 2. Import styles in your layout or page:
@@ -146,7 +174,7 @@ export default function MyComponent() {
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "preserve",
-    "jsxImportSource": "solid-js",
+    "jsxImportSource": "@solidjs/web",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true
@@ -167,6 +195,8 @@ const myButtonProps: ButtonProps = {
   loading: false,
 };
 ```
+
+See [TypeScript](/ui/getting-started/typescript/) for the type-reference and wrapper patterns.
 
 ---
 
@@ -258,4 +288,4 @@ Or use CSS variables for theming instead:
 <html>                    <!-- Follow the system preference -->
 ```
 
-Or use CSS custom properties to override token values. See [Theming](/getting-started/theming/) for details.
+Or use CSS custom properties to override token values. See [Theming](/ui/getting-started/theming/) for details.

@@ -89,15 +89,19 @@ const PageLoader = () => (
 );
 
 const Dashboard = () => {
-  const [data] = createResource(fetchDashboardData);
+  const data = createMemo(() => fetchDashboardData());
 
   return (
-    <Show when={!data.loading} fallback={<PageLoader />}>
+    <Loading fallback={<PageLoader />}>
       <DashboardContent data={data()} />
-    </Show>
+    </Loading>
   );
 };
 ```
+
+An async `createMemo` (a compute that returns a promise) is pending until it settles; reading it
+inside `<Loading>` shows the fallback while it is, then renders the content. See
+[Loading States](/ui/patterns/loading-states/) for the full pattern, including `<Errored>`.
 
 For a full-screen overlay:
 

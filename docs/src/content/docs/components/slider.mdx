@@ -20,6 +20,9 @@ import { Slider } from "@f0rbit/ui";
 The slider is a native `<input type="range">`, so keyboard (arrows, PageUp/Down, Home/End), form
 participation and server rendering come for free.
 
+The caption row (label, and the formatted value in range mode) is visible by default; pass
+`hideLabel` to drop it in dense rows — `label` stays the accessible name of the thumb(s).
+
 ## Range Mode
 
 Pass `range` with a `[start, end]` tuple. Two thumbs are rendered, named

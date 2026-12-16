@@ -53,6 +53,25 @@ const confirmed = await confirmDialog({
 
 Calls are queued and shown one at a time, so rapid double calls don't stack dialogs. While `onConfirm`'s promise is running, the confirm button shows a loading state and Cancel and Escape are inert.
 
+## When confirm fails
+
+If `onConfirm` returns a promise that rejects, the dialog stays open with an inline error in the
+body (`role="alert"`) and Confirm is re-enabled as a retry. `confirmDialog()` still settles — it
+resolves `false` on Cancel or Escape even after an error — so a rejected confirm never hangs the
+caller and never produces an unhandled rejection.
+
+```tsx
+const confirmed = await confirmDialog({
+  title: "Deploy to production?",
+  onConfirm: () => deploy(),          // may reject
+  errorMessage: (error) => <span>Deploy failed: {describe(error)} — try again.</span>,
+});
+```
+
+The default message is "That didn't work. Try again." Remove any hand-rolled error toasts or
+timeouts you wrapped around `confirmDialog()` in 0.5.x — 0.5 left the dialog open with no feedback
+and the promise never resolved; 1.0 handles it.
+
 ## Behaviour
 
 - It is a Modal with `role="alertdialog"`, labelled by `title` and, when given, described by `description` (`aria-describedby`).

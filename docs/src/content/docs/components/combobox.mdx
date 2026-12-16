@@ -1,6 +1,6 @@
 ---
 title: Combobox
-description: An input with a filtered list of options — pick a value (select mode) or type free text with suggestions (free mode)
+description: An input with a filtered list of options — pick a value (select mode) or type free text with suggestions (free mode), synchronous or loaded from a server (loadOptions)
 ---
 
 import { ComboboxDemo } from '../../../components/demos/ComboboxDemo';
@@ -31,8 +31,8 @@ to the selected option's label, so a half-typed value never becomes the value.
 
 ## Props
 
-`label` is the accessible name only (`aria-label` on the input and the listbox); wrap the field in
-`FormField` for a visible label.
+`label` is the accessible name of the input and its listbox and renders as a visible caption above
+the field; pass `hideLabel` to drop the caption in dense rows and tables — the name stays.
 
 <PropsTable props={getComponent("Combobox").props} client:load />
 
@@ -58,10 +58,64 @@ const [committed, setCommitted] = createSignal("");
 Nothing is highlighted until an arrow key, so Enter keeps what was typed. No matches close the
 panel while typing continues, and blur or Escape never changes or clears the text.
 
+## Async options
+
+Pass `loadOptions` instead of `options` and the combobox becomes a server-side search. The loader
+`(query, signal) => Promise<ComboboxOption<T>[]>` runs only while the panel is open — never on the
+server, and not on hydration. It runs once with `""` on open, then on the debounced query
+(`debounceMs`, default 200). Superseded requests are aborted through the signal, so a fast typer
+never sees stale results.
+
+```tsx
+import { Combobox, type ComboboxOption } from "@f0rbit/ui";
+
+type User = { id: string; name: string };
+const toOption = (user: User): ComboboxOption<User> => ({ value: user, label: user.name });
+
+const [assignee, setAssignee] = createSignal<ComboboxOption<User> | null>(null);
+
+<Combobox
+  label="assignee"
+  loadOptions={(query, signal) =>
+    fetch(`/api/users?q=${encodeURIComponent(query)}`, { signal }).then((r) => r.json()).then((users) => users.map(toOption))
+  }
+  value={assignee()}
+  onChange={setAssignee}
+  clearable
+/>
+```
+
+Async behaviour, in brief:
+
+- **The server's order is kept** — results render as they came, so `rank` is a type error in async
+  modes, and so are `options` (the loader replaces the list).
+- **While a refetch runs, the previous results stay on screen** with a "Searching…" status row and
+  `aria-busy="true"` on the listbox.
+- **The first load shows `loadingState`** (default `"Searching…"`) via `<Loading>`.
+- **A rejected load shows `errorState`** (default `"Couldn't load results"` plus a Retry button)
+  via `<Errored>`; `retry` re-calls the loader.
+- **The highlight and keyboard model are unchanged** over the loaded list, and the result count is
+  announced politely.
+
+In async select mode, `value` and `onChange` carry the **whole `ComboboxOption<T>`**, not `T` —
+the selected label may not be in the current results, so the component must be able to display it
+without a lookup:
+
+```tsx
+const [user, setUser] = createSignal<ComboboxOption<User> | null>(null);
+
+<Combobox label="assignee" loadOptions={searchUsers} value={user()} onChange={setUser} />
+// setUser receives the option object; user()?.value is the User
+```
+
+Async free mode (`mode="free"` with `loadOptions`) works the same, with the typed text as the
+value and suggestions loaded per query.
+
 ## Ranking
 
-Options are ranked with the same contract as `CommandPalette`: lower is better, `null` hides the
-option. The default is a case-insensitive substring over `label` + `keywords`.
+Sync modes rank options with the same contract as `CommandPalette`: lower is better, `null` hides the
+option. The default is a case-insensitive substring over `label` + `keywords`. Async modes keep the
+server's order — `rank` is a type error there.
 
 ```tsx
 <Combobox

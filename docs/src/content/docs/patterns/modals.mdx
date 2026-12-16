@@ -66,6 +66,15 @@ function DeleteConfirmation(props: {
 - Always provide a cancel option
 - Put Cancel first in the footer: focus lands on the first focusable element that isn't the close button, so confirm dialogs land on the least destructive action automatically
 
+When the confirm runs something async, [`AlertDialog`](/ui/components/alert-dialog/) and
+`confirmDialog()` do this plumbing for you: a loading confirm button, an inline error with retry
+when the action rejects, and a promise that always settles (`false` on Cancel or Escape):
+
+```tsx
+const confirmed = await confirmDialog({ title: "Deploy to production?", onConfirm: () => deploy() });
+if (!confirmed) return;
+```
+
 ## Form Modal
 
 For forms that capture structured data:

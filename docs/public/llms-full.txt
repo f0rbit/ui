@@ -345,11 +345,17 @@ export function Textarea(props: TextareaProps) {
 		},
 	);
 	if (isServer) {
-		// The value is the element's text content on the server (escaped by Solid).
+		// The value is the element's text content on the server (escaped by Solid). Bound as
+		// `textContent`, not as a child: a `{props.value}` child allocates a hydration id on the
+		// server that the client's childless <textarea> never does, so every later sibling's key
+		// drifted by one and its markup was recreated detached (the value vanished).
 		return (
-			<textarea class={classes()} disabled={props.disabled} {...rest}>
-				{props.value}
-			</textarea>
+			<textarea
+				class={classes()}
+				disabled={props.disabled}
+				textContent={props.value === undefined ? undefined : String(props.value)}
+				{...rest}
+			/>
 		);
 	}
 	return <textarea ref={(el) => (textarea_ref = el)} class={classes()} disabled={props.disabled} {...rest} />;
@@ -411,13 +417,15 @@ export function Select(props: SelectProps) {
 
 ```tsx
 import type { JSX } from "@solidjs/web";
-import { createSignal, omit } from "solid-js";
+import { Show, createSignal, omit } from "solid-js";
 import { Button } from "./button";
 import { IconMinus, IconPlus } from "./icon";
 
 export type NumberInputProps = {
-	/** Accessible name for the spinbutton. */
+	/** Accessible name for the spinbutton, shown as a visible caption unless hideLabel is set. */
 	label: string;
+	/** Hide the visible caption; `label` stays the accessible name. */
+	hideLabel?: boolean;
 	/** Controlled value; null renders an empty field. */
 	value: number | null;
 	onChange: (value: number | null) => void;
@@ -486,6 +494,7 @@ export function NumberInput(props: NumberInputProps) {
 	const rest = omit(
 		props,
 		"label",
+		"hideLabel",
 		"value",
 		"onChange",
 		"min",
@@ -573,52 +582,57 @@ export function NumberInput(props: NumberInputProps) {
 	const upDisabled = () => props.disabled === true || nextUp() === null || nextUp() === value();
 
 	return (
-		<span class={["number-input", { "number-input-error": props.error === true }, props.class]}>
-			<input
-				type="text"
-				inputmode="decimal"
-				role="spinbutton"
-				class="number-input-field"
-				aria-label={props.label}
-				aria-valuenow={value() ?? undefined}
-				aria-valuemin={min()}
-				aria-valuemax={max()}
-				aria-valuetext={valuetext()}
-				aria-invalid={props.error ? "true" : undefined}
-				disabled={props.disabled}
-				{...rest}
-				value={display()}
-				onInput={(event) => setDraft(event.currentTarget.value)}
-				onKeyDown={handleKeyDown}
-				onBlur={() => {
-					commit();
-				}}
-			/>
-			<span class="number-input-steppers">
-				<Button
-					variant="ghost"
-					icon
-					label="Decrease"
-					tabindex={-1}
-					disabled={downDisabled()}
-					onClick={() => {
-						stepTo(-1);
+		<span class={["number-input", props.class]}>
+			<Show when={!props.hideLabel}>
+				<span class="field-caption">{props.label}</span>
+			</Show>
+			<span class={["number-input-box", { "number-input-error": props.error === true }]}>
+				<input
+					type="text"
+					inputmode="decimal"
+					role="spinbutton"
+					class="number-input-field"
+					aria-label={props.label}
+					aria-valuenow={value() ?? undefined}
+					aria-valuemin={min()}
+					aria-valuemax={max()}
+					aria-valuetext={valuetext()}
+					aria-invalid={props.error ? "true" : undefined}
+					disabled={props.disabled}
+					{...rest}
+					value={display()}
+					onInput={(event) => setDraft(event.currentTarget.value)}
+					onKeyDown={handleKeyDown}
+					onBlur={() => {
+						commit();
 					}}
-				>
-					<IconMinus />
-				</Button>
-				<Button
-					variant="ghost"
-					icon
-					label="Increase"
-					tabindex={-1}
-					disabled={upDisabled()}
-					onClick={() => {
-						stepTo(1);
-					}}
-				>
-					<IconPlus />
-				</Button>
+				/>
+				<span class="number-input-steppers">
+					<Button
+						variant="ghost"
+						icon
+						label="Decrease"
+						tabindex={-1}
+						disabled={downDisabled()}
+						onClick={() => {
+							stepTo(-1);
+						}}
+					>
+						<IconMinus />
+					</Button>
+					<Button
+						variant="ghost"
+						icon
+						label="Increase"
+						tabindex={-1}
+						disabled={upDisabled()}
+						onClick={() => {
+							stepTo(1);
+						}}
+					>
+						<IconPlus />
+					</Button>
+				</span>
 			</span>
 		</span>
 	);
@@ -2565,8 +2579,10 @@ export type RadioGroupProps<T extends string = string> = {
 	/** The controlled selection; undefined selects nothing. */
 	value: T | undefined;
 	onChange: (value: T) => void;
-	/** The group's accessible name, rendered as the legend. */
+	/** The group's accessible name, rendered as the legend unless hideLabel (then sr-only). */
 	label: string;
+	/** Hide the visible legend; `label` stays the accessible name via the (sr-only) legend. */
+	hideLabel?: boolean;
 	/** The shared form name of the radios; defaults to a generated id. */
 	name?: string;
 	orientation?: "vertical" | "horizontal";
@@ -2585,7 +2601,7 @@ export function RadioGroup<T extends string>(props: RadioGroupProps<T>) {
 				{ "radio-group-error": !!props.error, "radio-group-horizontal": props.orientation === "horizontal" },
 			]}
 		>
-			<legend class="radio-group-legend">{props.label}</legend>
+			<legend class={props.hideLabel ? "sr-only" : ["field-caption", "radio-group-legend"]}>{props.label}</legend>
 			<div class="radio-group-options">
 				<For each={props.options}>
 					{(option) => (
@@ -2624,11 +2640,13 @@ export function RadioGroup<T extends string>(props: RadioGroupProps<T>) {
 ### slider.tsx
 
 ```tsx
-import { createSignal } from "solid-js";
+import { Show, createSignal } from "solid-js";
 
 export type SliderSingleProps = {
-	/** Accessible name for the thumb. */
+	/** Accessible name for the thumb, shown as a visible caption unless hideLabel is set. */
 	label: string;
+	/** Hide the caption row (head included); `label` stays the accessible name. */
+	hideLabel?: boolean;
 	value: number;
 	onChange: (value: number) => void;
 	min?: number;
@@ -2685,14 +2703,16 @@ function SingleSlider(props: SliderSingleProps) {
 
 	return (
 		<div class={["slider", "slider-single", { "slider-disabled": props.disabled }]}>
-			{props.formatValue ? (
-				<div class="slider-head">
-					<span class="slider-label">{props.label}</span>
-					<span class="slider-value">{props.formatValue(value())}</span>
-				</div>
-			) : (
-				<span class="slider-label">{props.label}</span>
-			)}
+			<Show when={!props.hideLabel}>
+				{props.formatValue ? (
+					<div class="slider-head">
+						<span class="field-caption">{props.label}</span>
+						<span class="slider-value">{props.formatValue(value())}</span>
+					</div>
+				) : (
+					<span class="field-caption">{props.label}</span>
+				)}
+			</Show>
 			<input
 				type="range"
 				class="slider-input"
@@ -2758,16 +2778,18 @@ function RangeSlider(props: SliderRangeProps) {
 
 	return (
 		<div class={["slider", "slider-range", { "slider-disabled": props.disabled }]}>
-			{props.formatValue ? (
-				<div class="slider-head">
-					<span class="slider-label">{props.label}</span>
-					<span class="slider-value">
-						{props.formatValue(values().start)}–{props.formatValue(values().end)}
-					</span>
-				</div>
-			) : (
-				<span class="slider-label">{props.label}</span>
-			)}
+			<Show when={!props.hideLabel}>
+				{props.formatValue ? (
+					<div class="slider-head">
+						<span class="field-caption">{props.label}</span>
+						<span class="slider-value">
+							{props.formatValue(values().start)}–{props.formatValue(values().end)}
+						</span>
+					</div>
+				) : (
+					<span class="field-caption">{props.label}</span>
+				)}
+			</Show>
 			<div
 				class="slider-zone"
 				style={{
@@ -4489,8 +4511,13 @@ export type ComboboxOption<T> = {
 export type ComboboxLoader<T> = (query: string, signal: AbortSignal) => Promise<readonly ComboboxOption<T>[]>;
 
 export type ComboboxBase<T> = {
-	/** Accessible name of the input and its listbox. */
+	/**
+	 * Accessible name of the input and its listbox, shown as a visible caption unless hideLabel
+	 * is set.
+	 */
 	label: string;
+	/** Hide the visible caption; `label` stays the accessible name. */
+	hideLabel?: boolean;
 	/**
 	 * Scores each option for the query: lower is better, null hides the option — a non-finite
 	 * score (NaN, ±Infinity) also hides. Default: case-insensitive substring over label + keywords.
@@ -4759,6 +4786,7 @@ type ComboboxCoreProps<T> = {
 	mode: "select" | "free";
 	options?: readonly ComboboxOption<T>[];
 	label: string;
+	hideLabel?: boolean;
 	rank?: Rank<ComboboxOption<T>>;
 	placeholder?: string;
 	emptyState?: JSX.Element;
@@ -4909,7 +4937,17 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 		},
 	);
 
-	const handleBlur = () => {
+	const handleBlur = (event: FocusEvent) => {
+		// Focus moving INTO the panel (a browser-initiated focus() on custom
+		// errorState/loadingState content) is not a dismissal — the interaction
+		// continues with the panel open and the text intact.
+		if (
+			open() &&
+			event.relatedTarget instanceof Node &&
+			panel_ref !== undefined &&
+			panel_ref.contains(event.relatedTarget)
+		)
+			return;
 		if (open()) close();
 		props.onDismiss();
 	};
@@ -4991,11 +5029,6 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 			aria-selected={ariaBool(props.isSelected(entry.item))}
 			aria-disabled={entry.item.disabled ? "true" : undefined}
 			data-highlighted={isHighlighted(entry) ? "" : undefined}
-			// Keep focus on the input while an option is clicked, so the blur
-			// handler can't close the panel before the click lands.
-			onMouseDown={(e) => {
-				e.preventDefault();
-			}}
 			onClick={() => {
 				if (entry.item.disabled) return;
 				props.accept(entry.item);
@@ -5034,6 +5067,9 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 
 	return (
 		<div ref={(el) => (container_ref = el)} class={wrapperClass()}>
+			<Show when={!props.hideLabel}>
+				<span class="field-caption">{props.label}</span>
+			</Show>
 			<div class={["combobox-field", { "combobox-error": props.error === true }]} ref={(el) => (field_ref = el)}>
 				<Input
 					role="combobox"
@@ -5062,6 +5098,13 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 					aria-label={props.label}
 					aria-busy={props.loadOptions !== undefined ? (asyncState.pending() ? "true" : undefined) : undefined}
 					class="dropdown-menu combobox-menu"
+					// Keep focus on the input for every press inside the panel (option rows, the
+					// default Retry, custom errorState/loadingState controls): the standard combobox
+					// pattern — a mousedown's default would move focus off the input, and the blur
+					// handler closes the panel before the click lands.
+					onMouseDown={(event) => {
+						event.preventDefault();
+					}}
 				>
 					{props.loadOptions !== undefined ? (
 						<Errored fallback={(error, retry) => errorRow(error(), retry)}>
@@ -6531,8 +6574,11 @@ export type DatePickerProps = {
 	isDateDisabled?: (iso: IsoDate) => boolean;
 	locale?: string;
 	weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
-	/** Accessible name shared by the entry input and the calendar dialog. */
+	/** Accessible name shared by the entry input and the calendar dialog, shown as a visible
+	 *  caption unless hideLabel is set. */
 	label: string;
+	/** Hide the visible caption; `label` stays the accessible name. */
+	hideLabel?: boolean;
 } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "onChange" | "value" | "label">;
 
 /**
@@ -6552,6 +6598,7 @@ export function DatePicker(props: DatePickerProps) {
 		"locale",
 		"weekStartsOn",
 		"label",
+		"hideLabel",
 		"class",
 	);
 
@@ -6658,6 +6705,9 @@ export function DatePicker(props: DatePickerProps) {
 
 	return (
 		<div {...rest} ref={(el) => (container_ref = el)} class={["date-picker", props.class]}>
+			<Show when={!props.hideLabel}>
+				<span class="field-caption">{props.label}</span>
+			</Show>
 			<div class="date-picker-field" ref={(el) => (field_ref = el)}>
 				<input
 					ref={(el) => (input_ref = el)}
@@ -8508,7 +8558,7 @@ export function Progress(props: ProgressProps) {
 		>
 			<Show when={!props.hideLabel}>
 				<div class="progress-head">
-					<span id={labelId} class="progress-label">
+					<span id={labelId} class="field-caption">
 						{props.label}
 					</span>
 					<span class="progress-value">{display()}</span>
@@ -8581,7 +8631,7 @@ export function Meter(props: MeterProps) {
 		<div class={["progress", "meter", `progress-${tone()}`, props.class]} {...rest}>
 			<Show when={!props.hideLabel}>
 				<div class="progress-head">
-					<span id={labelId} class="progress-label">
+					<span id={labelId} class="field-caption">
 						{props.label}
 					</span>
 					<span class="progress-value">{display()}</span>
@@ -8615,8 +8665,6 @@ import type { JSX } from "@solidjs/web";
 import { progressValue, type ProgressTone } from "./progress";
 import { slot } from "./slot";
 
-export type ProgressRingTone = ProgressTone;
-
 export type ProgressRingProps = {
 	/** Progress, 0..max */
 	value: number;
@@ -8625,7 +8673,7 @@ export type ProgressRingProps = {
 	/** Diameter in px (default 18) */
 	size?: number;
 	/** Arc colour; defaults to muted, switching to success when complete */
-	tone?: ProgressRingTone;
+	tone?: ProgressTone;
 	/** Accessible name */
 	label: string;
 	/** Optional centre content (e.g. a percentage); only legible at larger sizes */
@@ -9986,6 +10034,18 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 
 	.vertical-connector-item:last-child .vertical-content {
 		padding-bottom: 0;
+	}
+
+	/* The 1.0 label rule (Q2 = A): every component that takes `label` renders this caption unless
+	   hideLabel, and `label` stays the accessible name in both cases (aria-label / sr-only legend /
+	   aria-labelledby, never a <label>). One class here; a component's own file may theme it
+	   (progress-head's smaller size) — its file concatenates after this one. */
+	.field-caption {
+		display: block;
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-lh);
+		color: var(--fg-muted);
+		margin-bottom: var(--space-xs);
 	}
 
 	/* Shared eyebrow for group titles (NavGroup, CommandPalette). One ramp; never redeclared elsewhere. */
@@ -12987,8 +13047,13 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 
 	/* number-input */
 	/* NumberInput — look 3:B: Input's field chrome with a trailing −/+ pair.
-	   The root owns the edges (focus is :focus-within); the inner input is bare. */
+	   The root holds the caption (the shared .field-caption) and the box; the box owns the edges
+	   (focus is :focus-within); the inner input is bare. */
 	.number-input {
+		display: block;
+	}
+
+	.number-input-box {
 		display: flex;
 		align-items: stretch;
 		width: 100%;
@@ -13000,11 +13065,11 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	}
 
 	/* Hover darkens the edge (light only); focus-within and the error state keep their own edge. */
-	.number-input:hover:not(:focus-within, .number-input-error, .form-field-has-error *) {
+	.number-input-box:hover:not(:focus-within, .number-input-error, .form-field-has-error *) {
 		border-color: var(--field-border-hover);
 	}
 
-	.number-input:focus-within {
+	.number-input-box:focus-within {
 		border-color: var(--accent);
 	}
 
@@ -13012,7 +13077,7 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		border-color: var(--error-fg);
 	}
 
-	.number-input:has(.number-input-field:disabled) {
+	.number-input-box:has(.number-input-field:disabled) {
 		opacity: var(--opacity-disabled);
 	}
 
@@ -13299,8 +13364,11 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		font-size: var(--text-xs);
 	}
 
-	.progress-label {
-		color: var(--fg-muted);
+	/* The caption is the shared .field-caption (in _base.css): the head row keeps its smaller
+	   size and drops the caption's bottom margin (the flex gap column already provides one). */
+	.progress-head .field-caption {
+		font-size: var(--text-xs);
+		margin-bottom: 0;
 	}
 
 	.progress-value {
@@ -13379,12 +13447,13 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		border: 0;
 	}
 
+	/* The caption look comes from .field-caption (in _base.css); this keeps the legend's own
+	   weight/colour and cancels the caption's bottom margin (the options row already has one). */
 	.radio-group-legend {
 		padding: 0;
-		font-size: var(--text-sm);
-		line-height: var(--text-sm-lh);
 		font-weight: 500;
 		color: var(--fg);
+		margin-bottom: 0;
 	}
 
 	.radio-group-error .radio-group-legend {
@@ -13735,13 +13804,7 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		display: block;
 	}
 
-	.slider-label {
-		display: block;
-		font-size: var(--text-sm);
-		color: var(--fg-muted);
-		margin-bottom: var(--space-xs);
-	}
-
+	/* The caption is the shared .field-caption (in _base.css). */
 	/* Same header pattern as .progress-head: label left, formatted value right. */
 	.slider-head {
 		display: flex;
@@ -13752,7 +13815,7 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		font-size: var(--text-sm);
 	}
 
-	.slider-head .slider-label {
+	.slider-head .field-caption {
 		margin-bottom: 0;
 	}
 

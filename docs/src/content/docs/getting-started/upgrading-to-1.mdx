@@ -1,0 +1,80 @@
+---
+title: Upgrading to 1.0
+description: Migrating an existing @f0rbit/ui 0.5.x app to 1.0.0 — Solid 2 first, then the API changes
+---
+
+@f0rbit/ui 1.0.0 is the Solid 2 release. The component APIs survived the port almost intact,
+so the upgrade is mostly: move your app to Solid 2, then fix the small set of type and
+behaviour changes below. The
+[CHANGELOG](https://github.com/f0rbit/ui/blob/main/CHANGELOG.md) carries the per-release notes.
+
+## Prerequisites
+
+Your app must be on Solid 2 before bumping to `@f0rbit/ui@^1.0.0` — one `solid-js` install
+cannot serve both:
+
+- `solid-js` `^2.0.5` and `@solidjs/web` `^2.0.5` (1.0.0's peer dependencies)
+- JSX types come from `@solidjs/web` now — set `jsxImportSource: "@solidjs/web"` in your tsconfig
+- **Vite**: `@solidjs/vite-plugin` 3 (which requires Vite 8 or 9) — the Solid 1 plugin is not supported
+- **Astro**: Astro 7 with `@astrojs/solid-js` 8
+
+See [Installation](/ui/getting-started/installation/) for the full setup.
+
+## Migration table
+
+| Area | 0.5.x | 1.0.0 | What to do |
+| --- | --- | --- | --- |
+| Solid | `solid-js ^1.8` | `solid-js ^2.0.5` + `@solidjs/web ^2.0.5` | Migrate the app to Solid 2 first (Vite: `@solidjs/vite-plugin` 3 on Vite 8/9; Astro: Astro 7 + `@astrojs/solid-js` 8), set `jsxImportSource: "@solidjs/web"`, then bump to `^1.0.0`. |
+| Props forwarded to our components | Solid 1 JSX: `tabIndex`, `classList`, boolean `aria-*`, `on:`/`use:` | Solid 2 JSX: `tabindex`, `class` arrays/objects, `"true" \| "false"` aria, no namespaces | Fix the compile errors at each call site; the types point at every one. |
+| NumberInput, Combobox, DatePicker `label` | Accessible name only; a visible label came from a wrapping `FormField` | Accessible name _and_ a visible caption, unless `hideLabel` | Remove the `FormField` wrapper, or pass `hideLabel` in dense rows and tables. |
+| Slider, RadioGroup `label` | Always visible | Visible unless `hideLabel` | Nothing (additive). |
+| `ProgressRingTone` | Alias of `ProgressTone` | Removed | Import `ProgressTone`. |
+| Popover / Dropdown trigger `aria-expanded` | `boolean` | `"true" \| "false"` (boolean `false` removes the attribute in Solid 2) | Pass the strings — `aria-expanded={open ? "true" : undefined}` — when you set it manually on a trigger. |
+| Contexts without a provider | A `Tab` outside `Tabs` (and similar) threw | Nullable contexts: no throw, the component degrades gracefully | Nothing — this is a fix, not a break. |
+| NumberInput DOM | Field chrome (background, border, focus ring) on the `.number-input` root | An inner `.number-input-box` owns the field chrome (the shared trailing-control recipe) | Update custom CSS that targeted `.number-input` children to the new box. |
+| Combobox props type | Sync modes only | Adds async modes (`loadOptions`); sync members gain `loadOptions?: never` | Nothing for sync use. Exhaustive narrowing over `ComboboxProps` must handle the new members. |
+| Async Combobox select `value` | — | The whole `ComboboxOption<T>`, not `T` — its label may not be in the current results | New APIs only; sync select mode is unchanged. |
+| Calendar / DatePicker visible month | Ignored external `value` changes | Follows `value` | Remove any remount/`key` workaround. |
+| AlertDialog / `confirmDialog()` with a rejecting `onConfirm` | Spinner stopped, no message, dialog stayed open; `confirmDialog()` never resolved; unhandled rejection | Inline error (`errorMessage`), Confirm retries, Cancel resolves `false` | Remove hand-rolled error toasts or timeouts around `confirmDialog()`; optionally pass `errorMessage`. |
+| Testing your app | Synchronous updates after events | Microtask-batched | `flush()` (from `solid-js`) before asserting, per Solid's own guide. |
+
+## Consumer-side gotchas
+
+These follow Solid 2's JSX rules and surface as compile errors at your call sites — the types
+point at every one:
+
+- **Lowercase attributes** on props you forward to our components: `tabindex`, not `tabIndex`.
+- **`class` replaces `classList`**: pass a string, an array, or an object of flags —
+  `class={["row", { active: isActive() }]}`. `classList` is a compile error in Solid 2.
+- **`aria-*` boolean-ish attributes are `"true" | "false"` strings.** Boolean `false` would
+  *remove* the attribute; omit it instead (`aria-expanded={open() ? "true" : undefined}`).
+- **No `on:`/`use:` namespaces** on forwarded props.
+- **Contexts are nullable.** Components that may appear without their provider (a `Tab` outside
+  `Tabs` across Astro islands, a `Step` outside `Stepper`) no longer throw — they fall back to
+  standalone behaviour.
+
+## What's new in 1.0
+
+Three APIs use Solid 2's async-in-graph to do things 0.5.x couldn't:
+
+- **[Combobox async options](/ui/components/combobox/#async-options)** — pass `loadOptions` for
+  server-side search: debounced, aborted, with in-panel loading and error states.
+- **[AlertDialog retry](/ui/components/alert-dialog/#when-confirm-fails)** — a rejecting
+  `onConfirm` shows an inline error (`errorMessage`) and Confirm becomes a retry;
+  `confirmDialog()` always settles instead of hanging.
+- **[`toastPromise()`](/ui/components/toast/#toastpromise)** — "Saving… → Saved / Couldn't
+  save" for background mutations with zero bookkeeping: one toast that swaps tone on settle.
+
+## The `v0` maintenance line
+
+If you can't move to Solid 2 yet, stay on 0.5.x via the `v0-latest` dist-tag:
+
+```bash
+npm install @f0rbit/ui@v0-latest
+```
+
+That line receives security and correctness fixes only — no features, no new components. It
+sunsets when the known consumers have moved to 1.x or three months after the 1.0.0 release,
+whichever comes first. At sunset the `v0` branch is archived
+and the tag stops receiving updates. 0.x users should read the README at tag `v0.5.0`; this
+docs site documents 1.x only.
