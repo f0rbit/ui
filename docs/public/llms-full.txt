@@ -2864,7 +2864,7 @@ export function FormField(props: FormFieldProps) {
 
 	return (
 		<div class={["form-field", { "form-field-has-error": !!props.error }, props.class]} {...rest}>
-			<label class="form-field-label" for={props.id}>
+			<label class={["field-caption", "form-field-label"]} for={props.id}>
 				{props.label}
 				<Show when={props.required}>
 					<span class="form-field-required" aria-hidden="true">
@@ -4494,6 +4494,7 @@ import { IconClose } from "./icon";
 import { Input } from "./input";
 import { type Rank, type Ranked, rankItems, substringRank } from "./rank";
 import { slot } from "./slot";
+import { Spinner } from "./spinner";
 import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
 import { ariaBool } from "./aria";
 import { useAsyncOptions } from "./async-options";
@@ -4607,9 +4608,13 @@ const rankedList = <T,>(items: readonly ComboboxOption<T>[]): Ranked<ComboboxOpt
 
 const statusRow = () => (
 	<div class="combobox-status" role="status">
+		<Spinner size="sm" />
 		Searching…
 	</div>
 );
+
+const errorMessage = (error: unknown) =>
+	error instanceof Error && error.message !== "" ? error.message : "something went wrong";
 
 const countRow = (count: number) => (
 	<div class="sr-only" role="status">
@@ -4889,15 +4894,11 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 		if (props.loadOptions !== undefined) {
 			// Async: the loader decides the matches. The panel stays open while the
 			// search runs (previous results, then the status row); free mode closes
-			// again when a search lands empty.
+			// again when a search lands empty. The rows on screen are now stale, so
+			// the highlight is held clear until the fresh results land.
 			expecting_landing = true;
-			if (props.highlightOnType) {
-				setOpen(true);
-				setHighlight(enabledFor(text_value).length > 0 ? 0 : -1);
-			} else {
-				setOpen(true);
-				setHighlight(-1);
-			}
+			setOpen(true);
+			setHighlight(-1);
 			return;
 		}
 		const hasMatches = enabledFor(text_value).length > 0;
@@ -4919,7 +4920,9 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 		).filter((entry) => !entry.item.disabled);
 
 	// Free mode: a landed search re-evaluates "open" the way the sync keystroke
-	// path does — the panel closes when the landed results are empty.
+	// path does — the panel closes when the landed results are empty. Select
+	// mode: a landed typed search re-highlights per the normal rule (first
+	// enabled match); the highlight was held clear while the stale rows showed.
 	createEffect(
 		() => ({
 			landed: asyncState.landed(),
@@ -4931,9 +4934,14 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 		({ landed: landed_value, free, open: open_value, expecting, rows }) => {
 			if (landed_value === seen_landing) return;
 			seen_landing = landed_value;
-			// The flag outlives landings (cleared by close/openPanel): any landed-empty
-			// search after typing closes, however many landings preceded it.
-			if (free && open_value && expecting && rows.length === 0) close();
+			if (!open_value || !expecting) return;
+			if (free) {
+				// The flag outlives landings (cleared by close/openPanel): any landed-empty
+				// search after typing closes, however many landings preceded it.
+				if (rows.length === 0) close();
+				return;
+			}
+			setHighlight(rows.some((item: ComboboxOption<T>) => !item.disabled) ? 0 : -1);
 		},
 	);
 
@@ -4986,7 +4994,11 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 			return;
 		}
 		if (event.key === "Enter") {
-			const entry = open() ? highlighted() : undefined;
+			// While a refetch is pending, the rows on screen are stale: the
+			// highlight is held clear, select mode ignores Enter entirely, and
+			// free mode commits the typed text as usual.
+			const stale = props.loadOptions !== undefined && asyncState.pending();
+			const entry = open() && !stale ? highlighted() : undefined;
 			// Select mode keeps the list open on Enter without a match; free mode commits the text
 			// with the panel closed too (search fields).
 			if (entry !== undefined || props.mode === "free") {
@@ -5056,8 +5068,8 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 			props.errorState(error, retry)
 		) : (
 			<div class="combobox-failed">
-				<span>Couldn't load results</span>
-				<Button variant="ghost" size="sm" onClick={retry}>
+				<span>Couldn't load results ({errorMessage(error)})</span>
+				<Button variant="secondary" size="sm" onClick={retry}>
 					Retry
 				</Button>
 			</div>
@@ -5280,27 +5292,28 @@ export const bannerToneVars = (tone: BannerTone): Record<string, string> => ({
 	"--btn-tone": `var(--${tone}-fg)`,
 });
 
-const iconPaths: Record<BannerTone, JSX.Element> = {
-	info: (
+// Factories, not nodes: a module-level JSX element is one DOM node that each new mount steals from the last.
+const iconPaths: Record<BannerTone, () => JSX.Element> = {
+	info: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="M12 16v-4M12 8h.01" />
 		</>
 	),
-	neutral: (
+	neutral: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="M12 16v-4M12 8h.01" />
 		</>
 	),
-	success: (
+	success: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="m9 12 2 2 4-4" />
 		</>
 	),
-	warning: <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" />,
-	error: (
+	warning: () => <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" />,
+	error: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="m15 9-6 6M9 9l6 6" />
@@ -5323,7 +5336,7 @@ function BannerIcon(props: { tone: BannerTone }) {
 			stroke-linejoin="round"
 			aria-hidden="true"
 		>
-			{iconPaths[props.tone]}
+			{iconPaths[props.tone]()}
 		</svg>
 	);
 }
@@ -5576,22 +5589,22 @@ export function toastPromise<T>(promise: Promise<T>, options: ToastPromiseOption
 	return id;
 }
 
-const iconPaths: Record<ToastTone, JSX.Element> = {
-	success: <path d="M20 6 9 17l-5-5" />,
-	info: (
+const iconPaths: Record<ToastTone, () => JSX.Element> = {
+	success: () => <path d="M20 6 9 17l-5-5" />,
+	info: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="M12 16v-4M12 8h.01" />
 		</>
 	),
-	neutral: (
+	neutral: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="M12 16v-4M12 8h.01" />
 		</>
 	),
-	warning: <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" />,
-	error: (
+	warning: () => <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" />,
+	error: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="m15 9-6 6M9 9l6 6" />
@@ -5614,7 +5627,7 @@ function ToastIcon(props: { tone: ToastTone }) {
 			stroke-linejoin="round"
 			aria-hidden="true"
 		>
-			{iconPaths[props.tone]}
+			{iconPaths[props.tone]()}
 		</svg>
 	);
 }
@@ -10072,11 +10085,14 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 
 	/* The 1.0 label rule (Q2 = A): every component that takes `label` renders this caption unless
 	   hideLabel, and `label` stays the accessible name in both cases (aria-label / sr-only legend /
-	   aria-labelledby, never a <label>). One class here; a component's own file may theme it
-	   (progress-head's smaller size) — its file concatenates after this one. */
+	   aria-labelledby, never a <label>). One class here — THE label recipe (14px / 500 / --fg-muted,
+	   --fg-muted on --bg is documented at 4.5:1): field labels, the RadioGroup legend and FormField's
+	   label all render it; a component's own file may theme it (progress-head's smaller size, the
+	   FormField/RadioGroup margin cancel) — its file concatenates after this one. */
 	.field-caption {
 		display: block;
 		font-size: var(--text-sm);
+		font-weight: 500;
 		line-height: var(--text-sm-lh);
 		color: var(--fg-muted);
 		margin-bottom: var(--space-xs);
@@ -11347,6 +11363,12 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		color: var(--fg);
 	}
 
+	/* While a refetch is pending (aria-busy), the rows on screen are stale: they are
+	   dimmed and the highlight/Enter are held in combobox.tsx until the results land. */
+	.combobox-menu[aria-busy="true"] .combobox-option {
+		opacity: 0.6;
+	}
+
 	.combobox-empty {
 		padding: var(--space-sm);
 		font-size: var(--text-sm);
@@ -11357,21 +11379,27 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	/* Async rows reuse the empty-row padding: the searching status (default
 	   loadingState and the refetch row) and the failed-load row with its Retry. */
 	.combobox-status {
-		padding: var(--space-sm);
-		font-size: var(--text-sm);
-		color: var(--fg-faint);
-		text-align: center;
-	}
-
-	.combobox-failed {
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		gap: var(--space-sm);
 		padding: var(--space-sm);
 		font-size: var(--text-sm);
-		color: var(--error-fg);
+		color: var(--fg-faint);
 		text-align: center;
+	}
+
+	/* The default error row: the message starts at the option rows' padding and the
+	   Retry sits at the row's end. */
+	.combobox-failed {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-sm);
+		padding: var(--space-sm);
+		font-size: var(--text-sm);
+		color: var(--error-fg);
+		text-align: left;
 	}
 
 	/* command-palette */
@@ -12054,11 +12082,10 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		gap: var(--space-xs);
 	}
 
-	.form-field-label {
-		display: block;
-		font-size: var(--text-sm);
-		font-weight: 500;
-		color: var(--fg-muted);
+	/* Size, weight and colour come from the shared .field-caption recipe (in _base.css); this cancels
+	   the caption's bottom margin (the flex gap already spaces the label from its control). */
+	.form-field .form-field-label {
+		margin-bottom: 0;
 	}
 
 	.form-field-required {
@@ -13398,8 +13425,9 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		font-size: var(--text-xs);
 	}
 
-	/* The caption is the shared .field-caption (in _base.css): the head row keeps its smaller
-	   size and drops the caption's bottom margin (the flex gap column already provides one). */
+	/* The caption is the shared .field-caption (in _base.css). The smaller head size is deliberate —
+	   both Progress and Meter keep a compact 12px label/value row, and drop the caption's bottom
+	   margin (the flex gap column already provides one). */
 	.progress-head .field-caption {
 		font-size: var(--text-xs);
 		margin-bottom: 0;
@@ -13481,12 +13509,10 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		border: 0;
 	}
 
-	/* The caption look comes from .field-caption (in _base.css); this keeps the legend's own
-	   weight/colour and cancels the caption's bottom margin (the options row already has one). */
+	/* Weight/colour come from the shared .field-caption recipe (in _base.css); this only cancels the
+	   caption's bottom margin — the options row already provides the gap below the legend. */
 	.radio-group-legend {
 		padding: 0;
-		font-weight: 500;
-		color: var(--fg);
 		margin-bottom: 0;
 	}
 

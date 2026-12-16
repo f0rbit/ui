@@ -105,23 +105,40 @@ const props: ButtonProps = {
 
 **Cause**: SolidJS components need client-side JavaScript to be interactive.
 
-**Solution for Astro**: Add a `client:` directive to interactive components:
+**Solution for Astro**: an interactive component must hydrate as an island, and its event
+handlers must live *inside* the island's `.tsx` file — Astro cannot serialise a function
+prop from `.astro` markup into the island payload:
 
 ```astro
 ---
-import { Button, Modal } from "@f0rbit/ui";
+// src/pages/index.astro
+import { Button } from "@f0rbit/ui";
+import InteractiveButton from "../components/InteractiveButton";
 ---
 
-<!-- ✅ Will hydrate and be interactive -->
-<Button variant="primary" client:load onClick={() => console.log("clicked")}>
-  Interactive
-</Button>
+<!-- ✅ Island hydrates; the handler lives inside it -->
+<InteractiveButton client:load />
 
-<!-- ❌ Won't respond to events -->
-<Button variant="primary" onClick={() => console.log("clicked")}>
-  Static only
-</Button>
+<!-- ❌ No client directive — server-rendered once, static, never hydrates -->
+<Button variant="primary">Static only</Button>
 ```
+
+```tsx
+// src/components/InteractiveButton.tsx
+import { Button } from "@f0rbit/ui";
+
+export default function InteractiveButton() {
+  return (
+    <Button variant="primary" onClick={() => console.log("clicked")}>
+      Interactive
+    </Button>
+  );
+}
+```
+
+Passing `onClick` directly on a `client:load` `<Button>` in the `.astro` file does not work
+either — the directive hydrates the component, but the function prop cannot cross the
+Astro→island boundary. Put the handler in the `.tsx` wrapper.
 
 ### Choosing the right directive
 

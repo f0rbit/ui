@@ -110,11 +110,6 @@
 	background: var(--code-background);
 }
 
-/* Opt-in (`<div class="wrap-table-code">` around a markdown table): long inline code wraps instead of widening the table past the column. */
-.wrap-table-code :is(td, th) code {
-	overflow-wrap: anywhere;
-}
-
 /* Props table for component documentation */
 .props-table-wrapper {
 	container-type: inline-size;

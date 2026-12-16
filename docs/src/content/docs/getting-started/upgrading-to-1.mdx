@@ -20,42 +20,106 @@ cannot serve both:
 
 See [Installation](/ui/getting-started/installation/) for the full setup.
 
-## Migration table
+## Breaking — action required
 
-<div class="wrap-table-code">
+### Move the app to Solid 2 first
 
-| Area | 0.5.x | 1.0.0 | What to do |
-| --- | --- | --- | --- |
-| Solid | `solid-js ^1.8` | `solid-js ^2.0.5` + `@solidjs/web ^2.0.5` | Migrate the app to Solid 2 first (Vite: `@solidjs/vite-plugin` 3 on Vite 8/9; Astro: Astro 7 + `@astrojs/solid-js` 8), set `jsxImportSource: "@solidjs/web"`, then bump to `^1.0.0`. |
-| Props forwarded to our components | Solid 1 JSX: `tabIndex`, `classList`, boolean `aria-*`, `on:`/`use:` | Solid 2 JSX: `tabindex`, `class` arrays/objects, `"true" \| "false"` aria, no namespaces | Fix the compile errors at each call site; the types point at every one. |
-| NumberInput, Combobox, DatePicker `label` | Accessible name only; a visible label came from a wrapping `FormField` | Accessible name _and_ a visible caption, unless `hideLabel` | Remove the `FormField` wrapper, or pass `hideLabel` in dense rows and tables. |
-| Slider, RadioGroup `label` | Always visible | Visible unless `hideLabel` | Nothing (additive). |
-| `ProgressRingTone` | Alias of `ProgressTone` | Removed | Import `ProgressTone`. |
-| Popover / Dropdown trigger `aria-expanded` | `boolean` | `"true" \| "false"` (boolean `false` removes the attribute in Solid 2) | Pass the strings — `aria-expanded={open ? "true" : undefined}` — when you set it manually on a trigger. |
-| Contexts without a provider | A `Tab` outside `Tabs` (and similar) threw | Nullable contexts: no throw, the component degrades gracefully | Nothing — this is a fix, not a break. |
-| NumberInput DOM | Field chrome (background, border, focus ring) on the `.number-input` root | An inner `.number-input-box` owns the field chrome (the shared trailing-control recipe) | Update custom CSS that targeted `.number-input` children to the new box. |
-| Combobox props type | Sync modes only | Adds async modes (`loadOptions`); sync members gain `loadOptions?: never` | Nothing for sync use. Exhaustive narrowing over `ComboboxProps` must handle the new members. |
-| Async Combobox select `value` | — | The whole `ComboboxOption<T>`, not `T` — its label may not be in the current results | New APIs only; sync select mode is unchanged. |
-| Calendar / DatePicker visible month | Ignored external `value` changes | Follows `value` | Remove any remount/`key` workaround. |
-| AlertDialog / `confirmDialog()` with a rejecting `onConfirm` | Spinner stopped, no message, dialog stayed open; `confirmDialog()` never resolved; unhandled rejection | Inline error (`errorMessage`), Confirm retries, Cancel resolves `false` | Remove hand-rolled error toasts or timeouts around `confirmDialog()`; optionally pass `errorMessage`. |
-| Testing your app | Synchronous updates after events | Microtask-batched | `flush()` (from `solid-js`) before asserting, per Solid's own guide. |
+- **Before:** `solid-js ^1.8` with `jsxImportSource: "solid-js"` and the Solid 1 build plugin.
+- **After:** `solid-js ^2.0.5` + `@solidjs/web ^2.0.5` (1.0.0's peer dependencies),
+  `@solidjs/vite-plugin` 3 on Vite 8/9, Astro 7 with `@astrojs/solid-js` 8.
+- **Do:** migrate the app to Solid 2, set `jsxImportSource: "@solidjs/web"`, then bump to
+  `@f0rbit/ui@^1.0.0` — see [Prerequisites](#prerequisites). One `solid-js` install cannot
+  serve both.
 
-</div>
+### Fix the JSX you forward to our components
 
-## Consumer-side gotchas
+- **Before:** Solid 1 JSX — `tabIndex`, `classList`, boolean `aria-*` values, `on:`/`use:` namespaces.
+- **After:** Solid 2 JSX — lowercase `tabindex`; `class` taking a string, an array, or an
+  object of flags (`class={["row", { active: isActive() }]}`); ARIA booleans as `"true" | "false"`
+  strings; no `on:`/`use:` namespaces.
+- **Do:** fix the compile errors at each call site — the types point at every one.
+  `classList` is a compile error in Solid 2.
 
-These follow Solid 2's JSX rules and surface as compile errors at your call sites — the types
-point at every one:
+### Pass `aria-expanded` as a string, never a boolean
 
-- **Lowercase attributes** on props you forward to our components: `tabindex`, not `tabIndex`.
-- **`class` replaces `classList`**: pass a string, an array, or an object of flags —
-  `class={["row", { active: isActive() }]}`. `classList` is a compile error in Solid 2.
-- **`aria-*` boolean-ish attributes are `"true" | "false"` strings.** Boolean `false` would
-  *remove* the attribute; omit it instead (`aria-expanded={open() ? "true" : undefined}`).
-- **No `on:`/`use:` namespaces** on forwarded props.
-- **Contexts are nullable.** Components that may appear without their provider (a `Tab` outside
-  `Tabs` across Astro islands, a `Step` outside `Stepper`) no longer throw — they fall back to
-  standalone behaviour.
+- **Before:** boolean `aria-expanded` on a trigger you build yourself.
+- **After:** the prop type is `"true" | "false"` — boolean `false` *removes* the attribute
+  in Solid 2.
+- **Do:** pass strings, never booleans, on ARIA attributes you set manually:
+  `aria-expanded={open() ? "true" : "false"}`. A collapsed trigger needs `"false"` —
+  omitting the attribute (the old `open() ? "true" : undefined`) means "state unknown",
+  not "collapsed".
+
+### Re-home the labels on NumberInput, Combobox and DatePicker
+
+- **Before:** `label` was the accessible name only; the visible label came from a wrapping
+  `FormField`.
+- **After:** `label` is the accessible name _and_ a visible caption, unless you pass
+  `hideLabel`. The fields still have no `error`/`description` of their own — those props
+  belong to FormField.
+- **Do:** drop the FormField wrapper (the caption replaces its visible label), or keep
+  FormField for its `error` message and `description` and pass `hideLabel` to the field.
+
+### Import ProgressTone, not ProgressRingTone
+
+- **Before:** `ProgressRingTone` was an alias of `ProgressTone`.
+- **After:** removed.
+- **Do:** import `ProgressTone`.
+
+### Re-point custom CSS at `.number-input-box`
+
+- **Before:** field chrome (background, border, focus ring) on the `.number-input` root.
+- **After:** an inner `.number-input-box` owns the field chrome (the shared
+  trailing-control recipe).
+- **Do:** update custom CSS that targeted `.number-input` children to the new box.
+
+### Flush before asserting in tests
+
+- **Before:** updates landed synchronously after events.
+- **After:** microtask-batched.
+- **Do:** call `flush()` (from `solid-js`) before asserting, per Solid's own guide.
+
+## Behaviour changes — no action
+
+### Slider and RadioGroup labels are hideable
+
+- **Before:** the label was always visible.
+- **After:** visible unless `hideLabel`.
+- **Do:** nothing — additive.
+
+### Contexts are nullable
+
+- **Before:** a `Tab` outside `Tabs` (and similar) threw.
+- **After:** no throw — the component degrades to standalone behaviour.
+- **Do:** nothing — this is a fix.
+
+### Combobox gains async modes
+
+- **Before:** sync modes only.
+- **After:** `loadOptions` for server-side search; sync members gain `loadOptions?: never`.
+- **Do:** nothing for sync use. Exhaustive narrowing over `ComboboxProps` must handle the
+  new members.
+
+### Async Combobox select `value`
+
+- **Before:** n/a — new API.
+- **After:** async select mode passes the whole `ComboboxOption<T>`, not `T` — its label
+  may not be in the current results.
+- **Do:** nothing — sync select mode is unchanged.
+
+### Calendar and DatePicker follow `value`
+
+- **Before:** external `value` changes were ignored.
+- **After:** the visible month follows `value`.
+- **Do:** nothing — you can delete any remount/`key` workaround.
+
+### AlertDialog and confirmDialog surface errors
+
+- **Before:** a rejecting `onConfirm` stopped the spinner with no message and left the
+  dialog open; `confirmDialog()` never resolved; the rejection went unhandled.
+- **After:** inline error (`errorMessage`), Confirm retries, Cancel resolves `false`.
+- **Do:** nothing required — remove hand-rolled error toasts or timeouts around
+  `confirmDialog()` if you have them, and optionally pass `errorMessage`.
 
 ## What's new in 1.0
 
