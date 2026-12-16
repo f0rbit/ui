@@ -4,5 +4,6 @@
 linker = "hoisted"
 
 [test]
-# happy-dom globals + Solid's browser build + Solid JSX via babel — see test/setup.ts.
+# happy-dom globals + Solid 2 browser dev builds + JSX via compileSolid + dev
+# diagnostics as test failures — see test/setup.ts.
 preload = ["./test/setup.ts"]

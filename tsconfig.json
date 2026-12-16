@@ -9,10 +9,10 @@
 		"declaration": true,
 		"declarationMap": true,
 		"outDir": "dist",
-		"rootDir": "src",
+		"rootDir": ".",
 		"jsx": "preserve",
-		"jsxImportSource": "solid-js",
-		"types": ["solid-js", "bun"]
+		"jsxImportSource": "@solidjs/web",
+		"types": ["bun"]
 	},
 	"include": ["src/**/*"],
 	"exclude": ["node_modules", "dist"]
