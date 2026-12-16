@@ -9,10 +9,8 @@ export function AlertDialogDemo() {
 	const [deleteOpen, setDeleteOpen] = createSignal(false);
 	const [retireOpen, setRetireOpen] = createSignal(false);
 	// Deterministic failure fake: the first confirm after opening rejects; every
-	// retry succeeds. The flag resets on the open button, so the demo replays. A plain
-	// variable on purpose: AlertDialog calls onConfirm inside a memo compute, so a signal
-	// read there is tracked and writing it re-runs the confirm.
-	let fail_next = true;
+	// retry succeeds. The flag resets on the open button, so the demo replays.
+	const [failNext, setFailNext] = createSignal(true);
 
 	return (
 		<DemoContainer title="AlertDialog">
@@ -53,7 +51,7 @@ export function AlertDialogDemo() {
 						variant="secondary"
 						tone="error"
 						onClick={() => {
-							fail_next = true;
+							setFailNext(true);
 							setRetireOpen(true);
 						}}
 					>
@@ -69,8 +67,8 @@ export function AlertDialogDemo() {
 					tone="destructive"
 					errorMessage={() => "Retire failed: the worker didn't drain in time. Try again."}
 					onConfirm={() => {
-						if (fail_next) {
-							fail_next = false;
+						if (failNext()) {
+							setFailNext(false);
 							return Promise.reject(new Error("drain timed out"));
 						}
 						return wait(250).then(() => {
