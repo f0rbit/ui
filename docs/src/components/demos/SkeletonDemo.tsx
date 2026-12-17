@@ -21,3 +21,5 @@ export function SkeletonDemo() {
 		</DemoContainer>
 	);
 }
+
+export default SkeletonDemo;

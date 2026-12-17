@@ -1,4 +1,5 @@
-import { type JSX, splitProps, createSignal, createMemo, createContext, useContext } from "solid-js";
+import { createContext, createMemo, createSignal, omit, untrack, useContext } from "solid-js";
+import { type JSX } from "@solidjs/web";
 import { Collapsible, type CollapsibleHeadingLevel } from "./collapsible";
 
 export type AccordionHeadingLevel = CollapsibleHeadingLevel;
@@ -37,13 +38,18 @@ export type AccordionItemProps = {
 	children: JSX.Element;
 };
 
+/**
+ * Present when AccordionItem renders inside an Accordion; `null` (not default-less) so an
+ * AccordionItem outside an Accordion degrades to an uncontrolled Collapsible instead of
+ * throwing ContextNotFoundError.
+ */
 type AccordionContextValue = {
 	headingLevel: () => AccordionHeadingLevel;
 	isOpen: (value: string) => boolean;
 	toggle: (value: string) => void;
 };
 
-const AccordionContext = createContext<AccordionContextValue>();
+const AccordionContext = createContext<AccordionContextValue | null>(null);
 
 const nextTriggerIndex = (key: string, index: number, count: number): number | null => {
 	if (key === "ArrowDown") return (index + 1) % count;
@@ -70,13 +76,16 @@ const navigateTriggers = (root: HTMLElement | undefined, event: KeyboardEvent) =
 	list[target].focus();
 };
 
-function AccordionFrame(props: { class?: string; rest: JSX.HTMLAttributes<HTMLDivElement>; children: JSX.Element }) {
+function AccordionFrame(props: {
+	class?: JSX.ClassValue;
+	rest: JSX.HTMLAttributes<HTMLDivElement>;
+	children: JSX.Element;
+}) {
 	let root_ref: HTMLDivElement | undefined;
-	const classes = () => `accordion ${props.class ?? ""}`.trim();
 	return (
 		<div
 			ref={(el) => (root_ref = el)}
-			class={classes()}
+			class={["accordion", props.class]}
 			onKeyDown={(event) => {
 				navigateTriggers(root_ref, event);
 			}}
@@ -97,7 +106,8 @@ export function Accordion(props: AccordionProps) {
 }
 
 function AccordionSingle(props: AccordionSingleProps) {
-	const [local, rest] = splitProps(props, [
+	const rest = omit(
+		props,
 		"value",
 		"defaultValue",
 		"onValueChange",
@@ -105,60 +115,53 @@ function AccordionSingle(props: AccordionSingleProps) {
 		"headingLevel",
 		"children",
 		"class",
-	]);
-	const [internal, setInternal] = createSignal(local.defaultValue ?? null);
-	const selected = createMemo(() => (local.value !== undefined ? local.value : internal()));
+	);
+	const [internal, setInternal] = createSignal(untrack(() => props.defaultValue) ?? null);
+	const selected = createMemo(() => (props.value !== undefined ? props.value : internal()));
 	const isOpen = (item_value: string) => selected() === item_value;
 	const toggleItem = (item_value: string) => {
 		const open = selected() === item_value;
-		if (open && local.collapsible === false) return;
+		if (open && props.collapsible === false) return;
 		const next = open ? null : item_value;
-		if (local.value === undefined) setInternal(next);
-		local.onValueChange?.(next);
+		if (props.value === undefined) setInternal(next);
+		props.onValueChange?.(next);
 	};
 	const context: AccordionContextValue = {
-		headingLevel: () => local.headingLevel ?? 3,
+		headingLevel: () => props.headingLevel ?? 3,
 		isOpen,
 		toggle: toggleItem,
 	};
 	return (
-		<AccordionContext.Provider value={context}>
-			<AccordionFrame class={local.class} rest={rest}>
-				{local.children}
+		<AccordionContext value={context}>
+			<AccordionFrame class={props.class} rest={rest}>
+				{props.children}
 			</AccordionFrame>
-		</AccordionContext.Provider>
+		</AccordionContext>
 	);
 }
 
 function AccordionMultiple(props: AccordionMultipleProps) {
-	const [local, rest] = splitProps(props, [
-		"value",
-		"defaultValue",
-		"onValueChange",
-		"headingLevel",
-		"children",
-		"class",
-	]);
-	const [internal, setInternal] = createSignal<readonly string[]>(local.defaultValue ?? []);
-	const selected = createMemo(() => (local.value !== undefined ? local.value : internal()));
+	const rest = omit(props, "value", "defaultValue", "onValueChange", "headingLevel", "children", "class");
+	const [internal, setInternal] = createSignal<readonly string[]>(untrack(() => props.defaultValue) ?? []);
+	const selected = createMemo(() => (props.value !== undefined ? props.value : internal()));
 	const isOpen = (item_value: string) => selected().includes(item_value);
 	const toggleItem = (item_value: string) => {
 		const current = selected();
 		const next = current.includes(item_value) ? current.filter((v) => v !== item_value) : [...current, item_value];
-		if (local.value === undefined) setInternal(next);
-		local.onValueChange?.(next);
+		if (props.value === undefined) setInternal(next);
+		props.onValueChange?.(next);
 	};
 	const context: AccordionContextValue = {
-		headingLevel: () => local.headingLevel ?? 3,
+		headingLevel: () => props.headingLevel ?? 3,
 		isOpen,
 		toggle: toggleItem,
 	};
 	return (
-		<AccordionContext.Provider value={context}>
-			<AccordionFrame class={local.class} rest={rest}>
-				{local.children}
+		<AccordionContext value={context}>
+			<AccordionFrame class={props.class} rest={rest}>
+				{props.children}
 			</AccordionFrame>
-		</AccordionContext.Provider>
+		</AccordionContext>
 	);
 }
 
@@ -167,20 +170,20 @@ function AccordionMultiple(props: AccordionMultipleProps) {
  * one it degrades to an uncontrolled Collapsible.
  */
 export function AccordionItem(props: AccordionItemProps) {
-	const [local] = splitProps(props, ["value", "trigger", "disabled", "children", "class"]);
 	const ctx = useContext(AccordionContext);
-	const classes = () => ["accordion-item", local.class ?? ""].filter(Boolean).join(" ");
 
 	return (
-		<div class={classes()} data-accordion-item data-disabled={local.disabled ? "" : undefined}>
+		<div class={["accordion-item", props.class]} data-accordion-item data-disabled={props.disabled ? "" : undefined}>
 			<Collapsible
-				trigger={local.trigger}
+				trigger={props.trigger}
 				headingLevel={ctx?.headingLevel()}
-				disabled={local.disabled}
-				open={ctx?.isOpen(local.value)}
-				onOpenChange={() => ctx?.toggle(local.value)}
+				disabled={props.disabled}
+				open={ctx?.isOpen(props.value)}
+				onOpenChange={() => {
+					ctx?.toggle(props.value);
+				}}
 			>
-				{local.children}
+				{props.children}
 			</Collapsible>
 		</div>
 	);

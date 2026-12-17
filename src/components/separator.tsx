@@ -1,4 +1,5 @@
-import { type JSX, Show, splitProps } from "solid-js";
+import { omit, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 type SeparatorBase = {
 	/** Hidden from assistive technology (default true); `false` renders `role="separator"` instead. */
@@ -21,29 +22,27 @@ export type SeparatorVerticalProps = {
 export type SeparatorProps = SeparatorHorizontalProps | SeparatorVerticalProps;
 
 export function Separator(props: SeparatorProps) {
-	const [local, rest] = splitProps(props, ["decorative", "orientation", "children", "class"]);
+	const rest = omit(props, "decorative", "orientation", "children", "class");
 
-	const vertical = () => local.orientation === "vertical";
-	const decorative = () => local.decorative ?? true;
-	const hasLabel = () => !vertical() && local.children !== undefined;
-
-	const classes = () => {
-		const parts = ["separator", vertical() ? "separator-vertical" : "separator-horizontal"];
-		if (hasLabel()) parts.push("separator-has-label");
-		if (local.class) parts.push(local.class);
-		return parts.join(" ");
-	};
+	const vertical = () => props.orientation === "vertical";
+	const decorative = () => props.decorative ?? true;
+	const hasLabel = () => !vertical() && props.children !== undefined;
 
 	return (
 		<div
-			class={classes()}
+			class={[
+				"separator",
+				vertical() ? "separator-vertical" : "separator-horizontal",
+				{ "separator-has-label": hasLabel() },
+				props.class,
+			]}
 			role={decorative() ? "none" : "separator"}
 			aria-hidden={decorative() ? "true" : undefined}
 			aria-orientation={decorative() ? undefined : vertical() ? "vertical" : "horizontal"}
 			{...rest}
 		>
 			<Show when={hasLabel()}>
-				<span class="separator-label">{local.children}</span>
+				<span class="separator-label">{props.children}</span>
 			</Show>
 		</div>
 	);

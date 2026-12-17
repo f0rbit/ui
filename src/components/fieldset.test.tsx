@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, render } from "@solidjs/testing-library";
+import { cleanup, render } from "../../test/solid";
 import { Fieldset } from "./fieldset";
 
 afterEach(cleanup);

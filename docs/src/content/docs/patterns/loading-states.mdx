@@ -73,19 +73,25 @@ function PageLoader() {
 
 ### Conditional Rendering
 
+In Solid 2, an async `createMemo` (a compute that returns a promise) is pending until it settles,
+and reading it inside `<Loading>` shows the fallback while it is:
+
 ```tsx
-import { Show } from "solid-js";
+import { createMemo, Loading } from "solid-js";
 
 function DataPage() {
-  const [data] = createResource(fetchData);
+  const data = createMemo(() => fetchData());
 
   return (
-    <Show when={!data.loading} fallback={<PageLoader />}>
+    <Loading fallback={<PageLoader />}>
       <DataContent data={data()} />
-    </Show>
+    </Loading>
   );
 }
 ```
+
+`<Loading>` replaces only the DOM it wraps while its read is pending — anything outside it (a
+header, the page frame) renders immediately.
 
 ## Inline Loading
 
@@ -154,16 +160,16 @@ function CardListSkeleton(props: { count: number }) {
 For complex UIs, combine multiple loading patterns:
 
 ```tsx
-import { createSignal, Show } from "solid-js";
+import { createMemo, createSignal, Loading } from "solid-js";
 import { Button, Spinner, Card, CardContent } from "@f0rbit/ui";
 
 function DataPanel() {
-  const [data, { refetch }] = createResource(fetchData);
+  const data = createMemo(() => fetchData());
   const [refreshing, setRefreshing] = createSignal(false);
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await refetch();
+    await fetchData();
     setRefreshing(false);
   };
 
@@ -182,8 +188,7 @@ function DataPanel() {
           </Button>
         </div>
 
-        <Show
-          when={!data.loading}
+        <Loading
           fallback={
             <div class="panel-loading">
               <Spinner />
@@ -191,12 +196,50 @@ function DataPanel() {
           }
         >
           <DataList items={data()} />
-        </Show>
+        </Loading>
       </CardContent>
     </Card>
   );
 }
 ```
+
+## Errors
+
+A rejected async memo read inside an `<Errored>` boundary shows the boundary's fallback and stops
+propagating. The `fallback` receives the error and a `reset` function that re-runs the work — wire
+it to a Retry button:
+
+```tsx
+import { createMemo, Errored, Loading } from "solid-js";
+import { Button, ErrorState } from "@f0rbit/ui";
+
+function DataPage() {
+  const data = createMemo(() => fetchData());
+
+  return (
+    <Errored
+      fallback={(error, reset) => (
+        <ErrorState
+          code="500"
+          title="couldn't load data"
+          description="The request failed. Retry, or check the service status."
+          actions={<Button variant="primary" onClick={reset}>Retry</Button>}
+        />
+      )}
+    >
+      <Loading fallback={<PageLoader />}>
+        <DataContent data={data()} />
+      </Loading>
+    </Errored>
+  );
+}
+```
+
+`ErrorState` as the `<Errored>` fallback is the whole pattern — it composes without new props,
+because `reset` is the retry. Display components like `DataTable` and `MiniChart` need no async
+props of their own: a `rows`/`series` read that suspends suspends to *your* `<Loading>`, and a
+rejection reaches *your* `<Errored>`. A component holds async state only when it starts the work
+itself — a loader it calls (Combobox's `loadOptions`) or a promise it was handed (`toastPromise`).
 
 ## Best Practices
 

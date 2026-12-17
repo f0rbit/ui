@@ -36,15 +36,9 @@ const iconPaths = {
 	</div>
 </starlight-theme-select>
 
-<script is:inline>
-	StarlightThemeProvider.updatePickers();
-</script>
-
 <script>
-	declare const StarlightThemeProvider: {
-		updatePickers: (theme?: string) => void;
-	};
-
+	// Starlight 0.43 removed the StarlightThemeProvider global; the data-theme write
+	// below replaces what updatePickers() used to do.
 	type Theme = "auto" | "dark" | "light";
 
 	const storageKey = "starlight-theme";
@@ -71,7 +65,6 @@ const iconPaths = {
 	};
 
 	const onThemeChange = (theme: Theme): void => {
-		StarlightThemeProvider.updatePickers(theme);
 		document.documentElement.dataset.theme = theme === "auto" ? getPreferredColorScheme() : theme;
 		storeTheme(theme);
 	};

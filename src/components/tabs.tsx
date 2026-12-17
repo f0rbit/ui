@@ -1,15 +1,6 @@
-import {
-	type JSX,
-	splitProps,
-	onMount,
-	onCleanup,
-	createSignal,
-	createContext,
-	useContext,
-	createEffect,
-	on,
-} from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { createContext, createEffect, createSignal, omit, onSettled, untrack, useContext } from "solid-js";
+import { dynamic, type JSX } from "@solidjs/web";
+import { ariaBool } from "./aria";
 import { nearestScrollLeft, type TabOverflowEdges, overflowEdges } from "./tab-list-scroll";
 
 /**
@@ -76,11 +67,12 @@ export type TabsProps = {
 type TabsContextValue = { active: () => string };
 
 /**
- * Optional: present when Tab/TabPanel render inside a Tabs in the same Solid tree, so the
- * selected state is right in the SSR markup. Astro islands hydrate separately and have no
- * context; for them the DOM discovery in Tabs is the only writer.
+ * Present when Tab/TabPanel render inside a Tabs in the same Solid tree, so the selected
+ * state is right in the SSR markup. `null` (not default-less) because a Tab without a Tabs
+ * parent must not throw: Astro islands hydrate separately and have no context; for them the
+ * DOM discovery in Tabs is the only writer.
  */
-const TabsContext = createContext<TabsContextValue>();
+const TabsContext = createContext<TabsContextValue | null>(null);
 
 const TAB_SELECTOR = "[data-tab-value]";
 
@@ -108,12 +100,12 @@ const scrollTabIntoView = (tab: HTMLElement) => {
 };
 
 export function Tabs(props: TabsProps) {
-	const [local, rest] = splitProps(props, ["defaultValue", "value", "onValueChange", "children", "class"]);
+	const rest = omit(props, "defaultValue", "value", "onValueChange", "children", "class");
 	let container_ref: HTMLDivElement | undefined;
-	const [internalTab, setInternalTab] = createSignal(local.defaultValue ?? "");
+	const [internalTab, setInternalTab] = createSignal(untrack(() => props.defaultValue) ?? "");
 
 	/** The selection: the controlled `value` when present, otherwise internal state. */
-	const active = () => local.value ?? internalTab();
+	const active = () => props.value ?? internalTab();
 
 	const updateTabs = (value: string) => {
 		if (!container_ref) return;
@@ -135,21 +127,26 @@ export function Tabs(props: TabsProps) {
 	};
 
 	const select = (value: string) => {
-		if (local.value === undefined) setInternalTab(value);
-		local.onValueChange?.(value);
+		if (props.value === undefined) setInternalTab(value);
+		props.onValueChange?.(value);
 	};
 
 	// Drives every selection change from one source: internal updates, the controlled
 	// `value` prop and programmatic writes. User events go through `select`, so they
 	// never emit from here.
-	createEffect(on(active, updateTabs));
+	createEffect(
+		() => active(),
+		(value) => {
+			updateTabs(value);
+		},
+	);
 
 	const initializeTabs = () => {
 		if (!container_ref) return;
 
 		// Controlled: the DOM must agree with `value`, never with discovery.
-		if (local.value !== undefined) {
-			if (local.value) updateTabs(local.value);
+		if (props.value !== undefined) {
+			if (props.value) updateTabs(props.value);
 			return;
 		}
 
@@ -175,26 +172,27 @@ export function Tabs(props: TabsProps) {
 		const tabs = siblingsOf(tab);
 		const nextIndex = targetIndex(e.key, tabs.indexOf(tab), tabs.length);
 		if (nextIndex === null) return;
-		const next = tabs[nextIndex];
+		const next = tabs.at(nextIndex);
 		e.preventDefault();
 		// Link tabs activate by navigating (Enter), so arrows only move focus between them.
-		if (next.tagName !== "A" && next.dataset.tabValue) select(next.dataset.tabValue);
+		if (next && next.tagName !== "A" && next.dataset.tabValue) select(next.dataset.tabValue);
 		else
 			tabs.forEach((t) => {
 				t.setAttribute("tabindex", t === next ? "0" : "-1");
 			});
-		next.focus();
+		next?.focus();
 	};
 
-	onMount(() => {
-		if (!container_ref) return;
+	onSettled(() => {
+		const container = container_ref;
+		if (!container) return;
 
 		// Use event delegation for clicks - handles dynamically added children
-		container_ref.addEventListener("click", (e) => {
+		container.addEventListener("click", (e) => {
 			const value = tabOf(e.target)?.dataset.tabValue;
 			if (value) select(value);
 		});
-		container_ref.addEventListener("keydown", handleKeyDown);
+		container.addEventListener("keydown", handleKeyDown);
 
 		// Initialize with any children already present
 		initializeTabs();
@@ -204,24 +202,24 @@ export function Tabs(props: TabsProps) {
 			initializeTabs();
 		});
 
-		observer.observe(container_ref, {
+		observer.observe(container, {
 			childList: true,
 			subtree: true,
 		});
 
-		onCleanup(() => {
+		return () => {
 			observer.disconnect();
-		});
+		};
 	});
 
-	const classes = () => `tabs ${local.class ?? ""}`.trim();
+	const classes = () => ["tabs", props.class];
 
 	return (
-		<TabsContext.Provider value={{ active }}>
-			<div ref={(el) => (container_ref = el)} class={classes()} data-default-value={local.defaultValue} {...rest}>
-				{local.children}
+		<TabsContext value={{ active }}>
+			<div ref={(el) => (container_ref = el)} class={classes()} data-default-value={props.defaultValue} {...rest}>
+				{props.children}
 			</div>
-		</TabsContext.Provider>
+		</TabsContext>
 	);
 }
 
@@ -235,10 +233,10 @@ export type TabListProps = {
 } & JSX.HTMLAttributes<HTMLDivElement>;
 
 export function TabList(props: TabListProps) {
-	const [local, rest] = splitProps(props, ["children", "class"]);
+	const rest = omit(props, "children", "class");
 	let list_ref: HTMLDivElement | undefined;
 	const [edges, setEdges] = createSignal<TabOverflowEdges | undefined>(undefined);
-	const classes = () => `tab-list ${local.class ?? ""}`.trim();
+	const classes = () => ["tab-list", props.class];
 
 	const measure = () => {
 		if (!list_ref) return;
@@ -251,23 +249,22 @@ export function TabList(props: TabListProps) {
 		);
 	};
 
-	onMount(() => {
-		if (!list_ref) return;
-		list_ref.addEventListener("scroll", measure, { passive: true });
-		if (typeof ResizeObserver !== "undefined") {
-			const observer = new ResizeObserver(measure);
-			observer.observe(list_ref);
-			onCleanup(() => {
-				observer.disconnect();
-			});
-		}
-		onCleanup(() => list_ref?.removeEventListener("scroll", measure));
+	onSettled(() => {
+		const list = list_ref;
+		if (!list) return;
+		list.addEventListener("scroll", measure, { passive: true });
+		const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : undefined;
+		observer?.observe(list);
 		measure();
+		return () => {
+			observer?.disconnect();
+			list.removeEventListener("scroll", measure);
+		};
 	});
 
 	return (
 		<div ref={(el) => (list_ref = el)} class={classes()} role="tablist" data-overflow={edges()} {...rest}>
-			{local.children}
+			{props.children}
 		</div>
 	);
 }
@@ -291,27 +288,27 @@ export type TabProps = {
 } & Omit<JSX.HTMLAttributes<HTMLElement>, "ref">;
 
 export function Tab(props: TabProps) {
-	const [local, rest] = splitProps(props, ["value", "children", "class", "href", "disabled"]);
+	const rest = omit(props, "value", "children", "class", "href", "disabled");
 	const ctx = useContext(TabsContext);
-	const isActive = () => ctx?.active() === local.value;
-	const classes = () => ["tab", isActive() ? "active" : "", local.class ?? ""].filter(Boolean).join(" ");
+	const isActive = () => ctx?.active() === props.value;
+	const classes = () => ["tab", { active: isActive() }, props.class];
+	const Tag = dynamic<"button" | "a">(() => (props.href === undefined ? "button" : "a"));
 
 	return (
-		<Dynamic
-			component={local.href === undefined ? "button" : "a"}
-			type={local.href === undefined ? "button" : undefined}
-			href={local.href}
-			disabled={local.href === undefined ? local.disabled : undefined}
-			aria-disabled={local.href !== undefined && local.disabled ? true : undefined}
+		<Tag
+			type={props.href === undefined ? "button" : undefined}
+			href={props.href}
+			disabled={props.href === undefined ? props.disabled : undefined}
+			aria-disabled={props.href !== undefined && props.disabled ? "true" : undefined}
 			role="tab"
-			aria-selected={isActive()}
-			tabIndex={isActive() ? 0 : -1}
+			aria-selected={ariaBool(isActive())}
+			tabindex={isActive() ? 0 : -1}
 			class={classes()}
-			data-tab-value={local.value}
+			data-tab-value={props.value}
 			{...rest}
 		>
-			{local.children}
-		</Dynamic>
+			{props.children}
+		</Tag>
 	);
 }
 
@@ -329,19 +326,19 @@ export type TabPanelProps = {
 } & JSX.HTMLAttributes<HTMLDivElement>;
 
 export function TabPanel(props: TabPanelProps) {
-	const [local, rest] = splitProps(props, ["value", "children", "class"]);
+	const rest = omit(props, "value", "children", "class");
 	const ctx = useContext(TabsContext);
-	const classes = () => `tab-panel ${local.class ?? ""}`.trim();
+	const classes = () => ["tab-panel", props.class];
 
 	return (
 		<div
 			class={classes()}
 			role="tabpanel"
-			data-panel-value={local.value}
-			hidden={ctx?.active() !== local.value}
+			data-panel-value={props.value}
+			hidden={ctx?.active() !== props.value}
 			{...rest}
 		>
-			{local.children}
+			{props.children}
 		</div>
 	);
 }

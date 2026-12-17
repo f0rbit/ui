@@ -6,13 +6,7 @@
 	display: block;
 }
 
-.slider-label {
-	display: block;
-	font-size: var(--text-sm);
-	color: var(--fg-muted);
-	margin-bottom: var(--space-xs);
-}
-
+/* The caption is the shared .field-caption (in _base.css). */
 /* Same header pattern as .progress-head: label left, formatted value right. */
 .slider-head {
 	display: flex;
@@ -23,7 +17,7 @@
 	font-size: var(--text-sm);
 }
 
-.slider-head .slider-label {
+.slider-head .field-caption {
 	margin-bottom: 0;
 }
 

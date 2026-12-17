@@ -1,4 +1,5 @@
-import { type JSX, Show, splitProps } from "solid-js";
+import { omit, Show } from "solid-js";
+import { dynamic, type JSX } from "@solidjs/web";
 import { slot } from "./slot";
 
 export type ListRowProps = {
@@ -23,7 +24,8 @@ export type ListRowProps = {
 export type ListRowGroupProps = { children: JSX.Element } & JSX.HTMLAttributes<HTMLDivElement>;
 
 export function ListRow(props: ListRowProps) {
-	const [local, rest] = splitProps(props, [
+	const rest = omit(
+		props,
 		"leading",
 		"title",
 		"subtitle",
@@ -35,61 +37,55 @@ export function ListRow(props: ListRowProps) {
 		"onClick",
 		"selected",
 		"class",
-	]);
+	);
 
-	const leading = slot(() => local.leading);
-	const label = slot(() => local.title);
-	const subtitle = slot(() => local.subtitle);
-	const trailing = slot(() => local.trailing);
+	const leading = slot(() => props.leading);
+	const label = slot(() => props.title);
+	const subtitle = slot(() => props.subtitle);
+	const trailing = slot(() => props.trailing);
 
-	const classes = () => {
-		const parts = ["list-row"];
-		if (local.href !== undefined || local.onClick) parts.push("list-row-interactive");
-		if (local.selected) parts.push("list-row-selected");
-		if (leading.filled()) parts.push("list-row-has-leading");
-		if (local.class) parts.push(local.class);
-		return parts.join(" ");
-	};
+	const interactive = () => props.href !== undefined || !!props.onClick;
+	const classes = () => [
+		"list-row",
+		interactive() && "list-row-interactive",
+		!!props.selected && "list-row-selected",
+		leading.filled() && "list-row-has-leading",
+		props.class,
+	];
 
-	const current = () => (local.selected ? "true" : undefined);
+	const current = () => (props.selected ? "true" : undefined);
 
-	const title = () => {
-		if (local.href !== undefined) {
-			return (
-				<a class="list-row-action" href={local.href} aria-current={current()}>
-					{label()}
-				</a>
-			);
-		}
-		if (local.onClick) {
-			const handler = local.onClick;
-			return (
-				<button
-					type="button"
-					class="list-row-action"
-					aria-pressed={local.selected ? "true" : undefined}
-					onClick={handler}
-				>
-					{label()}
-				</button>
-			);
-		}
-		return <span class="list-row-label">{label()}</span>;
-	};
+	// Whole-row link: the title element varies by the action prop (a / button / plain span), the
+	// Tab pattern — the row stays a div so `trailing` can hold its own interactive elements.
+	const Title = dynamic<"a" | "button" | "span">(() =>
+		props.href !== undefined ? "a" : props.onClick ? "button" : "span",
+	);
+	const titleClass = () => (interactive() ? "list-row-action" : "list-row-label");
 
 	return (
 		<div
 			class={classes()}
-			data-selected={local.selected ? "" : undefined}
-			data-title-lines={local.titleLines}
-			data-leading={local.leadingAlign}
-			data-trailing={local.trailingAlign}
+			data-selected={props.selected ? "" : undefined}
+			data-title-lines={props.titleLines}
+			data-leading={props.leadingAlign}
+			data-trailing={props.trailingAlign}
 			{...rest}
 		>
 			<Show when={leading.filled()}>
 				<span class="list-row-leading">{leading()}</span>
 			</Show>
-			<span class="list-row-title">{title()}</span>
+			<span class="list-row-title">
+				<Title
+					class={titleClass()}
+					href={props.href}
+					type={props.href === undefined && props.onClick ? "button" : undefined}
+					aria-current={props.href !== undefined ? current() : undefined}
+					aria-pressed={props.href === undefined && props.onClick && props.selected ? "true" : undefined}
+					onClick={props.href === undefined ? props.onClick : undefined}
+				>
+					{label()}
+				</Title>
+			</span>
 			<Show when={subtitle.filled()}>
 				<span class="list-row-subtitle">{subtitle()}</span>
 			</Show>
@@ -101,13 +97,11 @@ export function ListRow(props: ListRowProps) {
 }
 
 export function ListRowGroup(props: ListRowGroupProps) {
-	const [local, rest] = splitProps(props, ["class", "children"]);
-
-	const classes = () => `list-row-group ${local.class ?? ""}`.trim();
+	const rest = omit(props, "class", "children");
 
 	return (
-		<div class={classes()} {...rest}>
-			{local.children}
+		<div class={["list-row-group", props.class]} {...rest}>
+			{props.children}
 		</div>
 	);
 }

@@ -1,4 +1,4 @@
-import { splitProps } from "solid-js";
+import { omit } from "solid-js";
 import { type IconProps, Svg } from "./icon";
 
 export type ChevronFacing = "right" | "down";
@@ -10,24 +10,14 @@ export type ChevronProps = {
 } & IconProps;
 
 export function Chevron(props: ChevronProps) {
-	const [local, rest] = splitProps(props, ["expanded", "facing", "size", "class"]);
-
-	const classes = () => {
-		const parts = ["chevron"];
-		if (local.facing === "down") {
-			parts.push("chevron-down");
-		}
-		if (local.expanded) {
-			parts.push("active");
-		}
-		if (local.class) {
-			parts.push(local.class);
-		}
-		return parts.join(" ");
-	};
+	const rest = omit(props, "expanded", "facing", "size", "class");
 
 	return (
-		<Svg class={classes()} size={local.size ?? "1em"} {...rest}>
+		<Svg
+			class={["chevron", props.facing === "down" && "chevron-down", props.expanded && "active", props.class]}
+			size={props.size ?? "1em"}
+			{...rest}
+		>
 			<path d="m9 18 6-6-6-6" />
 		</Svg>
 	);

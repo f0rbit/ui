@@ -133,3 +133,5 @@ export function TreeThreadDemo() {
 		</DemoContainer>
 	);
 }
+
+export default TreeThreadDemo;

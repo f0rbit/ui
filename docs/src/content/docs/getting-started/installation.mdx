@@ -18,11 +18,36 @@ pnpm add @f0rbit/ui
 
 ### Peer Dependencies
 
-This library requires SolidJS ^1.8.0 as a peer dependency. If you don't have it installed:
+@f0rbit/ui 1.x requires **Solid 2** — `solid-js` `^2.0.5` and `@solidjs/web` `^2.0.5`:
 
 ```bash
-bun add solid-js
+bun add solid-js @solidjs/web
 ```
+
+Set `jsxImportSource: "@solidjs/web"` in your tsconfig so your JSX and the library's compile
+against the same renderer:
+
+```json
+{
+  "compilerOptions": {
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web"
+  }
+}
+```
+
+Coming from 0.x on Solid 1? Move your app to Solid 2 first — see
+[Upgrading to 1.0](/ui/getting-started/upgrading-to-1/) for the toolchain steps and the full
+change list.
+
+### Solid 2 setup notes
+
+- **One copy of `solid-js`.** The app and `@f0rbit/ui` must resolve the same copy — duplicates
+  break JSX types and hydration. Check with `bun pm ls solid-js` (or `npm ls solid-js`).
+- **`@solidjs/vite-plugin` belongs in devDependencies** — it is a build-time plugin:
+  `bun add -d @solidjs/vite-plugin`.
+- **Astro**: `bunx astro add solid-js` (or `npx astro add solid-js`) installs
+  `@astrojs/solid-js` and registers the integration in one step — the simplest setup.
 
 ## Import styles
 
@@ -59,36 +84,49 @@ import { Button, Card } from "@f0rbit/ui";
 
 ### Vite + SolidJS
 
-For a standard Vite + SolidJS project:
+For a standard Vite + SolidJS project, use `@solidjs/vite-plugin` (version 3, on Vite 8 or 9):
+
+```bash
+bun add -d @solidjs/vite-plugin
+```
+
+```ts
+// vite.config.ts
+import { defineConfig } from "vite";
+import solid from "@solidjs/vite-plugin";
+
+export default defineConfig({
+  plugins: [solid()],
+});
+```
 
 ```tsx
 // src/index.tsx (or main.tsx)
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import "@f0rbit/ui/styles";
 import App from "./App";
 
 render(() => <App />, document.getElementById("root")!);
 ```
 
-Your `vite.config.ts` typically requires no special configuration:
-
-```ts
-import { defineConfig } from "vite";
-import solidPlugin from "vite-plugin-solid";
-
-export default defineConfig({
-  plugins: [solidPlugin()],
-});
-```
-
 ### Astro + SolidJS
 
-For Astro with the SolidJS integration:
-
-1. Ensure you have the SolidJS integration installed:
+@f0rbit/ui 1.x requires Astro 7 with `@astrojs/solid-js` 8. The quickest setup is
+`bunx astro add solid-js` (or `npx astro add solid-js`); the manual steps below do the same:
 
 ```bash
 bun add @astrojs/solid-js
+```
+
+1. Register the integration in `astro.config.mjs`:
+
+```js
+import { defineConfig } from "astro/config";
+import solidJs from "@astrojs/solid-js";
+
+export default defineConfig({
+  integrations: [solidJs()],
+});
 ```
 
 2. Import styles in your layout or page:
@@ -133,129 +171,15 @@ export default function MyComponent() {
 
 ---
 
-## TypeScript Configuration
+## TypeScript
 
-@f0rbit/ui ships with full TypeScript support. Types are automatically resolved from the package.
-
-### Recommended tsconfig.json
-
-```json
-{
-  "compilerOptions": {
-    "target": "ESNext",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "jsx": "preserve",
-    "jsxImportSource": "solid-js",
-    "strict": true,
-    "esModuleInterop": true,
-    "skipLibCheck": true
-  }
-}
-```
-
-### Type Imports
-
-All component props are exported as types:
-
-```tsx
-import type { ButtonProps, CardProps, ModalProps } from "@f0rbit/ui";
-
-const myButtonProps: ButtonProps = {
-  variant: "primary",
-  size: "md",
-  loading: false,
-};
-```
+@f0rbit/ui ships its types in the package — nothing extra to install. See
+[TypeScript](/ui/getting-started/typescript/) for the recommended tsconfig, prop-type imports
+and wrapper patterns.
 
 ---
 
 ## Troubleshooting
 
-### Styles not loading
-
-**Symptom**: Components render but appear unstyled.
-
-**Solution**: Ensure you import styles in your app's entry point:
-
-```tsx
-import "@f0rbit/ui/styles";
-```
-
-For Vite, verify the import is in your `index.tsx` or `main.tsx`, not just in individual components.
-
-For Astro, import in your layout file or use `is:global` in a style tag.
-
-### Types not working
-
-**Symptom**: TypeScript errors or missing type definitions.
-
-**Solution**: Check your `tsconfig.json`:
-
-1. Ensure `moduleResolution` is set to `"bundler"` or `"node16"`:
-
-```json
-{
-  "compilerOptions": {
-    "moduleResolution": "bundler"
-  }
-}
-```
-
-2. If using older module resolution, try adding the package to `types`:
-
-```json
-{
-  "compilerOptions": {
-    "types": ["@f0rbit/ui"]
-  }
-}
-```
-
-### Components not rendering (SSR)
-
-**Symptom**: Components don't appear or throw hydration errors in SSR frameworks.
-
-**Solution**: For Astro, ensure you add a `client:` directive:
-
-```astro
-<Button variant="primary" client:load>Works</Button>  <!-- Correct -->
-<Button variant="primary">Missing directive</Button>  <!-- Won't hydrate -->
-```
-
-Available directives: `client:load`, `client:idle`, `client:visible`.
-
-### CSS specificity conflicts
-
-**Symptom**: Your custom styles are being overridden by component styles.
-
-**Solution**: @f0rbit/ui uses CSS `@layer` for lower specificity. Your styles should naturally win. If not, wrap your overrides:
-
-```css
-/* Your styles will override component styles */
-.my-button {
-  background: red;
-}
-```
-
-Or use CSS variables for theming instead:
-
-```css
-:root {
-  --accent: oklch(55% 0.2 250);
-}
-```
-
-### Dark mode not working
-
-**Symptom**: Components don't respond to dark mode.
-
-**Solution**: With no attribute, @f0rbit/ui follows the system preference (`prefers-color-scheme`). To force a mode, set `data-theme` on the root element:
-
-```html
-<html data-theme="dark">  <!-- Force dark mode -->
-<html data-theme="light"> <!-- Force light mode -->
-<html>                    <!-- Follow the system preference -->
-```
-
-Or use CSS custom properties to override token values. See [Theming](/getting-started/theming/) for details.
+Unstyled components, missing types, hydration problems, CSS specificity conflicts and dark
+mode are all covered on [Troubleshooting](/ui/getting-started/troubleshooting/).

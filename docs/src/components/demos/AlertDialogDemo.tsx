@@ -2,9 +2,15 @@ import { createSignal } from "solid-js";
 import { AlertDialog, AlertDialogHost, Button, confirmDialog } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 export function AlertDialogDemo() {
 	const [result, setResult] = createSignal("");
 	const [deleteOpen, setDeleteOpen] = createSignal(false);
+	const [retireOpen, setRetireOpen] = createSignal(false);
+	// Deterministic failure fake: the first confirm after opening rejects; every
+	// retry succeeds. The flag resets on the open button, so the demo replays.
+	const [failNext, setFailNext] = createSignal(true);
 
 	return (
 		<DemoContainer title="AlertDialog">
@@ -31,6 +37,45 @@ export function AlertDialogDemo() {
 						setResult("cancelled");
 						setDeleteOpen(false);
 					}}
+				/>
+			</div>
+
+			<div class="demo-section" id="alert-dialog-error-demo">
+				<h4>confirm failure and retry</h4>
+				<p class="demo-hint">
+					A rejected onConfirm shows an inline error and keeps the dialog open; Confirm retries and Cancel
+					still works.
+				</p>
+				<div class="cluster">
+					<Button
+						variant="secondary"
+						tone="error"
+						onClick={() => {
+							setFailNext(true);
+							setRetireOpen(true);
+						}}
+					>
+						retire worker
+					</Button>
+				</div>
+
+				<AlertDialog
+					open={retireOpen()}
+					title="Retire worker?"
+					description="The worker is drained and removed from the rollout."
+					confirmLabel="Retire"
+					tone="destructive"
+					errorMessage={() => "Retire failed: the worker didn't drain in time. Try again."}
+					onConfirm={() => {
+						if (failNext()) {
+							setFailNext(false);
+							return Promise.reject(new Error("drain timed out"));
+						}
+						return wait(250).then(() => {
+							setRetireOpen(false);
+						});
+					}}
+					onCancel={() => setRetireOpen(false)}
 				/>
 			</div>
 
@@ -64,3 +109,5 @@ export function AlertDialogDemo() {
 		</DemoContainer>
 	);
 }
+
+export default AlertDialogDemo;

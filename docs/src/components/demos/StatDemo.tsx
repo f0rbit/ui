@@ -43,3 +43,5 @@ export function StatDemo() {
 		</DemoContainer>
 	);
 }
+
+export default StatDemo;

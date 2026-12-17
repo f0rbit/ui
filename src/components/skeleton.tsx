@@ -1,4 +1,5 @@
-import { For, type JSX, splitProps } from "solid-js";
+import { For, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 export type SkeletonProps = {
 	/** Text-line placeholders; the last line is shorter */
@@ -18,32 +19,30 @@ function range(n: number): number[] {
 }
 
 export function Skeleton(props: SkeletonProps) {
-	const [local, rest] = splitProps(props, ["lines", "rows", "width", "height", "label", "class", "style"]);
-
-	const classes = () => (local.class ? `skeleton ${local.class}` : "skeleton");
+	const rest = omit(props, "lines", "rows", "width", "height", "label");
 
 	const bars = (): JSX.Element => {
-		if (local.rows !== undefined) {
-			return <For each={range(local.rows)}>{() => <span class="skeleton-bar skeleton-row" />}</For>;
+		if (props.rows !== undefined) {
+			return <For each={range(props.rows)}>{() => <span class="skeleton-bar skeleton-row" />}</For>;
 		}
-		if (local.lines !== undefined) {
-			const count = Math.max(0, Math.floor(local.lines));
+		if (props.lines !== undefined) {
+			const count = Math.max(0, Math.floor(props.lines));
 			return (
 				<For each={range(count)}>
 					{(i) => <span class={i === count - 1 && count > 1 ? "skeleton-bar skeleton-line-last" : "skeleton-bar"} />}
 				</For>
 			);
 		}
-		return <span class="skeleton-bar" style={{ width: local.width, height: local.height }} />;
+		return <span class="skeleton-bar" style={{ width: props.width, height: props.height }} />;
 	};
 
 	return (
 		<div
-			class={classes()}
+			class={["skeleton", props.class]}
 			role="status"
 			aria-busy="true"
-			aria-label={local.label ?? "Loading"}
-			style={local.style}
+			aria-label={props.label ?? "Loading"}
+			style={props.style}
 			{...rest}
 		>
 			{bars()}

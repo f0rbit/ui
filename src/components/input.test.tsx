@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from "@solidjs/testing-library";
+import { cleanup, fireEvent, flush, render } from "../../test/solid";
 import { afterEach, describe, expect, test } from "bun:test";
 import { For, createSignal } from "solid-js";
 import { Input, Select, Textarea } from "./input";
@@ -23,6 +23,7 @@ describe("Textarea", () => {
 		const el = textareaOf(screen.container);
 		expect(el.value).toBe("first");
 		setValue("second");
+		flush();
 		expect(el.value).toBe("second");
 	});
 
@@ -65,10 +66,11 @@ describe("Select", () => {
 		const el = selectOf(screen.container);
 		expect(el.value).toBe("b");
 		setValue("c");
+		flush();
 		expect(el.value).toBe("c");
 	});
 
-	test("re-selects once options that arrive later include the value", () => {
+	test("re-selects once options that arrive later include the value", async () => {
 		const [options, setOptions] = createSignal<string[]>([]);
 		const screen = render(() => (
 			<Select value="y">
@@ -76,6 +78,9 @@ describe("Select", () => {
 			</Select>
 		));
 		setOptions(["x", "y"]);
+		flush();
+		// The re-sync runs from a MutationObserver, so it lands a task after the DOM change.
+		await new Promise((resolve) => setTimeout(resolve, 0));
 		expect(selectOf(screen.container).value).toBe("y");
 	});
 
@@ -119,6 +124,7 @@ describe("Input", () => {
 		const el = screen.container.querySelector("input");
 		expect(el?.value).toBe("one");
 		setValue("two");
+		flush();
 		expect(el?.value).toBe("two");
 	});
 });

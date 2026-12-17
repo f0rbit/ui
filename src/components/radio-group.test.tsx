@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render } from "../../test/solid";
 import { createSignal } from "solid-js";
 import { RadioGroup } from "./radio-group";
 
@@ -123,5 +123,31 @@ describe("RadioGroup", () => {
 		const wrapper = screen.container.querySelector(".radio-group-options");
 		expect(wrapper?.className).not.toContain("radio-group-horizontal");
 		expect(screen.container.querySelector(".radio-group")?.className).toContain("radio-group-horizontal");
+	});
+});
+
+describe("RadioGroup caption", () => {
+	test("the legend is the shared caption and names the group, with no double label", () => {
+		const screen = render(() => <RadioGroup label="Rollout" value="onebox" onChange={noop} options={options} />);
+		const legend = screen.container.querySelector("legend");
+		expect(legend?.classList.contains("field-caption"), "caption class").toBe(true);
+		expect(legend?.textContent, "legend text").toBe("Rollout");
+		expect(screen.getByRole("group", { name: "Rollout" }), "group name").toBeTruthy();
+		// The per-option <label>s name the radios; nothing else labels the group twice.
+		expect(
+			[...screen.container.querySelectorAll("label")].every((el) => el.classList.contains("radio")),
+			"option labels only",
+		).toBe(true);
+	});
+
+	test("hideLabel keeps the legend as the accessible name but hides it visually", () => {
+		const screen = render(() => (
+			<RadioGroup label="Rollout" hideLabel value="onebox" onChange={noop} options={options} />
+		));
+		const legend = screen.container.querySelector("legend");
+		expect(legend?.classList.contains("sr-only")).toBe(true);
+		expect(legend?.classList.contains("field-caption")).toBe(false);
+		expect(legend?.textContent).toBe("Rollout");
+		expect(screen.getByRole("group", { name: "Rollout" })).toBeTruthy();
 	});
 });

@@ -1,10 +1,13 @@
-import { type JSX, createSignal, splitProps } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Show, createSignal, omit } from "solid-js";
 import { Button } from "./button";
 import { IconMinus, IconPlus } from "./icon";
 
 export type NumberInputProps = {
-	/** Accessible name for the spinbutton. */
+	/** Accessible name for the spinbutton, shown as a visible caption unless hideLabel is set. */
 	label: string;
+	/** Hide the visible caption; `label` stays the accessible name. */
+	hideLabel?: boolean;
 	/** Controlled value; null renders an empty field. */
 	value: number | null;
 	onChange: (value: number | null) => void;
@@ -70,8 +73,10 @@ const arrowSteps = new Map<string, number>([
 ]);
 
 export function NumberInput(props: NumberInputProps) {
-	const [local, rest] = splitProps(props, [
+	const rest = omit(
+		props,
 		"label",
+		"hideLabel",
 		"value",
 		"onChange",
 		"min",
@@ -82,15 +87,15 @@ export function NumberInput(props: NumberInputProps) {
 		"error",
 		"disabled",
 		"class",
-	]);
-	const min = () => local.min ?? 0;
-	const max = () => local.max ?? 100;
-	const step = () => local.step ?? 1;
+	);
+	const min = () => props.min ?? 0;
+	const max = () => props.max ?? 100;
+	const step = () => props.step ?? 1;
 	const bounds = () => ({ min: min(), max: max(), step: step() });
-	const format = () => local.format ?? defaultFormat;
-	const parse = () => local.parse ?? defaultParse;
+	const format = () => props.format ?? defaultFormat;
+	const parse = () => props.parse ?? defaultParse;
 
-	const value = () => (local.value === null ? null : clamp(local.value, min(), max()));
+	const value = () => (props.value === null ? null : clamp(props.value, min(), max()));
 
 	// null while the field is being edited; typing garbage reverts by just clearing it.
 	const [draft, setDraft] = createSignal<string | null>(null);
@@ -113,14 +118,14 @@ export function NumberInput(props: NumberInputProps) {
 		if (text === null) return;
 		if (text.trim() === "") {
 			// Clearing the field is a null commit; skipping it when already null avoids a redundant change.
-			if (local.value !== null) local.onChange(null);
+			if (props.value !== null) props.onChange(null);
 			return;
 		}
 		const parsed = parse()(text);
 		if (parsed === null) return;
 		const snapped = snapValue(parsed, bounds());
 		if (snapped === null || snapped === value()) return;
-		local.onChange(snapped);
+		props.onChange(snapped);
 	};
 
 	const stepTo = (steps: number) => {
@@ -129,7 +134,7 @@ export function NumberInput(props: NumberInputProps) {
 		const next = stepValue(base, steps, bounds());
 		if (next === null) return;
 		setDraft(null);
-		local.onChange(next);
+		props.onChange(next);
 	};
 
 	const handleKeyDown: JSX.EventHandler<HTMLInputElement, KeyboardEvent> = (event) => {
@@ -143,7 +148,7 @@ export function NumberInput(props: NumberInputProps) {
 			if (min() > max()) return;
 			setDraft(null);
 			const bound = event.key === "Home" ? min() : max();
-			if (value() !== bound) local.onChange(bound);
+			if (value() !== bound) props.onChange(bound);
 			return;
 		}
 		const steps = arrowSteps.get(event.key);
@@ -155,58 +160,61 @@ export function NumberInput(props: NumberInputProps) {
 
 	const nextDown = () => stepValue(value(), -1, bounds());
 	const nextUp = () => stepValue(value(), 1, bounds());
-	const downDisabled = () => local.disabled === true || nextDown() === null || nextDown() === value();
-	const upDisabled = () => local.disabled === true || nextUp() === null || nextUp() === value();
-
-	const classes = () => `number-input ${local.class ?? ""}`.trim();
+	const downDisabled = () => props.disabled === true || nextDown() === null || nextDown() === value();
+	const upDisabled = () => props.disabled === true || nextUp() === null || nextUp() === value();
 
 	return (
-		<span class={classes()} classList={{ "number-input-error": local.error === true }}>
-			<input
-				type="text"
-				inputmode="decimal"
-				role="spinbutton"
-				class="number-input-field"
-				aria-label={local.label}
-				aria-valuenow={value() ?? undefined}
-				aria-valuemin={min()}
-				aria-valuemax={max()}
-				aria-valuetext={valuetext()}
-				aria-invalid={local.error ? "true" : undefined}
-				disabled={local.disabled}
-				{...rest}
-				value={display()}
-				onInput={(event) => setDraft(event.currentTarget.value)}
-				onKeyDown={handleKeyDown}
-				onBlur={() => {
-					commit();
-				}}
-			/>
-			<span class="number-input-steppers">
-				<Button
-					variant="ghost"
-					icon
-					label="Decrease"
-					tabIndex={-1}
-					disabled={downDisabled()}
-					onClick={() => {
-						stepTo(-1);
+		<span class={["number-input", props.class]}>
+			<Show when={!props.hideLabel}>
+				<span class="field-caption">{props.label}</span>
+			</Show>
+			<span class={["number-input-box", { "number-input-error": props.error === true }]}>
+				<input
+					type="text"
+					inputmode="decimal"
+					role="spinbutton"
+					class="number-input-field"
+					aria-label={props.label}
+					aria-valuenow={value() ?? undefined}
+					aria-valuemin={min()}
+					aria-valuemax={max()}
+					aria-valuetext={valuetext()}
+					aria-invalid={props.error ? "true" : undefined}
+					disabled={props.disabled}
+					{...rest}
+					value={display()}
+					onInput={(event) => setDraft(event.currentTarget.value)}
+					onKeyDown={handleKeyDown}
+					onBlur={() => {
+						commit();
 					}}
-				>
-					<IconMinus />
-				</Button>
-				<Button
-					variant="ghost"
-					icon
-					label="Increase"
-					tabIndex={-1}
-					disabled={upDisabled()}
-					onClick={() => {
-						stepTo(1);
-					}}
-				>
-					<IconPlus />
-				</Button>
+				/>
+				<span class="number-input-steppers">
+					<Button
+						variant="ghost"
+						icon
+						label="Decrease"
+						tabindex={-1}
+						disabled={downDisabled()}
+						onClick={() => {
+							stepTo(-1);
+						}}
+					>
+						<IconMinus />
+					</Button>
+					<Button
+						variant="ghost"
+						icon
+						label="Increase"
+						tabindex={-1}
+						disabled={upDisabled()}
+						onClick={() => {
+							stepTo(1);
+						}}
+					>
+						<IconPlus />
+					</Button>
+				</span>
 			</span>
 		</span>
 	);

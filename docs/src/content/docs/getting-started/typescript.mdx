@@ -7,6 +7,12 @@ description: Using TypeScript types with @f0rbit/ui
 
 The library is written in TypeScript and exports all prop types alongside their components. This enables full type safety when using components and makes it easy to extend or wrap them in your application.
 
+On Solid 2 the JSX types come from `@solidjs/web` (`jsxImportSource: "@solidjs/web"`), so props
+forwarded to our components follow Solid 2's attribute rules — lowercase attributes like
+`tabindex`, `class` arrays/objects, and `"true" | "false"` aria values. If you're upgrading
+from 0.x, those call-site fixes are listed in
+[Upgrading to 1.0](/ui/getting-started/upgrading-to-1/).
+
 ## Importing Types
 
 All prop types follow the `{ComponentName}Props` naming convention:

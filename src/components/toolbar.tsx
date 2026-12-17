@@ -1,4 +1,5 @@
-import { type JSX, splitProps } from "solid-js";
+import { omit, onSettled } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { Separator, type SeparatorVerticalProps } from "./separator";
 
 export type ToolbarOrientation = "horizontal" | "vertical";
@@ -33,11 +34,11 @@ const entriesOf = (root: HTMLElement | undefined) =>
 	root ? Array.from(root.querySelectorAll<HTMLElement>(ENTRY_SELECTOR)).filter(isEntry(root)) : [];
 
 export function Toolbar(props: ToolbarProps) {
-	const [local, rest] = splitProps(props, ["label", "orientation", "class", "children"]);
+	const rest = omit(props, "label", "orientation", "class", "children");
 	let root_ref: HTMLDivElement | undefined;
 
-	const vertical = () => local.orientation === "vertical";
-	const classes = () => `toolbar ${vertical() ? "toolbar-vertical" : ""} ${local.class ?? ""}`.trim();
+	const vertical = () => props.orientation === "vertical";
+	const classes = () => ["toolbar", { "toolbar-vertical": vertical() }, props.class];
 
 	/** focusin runs next.focus() synchronously, so the tab stop moves with focus. */
 	const applyRoving = (focused: HTMLElement | null | undefined) => {
@@ -75,32 +76,37 @@ export function Toolbar(props: ToolbarProps) {
 		next?.focus();
 	};
 
-	const setupRoot = (el: HTMLDivElement) => {
-		root_ref = el;
+	// The ref only captures (refs are unowned and run before the children are attached);
+	// listeners and the initial roving tab stop go here, after the tree is settled — no
+	// queueMicrotask re-apply needed.
+	onSettled(() => {
+		const root = root_ref;
+		if (!root) return;
 		// focusin (bubble) + focus (capture): happy-dom's focus() fires no bubbling focusin,
 		// so the capture-phase focus listener is what keeps the tab stop moving in tests.
-		el.addEventListener("focus", handleFocusIn, true);
-		el.addEventListener("focusin", handleFocusIn);
-		el.addEventListener("keydown", handleKeyDown);
+		root.addEventListener("focus", handleFocusIn, true);
+		root.addEventListener("focusin", handleFocusIn);
+		root.addEventListener("keydown", handleKeyDown);
 		// One isolated initial tab stop (APG toolbar): the first enabled entry keeps its
-		// natural tabbability, every other entry becomes tabindex -1. The element's ref runs
-		// BEFORE its children are inserted, so also re-apply once the tree is settled.
-		applyRoving(entriesOf(el).at(0));
-		queueMicrotask(() => {
-			applyRoving(entriesOf(el).at(0));
-		});
-	};
+		// natural tabbability, every other entry becomes tabindex -1.
+		applyRoving(entriesOf(root).at(0));
+		return () => {
+			root.removeEventListener("focus", handleFocusIn, true);
+			root.removeEventListener("focusin", handleFocusIn);
+			root.removeEventListener("keydown", handleKeyDown);
+		};
+	});
 
 	return (
 		<div
-			ref={setupRoot}
+			ref={(el) => (root_ref = el)}
 			role="toolbar"
-			aria-label={local.label}
+			aria-label={props.label}
 			aria-orientation={vertical() ? "vertical" : undefined}
 			class={classes()}
 			{...rest}
 		>
-			{local.children}
+			{props.children}
 		</div>
 	);
 }
@@ -112,7 +118,7 @@ export type ToolbarSeparatorProps = Omit<SeparatorVerticalProps, "class" | "orie
 
 /** A vertical separator for use between toolbar entries. */
 export function ToolbarSeparator(props: ToolbarSeparatorProps) {
-	const [local, rest] = splitProps(props, ["class", "orientation"]);
-	const classes = ["toolbar-separator", local.class].filter(Boolean).join(" ");
-	return <Separator orientation="vertical" class={classes} {...rest} />;
+	const rest = omit(props, "class", "orientation");
+	const classes = () => ["toolbar-separator", props.class];
+	return <Separator orientation="vertical" class={classes()} {...rest} />;
 }

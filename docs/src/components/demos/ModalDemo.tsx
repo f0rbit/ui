@@ -206,3 +206,5 @@ export function ModalDemo() {
 		</DemoContainer>
 	);
 }
+
+export default ModalDemo;

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, test } from "bun:test";
 import { createSignal } from "solid-js";
-import { cleanup, fireEvent, render } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render } from "../../test/solid";
 import { Tree, type TreeNode } from "./tree";
 
 afterEach(cleanup);

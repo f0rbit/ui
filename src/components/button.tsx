@@ -1,4 +1,5 @@
-import { type JSX, Show, splitProps } from "solid-js";
+import { Show, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost";
 export type ButtonTone = "accent" | "info" | "success" | "warning" | "error";
@@ -37,16 +38,17 @@ const toneColors: Record<ButtonTone, string> = {
 
 function toneStyle(
 	tone: ButtonTone | undefined,
-	style: JSX.CSSProperties | string | undefined,
+	style: JSX.CSSProperties | string | undefined | false,
 ): JSX.CSSProperties | string | undefined {
-	if (!tone) return style;
+	if (!tone) return style || undefined;
 	const color = toneColors[tone];
 	if (typeof style === "string") return `${style};--btn-tone:${color}`;
 	return { ...style, "--btn-tone": color };
 }
 
 export function Button(props: ButtonProps) {
-	const [local, rest] = splitProps(props, [
+	const rest = omit(
+		props,
 		"variant",
 		"tone",
 		"size",
@@ -58,34 +60,32 @@ export function Button(props: ButtonProps) {
 		"style",
 		"disabled",
 		"children",
-	]);
-
-	const classes = () => {
-		const parts = ["btn", variantClasses[local.variant]];
-		if (local.tone) parts.push(`btn-tone-${local.tone}`);
-		if (local.size && local.size !== "md") parts.push(sizeClasses[local.size]);
-		if (local.icon) parts.push("btn-icon");
-		if (local.loading) parts.push("btn-loading");
-		if (local.class) parts.push(local.class);
-		return parts.join(" ");
-	};
+	);
 
 	return (
 		<button
-			class={classes()}
-			style={toneStyle(local.tone, local.style)}
-			aria-label={local.icon ? local.label : undefined}
-			aria-busy={local.loading ? "true" : undefined}
-			disabled={local.disabled || local.loading}
+			class={[
+				"btn",
+				variantClasses[props.variant],
+				props.tone && `btn-tone-${props.tone}`,
+				props.size && props.size !== "md" ? sizeClasses[props.size] : undefined,
+				props.icon && "btn-icon",
+				props.loading && "btn-loading",
+				props.class,
+			]}
+			style={toneStyle(props.tone, props.style)}
+			aria-label={props.icon ? props.label : undefined}
+			aria-busy={props.loading ? "true" : undefined}
+			disabled={props.disabled || props.loading}
 			{...rest}
 			aria-pressed={
 				// After {...rest} so `pressed` wins over a raw aria-pressed; when `pressed` is
 				// omitted the raw value passes through instead of being clobbered by undefined.
-				local.pressed === undefined ? rest["aria-pressed"] : local.pressed ? "true" : "false"
+				props.pressed === undefined ? rest["aria-pressed"] : props.pressed ? "true" : "false"
 			}
 		>
-			<span class="btn-label">{local.children}</span>
-			<Show when={local.loading}>
+			<span class="btn-label">{props.children}</span>
+			<Show when={props.loading}>
 				<span class="btn-spinner spinner spinner-sm" aria-hidden="true" />
 			</Show>
 		</button>

@@ -14,6 +14,25 @@ description: Learn how to compose form components into complete, accessible form
 - **Checkbox** - Boolean selection
 - **Toggle** - On/off switch
 
+## Labels: FormField vs. built-in captions
+
+There are two ways to label a control, and which one applies is settled per component:
+
+- **Input, Textarea and Select** carry no label of their own — wrap them in `FormField` for a
+  visible label (and description/error text).
+- **Labelled controls carry their own caption.** `NumberInput`, `Combobox`, `DatePicker`, `Slider`,
+  `RadioGroup`, `Progress`/`Meter`, `Checkbox` and `Toggle` all take a required `label` that is
+  always the accessible name and renders as a visible caption. Pass `hideLabel` to drop the caption
+  visually (dense rows, table cells) — the accessible name never changes.
+
+Don't wrap these in a `FormField` for the label's sake: the control already renders one, and a
+second visible label reads as a double label. Add `FormField` around them only when you want its
+description or error text, and pass `hideLabel` if you do.
+
+Coming from 0.5.x? `NumberInput`, `Combobox` and `DatePicker` gained their visible caption in 1.0 —
+drop the `FormField` wrappers you added for their labels. See
+[Upgrading to 1.0](/ui/getting-started/upgrading-to-1/).
+
 ## Basic Form
 
 Combine `FormField` with inputs and a `Button` for submission:

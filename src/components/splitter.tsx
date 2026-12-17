@@ -1,13 +1,13 @@
-import type { JSXElement } from "solid-js";
-import { createSignal, createUniqueId } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createSignal, createUniqueId, untrack } from "solid-js";
 
 export type SplitterOrientation = "horizontal" | "vertical";
 
 export type SplitterProps = {
 	/** First (resizable) pane content. */
-	start: JSXElement;
+	start: JSX.Element;
 	/** Second pane content. */
-	end: JSXElement;
+	end: JSX.Element;
 	/** Accessible name for the separator. */
 	label: string;
 	/** First pane percentage, controlled. Omit to use defaultValue. */
@@ -49,7 +49,7 @@ export function Splitter(props: SplitterProps) {
 	const max = () => props.max ?? 100;
 	const measure = props.measure ?? ((element: HTMLElement) => element.getBoundingClientRect());
 
-	const [uncontrolled, setUncontrolled] = createSignal(props.defaultValue ?? 50);
+	const [uncontrolled, setUncontrolled] = createSignal(untrack(() => props.defaultValue) ?? 50);
 	const [dragging, setDragging] = createSignal(false);
 	const [restore, setRestore] = createSignal<number | null>(null);
 
@@ -143,8 +143,7 @@ export function Splitter(props: SplitterProps) {
 	return (
 		<div
 			ref={(el) => (root_ref = el)}
-			class="splitter"
-			classList={{ "splitter-vertical": vertical() }}
+			class={["splitter", { "splitter-vertical": vertical() }]}
 			style={{ "--split": String(current()) }}
 		>
 			<div id={startId} class="splitter-pane">
@@ -160,7 +159,7 @@ export function Splitter(props: SplitterProps) {
 				aria-valuemin={min()}
 				aria-valuemax={max()}
 				aria-controls={startId}
-				tabIndex={0}
+				tabindex={0}
 				data-dragging={dragging() ? "true" : undefined}
 				onKeyDown={onKeyDown}
 				onPointerDown={onPointerDown}

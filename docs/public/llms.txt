@@ -1,6 +1,6 @@
-# @f0rbit/ui v0.5.0
+# @f0rbit/ui v1.0.0
 
-> A minimal, composable UI component library for SolidJS
+> A packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps
 
 ## Installation
 
@@ -565,12 +565,12 @@ const PageLoader = () => (
 );
 
 const Dashboard = () => {
-  const [data] = createResource(fetchDashboardData);
+  const data = createMemo(() => fetchDashboardData());
 
   return (
-    <Show when={!data.loading} fallback={<PageLoader />}>
+    <Loading fallback={<PageLoader />}>
       <DashboardContent data={data()} />
-    </Show>
+    </Loading>
   );
 };
 ```
@@ -1391,6 +1391,10 @@ const [value, setValue] = createSignal<string>();
 ```
 
 ```tsx
+<RadioGroup label="Rollout" hideLabel ... />
+```
+
+```tsx
 <RadioGroup label="Channel" disabled ... options={options} />
 <RadioGroup label="Rollout" ... options={[...options, { value: "full", label: "Full", disabled: true }]} />
 ```
@@ -2165,7 +2169,7 @@ const commands: CommandPaletteCommand[] = [
 ```
 
 ```tsx
-onMount(() => {
+onSettled(() => {
   const handleKeyDown = (e: KeyboardEvent) => {
     if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
@@ -2173,7 +2177,7 @@ onMount(() => {
     }
   };
   document.addEventListener("keydown", handleKeyDown);
-  onCleanup(() => document.removeEventListener("keydown", handleKeyDown));
+  return () => document.removeEventListener("keydown", handleKeyDown);
 });
 ```
 
@@ -2198,7 +2202,7 @@ rank={(query, command) => (matches(query, command) ? 0 : null)}
 ---
 
 ### combobox
-An input with a filtered list of options — pick a value (select mode) or type free text with suggestions (free mode)
+An input with a filtered list of options — pick a value (select mode) or type free text with suggestions (free mode), synchronous or loaded from a server (loadOptions)
 
 **Exports:** Combobox
 
@@ -2229,6 +2233,32 @@ const [committed, setCommitted] = createSignal("");
   onChange={setQuery}
   onCommit={setCommitted}
 />
+```
+
+```tsx
+import { Combobox, type ComboboxOption } from "@f0rbit/ui";
+
+type User = { id: string; name: string };
+const toOption = (user: User): ComboboxOption<User> => ({ value: user, label: user.name });
+
+const [assignee, setAssignee] = createSignal<ComboboxOption<User> | null>(null);
+
+<Combobox
+  label="assignee"
+  loadOptions={(query, signal) =>
+    fetch(`/api/users?q=${encodeURIComponent(query)}`, { signal }).then((r) => r.json()).then((users) => users.map(toOption))
+  }
+  value={assignee()}
+  onChange={setAssignee}
+  clearable
+/>
+```
+
+```tsx
+const [user, setUser] = createSignal<ComboboxOption<User> | null>(null);
+
+<Combobox label="assignee" loadOptions={searchUsers} value={user()} onChange={setUser} />
+// setUser receives the option object; user()?.value is the User
 ```
 
 ```tsx
@@ -2303,7 +2333,7 @@ import { Banner, Button } from "@f0rbit/ui";
 ### toast
 Transient notifications, raised with toast() and rendered by one Toaster
 
-**Exports:** Toaster, toast, dismissToast
+**Exports:** Toaster, toast, dismissToast, toastPromise
 
 **Examples:**
 
@@ -2315,6 +2345,16 @@ import { Toaster, toast } from "@f0rbit/ui";
 
 // anywhere
 toast({ tone: "success", title: "Saved", body: "Settings updated." });
+```
+
+```tsx
+import { Toaster, toastPromise } from "@f0rbit/ui";
+
+toastPromise(saveSettings(), {
+  loading: "Saving…",
+  success: "Saved",
+  error: (err) => ({ title: "Couldn't save", body: describe(err) }),
+});
 ```
 
 ---
@@ -2355,6 +2395,14 @@ import { AlertDialogHost, confirmDialog } from "@f0rbit/ui";
 const confirmed = await confirmDialog({
   title: "Deploy to production?",
   description: "The rollout starts immediately after the confirm.",
+});
+```
+
+```tsx
+const confirmed = await confirmDialog({
+  title: "Deploy to production?",
+  onConfirm: () => deploy(),          // may reject
+  errorMessage: (error) => <span>Deploy failed: {describe(error)} — try again.</span>,
 });
 ```
 

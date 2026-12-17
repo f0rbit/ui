@@ -1,4 +1,5 @@
-import { type JSX, For, createMemo, createSignal, onCleanup, splitProps } from "solid-js";
+import { For, createMemo, createSignal, flush, omit, onSettled, untrack } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import {
 	addDays,
 	addMonths,
@@ -40,7 +41,8 @@ const monthOf = (iso: IsoDate): Month => {
 const sameMonth = (a: Month, b: Month): boolean => a.year === b.year && a.month === b.month;
 
 export function Calendar(props: CalendarProps) {
-	const [local, rest] = splitProps(props, [
+	const rest = omit(
+		props,
 		"value",
 		"onChange",
 		"min",
@@ -50,18 +52,21 @@ export function Calendar(props: CalendarProps) {
 		"locale",
 		"weekStartsOn",
 		"class",
-	]);
+	);
 
-	const initial = local.value ?? local.today;
-	const [view, setView] = createSignal<Month>(monthOf(initial));
-	const [focus, setFocus] = createSignal<IsoDate>(initial);
+	// The visible month follows the external value (0.5.0 gap): a writable derived re-derives
+	// when `value` changes, while an internal page (setView) holds until the next external change.
+	const [view, setView] = createSignal(() => monthOf(props.value ?? props.today));
+	const [focus, setFocus] = createSignal(untrack(() => props.value ?? props.today));
 	const cellRefs = new Map<IsoDate, HTMLButtonElement>();
-	onCleanup(() => {
-		cellRefs.clear();
+	onSettled(() => {
+		return () => {
+			cellRefs.clear();
+		};
 	});
 
-	const weekStartsOn = () => local.weekStartsOn ?? 1;
-	const localeOf = () => local.locale ?? "en-US";
+	const weekStartsOn = () => props.weekStartsOn ?? 1;
+	const localeOf = () => props.locale ?? "en-US";
 	const weeks = createMemo(() => monthWeeks(view().year, view().month, weekStartsOn()));
 	const title = createMemo(() =>
 		new Intl.DateTimeFormat(localeOf(), { month: "long", year: "numeric", timeZone: "UTC" }).format(
@@ -95,9 +100,9 @@ export function Calendar(props: CalendarProps) {
 	};
 
 	const isDisabled = (iso: IsoDate): boolean =>
-		(local.min !== undefined && compareIso(iso, local.min) < 0) ||
-		(local.max !== undefined && compareIso(iso, local.max) > 0) ||
-		(local.isDateDisabled?.(iso) ?? false);
+		(props.min !== undefined && compareIso(iso, props.min) < 0) ||
+		(props.max !== undefined && compareIso(iso, props.max) > 0) ||
+		(props.isDateDisabled?.(iso) ?? false);
 
 	/** The first selectable date reached by stepping `advance`, or null when none is found. */
 	const nextSelectable = (from: IsoDate, advance: (iso: IsoDate) => IsoDate, limit: number): IsoDate | null => {
@@ -141,7 +146,11 @@ export function Calendar(props: CalendarProps) {
 	const goTo = (target: IsoDate) => {
 		setFocus(target);
 		if (!sameMonth(monthOf(target), view())) setView(monthOf(target));
-		queueMicrotask(() => cellRefs.get(target)?.focus());
+		// One explicit sync point: the flush commits the focus/view writes (and any new month's
+		// cells, whose refs register during the commit), so the target cell exists and can take
+		// focus right here — no queueMicrotask.
+		flush();
+		cellRefs.get(target)?.focus();
 	};
 
 	const handleKeyDown = (event: KeyboardEvent) => {
@@ -167,22 +176,26 @@ export function Calendar(props: CalendarProps) {
 	const select = (iso: IsoDate) => {
 		if (isDisabled(iso)) return;
 		setFocus(iso);
-		local.onChange?.(iso);
+		props.onChange?.(iso);
 	};
-
-	const dayClasses = (iso: IsoDate, outside: boolean): string =>
-		`calendar-day${outside ? " out" : ""}${iso === local.today ? " today" : ""}`;
 
 	const cell = (iso: IsoDate) => {
 		const parsed = parseIsoDate(iso);
-		const outside = parsed === null || parsed.month !== view().month;
-		const selected = local.value != null && local.value === iso;
 		return (
-			<div role="gridcell" class="calendar-cell" aria-selected={selected ? "true" : undefined}>
+			<div
+				role="gridcell"
+				class="calendar-cell"
+				aria-selected={props.value != null && props.value === iso ? "true" : undefined}
+			>
 				<button
 					type="button"
-					class={dayClasses(iso, outside)}
-					tabIndex={iso === focus() ? 0 : -1}
+					// For row bodies are owners, not tracking scopes (STRICT_READ_UNTRACKED): every
+					// reactive read lives inside a JSX attribute expression, which is tracked.
+					class={[
+						"calendar-day",
+						{ out: parsed === null || parsed.month !== view().month, today: iso === props.today },
+					]}
+					tabindex={iso === focus() ? 0 : -1}
 					data-roving={iso === focus() ? "true" : undefined}
 					data-date={iso}
 					aria-label={fullLabel(iso)}
@@ -199,7 +212,7 @@ export function Calendar(props: CalendarProps) {
 	};
 
 	return (
-		<div {...rest} class={`calendar ${local.class ?? ""}`.trim()}>
+		<div {...rest} class={["calendar", props.class]}>
 			<div class="calendar-head">
 				<Button
 					variant="ghost"

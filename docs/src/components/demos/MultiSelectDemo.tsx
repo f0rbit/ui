@@ -173,3 +173,5 @@ export function MultiSelectDemo() {
 		</DemoContainer>
 	);
 }
+
+export default MultiSelectDemo;

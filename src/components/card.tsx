@@ -1,4 +1,5 @@
-import { type JSX, splitProps } from "solid-js";
+import { omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 export type CardVariant = "outline" | "elevated";
 
@@ -15,72 +16,64 @@ export type CardContentProps = JSX.HTMLAttributes<HTMLDivElement>;
 export type CardFooterProps = JSX.HTMLAttributes<HTMLDivElement>;
 
 export function Card(props: CardProps) {
-	const [local, rest] = splitProps(props, ["variant", "interactive", "class", "children"]);
-
-	const classes = () => {
-		const parts = ["card", `card-${local.variant ?? "outline"}`];
-		if (local.interactive) {
-			parts.push("card-interactive");
-		}
-		if (local.class) {
-			parts.push(local.class);
-		}
-		return parts.join(" ");
-	};
+	const rest = omit(props, "variant", "interactive", "class", "children");
 
 	return (
-		<div class={classes()} {...rest}>
-			{local.children}
+		<div
+			class={["card", `card-${props.variant ?? "outline"}`, props.interactive && "card-interactive", props.class]}
+			{...rest}
+		>
+			{props.children}
 		</div>
 	);
 }
 
 export function CardHeader(props: CardHeaderProps) {
-	const [local, rest] = splitProps(props, ["class", "children"]);
+	const rest = omit(props, "class", "children");
 
 	return (
-		<div class={`card-header ${local.class ?? ""}`.trim()} {...rest}>
-			{local.children}
+		<div class={["card-header", props.class]} {...rest}>
+			{props.children}
 		</div>
 	);
 }
 
 export function CardTitle(props: CardTitleProps) {
-	const [local, rest] = splitProps(props, ["class", "children"]);
+	const rest = omit(props, "class", "children");
 
 	return (
-		<h3 class={`card-title ${local.class ?? ""}`.trim()} {...rest}>
-			{local.children}
+		<h3 class={["card-title", props.class]} {...rest}>
+			{props.children}
 		</h3>
 	);
 }
 
 export function CardDescription(props: CardDescriptionProps) {
-	const [local, rest] = splitProps(props, ["class", "children"]);
+	const rest = omit(props, "class", "children");
 
 	return (
-		<p class={`card-description ${local.class ?? ""}`.trim()} {...rest}>
-			{local.children}
+		<p class={["card-description", props.class]} {...rest}>
+			{props.children}
 		</p>
 	);
 }
 
 export function CardContent(props: CardContentProps) {
-	const [local, rest] = splitProps(props, ["class", "children"]);
+	const rest = omit(props, "class", "children");
 
 	return (
-		<div class={`card-content ${local.class ?? ""}`.trim()} {...rest}>
-			{local.children}
+		<div class={["card-content", props.class]} {...rest}>
+			{props.children}
 		</div>
 	);
 }
 
 export function CardFooter(props: CardFooterProps) {
-	const [local, rest] = splitProps(props, ["class", "children"]);
+	const rest = omit(props, "class", "children");
 
 	return (
-		<div class={`card-footer ${local.class ?? ""}`.trim()} {...rest}>
-			{local.children}
+		<div class={["card-footer", props.class]} {...rest}>
+			{props.children}
 		</div>
 	);
 }

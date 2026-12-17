@@ -23,3 +23,6 @@ export function ProgressRingDemo() {
 		</DemoContainer>
 	);
 }
+
+export default ProgressRingDemo;
+

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
+import { cleanup, fireEvent, render } from "../../test/solid";
 import { SegmentedControl } from "./segmented-control";
 
 afterEach(cleanup);

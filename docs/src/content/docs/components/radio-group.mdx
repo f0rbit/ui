@@ -66,6 +66,15 @@ Options stack vertically by default; `orientation="horizontal"` lays them out in
 <RadioGroup label="Region" orientation="horizontal" ... />
 ```
 
+## Hiding the legend
+
+The legend is visible by default. Pass `hideLabel` to hide it visually (`sr-only`) — it stays the
+group's accessible name, for dense layouts where a surrounding heading already carries the meaning:
+
+```tsx
+<RadioGroup label="Rollout" hideLabel ... />
+```
+
 ## Disabled State
 
 `disabled` disables the whole group; `disabled` on an individual option disables just

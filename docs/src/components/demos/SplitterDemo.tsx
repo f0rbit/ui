@@ -92,3 +92,5 @@ export function SplitterDemo() {
 		</DemoContainer>
 	);
 }
+
+export default SplitterDemo;

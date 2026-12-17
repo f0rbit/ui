@@ -84,3 +84,5 @@ export function PopoverDemo() {
 		</DemoContainer>
 	);
 }
+
+export default PopoverDemo;

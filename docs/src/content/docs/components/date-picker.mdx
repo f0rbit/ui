@@ -66,8 +66,8 @@ the previous value. A valid date reports `onChange` and shows in the input.
 
 ## Props
 
-`label` is the accessible name only (`aria-label` on the entry input and the panel); wrap the field
-in `FormField` for a visible label.
+`label` names the entry input and the panel and renders as a visible caption above the field; pass
+`hideLabel` to drop the caption in dense rows and tables — the name stays.
 
 <PropsTable props={getComponent("DatePicker").props} client:load />
 

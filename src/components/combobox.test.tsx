@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render, within } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
-import { Combobox, type ComboboxOption } from "./combobox";
+import type { JSX } from "@solidjs/web";
+import { cleanup, fireEvent, render, waitFor, within } from "../../test/solid";
+import { Combobox, type ComboboxLoader, type ComboboxOption } from "./combobox";
+import { type Rank } from "./rank";
 import { Modal, ModalBody } from "./modal";
 
 afterEach(cleanup);
@@ -405,6 +407,720 @@ describe("Combobox types", () => {
 				onChange={noop}
 				onCommit={noop}
 			/>
+		));
+	});
+});
+
+describe("Combobox caption", () => {
+	test("the caption renders above the field and names the input, with no double label (select)", () => {
+		const { screen } = selectCombobox();
+		const caption = screen.container.querySelector(".field-caption");
+		expect(caption?.textContent).toBe("repo");
+		expect(screen.getByRole("combobox", { name: "repo" })).toBeTruthy();
+		expect(screen.container.querySelector("label")).toBeNull();
+	});
+
+	test("the caption renders in all four modes", () => {
+		expect(selectCombobox().screen.container.querySelector(".field-caption")?.textContent).toBe("repo");
+		expect(freeCombobox().screen.container.querySelector(".field-caption")?.textContent).toBe("search");
+
+		const asyncSelect = render(() => (
+			<Combobox label="person" loadOptions={() => Promise.resolve(people)} value={null} onChange={noop} />
+		));
+		expect(asyncSelect.container.querySelector(".field-caption")?.textContent).toBe("person");
+
+		const asyncFree = render(() => (
+			<Combobox mode="free" label="search" loadOptions={() => Promise.resolve(people)} value="" onChange={noop} />
+		));
+		expect(asyncFree.container.querySelector(".field-caption")?.textContent).toBe("search");
+	});
+
+	test("hideLabel hides the caption but keeps the accessible name", () => {
+		const screen = render(() => <Combobox label="repo" options={repos} value={null} onChange={noop} hideLabel />);
+		expect(screen.container.querySelector(".field-caption")).toBeNull();
+		expect(screen.getByRole("combobox", { name: "repo" })).toBeTruthy();
+	});
+});
+
+const people: ComboboxOption<string>[] = [
+	{ value: "grace", label: "Grace Hopper" },
+	{ value: "alan", label: "Alan Turing" },
+	{ value: "ada", label: "Ada Lovelace" },
+];
+
+const others: ComboboxOption<string>[] = [{ value: "linus", label: "Linus Torvalds" }];
+
+const graceRank: Rank<ComboboxOption<string>> = (_query, option) => (option.value === "grace" ? -1 : 0);
+
+type LoaderCall = { query: string; signal: AbortSignal };
+
+/** An in-memory loader fake whose answers are settled by hand — no mocks. */
+const loaderFake = () => {
+	const calls: LoaderCall[] = [];
+	const gates: Array<(answer: readonly ComboboxOption<string>[] | Error | string) => void> = [];
+	const load: ComboboxLoader<string> = (query, signal) => {
+		calls.push({ query, signal });
+		// The reject parameter is narrowed to Error so a non-Error reason can only
+		// cross as a downcast — the runtime value stays whatever the gate answers.
+		return new Promise((resolve, reject_value: (reason: Error) => void) => {
+			gates.push((answer) => {
+				// A string answer rejects with that non-Error reason: the component's
+				// generic-fallback branch needs it.
+				if (typeof answer === "string") {
+					const reason: unknown = answer;
+					reject_value(reason as Error);
+				} else if (answer instanceof Error) reject_value(answer);
+				else resolve(answer);
+			});
+		});
+	};
+	const settle = (answer: readonly ComboboxOption<string>[] | Error | string) => {
+		const gate = gates.at(0);
+		if (gate !== undefined) {
+			gates.shift();
+			gate(answer);
+		}
+	};
+	return { load, calls, settle };
+};
+
+const asyncSelectCombobox = (
+	load: ComboboxLoader<string>,
+	extra?: {
+		debounceMs?: number;
+		loadingState?: JSX.Element;
+		errorState?: (error: unknown, retry: () => void) => JSX.Element;
+	},
+) => {
+	const chosen: Array<ComboboxOption<string> | null> = [];
+	const [value, setValue] = createSignal<ComboboxOption<string> | null>(null);
+	const screen = render(() => (
+		<Combobox
+			label="person"
+			loadOptions={load}
+			value={value()}
+			onChange={(option: ComboboxOption<string> | null) => {
+				chosen.push(option);
+				setValue(option);
+			}}
+			clearable
+			debounceMs={extra?.debounceMs}
+			loadingState={extra?.loadingState}
+			errorState={extra?.errorState}
+		/>
+	));
+	return { screen, base: baseOf(screen), value, setValue, chosen };
+};
+
+const asyncFreeCombobox = (load: ComboboxLoader<string>, extra?: { debounceMs?: number }) => {
+	const typed: string[] = [];
+	const commits: string[] = [];
+	const [text, setText] = createSignal("");
+	const screen = render(() => (
+		<Combobox
+			mode="free"
+			label="search"
+			loadOptions={load}
+			value={text()}
+			onChange={(next) => {
+				typed.push(next);
+				setText(next);
+			}}
+			onCommit={(next) => commits.push(next)}
+			debounceMs={extra?.debounceMs}
+		/>
+	));
+	return { screen, base: baseOf(screen), text, setText, typed, commits };
+};
+
+describe("Combobox async option source (select)", () => {
+	test('the loader runs only while open; the first open loads "" and shows the loading state', async () => {
+		const fake = loaderFake();
+		const { screen, base } = asyncSelectCombobox(fake.load, { loadingState: <div>Loading people…</div> });
+		expect(fake.calls).toEqual([]);
+
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		expect(fake.calls.length).toBe(1);
+		expect(fake.calls.at(0)?.query).toBe("");
+		await waitFor(() => {
+			expect(base.queryByText("Loading people…")).not.toBeNull();
+		});
+
+		// Escape while the load is in flight closes the panel and aborts the request.
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+		expect(panelOf(screen)).toBeNull();
+		await waitFor(() => {
+			expect(fake.calls.at(0)?.signal.aborted).toBe(true);
+		});
+		expect(fake.calls.length).toBe(1);
+	});
+
+	test("loaded rows render with the keyboard model intact and selecting carries the option", async () => {
+		const fake = loaderFake();
+		const { screen, chosen } = asyncSelectCombobox(fake.load);
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(people);
+		await waitFor(() => {
+			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
+		});
+		expect(panelOf(screen)).not.toBeNull();
+
+		// Nothing is highlighted right after a landing; the arrows take over.
+		expect(screen.getByRole("combobox").getAttribute("aria-activedescendant")).toBeNull();
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		expect(screen.getByRole("combobox").getAttribute("aria-activedescendant")).toBe(
+			optionOf(screen, "Grace Hopper").id,
+		);
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		expect(screen.getByRole("combobox").getAttribute("aria-activedescendant")).toBe(optionOf(screen, "Alan Turing").id);
+
+		fireEvent.click(optionOf(screen, "Ada Lovelace"));
+		expect(chosen).toEqual([{ value: "ada", label: "Ada Lovelace" }]);
+		expect(inputOf(screen)?.value).toBe("Ada Lovelace");
+		expect(panelOf(screen)).toBeNull();
+		expect(screen.getByRole("combobox").getAttribute("aria-expanded")).toBe("false");
+	});
+
+	test("a refetch keeps the previous rows, shows the status row and sets aria-busy", async () => {
+		const fake = loaderFake();
+		const { screen, base } = asyncSelectCombobox(fake.load, { debounceMs: 0 });
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(people);
+		await waitFor(() => {
+			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
+		});
+
+		const input = screen.getByRole("combobox");
+		fireEvent.input(input, { target: { value: "a" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(2);
+		});
+		expect(fake.calls.at(1)?.query).toBe("a");
+		const listbox = base.getByRole("listbox");
+		expect(listbox.getAttribute("aria-busy")).toBe("true");
+		expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
+		expect(base.getByText("Searching…")).not.toBeNull();
+
+		fake.settle(others);
+		await waitFor(() => {
+			expect(optionOf(screen, "Linus Torvalds")).not.toBeNull();
+		});
+		expect(listbox.getAttribute("aria-busy")).toBeNull();
+		expect(base.queryByText("Searching…")).toBeNull();
+	});
+
+	test("while a refetch is pending, stale rows are dimmed and unhighlighted and Enter is inert", async () => {
+		const fake = loaderFake();
+		const { screen, base, chosen } = asyncSelectCombobox(fake.load, { debounceMs: 0 });
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(people);
+		await waitFor(() => {
+			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
+		});
+		// A highlight exists before the new search (the normal post-landing rule).
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		expect(screen.getByRole("combobox").getAttribute("aria-activedescendant")).toBe(
+			optionOf(screen, "Grace Hopper").id,
+		);
+
+		const input = screen.getByRole("combobox");
+		fireEvent.input(input, { target: { value: "zz" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(2);
+		});
+
+		const listbox = base.getByRole("listbox");
+		expect(listbox.getAttribute("aria-busy")).toBe("true");
+		// The active descendant clears while the rows on screen are stale.
+		expect(input.getAttribute("aria-activedescendant")).toBeNull();
+		// Enter does nothing in select mode: no selection, the panel stays open.
+		fireEvent.keyDown(input, { key: "Enter" });
+		expect(chosen).toEqual([]);
+		expect(base.queryByRole("listbox")).not.toBeNull();
+
+		// Landing re-highlights per the normal rule: the first enabled match.
+		fake.settle(others);
+		await waitFor(() => {
+			expect(optionOf(screen, "Linus Torvalds")).not.toBeNull();
+		});
+		expect(listbox.getAttribute("aria-busy")).toBeNull();
+		expect(input.getAttribute("aria-activedescendant")).toBe(optionOf(screen, "Linus Torvalds").id);
+	});
+
+	test("free mode: Enter while a search is pending still commits the typed text", async () => {
+		const fake = loaderFake();
+		const { screen, commits } = asyncFreeCombobox(fake.load, { debounceMs: 0 });
+		const input = screen.getByRole("combobox");
+		fireEvent.input(input, { target: { value: "a" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		expect(panelOf(screen)).not.toBeNull();
+
+		fireEvent.keyDown(input, { key: "Enter" });
+		expect(commits).toEqual(["a"]);
+		expect(panelOf(screen)).toBeNull();
+	});
+
+	test("typing debounces into one load with the final query", async () => {
+		const fake = loaderFake();
+		const { screen } = asyncSelectCombobox(fake.load, { debounceMs: 0 });
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(people);
+		await waitFor(() => {
+			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
+		});
+
+		const input = screen.getByRole("combobox");
+		fireEvent.input(input, { target: { value: "g" } });
+		fireEvent.input(input, { target: { value: "gr" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(2);
+		});
+		expect(fake.calls.at(1)?.query).toBe("gr");
+	});
+
+	test("a superseded request is aborted through its signal", async () => {
+		const fake = loaderFake();
+		const { screen } = asyncSelectCombobox(fake.load, { debounceMs: 0 });
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(people);
+		await waitFor(() => {
+			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
+		});
+
+		fireEvent.input(screen.getByRole("combobox"), { target: { value: "g" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(2);
+		});
+		fake.settle(others);
+		await waitFor(() => {
+			expect(optionOf(screen, "Linus Torvalds")).not.toBeNull();
+		});
+
+		fireEvent.input(screen.getByRole("combobox"), { target: { value: "ga" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(3);
+		});
+		expect(fake.calls.at(1)?.signal.aborted).toBe(true);
+		expect(fake.calls.at(2)?.signal.aborted).toBe(false);
+	});
+
+	test("a rejection shows the error row and Retry re-calls the loader", async () => {
+		const fake = loaderFake();
+		const { screen, base } = asyncSelectCombobox(fake.load);
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(new Error("boom"));
+		await waitFor(() => {
+			expect(base.getByText("Couldn't load results (boom)")).not.toBeNull();
+		});
+		expect(fake.calls.length).toBe(1);
+
+		fireEvent.click(base.getByRole("button", { name: "Retry" }));
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(2);
+		});
+		fake.settle(people);
+		await waitFor(() => {
+			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
+		});
+		expect(base.queryByText("Couldn't load results (boom)")).toBeNull();
+	});
+
+	test("the default error row shows the Error message, or a generic one for non-Errors, with a secondary Retry", async () => {
+		const fake = loaderFake();
+		const { screen, base } = asyncSelectCombobox(fake.load);
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(new Error("boom"));
+		await waitFor(() => {
+			expect(base.getByText("Couldn't load results (boom)")).not.toBeNull();
+		});
+		const failed = screen.container.querySelector(".combobox-failed");
+		expect(failed?.querySelector(".btn-secondary")).not.toBeNull();
+		expect(failed?.querySelector(".btn-ghost")).toBeNull();
+
+		// A rejection with a non-Error reason gets the generic fallback message.
+		fireEvent.click(base.getByRole("button", { name: "Retry" }));
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(2);
+		});
+		fake.settle("no dice");
+		await waitFor(() => {
+			expect(base.getByText("Couldn't load results (something went wrong)")).not.toBeNull();
+		});
+	});
+
+	/**
+	 * The browser's mousedown default moves focus off the input, and blur closes
+	 * the panel before the click can land — exactly what a real browser does and
+	 * happy-dom doesn't chain. Reproduce the chain here only when the mousedown's
+	 * default leaked through (not prevented): that is the behaviour under test.
+	 */
+	const pressInPanel = (screen: ReturnType<typeof render>, target: HTMLElement) => {
+		if (fireEvent.mouseDown(target)) fireEvent.blur(within(screen.baseElement).getByRole("combobox"));
+		return panelOf(screen) !== null;
+	};
+
+	test("mousedown on the default Retry keeps the panel open and the click reloads", async () => {
+		const fake = loaderFake();
+		const { screen, base } = asyncSelectCombobox(fake.load);
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(new Error("boom"));
+		await waitFor(() => {
+			expect(base.getByRole("button", { name: "Retry" })).not.toBeNull();
+		});
+		expect(fake.calls.length).toBe(1);
+
+		const retry = base.getByRole("button", { name: "Retry" });
+		expect(pressInPanel(screen, retry)).toBe(true);
+
+		fireEvent.click(retry);
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(2);
+		});
+		fake.settle(people);
+		await waitFor(() => {
+			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
+		});
+		expect(base.queryByText("Couldn't load results (boom)")).toBeNull();
+	});
+
+	test("a custom errorState row stays interactive under the same press sequence", async () => {
+		const fake = loaderFake();
+		const { screen, base } = asyncSelectCombobox(fake.load, {
+			errorState: (_error, retry) => (
+				<button type="button" onClick={retry}>
+					try again
+				</button>
+			),
+		});
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(new Error("boom"));
+		await waitFor(() => {
+			expect(base.getByRole("button", { name: "try again" })).not.toBeNull();
+		});
+
+		const again = base.getByRole("button", { name: "try again" });
+		expect(pressInPanel(screen, again)).toBe(true);
+
+		fireEvent.click(again);
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(2);
+		});
+		fake.settle(people);
+		await waitFor(() => {
+			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
+		});
+	});
+
+	test("blur with the focus moving into the panel is not a dismissal", async () => {
+		const fake = loaderFake();
+		const { screen, base } = asyncSelectCombobox(fake.load);
+		const input = screen.getByRole("combobox");
+		fireEvent.keyDown(input, { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(base.queryByRole("listbox")).not.toBeNull();
+		});
+
+		const panel = base.getByRole("listbox");
+		fireEvent.blur(input, { relatedTarget: panel });
+		expect(panelOf(screen)).not.toBeNull();
+
+		// Focus leaving the panel region still closes.
+		fireEvent.blur(input, { relatedTarget: document.body });
+		expect(panelOf(screen)).toBeNull();
+	});
+
+	test("a custom errorState receives the error and its retry re-calls the loader", async () => {
+		const fake = loaderFake();
+		const { screen, base } = asyncSelectCombobox(fake.load, {
+			errorState: (error, retry) => (
+				<button type="button" onClick={retry}>
+					again {(error as Error).message}
+				</button>
+			),
+		});
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(new Error("boom"));
+		await waitFor(() => {
+			expect(base.getByRole("button", { name: "again boom" })).not.toBeNull();
+		});
+
+		fireEvent.click(base.getByRole("button", { name: "again boom" }));
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(2);
+		});
+		fake.settle(people);
+		await waitFor(() => {
+			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
+		});
+	});
+
+	test("the clear button calls onChange(null) and the field shows the selected label", async () => {
+		const fake = loaderFake();
+		const { screen, chosen } = asyncSelectCombobox(fake.load);
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(people);
+		await waitFor(() => {
+			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
+		});
+		fireEvent.click(optionOf(screen, "Grace Hopper"));
+		expect(chosen).toEqual([{ value: "grace", label: "Grace Hopper" }]);
+
+		fireEvent.click(baseOf(screen).getByRole("button", { name: "Clear person" }));
+		expect(chosen.at(1)).toBeNull();
+		expect(inputOf(screen)?.value).toBe("");
+	});
+
+	test("Escape on the open listbox inside a Modal still closes only the listbox", async () => {
+		const fake = loaderFake();
+		const [modalOpen, setModalOpen] = createSignal(false);
+		const [value, setValue] = createSignal<ComboboxOption<string> | null>(null);
+		const screen = render(() => (
+			<>
+				<button type="button" onClick={() => setModalOpen(true)}>
+					open modal
+				</button>
+				<Modal open={modalOpen()} onClose={() => setModalOpen(false)}>
+					<ModalBody>
+						<Combobox
+							label="person"
+							loadOptions={fake.load}
+							value={value()}
+							onChange={(option: ComboboxOption<string> | null) => {
+								setValue(option);
+							}}
+						/>
+					</ModalBody>
+				</Modal>
+			</>
+		));
+		const base = baseOf(screen);
+		fireEvent.click(base.getByRole("button", { name: "open modal" }));
+		fireEvent.keyDown(base.getByRole("combobox"), { key: "ArrowDown" });
+		await waitFor(() => {
+			expect(base.queryByRole("listbox")).not.toBeNull();
+		});
+		expect(fake.calls.length).toBe(1);
+		expect(document.querySelector("dialog")).not.toBeNull();
+
+		fireEvent.keyDown(base.getByRole("combobox"), { key: "Escape" });
+		expect(base.queryByRole("listbox")).toBeNull();
+		expect(document.querySelector("dialog")).not.toBeNull();
+
+		fireEvent.keyDown(document, { key: "Escape" });
+		expect(document.querySelector("dialog")).toBeNull();
+	});
+});
+
+describe("Combobox async option source (free)", () => {
+	test("typing opens the panel with the status row, and a landed empty search closes it", async () => {
+		const fake = loaderFake();
+		const { screen, base, typed } = asyncFreeCombobox(fake.load, { debounceMs: 0 });
+		const input = screen.getByRole("combobox");
+		fireEvent.input(input, { target: { value: "zz" } });
+		expect(typed).toEqual(["zz"]);
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		expect(fake.calls.at(0)?.query).toBe("zz");
+		expect(panelOf(screen)).not.toBeNull();
+		expect(base.getByText("Searching…")).not.toBeNull();
+
+		fake.settle([]);
+		await waitFor(() => {
+			expect(panelOf(screen)).toBeNull();
+		});
+	});
+
+	test("a landed search with matches keeps the panel open and suggestions accept into the text", async () => {
+		const fake = loaderFake();
+		const { screen, typed, commits } = asyncFreeCombobox(fake.load, { debounceMs: 0 });
+		const input = screen.getByRole("combobox");
+		fireEvent.input(input, { target: { value: "a" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(people);
+		await waitFor(() => {
+			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
+		});
+
+		fireEvent.keyDown(input, { key: "ArrowDown" });
+		expect(input.getAttribute("aria-activedescendant")).toBe(optionOf(screen, "Grace Hopper").id);
+		fireEvent.keyDown(input, { key: "Enter" });
+		expect(typed).toEqual(["a", "grace"]);
+		expect(commits).toEqual([]);
+		expect(panelOf(screen)).toBeNull();
+	});
+
+	test("two consecutive landings: a final empty search still closes the panel", async () => {
+		const fake = loaderFake();
+		const { screen } = asyncFreeCombobox(fake.load, { debounceMs: 0 });
+		const input = screen.getByRole("combobox");
+		fireEvent.input(input, { target: { value: "a" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		// Typing again while the first search is still in flight, past the debounce.
+		fireEvent.input(input, { target: { value: "ab" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(2);
+		});
+		fake.settle(people);
+		await Promise.resolve();
+		fake.settle([]);
+		await waitFor(() => {
+			expect(panelOf(screen)).toBeNull();
+		});
+	});
+
+	test("a search landing after an earlier landed search closes when empty", async () => {
+		const fake = loaderFake();
+		const { screen } = asyncFreeCombobox(fake.load, { debounceMs: 0 });
+		const input = screen.getByRole("combobox");
+		fireEvent.input(input, { target: { value: "a" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(people);
+		await waitFor(() => {
+			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
+		});
+		fireEvent.input(input, { target: { value: "az" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(2);
+		});
+		fake.settle([]);
+		await waitFor(() => {
+			expect(panelOf(screen)).toBeNull();
+		});
+	});
+
+	test("empty, then typing again and landing empty again closes both times", async () => {
+		const fake = loaderFake();
+		const { screen } = asyncFreeCombobox(fake.load, { debounceMs: 0 });
+		const input = screen.getByRole("combobox");
+		fireEvent.input(input, { target: { value: "z" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle([]);
+		await waitFor(() => {
+			expect(panelOf(screen)).toBeNull();
+		});
+		fireEvent.input(input, { target: { value: "zz" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(2);
+		});
+		fake.settle([]);
+		await waitFor(() => {
+			expect(panelOf(screen)).toBeNull();
+		});
+	});
+
+	test("three keystrokes across slow landings: the last empty landing closes", async () => {
+		const fake = loaderFake();
+		const { screen } = asyncFreeCombobox(fake.load, { debounceMs: 0 });
+		const input = screen.getByRole("combobox");
+		fireEvent.input(input, { target: { value: "a" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle(people);
+		await waitFor(() => {
+			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
+		});
+		fireEvent.input(input, { target: { value: "ab" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(2);
+		});
+		fireEvent.input(input, { target: { value: "abc" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(3);
+		});
+		fake.settle(others);
+		fake.settle([]);
+		fake.settle([]);
+		await waitFor(() => {
+			expect(panelOf(screen)).toBeNull();
+		});
+	});
+
+	test("Enter with nothing highlighted commits the typed text", async () => {
+		const fake = loaderFake();
+		const { screen, typed, commits } = asyncFreeCombobox(fake.load, { debounceMs: 0 });
+		const input = screen.getByRole("combobox");
+		fireEvent.input(input, { target: { value: "zz" } });
+		await waitFor(() => {
+			expect(fake.calls.length).toBe(1);
+		});
+		fake.settle([]);
+		await waitFor(() => {
+			expect(panelOf(screen)).toBeNull();
+		});
+
+		fireEvent.keyDown(input, { key: "Enter" });
+		expect(typed).toEqual(["zz"]);
+		expect(commits).toEqual(["zz"]);
+	});
+});
+
+describe("Combobox async types", () => {
+	test("options, rank and sync-only handlers do not compile with loadOptions", () => {
+		const fake = loaderFake();
+		render(() => (
+			// @ts-expect-error — options and loadOptions are exclusive; the loader replaces the list
+			<Combobox label="both" loadOptions={fake.load} options={people} value={null} onChange={noop} />
+		));
+		render(() => (
+			// @ts-expect-error — rank is not allowed in async mode: the server order is kept
+			<Combobox label="ranked" loadOptions={fake.load} value={null} onChange={noop} rank={graceRank} />
+		));
+		render(() => (
+			// @ts-expect-error — a sync combobox takes no loader
+			<Combobox label="sync" options={people} loadOptions={fake.load} value={null} onChange={noop} />
+		));
+		render(() => (
+			// @ts-expect-error — onCommit belongs to free mode; the compiler rejects it on async select
+			<Combobox label="select" loadOptions={fake.load} value={null} onChange={noop} onCommit={noop} />
+		));
+		render(() => (
+			// @ts-expect-error — async select's value is the whole option, not the raw value
+			<Combobox label="select" loadOptions={fake.load} value="grace" onChange={noop} />
 		));
 	});
 });

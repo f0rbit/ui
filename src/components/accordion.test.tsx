@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render } from "../../test/solid";
 import { Accordion, AccordionItem } from "./accordion";
 
 afterEach(cleanup);
@@ -182,5 +182,19 @@ describe("Accordion", () => {
 		const region = screen.getByRole("region", { name: "item a" });
 		expect(trigger.getAttribute("aria-controls")).toBe(region.id);
 		expect(trigger.getAttribute("aria-expanded")).toBe("true");
+	});
+
+	test("an AccordionItem without an Accordion parent degrades to an uncontrolled Collapsible", () => {
+		// The context is `| null` (not default-less) so this must not throw ContextNotFoundError.
+		const screen = render(() => (
+			<AccordionItem value="a" trigger="item a">
+				content a
+			</AccordionItem>
+		));
+		const trigger = triggerOf(screen, "item a");
+		expect(trigger.getAttribute("aria-expanded")).toBe("false");
+		fireEvent.click(trigger);
+		expect(trigger.getAttribute("aria-expanded")).toBe("true");
+		expect(screen.getByText("content a")).toBeTruthy();
 	});
 });

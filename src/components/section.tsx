@@ -1,5 +1,5 @@
-import { type JSX, Show, createUniqueId, splitProps } from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { Show, createUniqueId, omit } from "solid-js";
+import { dynamic, type JSX } from "@solidjs/web";
 import { slot } from "./slot";
 
 export type SectionProps = {
@@ -18,39 +18,27 @@ export type SectionProps = {
 const headingTags = { 2: "h2", 3: "h3", 4: "h4" } as const;
 
 export function Section(props: SectionProps) {
-	const [local, rest] = splitProps(props, [
-		"title",
-		"description",
-		"actions",
-		"empty",
-		"hideWhenEmpty",
-		"level",
-		"children",
-		"class",
-	]);
+	const rest = omit(props, "title", "description", "actions", "empty", "hideWhenEmpty", "level", "children", "class");
 	const headingId = `section-${createUniqueId()}`;
-	const title = slot(() => local.title);
-	const description = slot(() => local.description);
-	const actions = slot(() => local.actions);
-	const empty = slot(() => local.empty);
-	const body = slot(() => local.children);
+	const Heading = dynamic(() => headingTags[props.level ?? 2]);
+	const title = slot(() => props.title);
+	const description = slot(() => props.description);
+	const actions = slot(() => props.actions);
+	const empty = slot(() => props.empty);
+	const body = slot(() => props.children);
 	const isEmpty = () => !body.filled();
 	const hasHeader = () => title.filled() || description.filled() || actions.filled();
 
 	return (
-		<Show when={!(local.hideWhenEmpty && isEmpty())}>
-			<section
-				class={`section ${local.class ?? ""}`.trim()}
-				aria-labelledby={title.filled() ? headingId : undefined}
-				{...rest}
-			>
+		<Show when={!(props.hideWhenEmpty && isEmpty())}>
+			<section class={["section", props.class]} aria-labelledby={title.filled() ? headingId : undefined} {...rest}>
 				<Show when={hasHeader()}>
 					<div class="section-header">
 						<div class="section-heading">
 							<Show when={title.filled()}>
-								<Dynamic component={headingTags[local.level ?? 2]} id={headingId} class="section-heading-title">
+								<Heading id={headingId} class="section-heading-title">
 									{title()}
-								</Dynamic>
+								</Heading>
 							</Show>
 							<Show when={description.filled()}>
 								<p class="section-subtitle">{description()}</p>

@@ -130,6 +130,9 @@ export {
 	type ComboboxOption,
 	type ComboboxSelectProps,
 	type ComboboxFreeProps,
+	type ComboboxAsyncSelectProps,
+	type ComboboxAsyncFreeProps,
+	type ComboboxLoader,
 } from "./components/combobox";
 export { ContextMenu, type ContextMenuProps } from "./components/context-menu";
 
@@ -139,6 +142,9 @@ export {
 	Toaster,
 	toast,
 	dismissToast,
+	toastPromise,
+	type ToastPromiseOptions,
+	type ToastPromiseMessage,
 	type ToasterProps,
 	type ToastOptions,
 	type ToastTone,
@@ -232,7 +238,7 @@ export {
 	type MeterProps,
 	type MeterTone,
 } from "./components/progress";
-export { ProgressRing, type ProgressRingProps, type ProgressRingTone } from "./components/progress-ring";
+export { ProgressRing, type ProgressRingProps } from "./components/progress-ring";
 export {
 	MiniChart,
 	type MiniChartProps,

@@ -1,5 +1,6 @@
-import { type JSX, splitProps, createSignal, createUniqueId, Show } from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { createSignal, createUniqueId, Show, untrack } from "solid-js";
+import { dynamic, type JSX } from "@solidjs/web";
+import { ariaBool } from "./aria";
 import { Chevron } from "./chevron";
 
 export type CollapsibleHeadingLevel = 2 | 3 | 4 | 5 | 6;
@@ -15,38 +16,29 @@ export type CollapsibleProps = {
 	disabled?: boolean;
 };
 
-const HEADING_TAGS = { 2: "h2", 3: "h3", 4: "h4", 5: "h5", 6: "h6" } as const;
+const headingTags = { 2: "h2", 3: "h3", 4: "h4", 5: "h5", 6: "h6" } as const;
 
 /**
  * A disclosure: the trigger is a button with `aria-expanded`/`aria-controls`, and the
  * content is a region labelled by the trigger. Closed content is not rendered.
  */
 export function Collapsible(props: CollapsibleProps) {
-	const [local] = splitProps(props, [
-		"defaultOpen",
-		"open",
-		"onOpenChange",
-		"children",
-		"trigger",
-		"headingLevel",
-		"disabled",
-	]);
-
-	const [internalOpen, setInternalOpen] = createSignal(local.defaultOpen ?? false);
+	const [internalOpen, setInternalOpen] = createSignal(untrack(() => props.defaultOpen) ?? false);
 	const baseId = createUniqueId();
 	const triggerId = `collapsible-trigger-${baseId}`;
 	const contentId = `collapsible-content-${baseId}`;
+	const Heading = dynamic(() => headingTags[props.headingLevel ?? 2]);
 
-	const isControlled = () => local.open !== undefined;
-	const isOpen = () => (local.open !== undefined ? local.open : internalOpen());
+	const isControlled = () => props.open !== undefined;
+	const isOpen = () => (props.open !== undefined ? props.open : internalOpen());
 
 	const toggle = () => {
-		if (local.disabled) return;
+		if (props.disabled) return;
 		const next = !isOpen();
 		if (!isControlled()) {
 			setInternalOpen(next);
 		}
-		local.onOpenChange?.(next);
+		props.onOpenChange?.(next);
 	};
 
 	const triggerButton = (
@@ -54,27 +46,23 @@ export function Collapsible(props: CollapsibleProps) {
 			type="button"
 			id={triggerId}
 			class="collapsible-trigger"
-			aria-expanded={isOpen()}
+			aria-expanded={ariaBool(isOpen())}
 			aria-controls={contentId}
-			disabled={local.disabled}
+			disabled={props.disabled}
 			onClick={toggle}
 		>
-			{local.trigger}
+			{props.trigger}
 			<Chevron class="collapsible-chevron" expanded={isOpen()} aria-hidden="true" />
 		</button>
 	);
 
 	return (
 		<div class="collapsible">
-			<Show when={local.headingLevel} keyed fallback={triggerButton}>
-				{(level) => (
-					<Dynamic component={HEADING_TAGS[level]} class="collapsible-heading">
-						{triggerButton}
-					</Dynamic>
-				)}
+			<Show when={props.headingLevel} fallback={triggerButton}>
+				<Heading class="collapsible-heading">{triggerButton}</Heading>
 			</Show>
 			<div id={contentId} class="collapsible-content" role="region" aria-labelledby={triggerId} hidden={!isOpen()}>
-				<Show when={isOpen()}>{local.children}</Show>
+				<Show when={isOpen()}>{props.children}</Show>
 			</div>
 		</div>
 	);

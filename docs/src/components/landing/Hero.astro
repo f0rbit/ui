@@ -1,8 +1,10 @@
 ---
 // Hero Section - Variation B: Centered with Badge Strip
+import pkg from "../../../../package.json";
 import { components } from '../../data/components';
 
 const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+const version = `v${pkg.version}`;
 const componentCount = components.length;
 ---
 
@@ -10,7 +12,7 @@ const componentCount = components.length;
   <div class="dot-grid" aria-hidden="true"></div>
   <div class="hero-content">
     <div class="badge-row">
-      {["SolidJS", "v0.2.0", "MIT License"].map((text, i) => (
+      {["SolidJS", version, "MIT License"].map((text, i) => (
         <span class="badge" style={`--badge-index: ${i}`}>{text}</span>
       ))}
     </div>

@@ -1,12 +1,12 @@
-import { type JSX, splitProps } from "solid-js";
+import { omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 export type IconProps = { size?: number | string } & JSX.SvgSVGAttributes<SVGSVGElement>;
 
 export function Svg(props: IconProps) {
-	const [local, rest] = splitProps(props, ["size", "class", "children"]);
+	const rest = omit(props, "size", "class", "children");
 
-	const size = () => local.size ?? 16;
-	const classes = () => `icon${local.class ? ` ${local.class}` : ""}`;
+	const size = () => props.size ?? 16;
 
 	return (
 		<svg
@@ -20,10 +20,10 @@ export function Svg(props: IconProps) {
 			stroke-linecap="round"
 			stroke-linejoin="round"
 			aria-hidden="true"
-			class={classes()}
+			class={["icon", props.class]}
 			{...rest}
 		>
-			{local.children}
+			{props.children}
 		</svg>
 	);
 }
@@ -110,10 +110,10 @@ export function IconExternal(props: IconProps) {
 export type IconBookmarkProps = IconProps & { filled?: boolean };
 
 export function IconBookmark(props: IconBookmarkProps) {
-	const [local, rest] = splitProps(props, ["filled"]);
+	const rest = omit(props, "filled");
 
 	return (
-		<Svg {...rest} fill={local.filled ? "currentColor" : "none"}>
+		<Svg {...rest} fill={props.filled ? "currentColor" : "none"}>
 			<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
 		</Svg>
 	);

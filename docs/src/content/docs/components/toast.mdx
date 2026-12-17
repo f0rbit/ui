@@ -25,7 +25,31 @@ toast({ tone: "success", title: "Saved", body: "Settings updated." });
 
 <PropsTable props={getComponent("Toaster").props} client:load />
 
+## toastPromise
+
+For background mutations — "Saving… → Saved / Couldn't save" — pass the promise to
+`toastPromise(promise, options)` and the toast tracks it with no bookkeeping: one toast id for the
+whole life, a neutral loading state with a spinner that never auto-dismisses, then the same toast
+swaps to the success or error tone on settle and starts its `duration` timer.
+
+```tsx
+import { Toaster, toastPromise } from "@f0rbit/ui";
+
+toastPromise(saveSettings(), {
+  loading: "Saving…",
+  success: "Saved",
+  error: (err) => ({ title: "Couldn't save", body: describe(err) }),
+});
+```
+
+Each of the three messages is a plain string (shorthand for `{ title }`), full toast options
+without `tone` — the tone is derived from the state — or a function of the settled
+value/error. `dismissToast(id)` works throughout, and `dismissToast` during the loading phase
+removes the toast for good: a later settle doesn't resurrect it. Like `toast()`, `toastPromise`
+is a no-op on the server.
+
 ## Accessibility
 
 - The Toaster is a labelled live region, so new toasts are announced.
 - Every toast has a dismiss button, and sticky toasts (`duration: 0`) never disappear on their own.
+- A `toastPromise` item announces once per phase (loading, success, error).

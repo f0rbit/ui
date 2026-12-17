@@ -1,5 +1,6 @@
-import { type JSX, For, Show, createMemo, createSignal, onCleanup, onMount, splitProps } from "solid-js";
-import { isServer } from "solid-js/web";
+import { For, Show, createMemo, createSignal, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { useDocumentListener } from "./overlay";
 import {
 	areaPath,
 	formatCompact,
@@ -110,25 +111,16 @@ const buildBand = (ys: number[], top: number, bottom: number, count: number, dom
 };
 
 export function MiniChart(props: MiniChartProps): JSX.Element {
-	const [local, rest] = splitProps(props, [
-		"size",
-		"series",
-		"formatY",
-		"formatX",
-		"minPoints",
-		"empty",
-		"ariaLabel",
-		"class",
-	]);
+	const rest = omit(props, "size", "series", "formatY", "formatX", "minPoints", "empty", "ariaLabel", "class");
 
-	const size = () => local.size ?? "full";
-	const formatX = (ms: number) => (local.formatX ?? formatDay)(ms);
-	const formatValue = (y: number) => (local.formatY ?? formatNumber)(y);
-	const formatTick = (y: number) => (local.formatY ?? formatCompact)(y);
+	const size = () => props.size ?? "full";
+	const formatX = (ms: number) => (props.formatX ?? formatDay)(ms);
+	const formatValue = (y: number) => (props.formatY ?? formatNumber)(y);
+	const formatTick = (y: number) => (props.formatY ?? formatCompact)(y);
 
-	const series = createMemo(() => project(local.series));
+	const series = createMemo(() => project(props.series));
 	const pointCount = createMemo(() => series().reduce((n, s) => n + s.xs.length, 0));
-	const isTrend = createMemo(() => series().some((s) => s.xs.length >= (local.minPoints ?? 2)));
+	const isTrend = createMemo(() => series().some((s) => s.xs.length >= (props.minPoints ?? 2)));
 	const hasSub = createMemo(() => series().some((s) => s.band === "sub" && s.xs.length > 0));
 	// Overlapping fills muddy each other, so a band shared by 2+ series draws lines only.
 	const bandSize = createMemo(() => {
@@ -228,13 +220,7 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 		clear();
 	};
 
-	onMount(() => {
-		document.addEventListener("pointerdown", onOutsidePointer);
-	});
-	onCleanup(() => {
-		if (isServer) return;
-		document.removeEventListener("pointerdown", onOutsidePointer);
-	});
+	useDocumentListener("pointerdown", onOutsidePointer);
 
 	const hover = createMemo(() => {
 		const index = active();
@@ -257,8 +243,7 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 		return [formatX(h.x), ...h.rows.map((row) => `${formatValue(row.value)} ${row.series.label}`)].join(", ");
 	};
 
-	const rootClass = () =>
-		["mini-chart", `mini-chart-${size()}`, hasSub() && "mini-chart-stacked", local.class].filter(Boolean).join(" ");
+	const rootClass = () => ["mini-chart", `mini-chart-${size()}`, hasSub() && "mini-chart-stacked", props.class];
 
 	const xLabels = createMemo(() => {
 		if (size() === "inline") return [];
@@ -298,15 +283,15 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 				<Show
 					when={pointCount() > 0}
 					fallback={
-						<div class="mini-chart-plot mini-chart-plot-empty" role="img" aria-label={local.ariaLabel}>
-							<div class="mini-chart-msg">{local.empty ?? <b>no data</b>}</div>
+						<div class="mini-chart-plot mini-chart-plot-empty" role="img" aria-label={props.ariaLabel}>
+							<div class="mini-chart-msg">{props.empty ?? <b>no data</b>}</div>
 						</div>
 					}
 				>
 					<Show
 						when={isTrend()}
 						fallback={
-							<div class="mini-chart-plot" role="img" aria-label={local.ariaLabel}>
+							<div class="mini-chart-plot" role="img" aria-label={props.ariaLabel}>
 								<Show when={singlePoint()}>
 									{(point) => (
 										<>
@@ -331,7 +316,7 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 							class="mini-chart-plot"
 							role="group"
 							aria-roledescription="chart"
-							aria-label={local.ariaLabel}
+							aria-label={props.ariaLabel}
 							tabindex="0"
 							data-active={hover() ? "" : undefined}
 							onPointerMove={onPointerMove}
@@ -416,7 +401,7 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 								</For>
 								<For each={xLabels()}>
 									{(label) => (
-										<span class={`mini-chart-x ${label.class}`} aria-hidden="true">
+										<span class={["mini-chart-x", label.class]} aria-hidden="true">
 											{label.text}
 										</span>
 									)}
@@ -435,8 +420,7 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 											)}
 										</For>
 										<div
-											class="mini-chart-readout tooltip-surface"
-											classList={{ "mini-chart-readout-flip": h().left > 50 }}
+											class={["mini-chart-readout tooltip-surface", { "mini-chart-readout-flip": h().left > 50 }]}
 											style={{ left: pct(h().left) }}
 											aria-hidden="true"
 											data-pinned={pinned() ? "" : undefined}
@@ -464,7 +448,7 @@ export function MiniChart(props: MiniChartProps): JSX.Element {
 			<Show when={pointCount() > 0}>
 				<div class="mini-chart-table-wrap">
 					<table class="mini-chart-table">
-						<caption>{local.ariaLabel}</caption>
+						<caption>{props.ariaLabel}</caption>
 						<thead>
 							<tr>
 								<th scope="col">date</th>

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { JSX } from "solid-js";
-import { cleanup, fireEvent, render, within } from "@solidjs/testing-library";
+import type { JSX } from "@solidjs/web";
 import { createSignal } from "solid-js";
+import { cleanup, fireEvent, render, within } from "../../test/solid";
 import { CommandPalette, type CommandPaletteCommand, type CommandPaletteOrder } from "./command-palette";
 import { Kbd } from "./kbd";
 

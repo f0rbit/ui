@@ -1,4 +1,5 @@
-import { Show, createSignal, createUniqueId, splitProps, type JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Show, createSignal, createUniqueId } from "solid-js";
 import { slot } from "./slot";
 
 export type FileRejection = {
@@ -78,38 +79,26 @@ export const partitionFiles = (
  * input is the only focusable element and the ring shows on the button span.
  */
 export function FileDrop(props: FileDropProps) {
-	const [local] = splitProps(props, [
-		"onFiles",
-		"accept",
-		"multiple",
-		"maxSize",
-		"maxFiles",
-		"disabled",
-		"buttonLabel",
-		"hint",
-		"dropHint",
-	]);
-
 	const baseId = createUniqueId();
 	const inputId = `file-drop-input-${baseId}`;
 	const hintId = `file-drop-hint-${baseId}`;
 
-	const label = local.buttonLabel ?? "Choose files";
-	const hintSlot = slot(() => local.hint);
-	const dropHintSlot = slot(() => local.dropHint ?? "release to import");
+	const label = () => props.buttonLabel ?? "Choose files";
+	const hintSlot = slot(() => props.hint);
+	const dropHintSlot = slot(() => props.dropHint ?? "release to import");
 
 	const [dragging, setDragging] = createSignal(false);
 	let depth = 0;
 
 	const dragEnter = (event: DragEvent) => {
-		if (local.disabled || !isFileDrag(event)) return;
+		if (props.disabled || !isFileDrag(event)) return;
 		event.preventDefault();
 		depth += 1;
 		setDragging(true);
 	};
 
 	const dragOver = (event: DragEvent) => {
-		if (local.disabled || !isFileDrag(event)) return;
+		if (props.disabled || !isFileDrag(event)) return;
 		event.preventDefault();
 		setDragging(true);
 	};
@@ -121,17 +110,17 @@ export function FileDrop(props: FileDropProps) {
 	};
 
 	const drop = (event: DragEvent) => {
-		if (local.disabled || !isFileDrag(event)) return;
+		if (props.disabled || !isFileDrag(event)) return;
 		event.preventDefault();
 		depth = 0;
 		setDragging(false);
 		const files = Array.from(event.dataTransfer?.files ?? []);
 		const { accepted, rejected } = partitionFiles(files, {
-			accept: local.accept,
-			maxSize: local.maxSize,
-			maxFiles: local.maxFiles,
+			accept: props.accept,
+			maxSize: props.maxSize,
+			maxFiles: props.maxFiles,
 		});
-		local.onFiles(accepted, rejected);
+		props.onFiles(accepted, rejected);
 	};
 
 	let input_ref: HTMLInputElement | undefined;
@@ -140,18 +129,17 @@ export function FileDrop(props: FileDropProps) {
 		if (!input_ref) return;
 		const files = Array.from(input_ref.files ?? []);
 		const { accepted, rejected } = partitionFiles(files, {
-			accept: local.accept,
-			maxSize: local.maxSize,
-			maxFiles: local.maxFiles,
+			accept: props.accept,
+			maxSize: props.maxSize,
+			maxFiles: props.maxFiles,
 		});
 		input_ref.value = "";
-		local.onFiles(accepted, rejected);
+		props.onFiles(accepted, rejected);
 	};
 
 	return (
 		<label
-			class="file-drop"
-			classList={{ "file-drop-disabled": local.disabled }}
+			class={["file-drop", { "file-drop-disabled": !!props.disabled }]}
 			data-dragging={dragging() ? "" : undefined}
 			onDragEnter={dragEnter}
 			onDragOver={dragOver}
@@ -163,15 +151,15 @@ export function FileDrop(props: FileDropProps) {
 				type="file"
 				id={inputId}
 				class="file-drop-input"
-				accept={local.accept}
-				multiple={local.multiple}
-				disabled={local.disabled}
-				aria-label={label}
+				accept={props.accept}
+				multiple={props.multiple}
+				disabled={props.disabled}
+				aria-label={label()}
 				aria-describedby={hintId}
 				onChange={choose}
 			/>
 			<span class="btn btn-secondary file-drop-button" aria-hidden="true">
-				{label}
+				{label()}
 			</span>
 			<span class="file-drop-hint" id={hintId} aria-live="polite">
 				<Show when={dragging()} fallback={hintSlot()}>

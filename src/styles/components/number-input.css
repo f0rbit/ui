@@ -1,6 +1,11 @@
 /* NumberInput — look 3:B: Input's field chrome with a trailing −/+ pair.
-   The root owns the edges (focus is :focus-within); the inner input is bare. */
+   The root holds the caption (the shared .field-caption) and the box; the box owns the edges
+   (focus is :focus-within); the inner input is bare. */
 .number-input {
+	display: block;
+}
+
+.number-input-box {
 	display: flex;
 	align-items: stretch;
 	width: 100%;
@@ -12,11 +17,11 @@
 }
 
 /* Hover darkens the edge (light only); focus-within and the error state keep their own edge. */
-.number-input:hover:not(:focus-within, .number-input-error, .form-field-has-error *) {
+.number-input-box:hover:not(:focus-within, .number-input-error, .form-field-has-error *) {
 	border-color: var(--field-border-hover);
 }
 
-.number-input:focus-within {
+.number-input-box:focus-within {
 	border-color: var(--accent);
 }
 
@@ -24,7 +29,7 @@
 	border-color: var(--error-fg);
 }
 
-.number-input:has(.number-input-field:disabled) {
+.number-input-box:has(.number-input-field:disabled) {
 	opacity: var(--opacity-disabled);
 }
 

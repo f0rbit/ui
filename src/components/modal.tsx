@@ -1,15 +1,5 @@
-import {
-	type JSX,
-	splitProps,
-	Show,
-	onMount,
-	onCleanup,
-	createContext,
-	useContext,
-	createSignal,
-	createUniqueId,
-} from "solid-js";
-import { Portal, isServer } from "solid-js/web";
+import { Show, createContext, createSignal, createUniqueId, omit, onSettled, useContext } from "solid-js";
+import { Portal, isServer, type JSX } from "@solidjs/web";
 import { Button } from "./button";
 import { IconClose } from "./icon";
 
@@ -17,7 +7,7 @@ type ModalContextValue = {
 	onClose: () => void;
 	setTitleId: (id: string) => void;
 };
-const ModalContext = createContext<ModalContextValue>();
+const ModalContext = createContext<ModalContextValue | null>(null);
 
 export type ModalPlacement = "center" | "sheet" | "full" | "start" | "end";
 
@@ -72,13 +62,13 @@ const resolveInitial = (root: HTMLElement, initial_focus: ModalInitialFocus | un
 type DialogProps = {
 	onClose: () => void;
 	labelledBy: () => string | undefined;
-	class: string;
+	class: JSX.ClassValue;
 	initialFocus?: ModalInitialFocus;
 	rest: JSX.DialogHtmlAttributes<HTMLDialogElement>;
 	children: JSX.Element;
 };
 
-/** Mounted only while open, so its lifecycle is the modal's: trap on mount, restore on cleanup. */
+/** Mounted only while open, so its lifecycle is the modal's: trap on settle, restore on dispose. */
 function ModalDialog(props: DialogProps) {
 	let dialog_ref: HTMLDialogElement | undefined;
 	let opener: HTMLElement | null = null;
@@ -115,17 +105,19 @@ function ModalDialog(props: DialogProps) {
 		}
 	};
 
-	onMount(() => {
-		if (!dialog_ref) return;
+	onSettled(() => {
+		const root = dialog_ref;
+		if (!root) return;
+		// `DialogHtmlAttributes` forbids a JSX tabindex on <dialog>; the trap still needs
+		// the dialog programmatically focusable, so write the DOM property here.
+		root.tabIndex = -1;
 		opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		document.addEventListener("keydown", handleKeyDown);
-		resolveInitial(dialog_ref, props.initialFocus).focus();
-	});
-
-	onCleanup(() => {
-		if (isServer) return;
-		document.removeEventListener("keydown", handleKeyDown);
-		if (opener?.isConnected) opener.focus();
+		resolveInitial(root, props.initialFocus).focus();
+		return () => {
+			document.removeEventListener("keydown", handleKeyDown);
+			if (opener?.isConnected) opener.focus();
+		};
 	});
 
 	return (
@@ -135,7 +127,6 @@ function ModalDialog(props: DialogProps) {
 			open
 			aria-modal="true"
 			aria-labelledby={props.labelledBy()}
-			tabIndex={-1}
 			{...props.rest}
 		>
 			{props.children}
@@ -154,71 +145,68 @@ function ModalDialog(props: DialogProps) {
  * covers the viewport edge to edge.
  */
 export function Modal(props: ModalProps) {
-	const [local, rest] = splitProps(props, [
-		"open",
-		"onClose",
-		"placement",
-		"initialFocus",
-		"dismissOnScrim",
-		"class",
-		"children",
-	]);
+	const rest = omit(props, "open", "onClose", "placement", "initialFocus", "dismissOnScrim", "class", "children");
 	const [titleId, setTitleId] = createSignal<string>();
-	const placement = () => local.placement ?? "center";
+	const placement = () => props.placement ?? "center";
 
 	const handleOverlayClick = (e: MouseEvent) => {
-		if (local.dismissOnScrim === false) return;
+		if (props.dismissOnScrim === false) return;
 		if (e.target === e.currentTarget) {
-			local.onClose();
+			props.onClose();
 		}
 	};
 
-	const placementClasses = () => {
-		if (placement() === "sheet") return " modal-sheet";
-		if (placement() === "full") return " modal-full";
-		if (placement() === "start" || placement() === "end") return " modal-side";
+	const placementClass = () => {
+		if (placement() === "sheet") return "modal-sheet";
+		if (placement() === "full") return "modal-full";
+		if (placement() === "start" || placement() === "end") return "modal-side";
 		return "";
 	};
-	const classes = () => `modal${placementClasses()} ${local.class ?? ""}`.trim();
-	const labelledBy = () => rest["aria-labelledby"] ?? titleId();
+	const classes = () => ["modal", placementClass(), props.class];
+	const labelledBy = () => {
+		const labelled = rest["aria-labelledby"];
+		return labelled === false ? undefined : (labelled ?? titleId());
+	};
 
 	return (
-		<Show when={local.open}>
-			<Portal>
-				<ModalContext.Provider
-					value={{
-						onClose: () => {
-							local.onClose();
-						},
-						setTitleId,
-					}}
-				>
-					<div class="overlay" data-placement={placement()} onClick={handleOverlayClick} role="presentation">
-						<ModalDialog
-							onClose={() => {
-								local.onClose();
-							}}
-							labelledBy={labelledBy}
-							class={classes()}
-							initialFocus={local.initialFocus}
-							rest={rest}
-						>
-							{local.children}
-						</ModalDialog>
-					</div>
-				</ModalContext.Provider>
-			</Portal>
+		<Show when={props.open}>
+			<Show when={!isServer}>
+				<Portal>
+					<ModalContext
+						value={{
+							onClose: () => {
+								props.onClose();
+							},
+							setTitleId,
+						}}
+					>
+						<div class="overlay" data-placement={placement()} onClick={handleOverlayClick} role="presentation">
+							<ModalDialog
+								onClose={() => {
+									props.onClose();
+								}}
+								labelledBy={labelledBy}
+								class={classes()}
+								initialFocus={props.initialFocus}
+								rest={rest}
+							>
+								{props.children}
+							</ModalDialog>
+						</div>
+					</ModalContext>
+				</Portal>
+			</Show>
 		</Show>
 	);
 }
 
 export function ModalHeader(props: ModalHeaderProps) {
-	const [local, rest] = splitProps(props, ["class", "children"]);
+	const rest = omit(props, "class", "children");
 	const ctx = useContext(ModalContext);
 
 	return (
-		<div class={`modal-header ${local.class ?? ""}`.trim()} {...rest}>
-			{local.children}
+		<div class={["modal-header", props.class]} {...rest}>
+			{props.children}
 			<Show when={ctx}>
 				{(modal) => (
 					<Button
@@ -241,35 +229,37 @@ export function ModalHeader(props: ModalHeaderProps) {
 }
 
 export function ModalTitle(props: ModalTitleProps) {
-	const [local, rest] = splitProps(props, ["class", "children", "id"]);
+	const rest = omit(props, "class", "children", "id");
 	const ctx = useContext(ModalContext);
 	const fallbackId = createUniqueId();
-	const id = () => local.id ?? fallbackId;
-	ctx?.setTitleId(id());
+	const id = () => (typeof props.id === "string" ? props.id : fallbackId);
+	onSettled(() => {
+		ctx?.setTitleId(id());
+	});
 
 	return (
-		<h2 id={id()} class={`modal-title ${local.class ?? ""}`.trim()} {...rest}>
-			{local.children}
+		<h2 id={id()} class={["modal-title", props.class]} {...rest}>
+			{props.children}
 		</h2>
 	);
 }
 
 export function ModalBody(props: ModalBodyProps) {
-	const [local, rest] = splitProps(props, ["class", "children"]);
+	const rest = omit(props, "class", "children");
 
 	return (
-		<div class={`modal-body ${local.class ?? ""}`.trim()} {...rest}>
-			{local.children}
+		<div class={["modal-body", props.class]} {...rest}>
+			{props.children}
 		</div>
 	);
 }
 
 export function ModalFooter(props: ModalFooterProps) {
-	const [local, rest] = splitProps(props, ["class", "children"]);
+	const rest = omit(props, "class", "children");
 
 	return (
-		<div class={`modal-footer ${local.class ?? ""}`.trim()} {...rest}>
-			{local.children}
+		<div class={["modal-footer", props.class]} {...rest}>
+			{props.children}
 		</div>
 	);
 }

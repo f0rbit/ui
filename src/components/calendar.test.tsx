@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
+import { cleanup, fireEvent, flush, render } from "../../test/solid";
 import { Calendar } from "./calendar";
 
 afterEach(cleanup);
@@ -13,6 +14,9 @@ const rows = (container: HTMLElement) => container.querySelectorAll<HTMLDivEleme
 
 const dayButton = (container: HTMLElement, iso: string): HTMLButtonElement =>
 	container.querySelector<HTMLButtonElement>(`[data-date="${iso}"]`) as HTMLButtonElement;
+
+const navButton = (container: HTMLElement, label: string): HTMLButtonElement =>
+	container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`) as HTMLButtonElement;
 
 describe("Calendar", () => {
 	test("renders the month's own weeks (5 for Dec 2026) plus the weekday row", () => {
@@ -62,7 +66,35 @@ describe("Calendar", () => {
 		expect(picked).toEqual(["2026-12-21"]);
 	});
 
-	test("disabled dates are aria-disabled, not clickable, and skipped by arrows", async () => {
+	test("the visible month follows an external value change", () => {
+		const [value, setValue] = createSignal<string | null>("2026-12-18");
+		const screen = render(() => <Calendar value={value()} today={TODAY} />);
+		expect(screen.container.textContent).toContain("December 2026");
+
+		setValue("2027-03-05");
+		flush();
+		expect(screen.container.textContent).toContain("March 2027");
+		const selected = screen.container.querySelector('[role="gridcell"][aria-selected="true"]');
+		expect(dayButton(screen.container, "2027-03-05").parentElement === selected).toBe(true);
+	});
+
+	test("an internal page holds until the next external value change", () => {
+		const [value, setValue] = createSignal<string | null>("2026-12-18");
+		const screen = render(() => <Calendar value={value()} today={TODAY} />);
+		fireEvent.click(navButton(screen.container, "Next month"));
+		expect(screen.container.textContent).toContain("January 2027");
+
+		// Paging back does not get undone by the unchanged external value.
+		fireEvent.click(navButton(screen.container, "Previous month"));
+		expect(screen.container.textContent).toContain("December 2026");
+
+		// The next external value change re-centres.
+		setValue("2027-02-01");
+		flush();
+		expect(screen.container.textContent).toContain("February 2027");
+	});
+
+	test("disabled dates are aria-disabled, not clickable, and skipped by arrows", () => {
 		const picked: string[] = [];
 		const screen = render(() => (
 			<Calendar
@@ -78,62 +110,53 @@ describe("Calendar", () => {
 		expect(picked).toEqual([]);
 
 		fireEvent.keyDown(grid(screen.container), { key: "ArrowRight" });
-		await Promise.resolve();
 		expect(document.activeElement?.getAttribute("data-date")).toBe("2026-12-20");
 	});
 
-	test("arrow keys move focus by one day and seven days", async () => {
+	test("arrow keys move focus by one day and seven days", () => {
 		const screen = render(() => <Calendar value="2026-12-18" today={TODAY} />);
 		const gridEl = grid(screen.container);
 		fireEvent.keyDown(gridEl, { key: "ArrowRight" });
-		await Promise.resolve();
 		expect(document.activeElement?.getAttribute("data-date")).toBe("2026-12-19");
 
 		fireEvent.keyDown(gridEl, { key: "ArrowUp" });
-		await Promise.resolve();
 		expect(document.activeElement?.getAttribute("data-date")).toBe("2026-12-12");
 	});
 
-	test("Home and End jump to the start and end of the week", async () => {
+	test("Home and End jump to the start and end of the week", () => {
 		const screen = render(() => <Calendar value="2026-12-18" today={TODAY} />);
 		const gridEl = grid(screen.container);
 		fireEvent.keyDown(gridEl, { key: "Home" });
-		await Promise.resolve();
 		expect(document.activeElement?.getAttribute("data-date")).toBe("2026-12-14");
 
 		fireEvent.keyDown(gridEl, { key: "End" });
-		await Promise.resolve();
 		expect(document.activeElement?.getAttribute("data-date")).toBe("2026-12-20");
 	});
 
-	test("PageUp/PageDown change the month, Shift+PageUp/PageDown the year", async () => {
+	test("PageUp/PageDown change the month, Shift+PageUp/PageDown the year", () => {
 		const screen = render(() => <Calendar value="2026-12-18" today={TODAY} />);
 		const gridEl = grid(screen.container);
 		fireEvent.keyDown(gridEl, { key: "PageDown" });
-		await Promise.resolve();
 		expect(screen.container.textContent).toContain("January 2027");
 		expect(document.activeElement?.getAttribute("data-date")).toBe("2027-01-18");
 
 		fireEvent.keyDown(gridEl, { key: "PageDown", shiftKey: true });
-		await Promise.resolve();
 		expect(screen.container.textContent).toContain("January 2028");
 
 		fireEvent.keyDown(gridEl, { key: "PageUp", shiftKey: true });
 		fireEvent.keyDown(gridEl, { key: "PageUp" });
-		await Promise.resolve();
 		expect(screen.container.textContent).toContain("December 2026");
 		expect(document.activeElement?.getAttribute("data-date")).toBe("2026-12-18");
 	});
 
-	test("ArrowDown from the last row lands on the same date in the next month's grid", async () => {
+	test("ArrowDown from the last row lands on the same date in the next month's grid", () => {
 		const screen = render(() => <Calendar value="2026-12-27" today={TODAY} />);
 		fireEvent.keyDown(grid(screen.container), { key: "ArrowDown" });
-		await Promise.resolve();
 		expect(screen.container.textContent).toContain("January 2027");
 		expect(document.activeElement?.getAttribute("data-date")).toBe("2027-01-03");
 	});
 
-	test("min/max clamp keyboard movement and selection", async () => {
+	test("min/max clamp keyboard movement and selection", () => {
 		const picked: string[] = [];
 		const screen = render(() => (
 			<Calendar
@@ -147,7 +170,6 @@ describe("Calendar", () => {
 		const start = dayButton(screen.container, "2026-12-10");
 		start.focus();
 		fireEvent.keyDown(grid(screen.container), { key: "ArrowLeft" });
-		await Promise.resolve();
 		expect(document.activeElement).toBe(start);
 
 		fireEvent.click(dayButton(screen.container, "2026-12-25"));

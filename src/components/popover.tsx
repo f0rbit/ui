@@ -1,4 +1,6 @@
-import { type JSX, Show, createSignal, createUniqueId, splitProps } from "solid-js";
+import { Show, createSignal, createUniqueId, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { ariaBool } from "./aria";
 import type { AnchorAlign, AnchorSide } from "./anchor";
 import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
 
@@ -8,7 +10,7 @@ export type PopoverPlacement = "bottom-start" | "bottom-end" | "top-start" | "to
 export type PopoverTriggerProps = {
 	ref: (el: HTMLElement) => void;
 	onClick: (e: MouseEvent) => void;
-	"aria-expanded": boolean;
+	"aria-expanded": "true" | "false";
 	"aria-controls": string;
 	"aria-haspopup": "dialog";
 };
@@ -51,7 +53,8 @@ const FOCUSABLE =
  * layer, so no ancestor can clip it.
  */
 export function Popover(props: PopoverProps) {
-	const [local, rest] = splitProps(props, [
+	const rest = omit(
+		props,
 		"trigger",
 		"children",
 		"label",
@@ -61,7 +64,7 @@ export function Popover(props: PopoverProps) {
 		"focusOnOpen",
 		"avoidCollisions",
 		"class",
-	]);
+	);
 	const panelId = `popover-${createUniqueId()}`;
 	const [internalOpen, setInternalOpen] = createSignal(false);
 	let container_ref: HTMLDivElement | undefined;
@@ -69,11 +72,11 @@ export function Popover(props: PopoverProps) {
 	let trigger_ref: HTMLElement | undefined;
 	let panel_ref: HTMLDivElement | undefined;
 
-	const isOpen = () => local.open ?? internalOpen();
+	const isOpen = () => props.open ?? internalOpen();
 
 	const setOpen = (value: boolean) => {
 		setInternalOpen(value);
-		local.onOpenChange?.(value);
+		props.onOpenChange?.(value);
 	};
 
 	const close = (restore_focus: boolean) => {
@@ -118,12 +121,12 @@ export function Popover(props: PopoverProps) {
 		open: isOpen,
 		trigger: () => trigger_ref,
 		panel: () => panel_ref,
-		side: () => PLACEMENTS[local.placement ?? "bottom-start"].side,
-		align: () => PLACEMENTS[local.placement ?? "bottom-start"].align,
-		avoidCollisions: () => local.avoidCollisions ?? true,
+		side: () => PLACEMENTS[props.placement ?? "bottom-start"].side,
+		align: () => PLACEMENTS[props.placement ?? "bottom-start"].align,
+		avoidCollisions: () => props.avoidCollisions ?? true,
 		// Focus logic runs after the panel is anchored: a display:none panel can't take focus.
 		onShown: (panel) => {
-			if (local.focusOnOpen === false) return;
+			if (props.focusOnOpen === false) return;
 			const target = panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel;
 			target.focus();
 		},
@@ -135,28 +138,30 @@ export function Popover(props: PopoverProps) {
 			setOpen(!isOpen());
 		},
 		get "aria-expanded"() {
-			return isOpen();
+			return ariaBool(isOpen());
 		},
 		"aria-controls": panelId,
 		"aria-haspopup": "dialog",
 	};
 
-	const classes = () => `popover-panel popover-${local.placement ?? "bottom-start"} ${local.class ?? ""}`.trim();
+	// The `class` prop is a `ClassValue` in 2.0 (may be an array/object), so the 1.x template-literal
+	// builder becomes the array form; entries merge in order.
+	const classes = () => ["popover-panel", `popover-${props.placement ?? "bottom-start"}`, props.class];
 
 	return (
 		<div ref={(el) => (container_ref = el)} class="popover">
-			{local.trigger(triggerProps)}
+			{props.trigger(triggerProps)}
 			<Show when={isOpen()}>
 				<div
 					ref={(el) => (panel_ref = el)}
 					id={panelId}
 					role="dialog"
-					aria-label={local.label}
-					tabIndex={-1}
+					aria-label={props.label}
+					tabindex={-1}
 					class={classes()}
 					{...rest}
 				>
-					{local.children}
+					{props.children}
 				</div>
 			</Show>
 		</div>

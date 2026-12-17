@@ -1,4 +1,5 @@
-import { type ChildrenReturn, type JSX, children, getOwner, runWithOwner } from "solid-js";
+import { children, createRoot, getOwner, runWithOwner, type ChildrenReturn } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 /** Nothing renderable: null, undefined, booleans or the empty string. */
 export const isPresent = (node: unknown) =>
@@ -21,10 +22,15 @@ export type Slot = ChildrenReturn & {
  * branch that renders it.
  */
 export function slot(read: () => JSX.Element): Slot {
-	const owner = getOwner();
+	// Own owner scope, created up front: a lazily created `children` memo under the component's
+	// own owner lands at a position that depends on read order, and SSR vs hydration read order
+	// differs (RUN_WITH_ANCESTOR_OWNER — hydration ids shift). A dedicated root makes the memo's
+	// position deterministic; the root is disposed with the component that called slot().
+	const scope = createRoot(() => getOwner());
 	let resolved: ChildrenReturn | undefined;
 	// Created under the component's owner so the memo outlives the branch that first asked for it.
-	const resolve = (): ChildrenReturn => (resolved ??= runWithOwner(owner, () => children(read)) ?? children(read));
+	// (2.0's runWithOwner returns T — never undefined — so there is no unowned fallback any more.)
+	const resolve = (): ChildrenReturn => (resolved ??= runWithOwner(scope, () => children(read)));
 	const accessor = () => resolve()();
 	const toArray = () => resolve().toArray();
 	const filled = () => toArray().some(isPresent);

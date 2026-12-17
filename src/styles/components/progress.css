@@ -13,8 +13,12 @@
 	font-size: var(--text-xs);
 }
 
-.progress-label {
-	color: var(--fg-muted);
+/* The caption is the shared .field-caption (in _base.css). The smaller head size is deliberate —
+   both Progress and Meter keep a compact 12px label/value row, and drop the caption's bottom
+   margin (the flex gap column already provides one). */
+.progress-head .field-caption {
+	font-size: var(--text-xs);
+	margin-bottom: 0;
 }
 
 .progress-value {

@@ -1,11 +1,11 @@
 import { createSignal, createEffect } from "solid-js";
 import { Button, Badge, Input, Stat, Status, Collapsible, Dropdown, DropdownMenu, DropdownItem, Spinner } from "@f0rbit/ui";
 
-interface ThemeSettings {
+type ThemeSettings = {
 	accentHue: number;
 	radius: number;
 	spacing: number;
-}
+};
 
 const defaultSettings: ThemeSettings = {
 	accentHue: 280,
@@ -22,12 +22,12 @@ const colorPresets = [
 	{ name: "Teal", hue: 180 },
 ];
 
-export function ThemePlayground() {
+export default function ThemePlayground() {
 	const [settings, setSettings] = createSignal<ThemeSettings>({ ...defaultSettings });
-	let previewRef: HTMLDivElement | undefined;
+	let preview_ref: HTMLDivElement | undefined;
 
 	const updateSetting = <K extends keyof ThemeSettings>(key: K, value: ThemeSettings[K]) => {
-		setSettings(prev => ({ ...prev, [key]: value }));
+		setSettings((prev) => ({ ...prev, [key]: value }));
 	};
 
 	const resetSettings = () => {
@@ -35,26 +35,28 @@ export function ThemePlayground() {
 	};
 
 	// Apply theme variables to the preview container
-	createEffect(() => {
-		if (!previewRef) return;
-		const s = settings();
-		
-		// Calculate accent color based on hue with higher chroma for visibility
-		const isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-		const accentL = isDark ? 0.65 : 0.5;
-		const accentC = 0.15; // Higher chroma for more saturated colors
-		
-		previewRef.style.setProperty("--accent", `oklch(${accentL} ${accentC} ${s.accentHue})`);
-		previewRef.style.setProperty("--radius", `${s.radius}rem`);
-		previewRef.style.setProperty("--radius-lg", `${s.radius * 2}rem`);
-		// Pill radius for badges/status - scales from pill (9999px) down to match radius
-		const pillRadius = s.radius < 0.5 ? `${s.radius + 0.5}rem` : "9999px";
-		previewRef.style.setProperty("--radius-pill", pillRadius);
-		previewRef.style.setProperty("--space-xs", `${0.25 * s.spacing}rem`);
-		previewRef.style.setProperty("--space-sm", `${0.35 * s.spacing}rem`);
-		previewRef.style.setProperty("--space-md", `${0.75 * s.spacing}rem`);
-		previewRef.style.setProperty("--space-lg", `${1.5 * s.spacing}rem`);
-	});
+	createEffect(
+		() => settings(),
+		(s) => {
+			if (!preview_ref) return;
+
+			// Calculate accent color based on hue with higher chroma for visibility
+			const isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+			const accentL = isDark ? 0.65 : 0.5;
+			const accentC = 0.15; // Higher chroma for more saturated colors
+
+			preview_ref.style.setProperty("--accent", `oklch(${String(accentL)} ${String(accentC)} ${String(s.accentHue)})`);
+			preview_ref.style.setProperty("--radius", `${String(s.radius)}rem`);
+			preview_ref.style.setProperty("--radius-lg", `${String(s.radius * 2)}rem`);
+			// Pill radius for badges/status - scales from pill (9999px) down to match radius
+			const pillRadius = s.radius < 0.5 ? `${String(s.radius + 0.5)}rem` : "9999px";
+			preview_ref.style.setProperty("--radius-pill", pillRadius);
+			preview_ref.style.setProperty("--space-xs", `${String(0.25 * s.spacing)}rem`);
+			preview_ref.style.setProperty("--space-sm", `${String(0.35 * s.spacing)}rem`);
+			preview_ref.style.setProperty("--space-md", `${String(0.75 * s.spacing)}rem`);
+			preview_ref.style.setProperty("--space-lg", `${String(1.5 * s.spacing)}rem`);
+		},
+	);
 
 	const isDefault = () => {
 		const s = settings();
@@ -71,11 +73,10 @@ export function ThemePlayground() {
 				<div class="control-section">
 					<label class="control-label">Accent Color</label>
 					<div class="cluster color-presets">
-						{colorPresets.map(preset => (
+						{colorPresets.map((preset) => (
 							<button
 								type="button"
-								class="color-swatch"
-								classList={{ active: settings().accentHue === preset.hue }}
+								class={["color-swatch", { active: settings().accentHue === preset.hue }]}
 								style={{ "--swatch-hue": preset.hue }}
 								onClick={() => updateSetting("accentHue", preset.hue)}
 								aria-label={preset.name}
@@ -125,8 +126,8 @@ export function ThemePlayground() {
 				</div>
 				</div>
 
-				<Button 
-					variant="secondary" 
+				<Button
+					variant="secondary"
 					onClick={resetSettings}
 					disabled={isDefault()}
 					class="reset-button"
@@ -135,7 +136,7 @@ export function ThemePlayground() {
 				</Button>
 			</div>
 
-			<div class="theme-preview" ref={previewRef}>
+			<div class="theme-preview" ref={(el) => (preview_ref = el)}>
 				<div class="preview-card">
 					<div class="preview-card-header">
 						<span class="preview-card-title">Dashboard</span>

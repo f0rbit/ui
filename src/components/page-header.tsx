@@ -1,5 +1,5 @@
-import { type JSX, Show, splitProps } from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { Show, omit } from "solid-js";
+import { dynamic, type JSX } from "@solidjs/web";
 import { slot } from "./slot";
 
 export type PageHeaderActionsAlign = "end" | "center" | "start";
@@ -22,34 +22,24 @@ export type PageHeaderProps = {
 } & Omit<JSX.HTMLAttributes<HTMLElement>, "title">;
 
 export function PageHeader(props: PageHeaderProps) {
-	const [local, rest] = splitProps(props, [
-		"title",
-		"description",
-		"meta",
-		"actions",
-		"breadcrumb",
-		"level",
-		"actionsAlign",
-		"class",
-	]);
-	const breadcrumb = slot(() => local.breadcrumb);
-	const meta = slot(() => local.meta);
-	const description = slot(() => local.description);
-	const actions = slot(() => local.actions);
-	const align = () => local.actionsAlign ?? "end";
+	const rest = omit(props, "title", "description", "meta", "actions", "breadcrumb", "level", "actionsAlign", "class");
+	const breadcrumb = slot(() => props.breadcrumb);
+	const meta = slot(() => props.meta);
+	const description = slot(() => props.description);
+	const actions = slot(() => props.actions);
+	const Heading = dynamic(() => (props.level === 2 ? "h2" : "h1"));
+	const align = () => props.actionsAlign ?? "end";
 	const rowClass = () => (align() === "start" ? "page-header-row page-header-row-start" : "page-header-row");
 
 	return (
-		<header class={`page-header ${local.class ?? ""}`.trim()} {...rest}>
+		<header class={["page-header", props.class]} {...rest}>
 			<Show when={breadcrumb.filled()}>
 				<div class="page-header-breadcrumb">{breadcrumb()}</div>
 			</Show>
 			<div class={rowClass()}>
 				<div class="page-header-text">
 					<div class="page-header-heading">
-						<Dynamic component={local.level === 2 ? "h2" : "h1"} class="page-header-title">
-							{local.title}
-						</Dynamic>
+						<Heading class="page-header-title">{props.title}</Heading>
 						<Show when={meta.filled()}>
 							<div class="page-header-meta">{meta()}</div>
 						</Show>

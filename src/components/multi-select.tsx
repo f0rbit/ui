@@ -1,4 +1,6 @@
-import { type JSX, For, Show, createSignal, splitProps } from "solid-js";
+import { For, Show, createSignal } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { ariaBool } from "./aria";
 import { Badge } from "./badge";
 import { Button } from "./button";
 import { Input } from "./input";
@@ -33,24 +35,6 @@ export type MultiSelectProps<T = string> = {
 };
 
 export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
-	const [local] = splitProps(props, [
-		"options",
-		"value",
-		"onChange",
-		"placeholder",
-		"addLabel",
-		"doneLabel",
-		"emptyMessage",
-		"searchable",
-		"searchPlaceholder",
-		"max",
-		"disabled",
-		"class",
-		"layout",
-		"renderBadge",
-		"renderOption",
-	]);
-
 	const [open, setOpen] = createSignal(false);
 	const [search, setSearch] = createSignal("");
 	const [focusedIndex, setFocusedIndex] = createSignal(-1);
@@ -60,16 +44,16 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 	let search_input_ref: HTMLInputElement | undefined;
 	let panel_ref: HTMLDivElement | undefined;
 
-	const selectedSet = () => new Set(local.value);
-	const isMaxReached = () => local.max !== undefined && local.value.length >= local.max;
-	const layout = () => local.layout ?? "right";
+	const selectedSet = () => new Set(props.value);
+	const isMaxReached = () => props.max !== undefined && props.value.length >= props.max;
+	const layout = () => props.layout ?? "right";
 
-	const selectedOptions = () => local.options.filter((opt) => selectedSet().has(opt.value));
+	const selectedOptions = () => props.options.filter((opt) => selectedSet().has(opt.value));
 
 	const availableOptions = () => {
 		const selected = selectedSet();
 		const query = search().toLowerCase();
-		return local.options.filter((opt) => {
+		return props.options.filter((opt) => {
 			if (selected.has(opt.value)) return false;
 			if (query && !opt.label.toLowerCase().includes(query)) return false;
 			return true;
@@ -80,19 +64,19 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 		if (opt.disabled) return;
 		const selected = selectedSet();
 		if (selected.has(opt.value)) {
-			local.onChange(local.value.filter((v) => v !== opt.value));
+			props.onChange(props.value.filter((v) => v !== opt.value));
 		} else if (!isMaxReached()) {
-			local.onChange([...local.value, opt.value]);
+			props.onChange([...props.value, opt.value]);
 		}
 	};
 
 	const removeOption = (opt: MultiSelectOption<T>) => {
-		if (local.disabled) return;
-		local.onChange(local.value.filter((v) => v !== opt.value));
+		if (props.disabled) return;
+		props.onChange(props.value.filter((v) => v !== opt.value));
 	};
 
 	const handleToggleClick = () => {
-		if (local.disabled) return;
+		if (props.disabled) return;
 		if (isMaxReached() && !open()) return; // Can't open if max reached
 		setOpen(!open());
 		setSearch("");
@@ -143,30 +127,21 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 		side: () => "bottom",
 		align: () => "start",
 		onShown: () => {
-			if (local.searchable && search_input_ref) search_input_ref.focus();
+			if (props.searchable && search_input_ref) search_input_ref.focus();
 		},
 	});
-
-	const containerClass = () => {
-		const parts = ["multi-select", "dropdown"];
-		if (layout() === "below") parts.push("multi-select-below");
-		if (layout() === "left") parts.push("multi-select-left");
-		if (local.disabled) parts.push("multi-select-disabled");
-		if (local.class) parts.push(local.class);
-		return parts.join(" ");
-	};
 
 	const badges = () => (
 		<div class="cluster">
 			<Show
 				when={selectedOptions().length > 0}
-				fallback={<span class="text-muted">{local.placeholder ?? "Nothing selected"}</span>}
+				fallback={<span class="text-muted">{props.placeholder ?? "Nothing selected"}</span>}
 			>
 				<For each={selectedOptions()}>
 					{(opt) => (
 						<Badge
 							onRemove={
-								local.disabled
+								props.disabled
 									? undefined
 									: () => {
 											removeOption(opt);
@@ -174,7 +149,7 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 							}
 							removeLabel={`Remove ${opt.label}`}
 						>
-							{local.renderBadge ? local.renderBadge(opt) : opt.label}
+							{props.renderBadge ? props.renderBadge(opt) : opt.label}
 						</Badge>
 					)}
 				</For>
@@ -188,21 +163,30 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 			variant="secondary"
 			size="sm"
 			onClick={handleToggleClick}
-			disabled={local.disabled || (isMaxReached() && !open())}
-			aria-expanded={open()}
+			disabled={props.disabled || (isMaxReached() && !open())}
+			aria-expanded={ariaBool(open())}
 			aria-haspopup="listbox"
 		>
-			{open() ? (local.doneLabel ?? "Done") : (local.addLabel ?? "Add")}
+			{open() ? (props.doneLabel ?? "Done") : (props.addLabel ?? "Add")}
 		</Button>
 	);
 
 	return (
 		<div
 			ref={(el) => (container_ref = el)}
-			class={containerClass()}
+			class={[
+				"multi-select",
+				"dropdown",
+				{
+					"multi-select-below": layout() === "below",
+					"multi-select-left": layout() === "left",
+					"multi-select-disabled": props.disabled,
+				},
+				props.class,
+			]}
 			role="listbox"
 			aria-multiselectable="true"
-			aria-disabled={local.disabled}
+			aria-disabled={props.disabled ? "true" : undefined}
 		>
 			<div class="multi-select-header">
 				<Show when={layout() === "left"}>{button()}</Show>
@@ -213,10 +197,10 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 
 			<Show when={open()}>
 				<div ref={(el) => (panel_ref = el)} class="dropdown-menu multi-select-menu">
-					<Show when={local.searchable}>
+					<Show when={props.searchable}>
 						<Input
 							ref={(el) => (search_input_ref = el)}
-							placeholder={local.searchPlaceholder ?? "Search..."}
+							placeholder={props.searchPlaceholder ?? "Search..."}
 							value={search()}
 							onInput={(e) => {
 								setSearch(e.currentTarget.value);
@@ -226,7 +210,7 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 					</Show>
 					<Show
 						when={availableOptions().length > 0}
-						fallback={<div class="multi-select-empty">{local.emptyMessage ?? "No options available"}</div>}
+						fallback={<div class="multi-select-empty">{props.emptyMessage ?? "No options available"}</div>}
 					>
 						<For each={availableOptions()}>
 							{(opt, index) => (
@@ -239,10 +223,10 @@ export function MultiSelect<T = string>(props: MultiSelectProps<T>) {
 									}}
 									disabled={opt.disabled || (isMaxReached() && !selectedSet().has(opt.value))}
 									role="option"
-									aria-selected={selectedSet().has(opt.value)}
+									aria-selected={ariaBool(selectedSet().has(opt.value))}
 								>
-									{local.renderOption ? (
-										local.renderOption(opt)
+									{props.renderOption ? (
+										props.renderOption(opt)
 									) : (
 										<>
 											<span>{opt.label}</span>

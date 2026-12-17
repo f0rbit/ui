@@ -68,3 +68,5 @@ export function NavListDemo() {
 		</DemoContainer>
 	);
 }
+
+export default NavListDemo;

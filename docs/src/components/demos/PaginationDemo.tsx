@@ -18,3 +18,5 @@ export function PaginationDemo() {
 		</DemoContainer>
 	);
 }
+
+export default PaginationDemo;

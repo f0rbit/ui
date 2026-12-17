@@ -1,4 +1,5 @@
-import { type JSX, Show, createSignal, splitProps } from "solid-js";
+import { Show, createSignal } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import type { AnchorTarget } from "./anchor";
 import { createMenu, MenuContext } from "./dropdown";
 import { useElementListener } from "./overlay";
@@ -34,16 +35,24 @@ const focusedElement = (): HTMLElement | undefined => {
  * first enabled item and returns to the element the menu was opened from.
  */
 export function ContextMenu(props: ContextMenuProps) {
-	const [local] = splitProps(props, ["menu", "children", "disabled"]);
 	const [anchorState, setAnchorState] = createSignal<MenuAnchorState>();
+	// Mirror of anchorState().target for the anchored-panel effect's APPLY: the apply is untracked,
+	// so reading the anchorState signal there is a STRICT_READ_UNTRACKED diagnostic. Set before the
+	// triggering writes, so the apply sees the fresh target.
+	let anchor_target: AnchorTarget | undefined;
 	let wrapper_ref: HTMLDivElement | undefined;
 
 	const menu = createMenu({
 		idPrefix: "context-menu",
-		target: () => anchorState()?.target,
+		target: () => anchor_target,
 		wrapper: () => wrapper_ref,
 		focusRestore: () => anchorState()?.restore,
-		avoidCollisions: () => true,
+		// The effect's COMPUTE must track the anchor state: re-anchoring while open (right-clicking
+		// again) moves the menu without an open/close flip. createMenu's `open` is its own signal, so
+		// this is the one compute-tracked accessor ContextMenu owns. While open the anchor state is
+		// always set, so this is true — the value avoidCollisions had before the port; while closed
+		// the apply early-returns on !open and never reads it.
+		avoidCollisions: () => Boolean(anchorState()),
 	});
 
 	// The menu element lives inside the wrapper, so the shared outside-click and Escape-hold rules
@@ -51,12 +60,13 @@ export function ContextMenu(props: ContextMenuProps) {
 	// anchorState is reactive: writing it re-runs the anchor effect while open, so re-anchoring
 	// (right-clicking again) moves the menu without closing it.
 	const openAt = (state: MenuAnchorState) => {
+		anchor_target = state.target;
 		setAnchorState(state);
 		menu.openWith("first");
 	};
 
 	const handleContextMenu = (e: MouseEvent) => {
-		if (local.disabled) return;
+		if (props.disabled) return;
 		// Right-click inside the open menu: keep it where it is, suppress the native one.
 		if (e.target instanceof Node && menu.menuEl()?.contains(e.target)) {
 			e.preventDefault();
@@ -67,7 +77,7 @@ export function ContextMenu(props: ContextMenuProps) {
 	};
 
 	const handleRegionKeyDown = (e: KeyboardEvent) => {
-		if (local.disabled || menu.open()) return;
+		if (props.disabled || menu.open()) return;
 		if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
 		e.preventDefault();
 		const target = e.target instanceof HTMLElement ? e.target : wrapper_ref;
@@ -78,21 +88,21 @@ export function ContextMenu(props: ContextMenuProps) {
 	useElementListener(() => wrapper_ref, "keydown", handleRegionKeyDown);
 
 	return (
-		<MenuContext.Provider value={menu}>
+		<MenuContext value={menu}>
 			<div ref={(el) => (wrapper_ref = el)} class="context-menu">
-				{local.children}
-				<MenuSlot open={menu.open} menu={local.menu} />
+				{props.children}
+				<MenuSlot open={menu.open} menu={props.menu} />
 			</div>
-		</MenuContext.Provider>
+		</MenuContext>
 	);
 }
 
 type MenuSlotProps = { open: () => boolean; menu: JSX.Element };
 
 /**
- * Renders the menu slot while open. It lives under `MenuContext.Provider` on purpose: `slot()`
- * resolves JSX under its creation owner, and a slot created in ContextMenu's own body would sit
- * OUTSIDE the provider, so DropdownMenu's `useContext` would see nothing.
+ * Renders the menu slot while open. It lives under `MenuContext` on purpose: `slot()` resolves
+ * JSX under its creation owner, and a slot created in ContextMenu's own body would sit OUTSIDE
+ * the provider, so DropdownMenu's `useContext` would see nothing.
  */
 function MenuSlot(slot_props: MenuSlotProps) {
 	const menuSlot = slot(() => slot_props.menu);

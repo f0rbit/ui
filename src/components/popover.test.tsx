@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render, within } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, within } from "../../test/solid";
 import { createSignal } from "solid-js";
 import { Modal, ModalBody } from "./modal";
 import { Popover } from "./popover";

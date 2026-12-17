@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createRoot, createSignal } from "solid-js";
+import { createRoot, createSignal, flush } from "solid-js";
 import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
 
 const MOUNTED_NODES: HTMLElement[] = [];
@@ -14,6 +14,9 @@ const mount = (body: () => void): (() => void) => {
 		body();
 		dispose = root_dispose;
 	});
+	// onSettled and effect computes run on the scheduled flush, not at creation: drain it so the
+	// setup the test dispatches against is attached before the first assertion.
+	flush();
 	return dispose as () => void;
 };
 
@@ -38,16 +41,23 @@ describe("useAnchoredPanel", () => {
 		});
 
 		setOpen(true);
+		flush();
 		expect(shown).toEqual([panel]);
+		// 2.0 batches writes per frame: close and reopen must land in separate flushes, or the
+		// batched writes net to the already-committed value and the effect never re-runs.
 		setOpen(false);
+		flush();
 		setOpen(true);
+		flush();
 		expect(shown).toEqual([panel, panel]);
 		dispose();
 	});
 
 	test("onShown does not fire while closed, and a missing trigger skips it", () => {
 		const [open, setOpen] = createSignal(false);
-		const [withTrigger, setWithTrigger] = createSignal(true);
+		// Refs are plain variables in the components (read in the apply, after the DOM commit), so
+		// the trigger here is too: a signal read in the apply would be an untracked read.
+		const refs: { trigger: HTMLElement | undefined } = { trigger: undefined };
 		const panel = document.createElement("div");
 		document.body.append(panel);
 		MOUNTED_NODES.push(panel);
@@ -56,7 +66,7 @@ describe("useAnchoredPanel", () => {
 		const dispose = mount(() => {
 			useAnchoredPanel({
 				open,
-				trigger: () => (withTrigger() ? document.createElement("button") : undefined),
+				trigger: () => refs.trigger,
 				panel: () => panel,
 				side: () => "bottom",
 				align: () => "start",
@@ -65,11 +75,14 @@ describe("useAnchoredPanel", () => {
 		});
 
 		setOpen(true);
-		expect(shown).toEqual([panel]);
+		flush();
+		expect(shown).toEqual([]);
 
-		setWithTrigger(false);
 		setOpen(false);
+		flush();
+		refs.trigger = document.createElement("button");
 		setOpen(true);
+		flush();
 		expect(shown).toEqual([panel]);
 		dispose();
 	});
@@ -158,6 +171,7 @@ describe("useAnchoredPanel keepSide", () => {
 		});
 
 		setOpen(true);
+		flush();
 		expect(panelEl.dataset.side).toBe("bottom");
 
 		window.dispatchEvent(new Event("scroll"));

@@ -1,4 +1,5 @@
-import { type JSX, Show, splitProps } from "solid-js";
+import { Show, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
 import { IconClose } from "./icon";
 import { isPresent, slot } from "./slot";
@@ -25,27 +26,28 @@ export const bannerToneVars = (tone: BannerTone): Record<string, string> => ({
 	"--btn-tone": `var(--${tone}-fg)`,
 });
 
-const iconPaths: Record<BannerTone, JSX.Element> = {
-	info: (
+// Factories, not nodes: a module-level JSX element is one DOM node that each new mount steals from the last.
+const iconPaths: Record<BannerTone, () => JSX.Element> = {
+	info: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="M12 16v-4M12 8h.01" />
 		</>
 	),
-	neutral: (
+	neutral: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="M12 16v-4M12 8h.01" />
 		</>
 	),
-	success: (
+	success: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="m9 12 2 2 4-4" />
 		</>
 	),
-	warning: <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" />,
-	error: (
+	warning: () => <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" />,
+	error: () => (
 		<>
 			<circle cx="12" cy="12" r="10" />
 			<path d="m15 9-6 6M9 9l6 6" />
@@ -68,7 +70,7 @@ function BannerIcon(props: { tone: BannerTone }) {
 			stroke-linejoin="round"
 			aria-hidden="true"
 		>
-			{iconPaths[props.tone]}
+			{iconPaths[props.tone]()}
 		</svg>
 	);
 }
@@ -76,7 +78,8 @@ function BannerIcon(props: { tone: BannerTone }) {
 const countActions = (nodes: unknown[]) => nodes.filter(isPresent).length;
 
 export function Banner(props: BannerProps) {
-	const [local, rest] = splitProps(props, [
+	const rest = omit(
+		props,
 		"tone",
 		"title",
 		"actions",
@@ -86,28 +89,29 @@ export function Banner(props: BannerProps) {
 		"children",
 		"class",
 		"style",
-	]);
-	const tone = () => local.tone ?? "neutral";
-	const title = slot(() => local.title);
-	const body = slot(() => local.children);
-	const actions = slot(() => local.actions);
+	);
+	const tone = () => props.tone ?? "neutral";
+	const title = slot(() => props.title);
+	const body = slot(() => props.children);
+	const actions = slot(() => props.actions);
 	const stacked = () => countActions(actions.toArray()) >= 3;
 
-	const classes = () => {
-		const parts = ["banner", `banner-${tone()}`];
-		if (local.size === "compact") parts.push("banner-compact");
-		if (stacked()) parts.push("banner-stacked");
-		if (local.class) parts.push(local.class);
-		return parts.join(" ");
-	};
+	const classes = () => [
+		"banner",
+		`banner-${tone()}`,
+		{ "banner-compact": props.size === "compact", "banner-stacked": stacked() },
+		props.class,
+	];
 
 	const style = (): JSX.CSSProperties | string => {
 		const vars = bannerToneVars(tone());
-		if (typeof local.style === "string") {
+		const localStyle = props.style;
+		if (typeof localStyle === "string") {
 			const declarations = Object.entries(vars).map(([name, value]) => `${name}:${value}`);
-			return [local.style, ...declarations].join(";");
+			return [localStyle, ...declarations].join(";");
 		}
-		return { ...local.style, ...vars };
+		if (localStyle !== undefined && localStyle !== false) return { ...localStyle, ...vars };
+		return vars;
 	};
 
 	const role = () => (tone() === "warning" || tone() === "error" ? "alert" : "status");
@@ -125,13 +129,13 @@ export function Banner(props: BannerProps) {
 				<Show when={actions.filled()}>
 					<div class="banner-actions">{actions()}</div>
 				</Show>
-				<Show when={local.onDismiss}>
+				<Show when={props.onDismiss}>
 					{(dismiss) => (
 						<Button
 							variant="ghost"
 							size="sm"
 							icon
-							label={local.dismissLabel ?? "Dismiss"}
+							label={props.dismissLabel ?? "Dismiss"}
 							class="banner-dismiss"
 							type="button"
 							onClick={() => {

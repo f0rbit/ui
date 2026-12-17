@@ -1,4 +1,5 @@
-import { type JSX, Show, splitProps } from "solid-js";
+import { Show, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { Badge } from "./badge";
 import { slot } from "./slot";
 
@@ -16,24 +17,23 @@ export type FieldsetProps = {
 
 /** The floating-legend section: the label sits on the border, so a settings page needs no headings. */
 export function Fieldset(props: FieldsetProps) {
-	const [local, rest] = splitProps(props, ["legend", "description", "count", "highlighted", "children", "class"]);
-	const description = slot(() => local.description);
-	const classes = () => `fieldset ${local.highlighted ? "fieldset-highlighted" : ""} ${local.class ?? ""}`.trim();
+	const rest = omit(props, "legend", "description", "count", "highlighted", "children", "class");
+	const description = slot(() => props.description);
 
 	return (
-		<fieldset class={classes()} {...rest}>
+		<fieldset class={["fieldset", props.highlighted && "fieldset-highlighted", props.class]} {...rest}>
 			<legend class="fieldset-legend">
-				{local.legend}
-				<Show when={local.count !== undefined}>
+				{props.legend}
+				<Show when={props.count !== undefined}>
 					<Badge size="sm" class="fieldset-count">
-						{local.count}
+						{props.count}
 					</Badge>
 				</Show>
 				<Show when={description.filled()}>
 					<small class="fieldset-note">{description()}</small>
 				</Show>
 			</legend>
-			<div class="fieldset-body">{local.children}</div>
+			<div class="fieldset-body">{props.children}</div>
 		</fieldset>
 	);
 }

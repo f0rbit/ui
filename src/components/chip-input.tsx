@@ -1,4 +1,5 @@
-import { type JSX, splitProps, For, Show, createSignal } from "solid-js";
+import { For, Show, createSignal, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { Badge } from "./badge";
 import { Input } from "./input";
 
@@ -17,7 +18,8 @@ export type ChipInputProps = {
 } & Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">;
 
 export function ChipInput(props: ChipInputProps) {
-	const [local, rest] = splitProps(props, [
+	const rest = omit(
+		props,
 		"value",
 		"onChange",
 		"transform",
@@ -28,26 +30,26 @@ export function ChipInput(props: ChipInputProps) {
 		"class",
 		"disabled",
 		"layout",
-	]);
+	);
 
 	const [inputValue, setInputValue] = createSignal("");
 
-	const transform = () => local.transform ?? ((s: string) => s.trim());
-	const addKeys = () => local.addKeys ?? ["Enter"];
+	const transform = () => props.transform ?? ((s: string) => s.trim());
+	const addKeys = () => props.addKeys ?? ["Enter"];
 	const validate = () =>
-		local.validate ??
-		((s: string, current: string[]) => s.length > 0 && (local.allowDuplicates || !current.includes(s)));
-	const layout = () => local.layout ?? "above";
+		props.validate ??
+		((s: string, current: string[]) => s.length > 0 && (props.allowDuplicates || !current.includes(s)));
+	const layout = () => props.layout ?? "above";
 
 	const addChip = () => {
 		const transformed = transform()(inputValue());
-		if (!validate()(transformed, local.value)) return;
-		local.onChange([...local.value, transformed]);
+		if (!validate()(transformed, props.value)) return;
+		props.onChange([...props.value, transformed]);
 		setInputValue("");
 	};
 
 	const removeChip = (index: number) => {
-		local.onChange(local.value.filter((_, i) => i !== index));
+		props.onChange(props.value.filter((_, i) => i !== index));
 	};
 
 	const handleKeyDown: JSX.EventHandler<HTMLInputElement, KeyboardEvent> = (e) => {
@@ -58,13 +60,13 @@ export function ChipInput(props: ChipInputProps) {
 	};
 
 	const chips = () => (
-		<Show when={local.value.length > 0}>
+		<Show when={props.value.length > 0}>
 			<div class="cluster">
-				<For each={local.value}>
+				<For each={props.value}>
 					{(chip, index) => (
 						<Badge
 							onRemove={
-								local.disabled
+								props.disabled
 									? undefined
 									: () => {
 											removeChip(index());
@@ -85,21 +87,14 @@ export function ChipInput(props: ChipInputProps) {
 			value={inputValue()}
 			onInput={(e) => setInputValue(e.currentTarget.value)}
 			onKeyDown={handleKeyDown}
-			disabled={local.disabled}
-			error={local.error}
+			disabled={props.disabled}
+			error={props.error}
 			{...rest}
 		/>
 	);
 
-	const containerClass = () => {
-		const parts = ["chip-input"];
-		if (layout() === "left") parts.push("chip-input-left");
-		if (local.class) parts.push(local.class);
-		return parts.join(" ");
-	};
-
 	return (
-		<div class={containerClass()}>
+		<div class={["chip-input", layout() === "left" && "chip-input-left", props.class]}>
 			<Show when={layout() === "above"}>{chips()}</Show>
 			<Show when={layout() === "left"}>{chips()}</Show>
 			{input()}

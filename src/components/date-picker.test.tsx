@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render, within } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
+import { cleanup, fireEvent, flush, render, within } from "../../test/solid";
 import { Modal, ModalBody } from "./modal";
 import { DatePicker } from "./date-picker";
 
@@ -25,6 +25,22 @@ const dayButton = (root: Element | Document, iso: string): HTMLButtonElement =>
 	root.querySelector<HTMLButtonElement>(`[data-date="${iso}"]`) as HTMLButtonElement;
 
 function noopShowPopover(): void {}
+
+describe("DatePicker caption", () => {
+	test("the caption renders above the field and names the entry input, with no double label", () => {
+		const screen = render(() => <DatePicker label="release date" today={TODAY} />);
+		const caption = screen.container.querySelector(".field-caption");
+		expect(caption?.textContent).toBe("release date");
+		expect(screen.getByRole("textbox", { name: "release date" })).toBeTruthy();
+		expect(screen.container.querySelector("label")).toBeNull();
+	});
+
+	test("hideLabel hides the caption but keeps the accessible name", () => {
+		const screen = render(() => <DatePicker label="release date" today={TODAY} hideLabel />);
+		expect(screen.container.querySelector(".field-caption")).toBeNull();
+		expect(screen.getByRole("textbox", { name: "release date" })).toBeTruthy();
+	});
+});
 
 describe("DatePicker", () => {
 	test("opens the calendar panel and focuses the selected date", () => {
@@ -140,6 +156,21 @@ describe("DatePicker", () => {
 		fireEvent.blur(input);
 		expect(picked).toEqual([]);
 		expect(input.value).toBe("2026-12-18");
+	});
+
+	test("the entry text follows an external value change (writable derived)", () => {
+		const [value, setValue] = createSignal<string | null>("2026-12-18");
+		const screen = render(() => <DatePicker label="release date" value={value()} today={TODAY} />);
+		expect(inputOf(screen).value).toBe("2026-12-18");
+
+		setValue("2027-01-05");
+		flush();
+		expect(inputOf(screen).value).toBe("2027-01-05");
+
+		// null clears the field: the derived re-derives to "".
+		setValue(null);
+		flush();
+		expect(inputOf(screen).value).toBe("");
 	});
 
 	test("paging months keeps data-side (keepSide)", async () => {

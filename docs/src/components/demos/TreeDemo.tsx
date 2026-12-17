@@ -123,3 +123,5 @@ export function TreeDemo() {
 		</DemoContainer>
 	);
 }
+
+export default TreeDemo;

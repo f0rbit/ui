@@ -1,4 +1,5 @@
-import { type JSX, For, Show, splitProps } from "solid-js";
+import { For, omit, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 export type KeyValueItem = {
 	label: JSX.Element;
@@ -21,19 +22,18 @@ export function KeyValueRow(props: KeyValueRowProps) {
 	return (
 		<>
 			<dt class="kv-label">{props.label}</dt>
-			<dd class={`kv-value ${props.mono ? "kv-mono" : ""}`.trim()}>{props.value}</dd>
+			<dd class={["kv-value", { "kv-mono": !!props.mono }]}>{props.value}</dd>
 		</>
 	);
 }
 
 /** A `<dl>` with aligned labels; stacks label over value on narrow screens. */
 export function KeyValue(props: KeyValueProps) {
-	const [local, rest] = splitProps(props, ["items", "bare", "children", "class"]);
-	const classes = () => `kv ${local.bare ? "kv-bare" : ""} ${local.class ?? ""}`.trim();
+	const rest = omit(props, "items", "bare", "children", "class");
 
 	return (
-		<dl class={classes()} {...rest}>
-			<Show when={local.items} fallback={local.children}>
+		<dl class={["kv", { "kv-bare": !!props.bare }, props.class]} {...rest}>
+			<Show when={props.items} fallback={props.children}>
 				{(items) => <For each={items()}>{(item) => <KeyValueRow {...item} />}</For>}
 			</Show>
 		</dl>

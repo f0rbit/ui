@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render, within } from "@solidjs/testing-library";
+import { cleanup, fireEvent, flush, render, within } from "../../test/solid";
 import { createComponent, createSignal } from "solid-js";
 import { Dropdown, DropdownDivider, DropdownItem, DropdownMenu, type DropdownItemProps } from "./dropdown";
 import { Kbd } from "./kbd";
@@ -127,6 +127,9 @@ describe("Dropdown", () => {
 		fireEvent.click(trigger);
 		const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
 		(document.activeElement as HTMLElement).dispatchEvent(tab);
+		// A raw dispatch, not fireEvent (defaultPrevented must be read as dispatched) — flush the
+		// staged close before asserting on the DOM.
+		flush();
 
 		expect(tab.defaultPrevented).toBe(false);
 		expect(menuOf(screen)).toBeNull();

@@ -1,4 +1,5 @@
-import { For, type JSX, Show, createMemo, splitProps } from "solid-js";
+import { For, Show, createMemo, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { Stat, type StatProps } from "./stat";
 
 export type StatStripItem = StatProps;
@@ -15,32 +16,27 @@ export type StatStripProps = {
 
 /** Stats joined into one bordered strip: hairlines between cells, left-aligned figures. */
 export function StatStrip(props: StatStripProps) {
-	const [local, rest] = splitProps(props, ["items", "columns", "label", "children", "class", "style"]);
+	const rest = omit(props, "items", "columns", "label", "children", "class", "style");
 	// Read once: an inline `items={[…]}` is a getter that rebuilds any JSX deltas per read.
-	const items = createMemo(() => local.items);
+	const items = createMemo(() => props.items);
 
-	const columns = () => Math.max(1, Math.floor(local.columns ?? 4));
-	const style = (): JSX.CSSProperties | string => {
+	const columns = () => Math.max(1, Math.floor(props.columns ?? 4));
+	const style = (): JSX.CSSProperties | string | undefined => {
+		const base = props.style === false ? undefined : props.style;
 		const vars = {
 			"--stat-strip-columns": String(columns()),
 			"--stat-strip-columns-narrow": String(Math.min(columns(), 2)),
 		};
-		if (typeof local.style === "string") {
+		if (typeof base === "string") {
 			const declarations = Object.entries(vars).map(([name, value]) => `${name}:${value}`);
-			return [local.style, ...declarations].join(";");
+			return [base, ...declarations].join(";");
 		}
-		return { ...local.style, ...vars };
+		return { ...base, ...vars };
 	};
 
 	return (
-		<div
-			class={local.class ? `stat-strip ${local.class}` : "stat-strip"}
-			role="group"
-			aria-label={local.label}
-			style={style()}
-			{...rest}
-		>
-			<Show when={items()} fallback={local.children}>
+		<div class={["stat-strip", props.class]} role="group" aria-label={props.label} style={style()} {...rest}>
+			<Show when={items()} fallback={props.children}>
 				{(list) => <For each={list()}>{(item) => <Stat {...item} />}</For>}
 			</Show>
 		</div>

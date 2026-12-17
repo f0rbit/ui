@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render, within } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, within } from "../../test/solid";
 import { createComponent, createSignal } from "solid-js";
 import { ContextMenu, type ContextMenuProps } from "./context-menu";
 import { DropdownDivider, DropdownItem, DropdownMenu } from "./dropdown";

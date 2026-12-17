@@ -1,5 +1,5 @@
-import { type JSX, Show, createUniqueId, splitProps } from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { Show, createUniqueId, omit } from "solid-js";
+import { dynamic, type JSX } from "@solidjs/web";
 import { slot } from "./slot";
 
 export type ErrorStateProps = {
@@ -23,22 +23,25 @@ export type ErrorStateProps = {
  * use `Empty`.
  */
 export function ErrorState(props: ErrorStateProps) {
-	const [local, rest] = splitProps(props, ["title", "code", "description", "actions", "align", "level", "class"]);
+	const rest = omit(props, "title", "code", "description", "actions", "align", "level", "class");
 	const headingId = `error-state-${createUniqueId()}`;
-	const code = slot(() => local.code);
-	const description = slot(() => local.description);
-	const actions = slot(() => local.actions);
-	const classes = () =>
-		["error-state", local.align === "center" ? "error-state-center" : "", local.class ?? ""].filter(Boolean).join(" ");
+	const code = slot(() => props.code);
+	const description = slot(() => props.description);
+	const actions = slot(() => props.actions);
+	const Heading = dynamic(() => (props.level === 2 ? "h2" : "h1"));
 
 	return (
-		<section class={classes()} aria-labelledby={headingId} {...rest}>
+		<section
+			class={["error-state", props.align === "center" && "error-state-center", props.class]}
+			aria-labelledby={headingId}
+			{...rest}
+		>
 			<Show when={code.filled()}>
 				<p class="error-state-code">{code()}</p>
 			</Show>
-			<Dynamic component={local.level === 2 ? "h2" : "h1"} id={headingId} class="error-state-title">
-				{local.title}
-			</Dynamic>
+			<Heading id={headingId} class="error-state-title">
+				{props.title}
+			</Heading>
 			<Show when={description.filled()}>
 				<p class="error-state-description">{description()}</p>
 			</Show>

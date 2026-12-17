@@ -3,7 +3,7 @@
  * `test/ssr.ts` compiles this file with `generate: "ssr"` and fails if an exported
  * component has no case here, so a new component can't skip the SSR smoke.
  */
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import {
 	Accordion,
 	AccordionItem,
@@ -173,7 +173,12 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 		</ContextMenu>
 	),
 	Collapsible: () => <Collapsible trigger="more">hidden</Collapsible>,
-	Combobox: () => <Combobox label="repo" options={[{ value: "a", label: "A" }]} value={null} onChange={noop} />,
+	Combobox: () => (
+		<>
+			<Combobox label="repo" options={[{ value: "a", label: "A" }]} value={null} onChange={noop} />
+			<Combobox label="repo" options={[{ value: "a", label: "A" }]} value={null} onChange={noop} hideLabel />
+		</>
+	),
 	CommandPalette: () => (
 		<CommandPalette
 			open={false}
@@ -190,7 +195,12 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	DataTable: () => (
 		<DataTable columns={[{ key: "name", header: "name" }]} rows={[{ name: "row" }]} rowKey={(row) => row.name} />
 	),
-	DatePicker: () => <DatePicker label="release date" value="2026-12-18" today="2026-12-14" />,
+	DatePicker: () => (
+		<>
+			<DatePicker label="release date" value="2026-12-18" today="2026-12-14" />
+			<DatePicker label="release date" value="2026-12-18" today="2026-12-14" hideLabel />
+		</>
+	),
 	Dropdown: () => (
 		<Dropdown trigger={(p) => <button {...p}>open</button>}>
 			<DropdownMenu>
@@ -314,7 +324,12 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			</NavItem>
 		</NavList>
 	),
-	NumberInput: () => <NumberInput label="replicas" min={0} max={12} value={4} onChange={noop} />,
+	NumberInput: () => (
+		<>
+			<NumberInput label="replicas" min={0} max={12} value={4} onChange={noop} />
+			<NumberInput label="replicas" min={0} max={12} value={4} onChange={noop} hideLabel />
+		</>
+	),
 	PageHeader: () => <PageHeader title="pipelines" />,
 	Pagination: () => <Pagination page={2} pageCount={9} />,
 	Popover: () => (
@@ -322,19 +337,35 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			content
 		</Popover>
 	),
-	Progress: () => <Progress value={62} max={100} label="deploy" />,
+	Progress: () => (
+		<>
+			<Progress value={62} max={100} label="deploy" />
+			<Progress value={0.5} label="quota" hideLabel />
+			<Meter value={38} min={0} max={50} label="disk" />
+		</>
+	),
 	ProgressRing: () => <ProgressRing value={0.4} label="progress" />,
 	RadioGroup: () => (
-		<RadioGroup
-			label="Rollout"
-			name="rollout"
-			value="onebox"
-			onChange={noop}
-			options={[
-				{ value: "staging", label: "Staging" },
-				{ value: "onebox", label: "Onebox" },
-			]}
-		/>
+		<>
+			<RadioGroup
+				label="Rollout"
+				name="rollout"
+				value="onebox"
+				onChange={noop}
+				options={[
+					{ value: "staging", label: "Staging" },
+					{ value: "onebox", label: "Onebox" },
+				]}
+			/>
+			<RadioGroup
+				label="Rollout"
+				name="rollout-hidden"
+				value="onebox"
+				onChange={noop}
+				hideLabel
+				options={[{ value: "onebox", label: "Onebox" }]}
+			/>
+		</>
 	),
 	Section: () => <Section title="section">body</Section>,
 	SegmentedControl: () => (
@@ -357,6 +388,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 		<>
 			<Slider label="deploy size" value={40} onChange={noop} />
 			<Slider label="price" range min={0} max={100} minGap={10} value={[20, 70]} onChange={noop} />
+			<Slider label="deploy size" value={40} hideLabel onChange={noop} />
 		</>
 	),
 	Spinner: () => <Spinner />,

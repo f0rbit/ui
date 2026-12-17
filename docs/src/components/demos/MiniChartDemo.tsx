@@ -79,3 +79,5 @@ export function MiniChartDemo() {
 		</DemoContainer>
 	);
 }
+
+export default MiniChartDemo;
