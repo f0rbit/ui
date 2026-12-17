@@ -7,3 +7,6 @@ linker = "hoisted"
 # happy-dom globals + Solid 2 browser dev builds + JSX via compileSolid + dev
 # diagnostics as test failures — see test/setup.ts.
 preload = ["./test/setup.ts"]
+# The async Combobox tests poll with waitFor and take several seconds on a
+# loaded CI runner (milliseconds locally); the 5s default flaked there.
+timeout = 20000
