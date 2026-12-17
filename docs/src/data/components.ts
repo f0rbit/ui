@@ -1636,6 +1636,7 @@ export const components: ComponentMeta[] = [
 			{ name: "hideLabel", type: "boolean", default: "false", description: "Hide the visible caption; label stays the accessible name (aria-label), for dense rows and tables" },
 			{ name: "loadOptions", type: "ComboboxLoader<T>", description: "Async modes only: (query, signal) => Promise<ComboboxOption<T>[]> — server-side search. Runs once with \"\" on open, then on the debounced query; superseded requests are aborted; the server's order is kept" },
 			{ name: "debounceMs", type: "number", default: "200", description: "Async modes: delay between a keystroke and the load it triggers" },
+			{ name: "schedule", type: "ScheduleFn", default: "setTimeout", description: "Async modes: injectable debounce scheduler. Primarily for tests — pass a manual queue (run, ms) => () => cancel so debounced loads are driven deterministically" },
 			{ name: "loadingState", type: "JSX.Element", default: '"Searching…"', description: "Async modes: shown while the first load is in flight" },
 			{ name: "errorState", type: "(error: unknown, retry: () => void) => JSX.Element", default: '"Couldn\'t load results" + Retry', description: "Async modes: shown when the load rejects; retry re-calls the loader" },
 			{ name: "value", type: "T | null (select) | string (free) | ComboboxOption<T> | null (async select)", description: "Controlled value. Async select carries the whole option — its label may not be in the current results" },

@@ -64,7 +64,8 @@ Pass `loadOptions` instead of `options` and the combobox becomes a server-side s
 `(query, signal) => Promise<ComboboxOption<T>[]>` runs only while the panel is open — never on the
 server, and not on hydration. It runs once with `""` on open, then on the debounced query
 (`debounceMs`, default 200). Superseded requests are aborted through the signal, so a fast typer
-never sees stale results.
+never sees stale results. Tests can pass a `schedule` (a `(run, ms) => () => cancel` function,
+default `setTimeout`) to drive the debounce without real timers.
 
 ```tsx
 import { Combobox, type ComboboxOption } from "@f0rbit/ui";

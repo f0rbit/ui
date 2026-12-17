@@ -19,7 +19,9 @@ step() {
 step "lint config drift" bunx f0rbit-lint check
 step "typecheck" bun run typecheck
 step "typecheck docs" bun run typecheck:docs
-step "test" bun test
+# --timeout: Bun's bunfig `[test] timeout` key is silently ignored
+# (oven-sh/bun#7789), so the per-test default must come from the CLI flag.
+step "test" bun test --timeout 20000
 step "ssr smoke" bun run test:ssr
 step "hydration" bun run test:hydration
 step "generated docs drift" bun run check:docs
