@@ -48,6 +48,7 @@ export function AlertDialog(props: AlertDialogProps) {
 		"class",
 	]);
 	const [pending, setPending] = createSignal(false);
+	const [failed, setFailed] = createSignal(false);
 	const descriptionId = createUniqueId();
 	const destructive = () => local.tone === "destructive";
 
@@ -61,8 +62,15 @@ export function AlertDialog(props: AlertDialogProps) {
 	const handleConfirm = () => {
 		if (pending()) return;
 		setPending(true);
-		// `finally` resets the loading state even when the consumer's promise rejects.
-		void Promise.resolve(local.onConfirm?.()).finally(() => setPending(false));
+		setFailed(false);
+		// A rejection re-enables Confirm and shows the retry line; the dialog stays open.
+		void Promise.resolve(local.onConfirm?.()).then(
+			() => setPending(false),
+			() => {
+				setFailed(true);
+				setPending(false);
+			},
+		);
 	};
 
 	return (
@@ -83,6 +91,11 @@ export function AlertDialog(props: AlertDialogProps) {
 				<Show when={local.description !== undefined}>
 					<p class="alert-dialog-description" id={descriptionId}>
 						{local.description}
+					</p>
+				</Show>
+				<Show when={failed()}>
+					<p class="alert-dialog-error" role="alert">
+						That didn't work. Try again.
 					</p>
 				</Show>
 			</ModalBody>
@@ -146,6 +159,7 @@ export function AlertDialogHost() {
 					{...item().options}
 					open
 					onConfirm={() =>
+						// A rejection propagates to AlertDialog, which keeps the dialog open for a retry.
 						Promise.resolve(item().options.onConfirm?.()).then(() => {
 							finishConfirm(true);
 						})

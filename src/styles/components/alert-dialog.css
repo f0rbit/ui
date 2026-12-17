@@ -6,3 +6,9 @@
 	margin: 0;
 	color: var(--fg-muted);
 }
+
+.alert-dialog-error {
+	margin: 0;
+	font-size: var(--text-sm);
+	color: var(--error-fg);
+}
