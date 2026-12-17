@@ -132,7 +132,8 @@ bun run docs / docs:dev / docs:build   # all run docs:sync first: docs resolve @
 ### Project verbs
 
 - `gate` = `scripts/gate.sh` (above). `smoke`/`check`/`deploy` don't apply to a library.
-- **There is no `ship` script.** The sanctioned fallback is `~/.config/opencode/tools/ship <pr#> --release v<version>` (e.g. `--release v0.2.0`): CI poll → merge → wait for the publish. Bump `package.json` `version` and add a `CHANGELOG.md` section in the PR.
+- **There is no `ship` script.** The sanctioned fallback is `~/.config/opencode/tools/ship <pr#> --release v<version>` (e.g. `--release v1.0.0`): CI poll → merge → wait for the publish. Bump `package.json` `version` and add a `CHANGELOG.md` section in the PR.
+- **Release / stability:** the 1.x semver policy lives in the README's Stability section. `v0.*` release tags publish under `v0-latest` from the `v0` branch, fixes only, until the sunset date in the README (2027-03-17).
 
 ### Adding a component
 

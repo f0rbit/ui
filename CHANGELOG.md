@@ -1,5 +1,68 @@
 # Changelog
 
+## 1.0.0
+
+The Solid 2 release: a packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps, now on Solid 2. The component APIs survived the port almost intact — the breaking surface is the Solid 2 JSX rules plus three deliberate API decisions (label rule A, the `ProgressRingTone` removal, `.number-input-box`). New in 1.0 are three APIs built on Solid 2's async-in-graph: Combobox async option sources, AlertDialog retry on a failed Confirm and `toastPromise()`. The step-by-step guide is [Upgrading to 1.0](https://f0rbit.github.io/ui/getting-started/upgrading-to-1/).
+
+### Breaking
+
+- **Solid 2 is required.** Peer dependencies are `solid-js ^2.0.5` + `@solidjs/web ^2.0.5` (was `solid-js ^1.8`). Migrate the app to Solid 2 first — one `solid-js` install cannot serve both: `@solidjs/vite-plugin` 3 (Vite 8/9) for Vite apps, Astro 7 with `@astrojs/solid-js` 8 for Astro, and `jsxImportSource: "@solidjs/web"` in tsconfig.
+- **The JSX you forward to our components follows Solid 2's rules:** lowercase `tabindex`; `class` takes a string, an array or an object of flags (`class={["row", { active: isActive() }]}`) and `classList` is a compile error; no `on:`/`use:` namespaces.
+- **`aria-expanded` is a string.** The prop type is `"true" | "false"` — a boolean `false` _removes_ the attribute in Solid 2. Pass strings on ARIA attributes you set yourself: `aria-expanded={open() ? "true" : "false"}`. A collapsed trigger needs `"false"` — omitting the attribute means "state unknown", not "collapsed".
+- **`label` on NumberInput, Combobox and DatePicker is rule A:** the accessible name _and_ a visible caption, unless `hideLabel`. Drop a wrapping `FormField` (the caption replaces its visible label), or keep FormField for its `error`/`description` and pass `hideLabel` to the field.
+- **`ProgressRingTone` is removed.** It was an alias of `ProgressTone`; import `ProgressTone`.
+- **`.number-input-box` owns NumberInput's field chrome** (background, border, focus ring — the shared trailing-control recipe). Re-point custom CSS that targeted `.number-input` at the new inner box.
+- **Tests need `flush()`.** Solid 2 batches updates per microtask: call `flush()` (from `solid-js`) before reading your own signals, per Solid's own guide.
+
+### Migration
+
+| Area                                                       | 0.5.x                                                                                                  | 1.0.0                                                                                    | What to do                                                                                                                                                                           |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Solid                                                      | `solid-js ^1.8`                                                                                        | `solid-js ^2.0.5` + `@solidjs/web ^2.0.5`                                                | Migrate the app to Solid 2 first (Vite: `@solidjs/vite-plugin` 3 on Vite 8/9; Astro: Astro 7 + `@astrojs/solid-js` 8), set `jsxImportSource: "@solidjs/web"`, then bump to `^1.0.0`. |
+| Props forwarded to our components                          | Solid 1 JSX: `tabIndex`, `classList`, boolean `aria-*`, `on:`/`use:`                                   | Solid 2 JSX: `tabindex`, `class` arrays/objects, `"true" \| "false"` aria, no namespaces | Fix the compile errors at each call site; the types point at every one.                                                                                                              |
+| `aria-expanded` you set yourself                           | Boolean `aria-expanded` worked; omitting the attribute collapsed a trigger                             | `"true" \| "false"` — boolean `false` _removes_ the attribute in Solid 2                 | Pass strings: `aria-expanded={open() ? "true" : "false"}`. A collapsed trigger needs `"false"`, not an omitted attribute.                                                            |
+| NumberInput, Combobox, DatePicker `label`                  | Accessible name only; a visible label came from a wrapping `FormField`                                 | Accessible name _and_ a visible caption, unless `hideLabel`                              | Remove the `FormField` wrapper (or keep it and pass `hideLabel`, though that double-labels visually); use `hideLabel` in dense rows and tables.                                      |
+| `ProgressRingTone`                                         | Alias of `ProgressTone`                                                                                | Removed                                                                                  | Import `ProgressTone`.                                                                                                                                                               |
+| NumberInput custom CSS                                     | Field chrome (background, border, focus ring) on `.number-input`                                       | An inner `.number-input-box` owns the field chrome (the shared trailing-control recipe)  | Re-point custom CSS that targeted `.number-input`'s chrome at `.number-input-box`.                                                                                                   |
+| Calendar / DatePicker visible month                        | Ignored external `value` changes                                                                       | Follows `value`                                                                          | Remove any remount/`key` workaround.                                                                                                                                                 |
+| AlertDialog / `confirmDialog()` on a rejecting `onConfirm` | Spinner stopped, no message, dialog stayed open; `confirmDialog()` never resolved; unhandled rejection | Inline error (`errorMessage`), Confirm retries, Cancel resolves `false`                  | Remove hand-rolled error toasts or timeouts around `confirmDialog()`; optionally pass `errorMessage`.                                                                                |
+| Combobox props type                                        | Sync modes only                                                                                        | Adds async modes (`loadOptions`); sync members gain `loadOptions?: never`                | Nothing for sync use. Exhaustive narrowing over `ComboboxProps` must handle the new members.                                                                                         |
+| Testing your app                                           | Synchronous updates after events                                                                       | Microtask-batched                                                                        | `flush()` (from `solid-js`) before asserting, per Solid's own guide.                                                                                                                 |
+
+### Added
+
+- **Combobox async modes** (`loadOptions`): a loader `(query, signal) => Promise<readonly ComboboxOption<T>[]>` gives select and free modes server-side search — debounced (`debounceMs`, default 200), aborted on new input, with in-panel `loadingState` (default "Searching…") and `errorState` (default "Couldn't load results" + a Retry button). The async select's `value` is the whole `ComboboxOption<T>`, not `T` — its label may not be in the current results. Sync members gain `loadOptions?: never` (additive).
+- **AlertDialog `errorMessage` and retry:** a rejecting `onConfirm` shows an inline error (`errorMessage` overrides the copy), Confirm becomes a retry, and Cancel still resolves `false`. `confirmDialog()` always settles.
+- **`toastPromise()`:** "Saving… → Saved / Couldn't save" for background mutations — one toast that swaps tone when the promise settles.
+- **`hideLabel` on Slider and RadioGroup** (their labels stay visible by default; additive).
+- **Calendar and DatePicker follow `value`:** the visible month follows an external `value` change — the 0.5.0 limitation is gone.
+
+### Fixes
+
+- `confirmDialog()` no longer hangs when `onConfirm` rejects: the failure surfaces inline, Cancel still resolves `false`, and there is no unhandled rejection (also backported to the v0 line as 0.5.1).
+- Textarea hydrates correctly when it follows other components in one island: the server branch rendered `{props.value}` as a child, which shifted every later sibling's hydration key — the value now binds as `textContent` on the server.
+- Anchored panels read `align` after the panel mounts: a start-aligned ContextMenu opened end-aligned because the shared overlay core read `align` before the open menu registered it.
+- AlertDialog keeps focus inside the dialog around a failed Confirm: the pending attempt parks focus on Cancel and refocuses Confirm once it settles. `onConfirm` also runs untracked, so a signal read inside it no longer re-runs the confirm.
+- `toastPromise` keeps its tone icon after settling: the toast icon map no longer shares module-scope JSX between mounts, so each render builds its own copy.
+- Combobox's Retry no longer blur-closes the panel: blur ignores a `relatedTarget` inside the open panel, and the panel's mousedown keeps focus on the input.
+- Step's `number` and FileDrop's `buttonLabel` are read lazily: both were read at the top of the component body, which fires Solid 2's untracked-read diagnostic when props arrive through a JSX spread. Step now registers its auto number from its indicator (the counter still advances in render order); a regression test renders Step via a props spread.
+- Banner icons survive several banners of the same tone (module-level shared JSX nodes were stolen between mounts; the maps are now factories).
+
+### Internal
+
+- The Solid 2 toolchain: one shared JSX compiler (`scripts/solid-compile.ts`, `@solidjs/babel-plugin`) drives the bun test preload, the SSR/hydration runners and the tsup build (`scripts/solid-esbuild-plugin.ts` replaces `tsup-preset-solid`); the `solid` export condition still ships preserved JSX that Vite/Astro consumers compile themselves.
+- The test harness: `test/solid.ts` is the facade over render/cleanup/fireEvent (its `fireEvent` flushes), Solid's dev builds are pinned to one instance each, and a diagnostics gate fails any test with a new Solid reactivity finding (`STRICT_READ_UNTRACKED`, `REACTIVE_WRITE_IN_OWNED_SCOPE`, …).
+- `test:ssr` and `test:hydration` are separate bun runners with `--only`, `--entry` and `--cases` for scoped runs; the hydration runner gives each case a fresh `_$HY` payload (Solid 2 hydration has no reset hook).
+- The docs site is on Astro 7 + Starlight 0.43 + `@astrojs/solid-js` 8, and `bun run typecheck:docs` typechecks the demos (part of the gate).
+
+### Stability
+
+Within 1.x the public API is stable (see the README's Stability section): everything exported from `src/index.tsx`, the documented CSS custom properties and class names, and the `exports` entry points — major for removals, narrowed types, changed defaults, changed roles/ARIA/keyboard behaviour or a raised Solid peer major; minor for new components, props, union members and tokens; patch for fixes and polish. Not covered: internal markup, internal class names and the precompiled `dist/*.js` helper ABI across Solid 2.0.x patches.
+
+### The v0 line
+
+0.5.x keeps a fixes-only line: `npm install @f0rbit/ui@v0-latest` gets security and correctness fixes from the `v0` branch — no features, no new components. It sunsets on 2027-03-17 (three months after 1.0.0) or when the known consumers have moved to 1.x, whichever comes first; the exact date lives in the README.
+
 ## 0.5.0
 
 Fifteen new controls for dense data/devtool UIs — `Separator`, `Progress`/`Meter`, `RadioGroup`, `Slider`, `Accordion`, `AlertDialog` + `confirmDialog()`, `Combobox` (select + free), `Calendar`/`DatePicker`, `NumberInput`, `FileDrop`, `ContextMenu`, `Toolbar` and `Splitter` — plus `Modal` side sheets, a rich-row `Tree` (#38) and one shared overlay core (`overlay.ts`) that places every anchored panel and holds its Escape, which fixes MultiSelect's Escape-inside-a-Modal bug. The breaking surface is small and behavioural: `ModalPlacement` widens, MultiSelect's open menu joins the top layer (the change 0.4.0 made to Popover/Dropdown), and Tree's children nest in a `role="group"` (#38).
@@ -61,8 +124,6 @@ Fifteen new controls for dense data/devtool UIs — `Separator`, `Progress`/`Met
 
 - **Tooltip stays inside the viewport.** While open, the bubble renders in the top layer (`popover="manual"`, set imperatively on open) and is pinned to the trigger by the same anchor as `Popover`: `placement` is the preferred side, the bubble flips to the other side when it doesn't fit and shifts inward at the viewport edges, so a tooltip on a control at the top of the screen opens below it. Hover/focus show/hide, `aria-describedby` and Escape are unchanged; without the Popover API the CSS-placed fallback remains. `place()` in `anchor.ts` gains an `align: "center"` mode.
 - **SegmentedControl labels are optically centred.** `.segmented-label` uses `text-box: trim-both cap alphabetic` behind `@supports` (Chrome 133+, Safari 26), with a matching `min-height` on the item so heights are unchanged. Where `text-box` is unsupported the rendering is unchanged.
-
-||||||| parent of 62e9932 (chore: release 0.5.0)
 
 ## 0.4.0
 
