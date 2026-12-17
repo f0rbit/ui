@@ -201,4 +201,42 @@ describe("confirmDialog", () => {
 		expect(await promise).toBe(true);
 		expect(screen.queryByRole("alertdialog")).toBeNull();
 	});
+
+	test("a rejecting onConfirm keeps the dialog open, raises no unhandled rejection, and Cancel still resolves false", async () => {
+		const unhandled: unknown[] = [];
+		const record = (reason: unknown) => unhandled.push(reason);
+		process.on("unhandledRejection", record);
+		const { screen } = renderHost();
+		const promise = confirmDialog({
+			title: "Deploy?",
+			onConfirm: () => Promise.reject(new Error("nope")),
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
+		await waitFor(() => {
+			expect(screen.getByRole("alert").textContent).toBe("That didn't work. Try again.");
+		});
+		expect(screen.queryByRole("alertdialog") === null).toBe(false);
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(await promise).toBe(false);
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		process.off("unhandledRejection", record);
+		expect(unhandled.length).toBe(0);
+	});
+
+	test("after a rejection, retrying succeeds and resolves true", async () => {
+		const { screen } = renderHost();
+		let attempts = 0;
+		const promise = confirmDialog({
+			title: "Deploy?",
+			onConfirm: () => {
+				attempts += 1;
+				return attempts === 1 ? Promise.reject(new Error("nope")) : Promise.resolve();
+			},
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
+		await screen.findByRole("alert");
+		fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+		expect(await promise).toBe(true);
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+	});
 });

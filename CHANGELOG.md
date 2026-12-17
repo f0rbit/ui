@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+Maintenance release on the `v0` line (Solid 1; published under the `v0-latest` dist-tag).
+
+- **`confirmDialog()` and `AlertDialog` no longer hang when `onConfirm` rejects.** The rejection used to escape as an unhandled promise rejection. Now the dialog stays open, Confirm is re-enabled, a short `role="alert"` line ("That didn't work. Try again.") appears, and Cancel/Escape still resolve `false`. A retry that succeeds resolves `true`.
+
 ## 0.5.0
 
 Fifteen new controls for dense data/devtool UIs — `Separator`, `Progress`/`Meter`, `RadioGroup`, `Slider`, `Accordion`, `AlertDialog` + `confirmDialog()`, `Combobox` (select + free), `Calendar`/`DatePicker`, `NumberInput`, `FileDrop`, `ContextMenu`, `Toolbar` and `Splitter` — plus `Modal` side sheets, a rich-row `Tree` (#38) and one shared overlay core (`overlay.ts`) that places every anchored panel and holds its Escape, which fixes MultiSelect's Escape-inside-a-Modal bug. The breaking surface is small and behavioural: `ModalPlacement` widens, MultiSelect's open menu joins the top layer (the change 0.4.0 made to Popover/Dropdown), and Tree's children nest in a `role="group"` (#38).
