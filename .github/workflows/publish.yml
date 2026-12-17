@@ -33,5 +33,13 @@ jobs:
       - name: Build
         run: bun run build
 
+      # v0.* releases (the Solid 1 maintenance line) publish under `v0-latest` so they can
+      # never move `latest` off the 1.x line.
       - name: Publish to npm
-        run: npm publish --access public
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          case "$RELEASE_TAG" in
+            v0.*) npm publish --access public --tag v0-latest ;;
+            *) npm publish --access public ;;
+          esac
