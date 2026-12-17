@@ -7,4 +7,6 @@ if [ "$#" -eq 0 ]; then
 	exit 2
 fi
 
-bun test "$@"
+# --timeout: Bun's bunfig `[test] timeout` key is silently ignored
+# (oven-sh/bun#7789), so the per-test default must come from the CLI flag.
+bun test --timeout 20000 "$@"

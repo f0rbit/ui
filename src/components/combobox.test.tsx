@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createSignal } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { cleanup, fireEvent, render, waitFor, within } from "../../test/solid";
+import { cleanup, fireEvent, flush, render, waitFor, within } from "../../test/solid";
 import { Combobox, type ComboboxLoader, type ComboboxOption } from "./combobox";
+import type { ScheduleFn } from "./async-options";
 import { type Rank } from "./rank";
 import { Modal, ModalBody } from "./modal";
 
@@ -484,14 +485,50 @@ const loaderFake = () => {
 	return { load, calls, settle };
 };
 
+/**
+ * A manual debounce queue: commits run only when runAll() is called, so no
+ * async test depends on real timers (the default setTimeout schedule is what
+ * made these tests wall-clock sensitive on loaded CI runners).
+ */
+const manualQueue = (): { schedule: ScheduleFn; runAll: () => void } => {
+	const queued: Array<() => void> = [];
+	const schedule: ScheduleFn = (run) => {
+		queued.push(run);
+		return () => {
+			const index = queued.indexOf(run);
+			if (index >= 0) queued.splice(index, 1);
+		};
+	};
+	const runAll = (): void => {
+		const runs = [...queued];
+		queued.length = 0;
+		for (const run of runs) run();
+	};
+	return { schedule, runAll };
+};
+
+/**
+ * Drains the promise continuations a settle() schedules and commits the
+ * reactive work, so a landed search is fully applied (list mirror, landing
+ * effect, DOM) without any macrotask. The following waitFor then resolves on
+ * its first synchronous check — no MutationObserver/interval delivery needed,
+ * which is what stalled these tests on starved CI runners.
+ */
+const drain = async (): Promise<void> => {
+	await Promise.resolve();
+	flush();
+	await Promise.resolve();
+	flush();
+};
+
 const asyncSelectCombobox = (
 	load: ComboboxLoader<string>,
 	extra?: {
-		debounceMs?: number;
 		loadingState?: JSX.Element;
 		errorState?: (error: unknown, retry: () => void) => JSX.Element;
 	},
 ) => {
+	const queue = manualQueue();
 	const chosen: Array<ComboboxOption<string> | null> = [];
 	const [value, setValue] = createSignal<ComboboxOption<string> | null>(null);
 	const screen = render(() => (
@@ -504,15 +541,23 @@ const asyncSelectCombobox = (
 				setValue(option);
 			}}
 			clearable
-			debounceMs={extra?.debounceMs}
+			debounceMs={0}
+			schedule={queue.schedule}
 			loadingState={extra?.loadingState}
 			errorState={extra?.errorState}
 		/>
 	));
-	return { screen, base: baseOf(screen), value, setValue, chosen };
+	const runAll = (): void => {
+		// Commits the queued debounce write and the reactive work it schedules,
+		// so the loader's call has happened before the next line runs.
+		queue.runAll();
+		flush();
+	};
+	return { screen, base: baseOf(screen), value, setValue, chosen, runAll };
 };
 
-const asyncFreeCombobox = (load: ComboboxLoader<string>, extra?: { debounceMs?: number }) => {
+const asyncFreeCombobox = (load: ComboboxLoader<string>) => {
+	const queue = manualQueue();
 	const typed: string[] = [];
 	const commits: string[] = [];
 	const [text, setText] = createSignal("");
@@ -527,10 +572,15 @@ const asyncFreeCombobox = (load: ComboboxLoader<string>, extra?: { debounceMs?: 
 				setText(next);
 			}}
 			onCommit={(next) => commits.push(next)}
-			debounceMs={extra?.debounceMs}
+			debounceMs={0}
+			schedule={queue.schedule}
 		/>
 	));
-	return { screen, base: baseOf(screen), text, setText, typed, commits };
+	const runAll = (): void => {
+		queue.runAll();
+		flush();
+	};
+	return { screen, base: baseOf(screen), text, setText, typed, commits, runAll };
 };
 
 describe("Combobox async option source (select)", () => {
@@ -549,6 +599,7 @@ describe("Combobox async option source (select)", () => {
 		// Escape while the load is in flight closes the panel and aborts the request.
 		fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
 		expect(panelOf(screen)).toBeNull();
+		await drain();
 		await waitFor(() => {
 			expect(fake.calls.at(0)?.signal.aborted).toBe(true);
 		});
@@ -563,6 +614,7 @@ describe("Combobox async option source (select)", () => {
 			expect(fake.calls.length).toBe(1);
 		});
 		fake.settle(people);
+		await drain();
 		await waitFor(() => {
 			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
 		});
@@ -586,18 +638,20 @@ describe("Combobox async option source (select)", () => {
 
 	test("a refetch keeps the previous rows, shows the status row and sets aria-busy", async () => {
 		const fake = loaderFake();
-		const { screen, base } = asyncSelectCombobox(fake.load, { debounceMs: 0 });
+		const { screen, base, runAll } = asyncSelectCombobox(fake.load);
 		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(1);
 		});
 		fake.settle(people);
+		await drain();
 		await waitFor(() => {
 			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
 		});
 
 		const input = screen.getByRole("combobox");
 		fireEvent.input(input, { target: { value: "a" } });
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(2);
 		});
@@ -608,6 +662,7 @@ describe("Combobox async option source (select)", () => {
 		expect(base.getByText("Searching…")).not.toBeNull();
 
 		fake.settle(others);
+		await drain();
 		await waitFor(() => {
 			expect(optionOf(screen, "Linus Torvalds")).not.toBeNull();
 		});
@@ -617,12 +672,13 @@ describe("Combobox async option source (select)", () => {
 
 	test("while a refetch is pending, stale rows are dimmed and unhighlighted and Enter is inert", async () => {
 		const fake = loaderFake();
-		const { screen, base, chosen } = asyncSelectCombobox(fake.load, { debounceMs: 0 });
+		const { screen, base, chosen, runAll } = asyncSelectCombobox(fake.load);
 		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(1);
 		});
 		fake.settle(people);
+		await drain();
 		await waitFor(() => {
 			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
 		});
@@ -634,6 +690,7 @@ describe("Combobox async option source (select)", () => {
 
 		const input = screen.getByRole("combobox");
 		fireEvent.input(input, { target: { value: "zz" } });
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(2);
 		});
@@ -649,6 +706,7 @@ describe("Combobox async option source (select)", () => {
 
 		// Landing re-highlights per the normal rule: the first enabled match.
 		fake.settle(others);
+		await drain();
 		await waitFor(() => {
 			expect(optionOf(screen, "Linus Torvalds")).not.toBeNull();
 		});
@@ -658,9 +716,10 @@ describe("Combobox async option source (select)", () => {
 
 	test("free mode: Enter while a search is pending still commits the typed text", async () => {
 		const fake = loaderFake();
-		const { screen, commits } = asyncFreeCombobox(fake.load, { debounceMs: 0 });
+		const { screen, commits, runAll } = asyncFreeCombobox(fake.load);
 		const input = screen.getByRole("combobox");
 		fireEvent.input(input, { target: { value: "a" } });
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(1);
 		});
@@ -673,12 +732,13 @@ describe("Combobox async option source (select)", () => {
 
 	test("typing debounces into one load with the final query", async () => {
 		const fake = loaderFake();
-		const { screen } = asyncSelectCombobox(fake.load, { debounceMs: 0 });
+		const { screen, runAll } = asyncSelectCombobox(fake.load);
 		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(1);
 		});
 		fake.settle(people);
+		await drain();
 		await waitFor(() => {
 			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
 		});
@@ -686,6 +746,7 @@ describe("Combobox async option source (select)", () => {
 		const input = screen.getByRole("combobox");
 		fireEvent.input(input, { target: { value: "g" } });
 		fireEvent.input(input, { target: { value: "gr" } });
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(2);
 		});
@@ -694,26 +755,30 @@ describe("Combobox async option source (select)", () => {
 
 	test("a superseded request is aborted through its signal", async () => {
 		const fake = loaderFake();
-		const { screen } = asyncSelectCombobox(fake.load, { debounceMs: 0 });
+		const { screen, runAll } = asyncSelectCombobox(fake.load);
 		fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(1);
 		});
 		fake.settle(people);
+		await drain();
 		await waitFor(() => {
 			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
 		});
 
 		fireEvent.input(screen.getByRole("combobox"), { target: { value: "g" } });
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(2);
 		});
 		fake.settle(others);
+		await drain();
 		await waitFor(() => {
 			expect(optionOf(screen, "Linus Torvalds")).not.toBeNull();
 		});
 
 		fireEvent.input(screen.getByRole("combobox"), { target: { value: "ga" } });
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(3);
 		});
@@ -729,6 +794,7 @@ describe("Combobox async option source (select)", () => {
 			expect(fake.calls.length).toBe(1);
 		});
 		fake.settle(new Error("boom"));
+		await drain();
 		await waitFor(() => {
 			expect(base.getByText("Couldn't load results (boom)")).not.toBeNull();
 		});
@@ -739,6 +805,7 @@ describe("Combobox async option source (select)", () => {
 			expect(fake.calls.length).toBe(2);
 		});
 		fake.settle(people);
+		await drain();
 		await waitFor(() => {
 			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
 		});
@@ -753,6 +820,7 @@ describe("Combobox async option source (select)", () => {
 			expect(fake.calls.length).toBe(1);
 		});
 		fake.settle(new Error("boom"));
+		await drain();
 		await waitFor(() => {
 			expect(base.getByText("Couldn't load results (boom)")).not.toBeNull();
 		});
@@ -766,6 +834,7 @@ describe("Combobox async option source (select)", () => {
 			expect(fake.calls.length).toBe(2);
 		});
 		fake.settle("no dice");
+		await drain();
 		await waitFor(() => {
 			expect(base.getByText("Couldn't load results (something went wrong)")).not.toBeNull();
 		});
@@ -790,6 +859,7 @@ describe("Combobox async option source (select)", () => {
 			expect(fake.calls.length).toBe(1);
 		});
 		fake.settle(new Error("boom"));
+		await drain();
 		await waitFor(() => {
 			expect(base.getByRole("button", { name: "Retry" })).not.toBeNull();
 		});
@@ -803,6 +873,7 @@ describe("Combobox async option source (select)", () => {
 			expect(fake.calls.length).toBe(2);
 		});
 		fake.settle(people);
+		await drain();
 		await waitFor(() => {
 			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
 		});
@@ -823,6 +894,7 @@ describe("Combobox async option source (select)", () => {
 			expect(fake.calls.length).toBe(1);
 		});
 		fake.settle(new Error("boom"));
+		await drain();
 		await waitFor(() => {
 			expect(base.getByRole("button", { name: "try again" })).not.toBeNull();
 		});
@@ -835,6 +907,7 @@ describe("Combobox async option source (select)", () => {
 			expect(fake.calls.length).toBe(2);
 		});
 		fake.settle(people);
+		await drain();
 		await waitFor(() => {
 			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
 		});
@@ -872,6 +945,7 @@ describe("Combobox async option source (select)", () => {
 			expect(fake.calls.length).toBe(1);
 		});
 		fake.settle(new Error("boom"));
+		await drain();
 		await waitFor(() => {
 			expect(base.getByRole("button", { name: "again boom" })).not.toBeNull();
 		});
@@ -881,6 +955,7 @@ describe("Combobox async option source (select)", () => {
 			expect(fake.calls.length).toBe(2);
 		});
 		fake.settle(people);
+		await drain();
 		await waitFor(() => {
 			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
 		});
@@ -894,6 +969,7 @@ describe("Combobox async option source (select)", () => {
 			expect(fake.calls.length).toBe(1);
 		});
 		fake.settle(people);
+		await drain();
 		await waitFor(() => {
 			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
 		});
@@ -949,10 +1025,11 @@ describe("Combobox async option source (select)", () => {
 describe("Combobox async option source (free)", () => {
 	test("typing opens the panel with the status row, and a landed empty search closes it", async () => {
 		const fake = loaderFake();
-		const { screen, base, typed } = asyncFreeCombobox(fake.load, { debounceMs: 0 });
+		const { screen, base, typed, runAll } = asyncFreeCombobox(fake.load);
 		const input = screen.getByRole("combobox");
 		fireEvent.input(input, { target: { value: "zz" } });
 		expect(typed).toEqual(["zz"]);
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(1);
 		});
@@ -961,6 +1038,7 @@ describe("Combobox async option source (free)", () => {
 		expect(base.getByText("Searching…")).not.toBeNull();
 
 		fake.settle([]);
+		await drain();
 		await waitFor(() => {
 			expect(panelOf(screen)).toBeNull();
 		});
@@ -968,13 +1046,15 @@ describe("Combobox async option source (free)", () => {
 
 	test("a landed search with matches keeps the panel open and suggestions accept into the text", async () => {
 		const fake = loaderFake();
-		const { screen, typed, commits } = asyncFreeCombobox(fake.load, { debounceMs: 0 });
+		const { screen, typed, commits, runAll } = asyncFreeCombobox(fake.load);
 		const input = screen.getByRole("combobox");
 		fireEvent.input(input, { target: { value: "a" } });
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(1);
 		});
 		fake.settle(people);
+		await drain();
 		await waitFor(() => {
 			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
 		});
@@ -989,20 +1069,23 @@ describe("Combobox async option source (free)", () => {
 
 	test("two consecutive landings: a final empty search still closes the panel", async () => {
 		const fake = loaderFake();
-		const { screen } = asyncFreeCombobox(fake.load, { debounceMs: 0 });
+		const { screen, runAll } = asyncFreeCombobox(fake.load);
 		const input = screen.getByRole("combobox");
 		fireEvent.input(input, { target: { value: "a" } });
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(1);
 		});
 		// Typing again while the first search is still in flight, past the debounce.
 		fireEvent.input(input, { target: { value: "ab" } });
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(2);
 		});
 		fake.settle(people);
 		await Promise.resolve();
 		fake.settle([]);
+		await drain();
 		await waitFor(() => {
 			expect(panelOf(screen)).toBeNull();
 		});
@@ -1010,21 +1093,25 @@ describe("Combobox async option source (free)", () => {
 
 	test("a search landing after an earlier landed search closes when empty", async () => {
 		const fake = loaderFake();
-		const { screen } = asyncFreeCombobox(fake.load, { debounceMs: 0 });
+		const { screen, runAll } = asyncFreeCombobox(fake.load);
 		const input = screen.getByRole("combobox");
 		fireEvent.input(input, { target: { value: "a" } });
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(1);
 		});
 		fake.settle(people);
+		await drain();
 		await waitFor(() => {
 			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
 		});
 		fireEvent.input(input, { target: { value: "az" } });
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(2);
 		});
 		fake.settle([]);
+		await drain();
 		await waitFor(() => {
 			expect(panelOf(screen)).toBeNull();
 		});
@@ -1032,21 +1119,25 @@ describe("Combobox async option source (free)", () => {
 
 	test("empty, then typing again and landing empty again closes both times", async () => {
 		const fake = loaderFake();
-		const { screen } = asyncFreeCombobox(fake.load, { debounceMs: 0 });
+		const { screen, runAll } = asyncFreeCombobox(fake.load);
 		const input = screen.getByRole("combobox");
 		fireEvent.input(input, { target: { value: "z" } });
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(1);
 		});
 		fake.settle([]);
+		await drain();
 		await waitFor(() => {
 			expect(panelOf(screen)).toBeNull();
 		});
 		fireEvent.input(input, { target: { value: "zz" } });
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(2);
 		});
 		fake.settle([]);
+		await drain();
 		await waitFor(() => {
 			expect(panelOf(screen)).toBeNull();
 		});
@@ -1054,27 +1145,32 @@ describe("Combobox async option source (free)", () => {
 
 	test("three keystrokes across slow landings: the last empty landing closes", async () => {
 		const fake = loaderFake();
-		const { screen } = asyncFreeCombobox(fake.load, { debounceMs: 0 });
+		const { screen, runAll } = asyncFreeCombobox(fake.load);
 		const input = screen.getByRole("combobox");
 		fireEvent.input(input, { target: { value: "a" } });
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(1);
 		});
 		fake.settle(people);
+		await drain();
 		await waitFor(() => {
 			expect(optionOf(screen, "Grace Hopper")).not.toBeNull();
 		});
 		fireEvent.input(input, { target: { value: "ab" } });
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(2);
 		});
 		fireEvent.input(input, { target: { value: "abc" } });
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(3);
 		});
 		fake.settle(others);
 		fake.settle([]);
 		fake.settle([]);
+		await drain();
 		await waitFor(() => {
 			expect(panelOf(screen)).toBeNull();
 		});
@@ -1082,13 +1178,15 @@ describe("Combobox async option source (free)", () => {
 
 	test("Enter with nothing highlighted commits the typed text", async () => {
 		const fake = loaderFake();
-		const { screen, typed, commits } = asyncFreeCombobox(fake.load, { debounceMs: 0 });
+		const { screen, typed, commits, runAll } = asyncFreeCombobox(fake.load);
 		const input = screen.getByRole("combobox");
 		fireEvent.input(input, { target: { value: "zz" } });
+		runAll();
 		await waitFor(() => {
 			expect(fake.calls.length).toBe(1);
 		});
 		fake.settle([]);
+		await drain();
 		await waitFor(() => {
 			expect(panelOf(screen)).toBeNull();
 		});

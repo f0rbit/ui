@@ -7,6 +7,8 @@ linker = "hoisted"
 # happy-dom globals + Solid 2 browser dev builds + JSX via compileSolid + dev
 # diagnostics as test failures — see test/setup.ts.
 preload = ["./test/setup.ts"]
-# The async Combobox tests poll with waitFor and take several seconds on a
-# loaded CI runner (milliseconds locally); the 5s default flaked there.
-timeout = 20000
+# NOTE: a `[test] timeout` key here would be silently ignored — Bun's bunfig
+# parser (src/bunfig.zig, oven-sh/bun#7789) never reads it, so tests would die
+# at Bun's built-in 5000ms default. The per-test timeout is passed as
+# `--timeout 20000` on every `bun test` call site instead (package.json `test`,
+# scripts/test-files.sh, scripts/gate.sh, .github/workflows/ci.yml).

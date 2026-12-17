@@ -8,7 +8,7 @@ import { slot } from "./slot";
 import { Spinner } from "./spinner";
 import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
 import { ariaBool } from "./aria";
-import { useAsyncOptions } from "./async-options";
+import { useAsyncOptions, type ScheduleFn } from "./async-options";
 
 export type ComboboxOption<T> = {
 	value: T;
@@ -87,6 +87,11 @@ export type ComboboxAsyncSelectProps<T> = ComboboxBase<T> & {
 	onCommit?: never;
 	/** Delay between a keystroke and the load it triggers (default 200ms). */
 	debounceMs?: number;
+	/**
+	 * Injectable debounce scheduler (default setTimeout). Primarily for tests: a manual
+	 * queue replaces real timers, so async tests never depend on wall-clock timing.
+	 */
+	schedule?: ScheduleFn;
 	/** Shown by <Loading> while the first load is in flight (default "Searching…"). */
 	loadingState?: JSX.Element;
 	/** Shown by <Errored> when the load rejects; `retry` re-calls the loader. */
@@ -103,6 +108,8 @@ export type ComboboxAsyncFreeProps = ComboboxBase<string> & {
 	onCommit?: (value: string) => void;
 	clearable?: never;
 	debounceMs?: number;
+	/** Injectable debounce scheduler; see ComboboxAsyncSelectProps. */
+	schedule?: ScheduleFn;
 	loadingState?: JSX.Element;
 	errorState?: (error: unknown, retry: () => void) => JSX.Element;
 };
@@ -311,6 +318,7 @@ type ComboboxCoreProps<T> = {
 	/** Async option source; absent = the sync array in `options`. */
 	loadOptions?: ComboboxLoader<T>;
 	debounceMs?: number;
+	schedule?: ScheduleFn;
 	loadingState?: JSX.Element;
 	errorState?: (error: unknown, retry: () => void) => JSX.Element;
 	/** Highlight the first enabled match on each keystroke (select mode); free mode stays unhighlighted. */
@@ -359,6 +367,7 @@ function ComboboxCore<T>(props: ComboboxCoreProps<T>) {
 			return load === undefined ? Promise.resolve([]) : load(query_value, signal);
 		},
 		debounceMs: () => props.debounceMs ?? 200,
+		schedule: props.schedule,
 	});
 
 	// One scoring pass: matches() is the DOM order (score, then input order); enabledMatches() is
