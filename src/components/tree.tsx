@@ -32,7 +32,8 @@ export type TreeProps<T = unknown> = {
 	expanded?: string[];
 	onExpandedChange?: (expanded: string[]) => void;
 	emptyMessage?: string;
-	class?: string;
+	/** ClassValue, not string: the prop is forwarded into this component's own class array. */
+	class?: JSX.ClassValue;
 };
 
 export type FlatTreeItem = {
@@ -187,11 +188,11 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 		node: TreeNode<T>,
 		depth: number,
 		index: () => number,
-		sibling_count: number,
+		sibling_count: () => number,
 		ancestor_is_last: Array<() => boolean>,
 	): JSX.Element => {
 		const hasChildren = () => (node.children?.length ?? 0) > 0;
-		const isLast = () => index() === sibling_count - 1;
+		const isLast = () => index() === sibling_count() - 1;
 		const expanded = () => expandedIds().includes(node.id);
 		const nodeState: TreeNodeState = {
 			get expanded() {
@@ -212,7 +213,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 				role="treeitem"
 				aria-expanded={hasChildren() ? ariaBool(expanded()) : undefined}
 				aria-level={depth + 1}
-				aria-setsize={sibling_count}
+				aria-setsize={sibling_count()}
 				aria-posinset={index() + 1}
 				aria-label={props.itemLabel?.(node, depth)}
 				tabindex={tabStopId() === node.id ? 0 : -1}
@@ -270,7 +271,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 					<div role="group">
 						<For each={node.children}>
 							{(child, i) =>
-								renderTreeNode(child, depth + 1, i, node.children?.length ?? 0, [...ancestor_is_last, isLast])
+								renderTreeNode(child, depth + 1, i, () => node.children?.length ?? 0, [...ancestor_is_last, isLast])
 							}
 						</For>
 					</div>
@@ -284,7 +285,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 			<Show when={normalizedNodes().length === 0}>
 				<div class="tree-empty">{props.emptyMessage ?? "No items"}</div>
 			</Show>
-			<For each={normalizedNodes()}>{(node, i) => renderTreeNode(node, 0, i, normalizedNodes().length, [])}</For>
+			<For each={normalizedNodes()}>{(node, i) => renderTreeNode(node, 0, i, () => normalizedNodes().length, [])}</For>
 		</div>
 	);
 }

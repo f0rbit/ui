@@ -1,0 +1,91 @@
+/* JsonTree — a devtools-style JSON viewer on Tree. The whole tree is mono at --text-xs
+   with a fixed 1.5rem line; rows never wrap, long content truncates with an ellipsis. */
+.json-tree {
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+	white-space: nowrap;
+}
+
+.json-tree .tree-line {
+	line-height: 1.5rem;
+}
+
+/* The row content lays out as one line: key (truncatable) then a space, then the value
+   or the preview. The preview takes the remaining width; a primitive value shrinks to
+   fit, so long strings ellipsize before the row can overflow. */
+.json-tree .tree-content {
+	display: flex;
+	align-items: baseline;
+	gap: 0.25rem;
+}
+
+.json-tree-key {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: var(--fg);
+}
+
+.json-tree-key-colon {
+	color: var(--fg-faint);
+}
+
+.json-tree-value {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* 3:A — one tone colour per primitive type; strings keep their quotes. */
+.json-tree-string {
+	color: var(--success-fg);
+}
+
+.json-tree-number {
+	color: var(--info-fg);
+}
+
+.json-tree-boolean {
+	color: var(--warning-fg);
+}
+
+.json-tree-null {
+	color: var(--fg-faint);
+	font-style: italic;
+}
+
+/* 4:B — the inline preview: one faint line, no per-type colours inside, shown collapsed
+   and expanded (Q10). Range rows ([0 … 99]) show no preview at all. */
+.json-tree-preview {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: var(--fg-faint);
+}
+
+.json-tree-range {
+	flex: none;
+	color: var(--fg);
+}
+
+/* Row states: hover --bg-alt; keyboard focus also gets the inset ring (the tree's
+   box-shadow ring is replaced here because the row spans the panel edge-to-edge). */
+.json-tree .tree-node:hover > .tree-main {
+	background: var(--bg-alt);
+}
+
+.json-tree .tree-node:focus-visible > .tree-main {
+	background: var(--bg-alt);
+	border-radius: var(--radius);
+	box-shadow: none;
+	outline: 2px solid var(--focus);
+	outline-offset: -2px;
+}
+
+.json-tree .tree-actions {
+	display: inline-flex;
+	gap: 0.125rem;
+}
