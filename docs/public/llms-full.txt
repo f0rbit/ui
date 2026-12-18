@@ -955,6 +955,41 @@ export function IconCalendar(props: IconProps) {
 	);
 }
 
+export function IconArrowUp(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<path d="M12 19V5" />
+			<path d="m5 12 7-7 7 7" />
+		</Svg>
+	);
+}
+
+export function IconArrowDown(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<path d="M12 5v14" />
+			<path d="m19 12-7 7-7-7" />
+		</Svg>
+	);
+}
+
+export function IconCopy(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<rect width="13" height="13" x="9" y="9" rx="2" />
+			<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+		</Svg>
+	);
+}
+
+export function IconCheck(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<path d="M20 6 9 17l-5-5" />
+		</Svg>
+	);
+}
+
 export function IconSearch(props: IconProps) {
 	return (
 		<Svg {...props}>
@@ -3323,6 +3358,10 @@ export type TreeProps<T = unknown> = {
 	renderNode?: (node: TreeNode<T>, depth: number, state: TreeNodeState) => JSX.Element;
 	renderBody?: (node: TreeNode<T>, depth: number, state: TreeNodeState) => JSX.Element;
 	renderActions?: (node: TreeNode<T>, depth: number) => JSX.Element;
+	/** Accessible name of the tree root. */
+	label?: string;
+	/** Concise name per row; a parent's name then excludes its nested group's text. */
+	itemLabel?: (node: TreeNode<T>, depth: number) => string;
 	showGuides?: boolean;
 	defaultExpanded?: boolean | string[];
 	expanded?: string[];
@@ -3384,6 +3423,8 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 		"renderNode",
 		"renderBody",
 		"renderActions",
+		"label",
+		"itemLabel",
 		"showGuides",
 		"defaultExpanded",
 		"expanded",
@@ -3508,6 +3549,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 				aria-level={depth + 1}
 				aria-setsize={sibling_count}
 				aria-posinset={index() + 1}
+				aria-label={props.itemLabel?.(node, depth)}
 				tabindex={tabStopId() === node.id ? 0 : -1}
 				data-tree-id={node.id}
 				onFocus={() => {
@@ -3573,7 +3615,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 	};
 
 	return (
-		<div class={["tree", props.class]} role="tree" onKeyDown={handleKeyDown} {...rest}>
+		<div class={["tree", props.class]} role="tree" aria-label={props.label} onKeyDown={handleKeyDown} {...rest}>
 			<Show when={normalizedNodes().length === 0}>
 				<div class="tree-empty">{props.emptyMessage ?? "No items"}</div>
 			</Show>
@@ -7923,6 +7965,7 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 import { Show, createSignal, omit, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
+import { IconCheck, IconCopy } from "./icon";
 
 export type ClipboardWriter = (text: string) => Promise<void>;
 
@@ -7936,39 +7979,6 @@ export type CodeBlockProps = {
 	/** How long the button reads "copied", in ms (default 1500) */
 	copiedDuration?: number;
 } & JSX.HTMLAttributes<HTMLDivElement>;
-
-const CopyIcon = () => (
-	<svg
-		width="14"
-		height="14"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="2"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		aria-hidden="true"
-	>
-		<rect x="9" y="9" width="13" height="13" rx="2" />
-		<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-	</svg>
-);
-
-const CheckIcon = () => (
-	<svg
-		width="14"
-		height="14"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="2"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		aria-hidden="true"
-	>
-		<path d="M20 6 9 17l-5-5" />
-	</svg>
-);
 
 const defaultClipboard: ClipboardWriter = (text) => navigator.clipboard.writeText(text);
 
@@ -8021,8 +8031,8 @@ export function CodeBlock(props: CodeBlockProps) {
 					<span class="code-block-language">{props.language}</span>
 					<Show when={showCopy()}>
 						<Button variant="ghost" size="sm" class="code-block-copy" onClick={onCopy}>
-							<Show when={copied()} fallback={<CopyIcon />}>
-								<CheckIcon />
+							<Show when={copied()} fallback={<IconCopy size={14} />}>
+								<IconCheck size={14} />
 							</Show>
 							<span aria-live="polite">{buttonText()}</span>
 						</Button>
@@ -9646,6 +9656,20 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 
 ```css
 @layer reset {
+	:root {
+		color-scheme: light;
+	}
+
+	@media (prefers-color-scheme: dark) {
+		:root:not([data-theme="light"]) {
+			color-scheme: dark;
+		}
+	}
+
+	:root[data-theme="dark"] {
+		color-scheme: dark;
+	}
+
 	*,
 	*::before,
 	*::after {

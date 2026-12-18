@@ -29,6 +29,10 @@ export {
 	IconChevronLeft,
 	IconChevronRight,
 	IconCalendar,
+	IconArrowUp,
+	IconArrowDown,
+	IconCopy,
+	IconCheck,
 	type IconProps,
 } from "./components/icon";
 export { Empty, type EmptyProps } from "./components/empty";
@@ -216,6 +220,7 @@ export {
 // Data display
 export { ListRow, ListRowGroup, type ListRowProps, type ListRowGroupProps } from "./components/list-row";
 export { DataTable, type DataTableProps, type DataTableColumn, type DataTableAlign } from "./components/data-table";
+export type { DataTableSort, DataTableSortDirection, DataTableSortValue } from "./components/data-table-model";
 export { CodeBlock, type CodeBlockProps, type ClipboardWriter } from "./components/code-block";
 export { Skeleton, type SkeletonProps } from "./components/skeleton";
 export { Breadcrumb, type BreadcrumbProps, type BreadcrumbItem } from "./components/breadcrumb";

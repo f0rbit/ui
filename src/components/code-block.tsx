@@ -1,6 +1,7 @@
 import { Show, createSignal, omit, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
+import { IconCheck, IconCopy } from "./icon";
 
 export type ClipboardWriter = (text: string) => Promise<void>;
 
@@ -14,39 +15,6 @@ export type CodeBlockProps = {
 	/** How long the button reads "copied", in ms (default 1500) */
 	copiedDuration?: number;
 } & JSX.HTMLAttributes<HTMLDivElement>;
-
-const CopyIcon = () => (
-	<svg
-		width="14"
-		height="14"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="2"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		aria-hidden="true"
-	>
-		<rect x="9" y="9" width="13" height="13" rx="2" />
-		<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-	</svg>
-);
-
-const CheckIcon = () => (
-	<svg
-		width="14"
-		height="14"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="2"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		aria-hidden="true"
-	>
-		<path d="M20 6 9 17l-5-5" />
-	</svg>
-);
 
 const defaultClipboard: ClipboardWriter = (text) => navigator.clipboard.writeText(text);
 
@@ -99,8 +67,8 @@ export function CodeBlock(props: CodeBlockProps) {
 					<span class="code-block-language">{props.language}</span>
 					<Show when={showCopy()}>
 						<Button variant="ghost" size="sm" class="code-block-copy" onClick={onCopy}>
-							<Show when={copied()} fallback={<CopyIcon />}>
-								<CheckIcon />
+							<Show when={copied()} fallback={<IconCopy size={14} />}>
+								<IconCheck size={14} />
 							</Show>
 							<span aria-live="polite">{buttonText()}</span>
 						</Button>
