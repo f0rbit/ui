@@ -264,6 +264,21 @@ export const documentedPairs: Pair[] = [
 		on: ["--bg", "--primary-tint-hover"],
 		min: TEXT,
 	},
+	// DataTable 2:B: a selected row's checkbox (--accent box) and cell text (--fg-muted) sit on the
+	// selected-row tint. The ~1.6:1 inactive sort arrows (1:B) are decorative (owner decision Q8,
+	// 2026-12-18) and deliberately NOT a documented pair.
+	{
+		name: "selected-row checkbox (--accent) vs --bg + --primary-tint-active",
+		fg: v("--accent"),
+		on: ["--bg", "--primary-tint-active"],
+		min: UI,
+	},
+	{
+		name: "selected-row text (--fg-muted) on --bg + --primary-tint-active",
+		fg: v("--fg-muted"),
+		on: ["--bg", "--primary-tint-active"],
+		min: TEXT,
+	},
 	{ name: "progress fill --accent vs --border track", fg: v("--accent"), on: ["--border"], min: UI },
 	{ name: "progress fill --success-fg vs --border track", fg: v("--success-fg"), on: ["--border"], min: UI },
 	{ name: "progress fill --warning-fg vs --border track", fg: v("--warning-fg"), on: ["--border"], min: UI },

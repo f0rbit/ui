@@ -159,4 +159,15 @@
 	.splitter-vertical .splitter-gutter::after {
 		inset: var(--tap-ext) 0;
 	}
+
+	/* DataTable selection: the full-cell label is the hit area, and the rows are contiguous —
+	   per the axis rule the band never reaches the next row. The Clear button's band must not
+	   reach the header below it. */
+	.data-table .checkbox::after {
+		inset: 0;
+	}
+
+	.data-table-selection .btn::after {
+		inset-block-end: 0;
+	}
 }

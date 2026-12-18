@@ -193,6 +193,12 @@ Harness gotchas:
 - **Never pretty-print DOM nodes in test assertions** — `expect(el).toBeNull()` dumps the whole owner graph on failure. Compare booleans and ids instead (`el === null`, `el.id === "…"`).
 
 - **Hydration checks and DataTable columns:** a column whose `header` is JSX renders `data-label=""` (`labelOf` only falls back to a string header), so don't key checks on `data-label` for those columns.
+- **Solid writes `tabindex` updates through the property, not the attribute.** After an interaction, assert `.tabIndex` on the element; `getAttribute("tabindex")` keeps the creation-time value and goes stale.
+- **`createMemo` takes 1–2 args in Solid 2** — no `{ equals }` options object. To gate a memo on structural equality (e.g. a virtual window that must not re-key rows for scrolls inside one band), return the previous object from a plain closure `let` captured in the component body when the computed fields are unchanged.
+- **Elements captured before an interaction can be dead by the assertion.** A virtual window shift re-keys every `<For>` row (new entry objects), so re-query (`container.querySelectorAll`) after the interaction instead of reusing the captured array.
+- **A keyboard focus move that shifts a virtual window writes the DOM `scrollTop` in the keydown handler** (`moveFocus` in data-table.tsx: signal for the window, `flush()`, then `scroll_ref.scrollTop = target`, then focus). The signal otherwise flows only from `onScroll`/`onSettled` — this is the one sanctioned handler write, because relying on the async scroll event would race the focus in real browsers.
+- **happy-dom serializes client-set inline styles with spaces** (`style="height: 60px; --var: 20px"`), while SSR writes `height:60px`. Assert style substrings without the `name:` prefix (`.toContain("60px")`), or normalize.
+- **`render()` takes a callback** — `render(() => <Comp/>)`, never `render(<Comp/>)`; helpers that build JSX should be called inside the arrow.
 
 Writing a component test: `import { render, cleanup, fireEvent } from "../../test/solid"`, `afterEach(cleanup)`, `const screen = render(() => <Comp ... />)` then `screen.getByRole(...)` — don't destructure query methods off the render result (`@typescript-eslint/unbound-method`). No mocks (`no-test-mocks` is error-tier): inject fakes through props. Verified on bun 1.4.4 and CI's 1.3.13.
 

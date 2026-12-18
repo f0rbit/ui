@@ -63,6 +63,14 @@ import {
 } from "../src/index";
 
 const noop = () => undefined;
+/**
+ * The plain DataTable's server markup, pinned: with no new props nothing may change. The
+ * hydration runner compiles with dev bookkeeping (`_hk` owner ids, comment anchors), which is
+ * stripped here, so this equals 1.0.0's markup byte-for-byte.
+ */
+const EXPECTED_DATA_TABLE_SSR =
+	'<div class="data-table"><table class="data-table-table"><thead><tr><th scope="col" class="data-table-align-left"><span>name</span></th></tr></thead><tbody><tr data-key="row"><td class="data-table-align-left" data-label="">row</td></tr></tbody></table></div>';
+const normalizeSsr = (html: string) => html.replace(/ _hk="[^"]*"/g, "").replace(/<!--[^>]*-->/g, "");
 // Counts loader runs across the async Combobox case: the loader must never run at first paint.
 let async_loader_calls = 0;
 const rows = [
@@ -505,6 +513,48 @@ export const cases: Record<string, () => JSX.Element> = {
 			/>
 		</Show>
 	),
+	// Mixed-case and accented fixture: the sort order must be identical before and after
+	// hydration (the collator is pinned to "en", AD4).
+	"DataTable sortable": () => (
+		<DataTable
+			columns={[
+				{ key: "name", header: <span>name</span>, sortable: true },
+				{
+					key: "duration",
+					header: "duration",
+					numeric: true,
+					sortable: true,
+					sortValue: (row: { name: string; duration: number }) => row.duration,
+				},
+			]}
+			rows={[
+				{ name: "édit", duration: 3 },
+				{ name: "Banana", duration: 1 },
+				{ name: "apple", duration: 2 },
+			]}
+			rowKey={(row) => row.name}
+			defaultSort={{ key: "name", direction: "ascending" }}
+		/>
+	),
+	// One row pre-selected, so `data-selecting` is in the server markup at first paint.
+	"DataTable selectable": () => (
+		<DataTable
+			columns={[{ key: "name", header: "name", sortable: true }]}
+			rows={[{ name: "a" }, { name: "b" }, { name: "c" }]}
+			rowKey={(row) => row.name}
+			selectable
+			defaultSelected={["b"]}
+		/>
+	),
+	// Rows are generated inside the case (never at module scope).
+	"DataTable virtual": () => (
+		<DataTable
+			columns={[{ key: "name", header: "name" }]}
+			rows={Array.from({ length: 10 }, (_, i) => ({ name: `row ${String(i)}` }))}
+			rowKey={(row) => row.name}
+			virtual={{ height: 60, rowHeight: 20 }}
+		/>
+	),
 	MiniChart: () => (
 		<MiniChart ariaLabel="requests" series={[{ id: "r", label: "requests", points: [] }]} empty={<b>none</b>} />
 	),
@@ -713,9 +763,60 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 		const body = root.querySelector(".tree-body");
 		return body?.textContent === "body for root body" ? [] : ["renderBody content lost on hydration"];
 	},
-	DataTable: (root) => {
+	DataTable: (root, phase) => {
 		const cell = [...root.querySelectorAll("td")].find((el) => el.textContent === "row");
-		return cell ? [] : ["data-table cell lost on hydration"];
+		const failures = cell ? [] : ["data-table cell lost on hydration"];
+		if (phase === "server" && normalizeSsr(root.innerHTML) !== EXPECTED_DATA_TABLE_SSR) {
+			failures.push(`server markup drifted from 1.0.0: ${JSON.stringify(normalizeSsr(root.innerHTML))}`);
+		}
+		return failures;
+	},
+	"DataTable sortable": (root) => {
+		const sortedTh = root.querySelector('th[aria-sort="ascending"]');
+		const failures = sortedTh ? [] : ["missing aria-sort=ascending th"];
+		const icons = [...root.querySelectorAll(".data-table-sort-icons svg")];
+		if (icons.length !== 4) failures.push(`expected 4 sort arrows, found ${String(icons.length)}`);
+		if (icons.length > 0 && !icons.at(0)?.hasAttribute("data-active")) {
+			failures.push("the active arrow lost data-active");
+		}
+		const keys = [...root.querySelectorAll("tbody tr[data-key]")].map((tr) => tr.getAttribute("data-key"));
+		if (keys.join(",") !== "apple,Banana,édit") failures.push(`sort order mismatch: ${keys.join(",")}`);
+		return failures;
+	},
+	"DataTable selectable": (root, phase) => {
+		const tableRoot = root.querySelector(".data-table");
+		if (!tableRoot) return ["missing .data-table root"];
+		const failures = [
+			tableRoot.hasAttribute("data-selectable") ? "" : "missing data-selectable",
+			tableRoot.hasAttribute("data-selecting") ? "" : "missing data-selecting",
+			root.querySelector('[role="status"] strong')?.textContent === "1 selected"
+				? ""
+				: "status line wrong on first paint",
+		].filter(Boolean);
+		const checked = [...root.querySelectorAll("tbody input[type=checkbox]")].filter(
+			(el) => el instanceof HTMLInputElement && (phase === "server" ? el.hasAttribute("checked") : el.checked),
+		);
+		if (checked.length !== 1 || checked.at(0)?.closest("tr")?.getAttribute("data-key") !== "b") {
+			failures.push("the pre-selected row checkbox did not survive");
+		}
+		const rowB = root.querySelector('tbody tr[data-key="b"]');
+		if (!rowB?.classList.contains("data-table-row-selected")) failures.push("row b lost the selected look");
+		return failures;
+	},
+	"DataTable virtual": (root) => {
+		const failures = [];
+		const scroller = root.querySelector(".data-table-scroll");
+		if (!scroller) failures.push("missing .data-table-scroll");
+		else if (!scroller.getAttribute("style")?.includes("height:60px")) failures.push("scroller height lost");
+		const table = root.querySelector("table");
+		if (table?.getAttribute("aria-rowcount") !== "11") failures.push("aria-rowcount mismatch");
+		const spacers = [...root.querySelectorAll("tbody tr.data-table-spacer")];
+		if (spacers.length !== 2) failures.push(`expected 2 spacer rows, found ${String(spacers.length)}`);
+		const keys = [...root.querySelectorAll("tbody tr[data-key]")].map((tr) => tr.getAttribute("data-key"));
+		if (keys.join(",") !== "row 0,row 1,row 2,row 3,row 4,row 5") {
+			failures.push(`window mismatch: ${keys.join(",")}`);
+		}
+		return failures;
 	},
 	MiniChart: (root) => {
 		const message = root.querySelector(".mini-chart-msg");
