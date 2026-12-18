@@ -20,7 +20,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { type Browser, type Page, chromium } from "playwright";
+import { type Browser, type Locator, type Page, chromium } from "playwright";
 
 type Theme = "light" | "dark";
 type Interaction = {
@@ -826,6 +826,288 @@ const hitExpectations = (seen: Record<string, unknown>, expected: Record<string,
 	Object.entries(expected).flatMap(([key, want]) =>
 		seen[key] === want ? [] : [`${key}: expected ${String(want)}, got ${JSON.stringify(seen[key])}`],
 	);
+
+// --- DataTable sort/selection/virtual checks (tier 3, task 1.5) --------------
+
+type SortHeaderRead = {
+	sort: string | null;
+	labelColour: string | null;
+	upColour: string | null;
+	downColour: string | null;
+	upActive: boolean;
+	downActive: boolean;
+	icons: number;
+};
+
+/** State of every sortable header in #data-table-sort-demo (runs in the page). */
+const readSortTable = (): { headers: SortHeaderRead[] } => {
+	const table = document.querySelector("#data-table-sort-demo .data-table-table");
+	if (!table) return { headers: [] };
+	const headers = [...table.querySelectorAll("th.data-table-sortable")].map((th) => {
+		const label = th.querySelector(".data-table-sort-label");
+		const icons = [...th.querySelectorAll(".data-table-sort-icons .icon")];
+		const up = icons.at(0) ?? null;
+		const down = icons.at(1) ?? null;
+		return {
+			sort: th.getAttribute("aria-sort"),
+			labelColour: label instanceof HTMLElement ? getComputedStyle(label).color : null,
+			upColour: up ? getComputedStyle(up).color : null,
+			downColour: down ? getComputedStyle(down).color : null,
+			upActive: up !== null && up.hasAttribute("data-active"),
+			downActive: down !== null && down.hasAttribute("data-active"),
+			icons: icons.length,
+		};
+	});
+	return { headers };
+};
+
+/** Computed focus ring on the header button that currently holds focus (runs in the page). */
+const readSortFocus = (): { outline: string | null; offset: string | null; colour: string | null } | null => {
+	const el = document.activeElement;
+	if (!(el instanceof HTMLElement) || !el.classList.contains("data-table-sort")) return null;
+	const style = getComputedStyle(el);
+	return { outline: style.outlineStyle, offset: style.outlineOffset, colour: style.outlineColor };
+};
+
+type CornerHits = { topLeft: boolean; topRight: boolean; bottomLeft: boolean; bottomRight: boolean };
+
+/** Do the th's four corners (3px inset) resolve into its sort button? (runs in the page) */
+const readSortHits = (input: { th: string }): CornerHits => {
+	const th = document.querySelector(input.th);
+	const button = th?.querySelector(".data-table-sort");
+	if (!(th instanceof HTMLElement) || !(button instanceof HTMLElement)) {
+		return { topLeft: false, topRight: false, bottomLeft: false, bottomRight: false };
+	}
+	const box = th.getBoundingClientRect();
+	const hit = (x: number, y: number) => {
+		const top = document.elementFromPoint(x, y);
+		return top !== null && (top === button || button.contains(top));
+	};
+	return {
+		topLeft: hit(box.left + 3, box.top + 3),
+		topRight: hit(box.right - 3, box.top + 3),
+		bottomLeft: hit(box.left + 3, box.bottom - 3),
+		bottomRight: hit(box.right - 3, box.bottom - 3),
+	};
+};
+
+/** px between the sort button's right padding edge and the icon pair (runs in the page). */
+const readSortPair = (input: { th: string }): number | null => {
+	const button = document.querySelector(`${input.th} .data-table-sort`);
+	const icons = document.querySelector(`${input.th} .data-table-sort-icons`);
+	if (!(button instanceof HTMLElement) || !(icons instanceof HTMLElement)) return null;
+	return Math.round(button.getBoundingClientRect().right - icons.getBoundingClientRect().right);
+};
+
+type SelectRead = {
+	headOpacity: string | null;
+	opacities: string[];
+	width: number | null;
+	status: string | null;
+	selecting: boolean;
+	activeRowInput: boolean;
+	focusOutline: string | null;
+	checkedMatches: boolean;
+};
+
+/** Selection reveal state of #data-table-select-demo (runs in the page). */
+const readSelectTable = (): SelectRead => {
+	const root = document.querySelector("#data-table-select-demo .data-table");
+	if (!(root instanceof HTMLElement)) {
+		return {
+			headOpacity: null,
+			opacities: [],
+			width: null,
+			status: null,
+			selecting: false,
+			activeRowInput: false,
+			focusOutline: null,
+			checkedMatches: false,
+		};
+	}
+	const boxes = [...root.querySelectorAll<HTMLElement>("tbody .data-table-select .checkbox-box")];
+	// The native input state must follow the selection (a preventDefault'd click is reverted by the
+	// browser after the handler, leaving a selected row with an empty box).
+	const checkedMatches = [...root.querySelectorAll("tbody tr")].every((row) => {
+		const box = row.querySelector<HTMLInputElement>(".checkbox-input");
+		return box !== null && box.checked === row.classList.contains("data-table-row-selected");
+	});
+	const head = root.querySelector(".data-table-table thead .data-table-select .checkbox-box");
+	const cell = root.querySelector(".data-table-table tbody .data-table-select");
+	const active = document.activeElement;
+	const input = active instanceof HTMLInputElement && active.type === "checkbox" ? active : null;
+	const sibling = input !== null ? input.nextElementSibling : null;
+	const firstRow = root.querySelector(".data-table-table tbody tr");
+	return {
+		headOpacity: head instanceof HTMLElement ? getComputedStyle(head).opacity : null,
+		opacities: boxes.map((box) => getComputedStyle(box).opacity),
+		width: cell instanceof HTMLElement ? Math.round(cell.getBoundingClientRect().width) : null,
+		status: root.querySelector(".data-table-selection")?.textContent ?? null,
+		selecting: root.hasAttribute("data-selecting"),
+		activeRowInput: input !== null && firstRow !== null && firstRow.contains(input),
+		focusOutline: sibling instanceof HTMLElement ? getComputedStyle(sibling).outlineStyle : null,
+		checkedMatches,
+	};
+};
+
+type CellHits = { own: boolean[]; foreign: boolean[] };
+
+/**
+ * Corner probes (3px inset) of every tbody select cell: each must land in that row's own
+ * checkbox label, never in a neighbour's (runs in the page).
+ */
+const readSelectCellHits = (): CellHits[] | null => {
+	const root = document.querySelector("#data-table-select-demo .data-table");
+	if (!root) return null;
+	const rows = [...root.querySelectorAll(".data-table-table tbody tr")];
+	const labels = rows.map((row) => row.querySelector(".data-table-select .checkbox"));
+	return rows.map((row, index) => {
+		const cell = row.querySelector(".data-table-select");
+		const own = labels.at(index) ?? null;
+		if (!(cell instanceof HTMLElement) || !(own instanceof HTMLElement)) {
+			return { own: [false, false, false, false], foreign: [false, false, false, false] };
+		}
+		const box = cell.getBoundingClientRect();
+		const ownHits: boolean[] = [];
+		const foreignHits: boolean[] = [];
+		for (const [x, y] of [
+			[box.left + 3, box.top + 3],
+			[box.right - 3, box.top + 3],
+			[box.left + 3, box.bottom - 3],
+			[box.right - 3, box.bottom - 3],
+		] as const) {
+			const top = document.elementFromPoint(x, y);
+			ownHits.push(top !== null && (top === own || own.contains(top)));
+			foreignHits.push(
+				labels.some((label, other) => {
+					if (other === index || !(label instanceof HTMLElement)) return false;
+					return top !== null && (top === label || label.contains(top));
+				}),
+			);
+		}
+		return { own: ownHits, foreign: foreignHits };
+	});
+};
+
+/** Select cell + checkbox-box rects, sampled identically under touch and fine pointers. */
+const readSelectRects = (): { cells: Array<Array<number>>; boxes: Array<Array<number>> } | null => {
+	const root = document.querySelector("#data-table-select-demo .data-table");
+	if (!root) return null;
+	// Both maps inline the rounding: page.evaluate serialises only this function, so no
+	// outer helper is reachable from here (and a named inner one trips consistent-function-scoping).
+	return {
+		cells: [...root.querySelectorAll(".data-table-table tbody .data-table-select")].map((el) => {
+			const box = el.getBoundingClientRect();
+			return [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)];
+		}),
+		boxes: [...root.querySelectorAll(".data-table-table tbody .data-table-select .checkbox-box")].map((el) => {
+			const box = el.getBoundingClientRect();
+			return [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)];
+		}),
+	};
+};
+
+/** Does the point 4px above the thead's top edge land in the Clear button's band? (runs in the page) */
+const readClearBandProbe = (): boolean => {
+	const thead = document.querySelector("#data-table-select-demo .data-table-table thead");
+	const clear = document.querySelector("#data-table-select-demo .data-table-selection-clear");
+	if (!(thead instanceof HTMLElement) || !(clear instanceof HTMLElement)) return false;
+	const box = thead.getBoundingClientRect();
+	const top = document.elementFromPoint(box.left + box.width / 2, box.top - 4);
+	return top !== null && (top === clear || clear.contains(top));
+};
+
+type VirtualRead = {
+	rowHeight: number | null;
+	scrollTop: number | null;
+	thTop: number | null;
+	scrollerTop: number | null;
+	scrollerHeight: number | null;
+	borderTop: number | null;
+	firstRowTop: number | null;
+	firstRowIndex: string | null;
+	centreRow: string | null;
+	topRow: string | null;
+};
+
+/**
+ * Sticky-header geometry of the virtual table at the current scroll offset (runs in the page).
+ * The expected centre row is derived from the RENDERED geometry (first row's top + measured row
+ * height), not from the rowHeight prop, so the check asserts that what a user sees stays
+ * consistent with the painted rows even if a hairline border shifts the real row height by 1px.
+ */
+const readVirtualSticky = (): VirtualRead => {
+	const scroller = document.querySelector("#data-table-virtual-demo .data-table-scroll");
+	if (!(scroller instanceof HTMLElement)) {
+		return {
+			rowHeight: null,
+			scrollTop: null,
+			thTop: null,
+			scrollerTop: null,
+			scrollerHeight: null,
+			borderTop: null,
+			firstRowTop: null,
+			firstRowIndex: null,
+			centreRow: null,
+			topRow: null,
+		};
+	}
+	const box = scroller.getBoundingClientRect();
+	const th = scroller.querySelector(".data-table-table thead th");
+	const firstRow = scroller.querySelector(".data-table-table tbody tr[aria-rowindex]");
+	const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+	const row = top instanceof Element ? top.closest("tr[aria-rowindex]") : null;
+	const height = firstRow instanceof HTMLElement ? firstRow.getBoundingClientRect().height : null;
+	// The row just under the sticky header: what the scrollbar position says is at the top.
+	const headBottom = th instanceof HTMLElement ? th.getBoundingClientRect().bottom : box.top;
+	const under = document.elementFromPoint(box.left + box.width / 2, headBottom + 2);
+	const topRow = under instanceof Element ? under.closest("tr[aria-rowindex]") : null;
+	return {
+		topRow: topRow?.getAttribute("aria-rowindex") ?? null,
+		rowHeight: height === null ? null : Math.round(height * 100) / 100,
+		scrollTop: scroller.scrollTop,
+		thTop: th instanceof HTMLElement ? th.getBoundingClientRect().top : null,
+		scrollerTop: box.top,
+		scrollerHeight: box.height,
+		borderTop: Number.parseFloat(getComputedStyle(scroller).borderTopWidth),
+		firstRowTop: firstRow instanceof HTMLElement ? firstRow.getBoundingClientRect().top : null,
+		firstRowIndex: firstRow instanceof HTMLElement ? firstRow.getAttribute("aria-rowindex") : null,
+		centreRow: row?.getAttribute("aria-rowindex") ?? null,
+	};
+};
+
+/** Coercions for `measure` results, which reach `failures` as unknown records. */
+const asRecord = (value: unknown): Record<string, unknown> =>
+	typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+const stringList = (value: unknown): string[] =>
+	Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
+const boolList = (value: unknown): boolean[] =>
+	Array.isArray(value) ? value.filter((entry): entry is boolean => typeof entry === "boolean") : [];
+const headerList = (value: unknown): Array<Record<string, unknown>> => {
+	const headers = asRecord(value).headers;
+	return Array.isArray(headers)
+		? headers.filter((entry): entry is Record<string, unknown> => typeof entry === "object" && entry !== null)
+		: [];
+};
+const hasText = (value: unknown, needle: string): boolean => typeof value === "string" && value.includes(needle);
+
+/** Select-cell corner probes: every corner in its own label, none in a neighbour's. */
+const cellHitProblems = (value: unknown): string[] => {
+	if (!Array.isArray(value)) return ["no select-cell corner probes were taken"];
+	return value.flatMap((entry, index) => {
+		const record = asRecord(entry);
+		const own = boolList(record.own);
+		const foreign = boolList(record.foreign);
+		return [
+			...(own.length === 4 && own.every(Boolean)
+				? []
+				: [`select cell ${String(index)}: a 3px-inset corner misses its own checkbox label (${JSON.stringify(own)})`]),
+			...(foreign.every((hit) => !hit)
+				? []
+				: [`select cell ${String(index)}: a corner lands in a neighbour's label (${JSON.stringify(foreign)})`]),
+		];
+	});
+};
 
 /** Interactive control rects + page scrollHeight, sampled identically under touch and fine pointers. */
 const measureInteractiveRects = (page: Page) =>
@@ -4471,6 +4753,413 @@ const CHECKS: Check[] = [
 				"the failed promise reuses the toast as an alert with its tone icon",
 				[seen["failed.role"], seen["failed.title"], seen["failed.icon"]],
 				["alert", "couldn't deploy", true],
+			),
+		],
+	},
+	{
+		// Virtual mode: the scroller owns border/radius, so the sticky th sticks to the SCROLLER
+		// (not to the table), and the row painted at the scroller's centre at scrollTop 4000 is
+		// the row the rendered geometry says is there (windows keep painting through the shift).
+		name: "data-table-virtual-sticky",
+		route: `${BASE}/components/data-table/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.evaluate(() =>
+				document.querySelector("#data-table-virtual-demo .data-table-scroll")?.scrollIntoView({ block: "center" }),
+			);
+			await page.evaluate(() => {
+				const el = document.querySelector<HTMLElement>("#data-table-virtual-demo .data-table-scroll");
+				if (el) el.scrollTop = 4000;
+			});
+			await settle(page);
+			const seen = await page.evaluate(readVirtualSticky);
+			await capture("scrolled", "#data-table-virtual-demo .data-table-scroll");
+			return seen;
+		},
+		failures: (seen) => {
+			const rowHeight = typeof seen.rowHeight === "number" ? seen.rowHeight : 0;
+			const border = typeof seen.borderTop === "number" ? seen.borderTop : 0;
+			const centreY =
+				typeof seen.scrollerTop === "number" && typeof seen.scrollerHeight === "number"
+					? seen.scrollerTop + seen.scrollerHeight / 2
+					: null;
+			const firstRow = typeof seen.firstRowTop === "number" ? seen.firstRowTop : null;
+			const startIndex =
+				typeof seen.firstRowIndex === "string" && Number.isInteger(Number(seen.firstRowIndex))
+					? Number(seen.firstRowIndex)
+					: null;
+			// What the painted rows say the centre row is: the rows below the first rendered one
+			// sit one measured row-height apart.
+			const expectedRow =
+				rowHeight > 0 && centreY !== null && firstRow !== null && startIndex !== null
+					? startIndex + Math.floor((centreY - firstRow) / rowHeight)
+					: null;
+			const stickyOff =
+				typeof seen.thTop === "number" && typeof seen.scrollerTop === "number"
+					? Math.abs(seen.thTop - (seen.scrollerTop + border))
+					: null;
+			return [
+				...expectEqual(
+					"the scroller's scrollTop after setting 4000 (the check's own premise, ±1)",
+					typeof seen.scrollTop === "number" && Math.abs(seen.scrollTop - 4000) <= 1 ? 4000 : seen.scrollTop,
+					4000,
+				),
+				...(typeof seen.rowHeight === "number" && Math.abs(seen.rowHeight - 36) <= 0.5
+					? []
+					: [`the rendered row height is ${JSON.stringify(seen.rowHeight)}, expected the demo's rowHeight 36 (±0.5)`]),
+				// 4000 / 36 = row 111 (0-based) → aria-rowindex 113 under the header; a 1px/row drift
+				// would put it ~110 rows off. Expected floor(4000 / 36) + 1, ±1 per the plan.
+				...(typeof seen.topRow === "string" && Math.abs(Number(seen.topRow) - (Math.floor(4000 / 36) + 1)) <= 1
+					? []
+					: [
+							`the row under the header is aria-rowindex ${JSON.stringify(seen.topRow)}, expected ~${String(Math.floor(4000 / 36) + 1)}`,
+						]),
+				...(stickyOff !== null && stickyOff <= 1
+					? []
+					: [`the sticky th does not sit at the scroller's top (off by ${JSON.stringify(stickyOff)})`]),
+				...expectEqual(
+					"the row at the scroller's centre",
+					seen.centreRow,
+					expectedRow === null ? null : String(expectedRow),
+				),
+			];
+		},
+	},
+	{
+		// 1:B: the always-visible faint ↑↓ pair, the sorted arrow at full strength, the hover and
+		// focus states, and the full-cell hit area. The ~1.6:1 inactive arrows are decorative by
+		// owner decision Q8 (2026-12-18): their COLOUR is asserted, never a contrast ratio.
+		name: "data-table-sort-header",
+		route: `${BASE}/components/data-table/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const table = "#data-table-sort-demo .data-table-table";
+			const duration = "#data-table-sort-demo thead th:nth-child(4)";
+			await page.locator("#data-table-sort-demo").scrollIntoViewIfNeeded();
+			const [faint, subtle, fg, inactive, focusColour] = await Promise.all([
+				probeColor(page, "var(--fg-faint)"),
+				probeColor(page, "var(--fg-subtle)"),
+				probeColor(page, "var(--fg)"),
+				probeColor(page, "color-mix(in oklab, var(--fg-faint) 35%, transparent)"),
+				probeColor(page, "var(--focus)"),
+			]);
+			const unsorted = await page.evaluate(readSortTable);
+			await capture("unsorted", table);
+			await page.locator(`${duration} .data-table-sort`).click();
+			await settle(page);
+			const ascending = await page.evaluate(readSortTable);
+			await capture("ascending", table);
+			await page.locator(`${duration} .data-table-sort`).click();
+			await settle(page);
+			const descending = await page.evaluate(readSortTable);
+			await capture("descending", table);
+			await page.locator("#data-table-sort-demo thead th:nth-child(1)").hover();
+			await settle(page);
+			const hovered = await page.evaluate(readSortTable);
+			await capture("hover", table);
+			// Focus sits on the clicked duration button; Shift+Tab reaches the neighbouring
+			// sortable header, and the keyboard press is what turns :focus-visible on.
+			await page.keyboard.press("Shift+Tab");
+			await settle(page);
+			const focused = await page.evaluate(readSortFocus);
+			await capture("focused", table);
+			const [runHits, durationHits, pair] = await Promise.all([
+				page.evaluate(readSortHits, { th: "#data-table-sort-demo thead th:nth-child(1)" }),
+				page.evaluate(readSortHits, { th: duration }),
+				page.evaluate(readSortPair, { th: duration }),
+			]);
+			return {
+				faint,
+				subtle,
+				fg,
+				inactive,
+				focusColour,
+				unsorted,
+				ascending,
+				descending,
+				hovered,
+				focused,
+				runHits,
+				durationHits,
+				pair,
+			};
+		},
+		failures: (seen) => {
+			const unsorted = headerList(seen.unsorted);
+			const ascending = headerList(seen.ascending);
+			const descending = headerList(seen.descending);
+			const hovered = headerList(seen.hovered);
+			const focused = asRecord(seen.focused);
+			const unsortedLike = (header: Record<string, unknown>, label: string): string[] => [
+				...expectEqual(`${label}: two arrows`, header.icons, 2),
+				...expectEqual(
+					`${label}: both arrows use the inactive colour`,
+					[header.upColour, header.downColour],
+					[seen.inactive, seen.inactive],
+				),
+				...expectEqual(`${label}: the label stays --fg-faint`, header.labelColour, seen.faint),
+				...expectEqual(`${label}: no aria-sort`, header.sort, null),
+			];
+			return [
+				...unsorted.flatMap((header, index) => unsortedLike(header, `unsorted header ${String(index)}`)),
+				...expectEqual("ascending: aria-sort on the sorted th", ascending.at(2)?.sort, "ascending"),
+				...expectEqual(
+					"ascending: the up arrow is active at --fg",
+					[ascending.at(2)?.upActive, ascending.at(2)?.upColour],
+					[true, seen.fg],
+				),
+				...expectEqual(
+					"ascending: the down arrow stays inactive",
+					[ascending.at(2)?.downActive, ascending.at(2)?.downColour],
+					[false, seen.inactive],
+				),
+				...expectEqual("ascending: the sorted label is --fg", ascending.at(2)?.labelColour, seen.fg),
+				...ascending
+					.slice(0, 2)
+					.flatMap((header, index) => unsortedLike(header, `ascending: other header ${String(index)}`)),
+				...expectEqual("descending: aria-sort on the sorted th", descending.at(2)?.sort, "descending"),
+				...expectEqual(
+					"descending: the down arrow is active at --fg",
+					[descending.at(2)?.downActive, descending.at(2)?.downColour],
+					[true, seen.fg],
+				),
+				...expectEqual(
+					"descending: the up arrow stays inactive",
+					[descending.at(2)?.upActive, descending.at(2)?.upColour],
+					[false, seen.inactive],
+				),
+				...expectEqual("descending: the sorted label is --fg", descending.at(2)?.labelColour, seen.fg),
+				...expectEqual("hover: the unsorted label is --fg-subtle", hovered.at(0)?.labelColour, seen.subtle),
+				...expectEqual(
+					"hover: the arrows are unchanged",
+					[hovered.at(0)?.upColour, hovered.at(0)?.downColour],
+					[seen.inactive, seen.inactive],
+				),
+				...expectEqual("hover: a sorted label stays --fg", hovered.at(2)?.labelColour, seen.fg),
+				...expectEqual("focus: the ring is an inset outline", [focused.outline, focused.offset], ["solid", "-2px"]),
+				...expectEqual("focus: the ring colour is --focus", focused.colour, seen.focusColour),
+				...expectEqual("hit area: the run header's corners land in its button", Object.values(asRecord(seen.runHits)), [
+					true,
+					true,
+					true,
+					true,
+				]),
+				...expectEqual(
+					"hit area: the duration header's corners land in its button",
+					Object.values(asRecord(seen.durationHits)),
+					[true, true, true, true],
+				),
+				...offByOne("the right-aligned pair hugs the right padding edge", seen.pair, 12),
+			];
+		},
+	},
+	{
+		// 2:B (fine pointer): boxes fade at rest, reveal on row hover / focus / selection, and the
+		// select column never changes width.
+		name: "data-table-select-reveal",
+		route: `${BASE}/components/data-table/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const table = "#data-table-select-demo .data-table-table";
+			await page.locator("#data-table-select-demo").scrollIntoViewIfNeeded();
+			const rest = await page.evaluate(readSelectTable);
+			await capture("rest", table);
+			await page.locator("#data-table-select-demo tbody tr").nth(1).hover();
+			await settle(page);
+			const hovered = await page.evaluate(readSelectTable);
+			await capture("hover", table);
+			await page.locator("#data-table-select-demo tbody tr").nth(0).locator(".data-table-select").click();
+			await settle(page);
+			const selecting = await page.evaluate(readSelectTable);
+			await capture("selecting", table);
+			await page.reload({ waitUntil: "networkidle" });
+			// The click left the mouse over row 1's cell; park it so the reveal below can only be
+			// the keyboard's :focus-within, not a surviving :hover.
+			await page.mouse.move(0, 0);
+			await page.locator("#data-table-select-demo").scrollIntoViewIfNeeded();
+			await page.evaluate(() => {
+				document
+					.querySelector<HTMLInputElement>("#data-table-select-demo .data-table-table thead .checkbox-input")
+					?.focus();
+			});
+			await page.keyboard.press("Tab");
+			await settle(page);
+			const keyboard = await page.evaluate(readSelectTable);
+			await capture("keyboard", table);
+			return { rest, hovered, selecting, keyboard };
+		},
+		failures: (seen) => {
+			const rest = asRecord(seen.rest);
+			const hovered = asRecord(seen.hovered);
+			const selecting = asRecord(seen.selecting);
+			const keyboard = asRecord(seen.keyboard);
+			const widths = [rest, hovered, selecting, keyboard].map((read) => read.width);
+			return [
+				...expectEqual("at rest every tbody box is faded", stringList(rest.opacities), ["0", "0", "0", "0", "0", "0"]),
+				...expectEqual("at rest the header box is faded too (fine pointer)", rest.headOpacity, "0"),
+				...offByOne("the select column is 2.5rem", rest.width, 40),
+				...expectEqual("hovering row 2 reveals only its box", stringList(hovered.opacities), [
+					"0",
+					"1",
+					"0",
+					"0",
+					"0",
+					"0",
+				]),
+				...expectEqual("hovering the table reveals the header box", hovered.headOpacity, "1"),
+				...expectEqual("selecting row 1 reveals every box", stringList(selecting.opacities), [
+					"1",
+					"1",
+					"1",
+					"1",
+					"1",
+					"1",
+				]),
+				...expectEqual("selecting reveals the header box", selecting.headOpacity, "1"),
+				...expectEqual("the root carries data-selecting", selecting.selecting, true),
+				...expectEqual("the selected row's native checkbox is checked", selecting.checkedMatches, true),
+				...expectEqual(
+					"the count line announces the selection",
+					hasText(selecting.status, "1 of 6 runs selected"),
+					true,
+				),
+				...expectEqual("Tab lands on row 1's checkbox", keyboard.activeRowInput, true),
+				...expectEqual("focus reveals row 1's box", stringList(keyboard.opacities).at(0), "1"),
+				...expectEqual("the keyboard focus ring paints on the box", keyboard.focusOutline, "solid"),
+				...expectEqual("the select column keeps its width in every state", new Set(widths).size, 1),
+			];
+		},
+	},
+	{
+		// 2:B on touch (Q9: same rules as desktop, plus the always-visible header box). All three
+		// ways in work; visuals are identical to the fine-pointer run at the same viewport.
+		name: "data-table-select-touch",
+		route: `${BASE}/components/data-table/`,
+		viewport: DESKTOP,
+		touch: true,
+		compareFine: true,
+		measure: async (page, capture) => {
+			await page.locator("#data-table-select-demo").scrollIntoViewIfNeeded();
+			const [hoverNone, coarse, rest, cellHits] = await Promise.all([
+				page.evaluate(() => matchMedia("(hover: none)").matches),
+				isCoarse(page),
+				page.evaluate(readSelectTable),
+				page.evaluate(readSelectCellHits),
+			]);
+			// The compareFine run has no touch capability, so a tap degrades to a click there.
+			const press = async (locator: Locator) => (hoverNone ? locator.tap() : locator.click());
+			await capture("touch-rest", "#data-table-select-demo .data-table-table");
+			// Way in (3): keyboard focus reveals a row's box while nothing is selected.
+			await page.evaluate(() => {
+				document
+					.querySelector<HTMLInputElement>("#data-table-select-demo .data-table-table tbody .checkbox-input")
+					?.focus();
+			});
+			await settle(page);
+			const focused = await page.evaluate(readSelectTable);
+			await page.evaluate(() => {
+				if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+			});
+			await settle(page);
+			// Way in (2): tapping an invisible select cell still toggles that row.
+			await press(page.locator("#data-table-select-demo tbody tr").nth(1).locator(".data-table-select"));
+			await settle(page);
+			const tapped = await page.evaluate(readSelectTable);
+			await capture("touch-selecting", "#data-table-select-demo .data-table-table");
+			// Way in (1): the always-visible header select-all box selects every row.
+			await page.reload({ waitUntil: "networkidle" });
+			await page.waitForFunction(
+				() => document.querySelectorAll('astro-island[ssr][client="load"]').length === 0,
+				undefined,
+				{ timeout: 10_000 },
+			);
+			await page.mouse.move(0, 0);
+			await page.locator("#data-table-select-demo").scrollIntoViewIfNeeded();
+			await press(page.locator("#data-table-select-demo .data-table-table thead .data-table-select"));
+			await settle(page);
+			const [allSelected, clearBand, rects] = await Promise.all([
+				page.evaluate(readSelectTable),
+				page.evaluate(readClearBandProbe),
+				page.evaluate(readSelectRects),
+			]);
+			return { hoverNone, coarse, rest, cellHits, focused, tapped, allSelected, clearBand, rects };
+		},
+		failures: (touch, fine) => {
+			const rest = asRecord(touch.rest);
+			const focused = asRecord(touch.focused);
+			const tapped = asRecord(touch.tapped);
+			const allSelected = asRecord(touch.allSelected);
+			return [
+				...expectEqual("hover: none is emulated", touch.hoverNone, true),
+				...expectEqual("pointer: coarse is emulated", touch.coarse, true),
+				...expectEqual("at rest the tbody boxes stay hidden on touch", stringList(rest.opacities), [
+					"0",
+					"0",
+					"0",
+					"0",
+					"0",
+					"0",
+				]),
+				...expectEqual("at rest the header select-all box is visible (Q9)", rest.headOpacity, "1"),
+				...expectEqual("keyboard focus reveals only the focused row's box", stringList(focused.opacities), [
+					"1",
+					"0",
+					"0",
+					"0",
+					"0",
+					"0",
+				]),
+				...expectEqual("keyboard focus reveals the header box too", focused.headOpacity, "1"),
+				...expectEqual("keyboard focus selects nothing", focused.selecting, false),
+				...expectEqual("tapping row 2's cell selects it", hasText(tapped.status, "1 of 6 runs selected"), true),
+				...expectEqual("tapping a cell sets data-selecting", tapped.selecting, true),
+				...expectEqual("a tapped row's native checkbox state follows the selection", tapped.checkedMatches, true),
+				...expectEqual(
+					"every row's native checkbox state follows the header select-all",
+					allSelected.checkedMatches,
+					true,
+				),
+				...expectEqual("tapping a cell reveals every box", stringList(tapped.opacities), [
+					"1",
+					"1",
+					"1",
+					"1",
+					"1",
+					"1",
+				]),
+				...expectEqual(
+					"tapping the header box selects every row",
+					hasText(allSelected.status, "6 of 6 runs selected"),
+					true,
+				),
+				...expectEqual("the Clear button's band does not cover the thead", touch.clearBand, false),
+				...cellHitProblems(touch.cellHits),
+				...expectEqual("cell and box rects match the fine-pointer run", touch.rects, fine.rects),
+			];
+		},
+	},
+	{
+		// reset.css declares color-scheme under the same selectors as the dark tokens, so a forced
+		// data-theme flips UA chrome (scrollbars, form controls), not just the token values.
+		name: "color-scheme-forced-dark",
+		route: `${BASE}/components/data-table/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const before = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+			await page.evaluate(() => {
+				document.documentElement.dataset.theme = "dark";
+			});
+			await settle(page);
+			const after = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+			await capture("forced-dark", "#data-table-select-demo");
+			return { before, after };
+		},
+		failures: (seen) => [
+			...expectEqual("a forced-dark page reports colorScheme: dark", seen.after, "dark"),
+			...expectEqual(
+				"forcing dark flips a light page's color-scheme",
+				seen.before !== seen.after || seen.before === "dark",
+				true,
 			),
 		],
 	},

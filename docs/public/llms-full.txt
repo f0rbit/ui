@@ -7901,6 +7901,15 @@ export type DataTableProps<T extends object> = {
 
 const NAV_KEYS = new Set(["ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);
 
+// The native click already toggled the input, but the selection state is the source of truth:
+// hand the pre-click value back so the bound `checked` applies the committed answer (a rejected
+// controlled edit stays rejected). Never preventDefault the click instead: the browser restores
+// the pre-click `checked` AFTER the handler, undoing the reactive write, and Solid reports an
+// uncommitted input edit when a range select moves other rows.
+const restoreChecked = (input: HTMLInputElement, before: boolean) => {
+	input.checked = before;
+};
+
 const px = (value: number): string => `${String(value)}px`;
 
 function cellValue(row: object, key: string): JSX.Element {
@@ -8151,7 +8160,11 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 								aria-label="Select all rows"
 								indeterminate={headState() === "some"}
 								checked={headState() === "all"}
-								onClick={selectAll}
+								onClick={(e) => {
+									const before = headState() === "all";
+									selectAll();
+									restoreChecked(e.currentTarget, before);
+								}}
 							/>
 						</th>
 					</Show>
@@ -8224,8 +8237,10 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 										checked={selectedKeys().includes(keyOf(entry.row, entry.index))}
 										disabled={rowDisabled(entry.row)}
 										onClick={(e) => {
-											e.preventDefault();
-											toggleRow(keyOf(entry.row, entry.index), entry.index, e.shiftKey);
+											const key = keyOf(entry.row, entry.index);
+											const before = selectedKeys().includes(key);
+											toggleRow(key, entry.index, e.shiftKey);
+											restoreChecked(e.currentTarget, before);
 										}}
 									/>
 								</td>
@@ -12073,15 +12088,18 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	}
 
 	.data-table-table .data-table-select {
+		position: relative;
 		width: 2.5rem;
 		padding: 0;
 	}
 
+	/* The label fills the whole cell (the hit area), whatever height the row's other cells give it. */
 	.data-table-select .checkbox {
+		position: absolute;
+		inset: 0;
 		display: flex;
+		align-items: center;
 		justify-content: center;
-		width: 100%;
-		padding: var(--space-ms) var(--space-md);
 	}
 
 	.data-table[data-selectable] .data-table-select .checkbox-box {
@@ -12120,6 +12138,8 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 	   itself). The narrow-container card layout is off (Q4). */
 	.data-table-scroll {
 		overflow: auto;
+		/* The window swaps rows under the viewport; browser scroll anchoring would fight the spacers. */
+		overflow-anchor: none;
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 	}
@@ -12135,6 +12155,27 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 		position: sticky;
 		top: 0;
 		z-index: 1;
+	}
+
+	/* Rows are EXACTLY rowHeight: the windowing and spacer maths assume it, and the 1px
+	   border-bottom would otherwise add to it and drift ~1px per row from the scrollbar. */
+	.data-table-scroll tbody tr[data-row-index] {
+		height: var(--data-table-row-height);
+	}
+
+	.data-table-scroll tbody tr[data-row-index] td {
+		box-sizing: border-box;
+		height: var(--data-table-row-height);
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		/* Collapsed borders add to the row, so the separator is painted inside the cell instead. */
+		border-bottom: none;
+		box-shadow: inset 0 -1px 0 var(--border);
+	}
+
+	.data-table-scroll tbody tr[data-row-index]:last-child td {
+		box-shadow: none;
 	}
 
 	.data-table-spacer td {

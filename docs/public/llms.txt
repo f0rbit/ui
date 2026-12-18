@@ -2700,7 +2700,7 @@ import { ListRow, ListRowGroup } from "@f0rbit/ui";
 ---
 
 ### data-table
-A typed table with aligned numeric columns, an empty state and clickable rows
+A typed table with aligned numeric columns, sortable headers, row selection, virtual scrolling, an empty state and clickable rows
 
 **Exports:** DataTable
 
@@ -2717,6 +2717,44 @@ import { DataTable } from "@f0rbit/ui";
     { key: "id", header: "run" },
     { key: "duration", header: "seconds", numeric: true },
   ]}
+/>
+```
+
+```tsx
+<DataTable
+  label="Runs"
+  rows={runs()}
+  rowKey={(run) => run.id}
+  defaultSort={{ key: "duration", direction: "descending" }}
+  onSortChange={(sort) => setSort(sort)}
+  columns={[
+    { key: "id", header: "run", sortable: true },
+    { key: "duration", header: "seconds", numeric: true, sortable: true, sortValue: (run) => run.durationMs },
+  ]}
+/>
+```
+
+```tsx
+<DataTable
+  label="Runs"
+  rows={runs()}
+  rowKey={(run) => run.id}
+  columns={columns}
+  selectable
+  rowLabel={(run) => run.id}
+  isRowSelectable={(run) => run.status !== "archived"}
+  selectionText={(selected, total) => (selected > 0 ? `${selected} of ${total} runs selected` : `${total} runs`)}
+  onSelectedChange={(keys) => setSelected(keys)}
+/>
+```
+
+```tsx
+<DataTable
+  label="Runs"
+  rows={tenThousandRuns()}
+  rowKey={(run) => run.id}
+  columns={columns}
+  virtual={{ height: 320, rowHeight: 36 }}
 />
 ```
 
