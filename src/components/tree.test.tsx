@@ -262,4 +262,32 @@ describe("Tree", () => {
 		expect(treeBlock).not.toContain("line-height");
 		expect(treeCss).toMatch(/\.tree-guides \{\n\tline-height: 0;\n/);
 	});
+
+	test("label names the tree root; absent, the root has no aria-label", () => {
+		const named = render(() => <Tree nodes={nodes} label="Pipeline stages" />);
+		expect(named.getByRole("tree", { name: "Pipeline stages" })).not.toBeNull();
+		cleanup();
+		const unnamed = render(() => <Tree nodes={nodes} />);
+		expect(unnamed.container.querySelector('[role="tree"]')?.getAttribute("aria-label")).toBeNull();
+	});
+
+	test("itemLabel names each row concisely; a parent's name excludes its children's text", () => {
+		const screen = render(() => (
+			<Tree
+				nodes={nodes}
+				defaultExpanded={["a"]}
+				itemLabel={(node, depth) => `${node.label} (depth ${String(depth)})`}
+			/>
+		));
+		// Queried by id: nested role=group text folds into a parent's computed name (Tree #38),
+		// which is exactly what itemLabel exists to prevent.
+		const parent = row(screen, "a");
+		expect(parent.getAttribute("aria-label")).toBe("alpha (depth 0)");
+		expect(parent.getAttribute("aria-label")?.includes("alpha one")).toBe(false);
+		expect(row(screen, "a1").getAttribute("aria-label")).toBe("alpha one (depth 1)");
+		cleanup();
+		const plain = render(() => <Tree nodes={nodes} defaultExpanded={["a"]} />);
+		expect(row(plain, "a").getAttribute("aria-label")).toBeNull();
+		expect(row(plain, "a1").getAttribute("aria-label")).toBeNull();
+	});
 });

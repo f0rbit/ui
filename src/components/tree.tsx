@@ -23,6 +23,10 @@ export type TreeProps<T = unknown> = {
 	renderNode?: (node: TreeNode<T>, depth: number, state: TreeNodeState) => JSX.Element;
 	renderBody?: (node: TreeNode<T>, depth: number, state: TreeNodeState) => JSX.Element;
 	renderActions?: (node: TreeNode<T>, depth: number) => JSX.Element;
+	/** Accessible name of the tree root. */
+	label?: string;
+	/** Concise name per row; a parent's name then excludes its nested group's text. */
+	itemLabel?: (node: TreeNode<T>, depth: number) => string;
 	showGuides?: boolean;
 	defaultExpanded?: boolean | string[];
 	expanded?: string[];
@@ -84,6 +88,8 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 		"renderNode",
 		"renderBody",
 		"renderActions",
+		"label",
+		"itemLabel",
 		"showGuides",
 		"defaultExpanded",
 		"expanded",
@@ -208,6 +214,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 				aria-level={depth + 1}
 				aria-setsize={sibling_count}
 				aria-posinset={index() + 1}
+				aria-label={props.itemLabel?.(node, depth)}
 				tabindex={tabStopId() === node.id ? 0 : -1}
 				data-tree-id={node.id}
 				onFocus={() => {
@@ -273,7 +280,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 	};
 
 	return (
-		<div class={["tree", props.class]} role="tree" onKeyDown={handleKeyDown} {...rest}>
+		<div class={["tree", props.class]} role="tree" aria-label={props.label} onKeyDown={handleKeyDown} {...rest}>
 			<Show when={normalizedNodes().length === 0}>
 				<div class="tree-empty">{props.emptyMessage ?? "No items"}</div>
 			</Show>
