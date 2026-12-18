@@ -260,6 +260,8 @@ export {
 	formatNumber,
 	formatDay,
 } from "./components/mini-chart-scale";
+export { JsonTree, type JsonTreeProps, type JsonValue } from "./components/json-tree";
+export { LogViewer, type LogViewerProps, type LogLine, type LogLevel } from "./components/log-viewer";
 
 // Design tokens
 export { tokens, type TokenName, type TokenMap, type Theme } from "./styles/tokens";

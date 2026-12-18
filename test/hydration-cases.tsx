@@ -27,10 +27,12 @@ import {
 	Fieldset,
 	IconBookmark,
 	Input,
+	JsonTree,
 	Kbd,
 	KeyValue,
 	KeyValueRow,
 	ListRow,
+	LogViewer,
 	MiniChart,
 	NavGroup,
 	NavItem,
@@ -79,6 +81,33 @@ const rows = [
 ];
 
 const letters = ["a", "b", "c"];
+
+/** /stages' inline preview: the first entry fits the 60-char budget, the rest collapse to {…}. */
+const EXPECTED_STAGES_PREVIEW = '[{name: "staging", traffic: 0, bake: "0m"}, {…}, {…}, {…}]';
+
+/** The plan's run fixture: a staged pipeline rollout, as plain data (no module-scope JSX). */
+const RUN = {
+	id: "r_9f2c",
+	package: "anthropic-search",
+	stages: [
+		{ name: "staging", traffic: 0, bake: "0m" },
+		{ name: "onebox", traffic: 1, bake: "30m" },
+		{ name: "wave1", traffic: 10, bake: "1h" },
+		{ name: "full", traffic: 100, bake: "0m" },
+	],
+	attempt: 2,
+	duration_ms: 142_000,
+	cached: false,
+	error: null,
+};
+
+const logLines = (count: number) =>
+	Array.from({ length: count }, (_, i) => ({
+		id: `l${String(i + 1)}`,
+		text: `deploy step ${String(i + 1)} finished`,
+		level: i % 5 === 4 ? ("error" as const) : ("info" as const),
+		time: "12:00",
+	}));
 
 export const cases: Record<string, () => JSX.Element> = {
 	// Value-bearing form controls: see `checks` below.
@@ -143,6 +172,9 @@ export const cases: Record<string, () => JSX.Element> = {
 		</div>
 	),
 	Input: () => <Input value="typed" onInput={noop} />,
+	// defaultExpandDepth 2: the root and /stages start expanded, so an expanded
+	// container's preview is in the server markup.
+	"JsonTree nested": () => <JsonTree value={RUN} label="run" defaultExpandDepth={2} />,
 	Checkbox: () => <Checkbox label="on" checked onChange={noop} />,
 	Toggle: () => <Toggle label="on" checked onChange={noop} />,
 	ChipInput: () => <ChipInput value={["one", "two"]} onChange={noop} />,
@@ -365,6 +397,13 @@ export const cases: Record<string, () => JSX.Element> = {
 				/>
 			)}
 		</For>
+	),
+	// The tail while following: SSR renders the last window deterministically (the
+	// view offset is maxScrollTop, since the server has no DOM scrollTop).
+	"LogViewer following": () => <LogViewer lines={logLines(500)} label="run log" height={200} rowHeight={20} />,
+	// The `empty` JSX slot through slot(): the fallback branch is the whole render here.
+	"LogViewer empty slot": () => (
+		<LogViewer lines={[]} label="run log" height={120} empty={<p class="log-viewer-empty-demo">Nothing yet</p>} />
 	),
 	NavList: () => (
 		<NavList label="docs" value="hacker-news">
@@ -762,6 +801,43 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 	Tree: (root) => {
 		const body = root.querySelector(".tree-body");
 		return body?.textContent === "body for root body" ? [] : ["renderBody content lost on hydration"];
+	},
+	"JsonTree nested": (root) => {
+		const stages = root.querySelector('[data-tree-id="/stages"]');
+		if (!stages) return ["missing /stages row"];
+		const preview = stages.querySelector(".json-tree-preview");
+		return [
+			stages.getAttribute("aria-expanded") === "true" ? "" : "/stages is not expanded",
+			preview?.textContent === EXPECTED_STAGES_PREVIEW
+				? ""
+				: `stages preview shows ${JSON.stringify(preview?.textContent)}`,
+			...[0, 1, 2, 3].map((i) =>
+				root.querySelector(`[data-tree-id="/stages/${String(i)}"]`) ? "" : `missing /stages/${String(i)} row`,
+			),
+		].filter(Boolean);
+	},
+	// 500 lines at height 200 / rowHeight 20, following: the window is start 487, end 500,
+	// so padTop is 9740px and the last rendered line is #500.
+	"LogViewer following": (root) => {
+		const last = [...root.querySelectorAll("li.log-viewer-line")].at(-1);
+		const list = root.querySelector("ol.log-viewer-lines");
+		const viewer = root.querySelector(".log-viewer");
+		const viewport = root.querySelector(".log-viewer-viewport");
+		return [
+			last?.getAttribute("aria-posinset") === "500" ? "" : "the last line lost aria-posinset=500",
+			last?.getAttribute("aria-setsize") === "500" ? "" : "the last line lost aria-setsize=500",
+			list?.getAttribute("style")?.includes("9740px") ? "" : "the list style lost the padTop px value",
+			viewer?.hasAttribute("data-following") ? "" : "the root is not data-following",
+			root.querySelector(".log-viewer-pill") === null ? "" : "a pill rendered while following",
+			viewport?.getAttribute("tabindex") === "0" ? "" : "the viewport lost tabindex=0",
+		].filter(Boolean);
+	},
+	"LogViewer empty slot": (root) => {
+		const empty = root.querySelector(".log-viewer-empty");
+		return [
+			empty?.textContent === "Nothing yet" ? "" : `the empty slot shows ${JSON.stringify(empty?.textContent)}`,
+			root.querySelector(".log-viewer-viewport") === null ? "" : "a viewport rendered with no lines",
+		].filter(Boolean);
 	},
 	DataTable: (root, phase) => {
 		const cell = [...root.querySelectorAll("td")].find((el) => el.textContent === "row");

@@ -285,6 +285,23 @@ export const documentedPairs: Pair[] = [
 	{ name: "progress fill --error-fg vs --border track", fg: v("--error-fg"), on: ["--border"], min: UI },
 	{ name: "progress fill --info-fg vs --border track", fg: v("--info-fg"), on: ["--border"], min: UI },
 	{ name: "progress fill --neutral-fg vs --border track", fg: v("--neutral-fg"), on: ["--border"], min: UI },
+	// Tier 3 JsonTree: tone words on a focused/hovered row surface.
+	{ name: "--success-fg on --bg-alt", fg: v("--success-fg"), on: ["--bg-alt"], min: TEXT },
+	{ name: "--info-fg on --bg-alt", fg: v("--info-fg"), on: ["--bg-alt"], min: TEXT },
+	{ name: "--warning-fg on --bg-alt", fg: v("--warning-fg"), on: ["--bg-alt"], min: TEXT },
+	// Tier 3 LogViewer: the gutter/time (--fg-faint) and level words sit on --code-bg.
+	{ name: "--fg-faint on --code-bg", fg: v("--fg-faint"), on: ["--code-bg"], min: TEXT },
+	{ name: "--info-fg on --code-bg", fg: v("--info-fg"), on: ["--code-bg"], min: TEXT },
+	{ name: "--warning-fg on --code-bg", fg: v("--warning-fg"), on: ["--code-bg"], min: TEXT },
+	{ name: "--error-fg on --code-bg", fg: v("--error-fg"), on: ["--code-bg"], min: TEXT },
+	// LogViewer's <mark>: --code-fg on the 16% --info-fg oklab wash over --code-bg
+	// (10.38 / 8.61), measured with the file's own maths.
+	{
+		name: "log mark --code-fg on --code-bg + 16% info wash",
+		fg: v("--code-fg"),
+		on: ["--code-bg", "color-mix(in oklab, var(--info-fg) 16%, transparent)"],
+		min: TEXT,
+	},
 ];
 
 export type Finding = { theme: Theme; pair: string; ratio: number; min: number; pass: boolean };

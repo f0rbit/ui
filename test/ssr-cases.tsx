@@ -57,11 +57,13 @@ import {
 	IconPlus,
 	IconSearch,
 	Input,
+	JsonTree,
 	Kbd,
 	KeyValue,
 	KeyValueRow,
 	ListRow,
 	ListRowGroup,
+	LogViewer,
 	Meter,
 	MiniChart,
 	Modal,
@@ -109,6 +111,30 @@ import {
 
 const noop = () => undefined;
 const DAY = 86_400_000;
+
+/** The plan's run fixture: a staged pipeline rollout, as plain data. */
+const RUN = {
+	id: "r_9f2c",
+	package: "anthropic-search",
+	stages: [
+		{ name: "staging", traffic: 0, bake: "0m" },
+		{ name: "onebox", traffic: 1, bake: "30m" },
+		{ name: "wave1", traffic: 10, bake: "1h" },
+		{ name: "full", traffic: 100, bake: "0m" },
+	],
+	attempt: 2,
+	duration_ms: 142_000,
+	cached: false,
+	error: null,
+};
+
+const logLines = (count: number) =>
+	Array.from({ length: count }, (_, i) => ({
+		id: `l${String(i + 1)}`,
+		text: `deploy step ${String(i + 1)} finished`,
+		level: i % 5 === 4 ? ("error" as const) : ("info" as const),
+		time: "12:00",
+	}));
 
 export const cases: Partial<Record<string, () => JSX.Element>> = {
 	Accordion: () => (
@@ -246,6 +272,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 	IconPlus: () => <IconPlus />,
 	IconSearch: () => <IconSearch size={12} />,
 	Input: () => <Input placeholder="name" />,
+	JsonTree: () => <JsonTree value={RUN} label="run" />,
 	Kbd: () => <Kbd>⌘K</Kbd>,
 	KeyValue: () => <KeyValue items={[{ label: "status", value: "ok" }]} />,
 	KeyValueRow: () => <KeyValueRow label="status" value="ok" />,
@@ -272,6 +299,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			<ListRow title="two" />
 		</ListRowGroup>
 	),
+	LogViewer: () => <LogViewer lines={logLines(20)} label="run log" height={120} rowHeight={20} />,
 	Meter: () => <Meter value={84} min={0} max={100} low={50} high={80} optimum={80} label="score" />,
 	MiniChart: () => (
 		<MiniChart

@@ -1723,6 +1723,84 @@ export const components: ComponentMeta[] = [
 			"Expecting the menu to be a child of the region in the DOM — it renders in the top layer only while open",
 		],
 	},
+	{
+		name: "JsonTree",
+		description: "A collapsible JSON viewer on Tree semantics: RFC 6901 pointer ids, devtools-style inline previews, copy value/path actions and chunked arrays.",
+		importStatement: 'import { JsonTree } from "@f0rbit/ui";',
+		props: [
+			{ name: "value", type: "JsonValue", description: "The JSON document to render (string | number | boolean | null | arrays | objects)" },
+			{ name: "label", type: "string", description: "Accessible name of the tree root" },
+			{ name: "defaultExpandDepth", type: "number", default: "1", description: "How many levels below the root start expanded (1 = only the root, so its children are visible and collapsed)" },
+			{ name: "expanded", type: "string[]", description: "Controlled expansion; ids are RFC 6901 pointers (\"/stages/0/name\")" },
+			{ name: "onExpandedChange", type: "(ids: string[]) => void", description: "Called with the next expanded ids on user toggles" },
+			{ name: "chunkSize", type: "number", default: "100", description: "Arrays/objects longer than this group into \"[0 … 99]\" range rows" },
+			{ name: "copy", type: "boolean", default: "true", description: "Per-row \"copy value\" / \"copy path\" actions" },
+			{ name: "clipboard", type: "ClipboardWriter", description: "Clipboard writer; defaults to navigator.clipboard.writeText, resolved on click" },
+			{ name: "rootName", type: "string", default: '"root"', description: "The root row's key text and name prefix" },
+			{ name: "…div attrs", type: "JSX.HTMLAttributes<HTMLDivElement>", description: "class and other div attributes pass through" },
+		],
+		examples: [
+			{
+				title: "Basic",
+				code: '<JsonTree\n  value={{ id: "r_9f2c", stages: [{ name: "staging", traffic: 0 }] }}\n  label="run"\n/>',
+			},
+			{ title: "Expanded two levels", code: '<JsonTree value={payload} label="payload" defaultExpandDepth={2} />' },
+		],
+		accessibilityNotes: [
+			"Built on the Tree component: role=tree/treeitem, arrow-key roving focus and aria-expanded come for free",
+			"Each row's accessible name is a concise \"key: value\" or \"key, array, N items\" label, not the raw preview",
+			"Copy actions are buttons with tabindex=-1 and labelled Copy value / Copy path",
+		],
+		compositionPatterns: [
+			'Run/pipeline payload inspectors: <JsonTree value={run} label="run" defaultExpandDepth={2} />',
+			"Controlled expansion shared with a breadcrumb: expanded={ids} onExpandedChange={setIds}",
+		],
+		commonMistakes: [
+			"Expecting deep content visible at defaultExpandDepth={1} — the default expands the root only, so its children show collapsed",
+			"Parsing the visible preview text — it is truncated for display; copy value gives the real JSON",
+		],
+	},
+	{
+		name: "LogViewer",
+		description: "A windowed log tail on --code-bg: fixed-height virtual rows, follow-to-bottom with an \"N new lines\" pill, tone-coloured level words and <mark> highlighting.",
+		importStatement: 'import { LogViewer } from "@f0rbit/ui";',
+		props: [
+			{ name: "lines", type: "readonly LogLine[]", description: "{ id, text, level?, time?, source? } — time is preformatted by the consumer so server and client agree; source is data only, never rendered" },
+			{ name: "label", type: "string", description: "Accessible name of the scroll viewport (role=region)" },
+			{ name: "height", type: "number", description: "Viewport height in px" },
+			{ name: "rowHeight", type: "number", default: "20", description: "Fixed line height in px, mirrored into --log-row-height" },
+			{ name: "follow", type: "boolean", description: "Controlled follow; passing it makes scroll/pill follow changes report-only" },
+			{ name: "defaultFollow", type: "boolean", default: "true", description: "Start pinned to the bottom (uncontrolled)" },
+			{ name: "onFollowChange", type: "(following: boolean) => void", description: "Called when a scroll releases or re-engages following" },
+			{ name: "highlight", type: "string", description: "Case-insensitive substring wrapped in <mark>" },
+			{ name: "lineNumbers", type: "boolean", default: "true", description: "Line-number gutter" },
+			{ name: "announce", type: "boolean", default: "false", description: "role=log polite live region on the line list (a firehose would spam screen readers — opt in deliberately)" },
+			{ name: "empty", type: "JSX.Element", description: "Replaces the default \"No lines\" message when lines is empty" },
+			{ name: "…div attrs", type: "JSX.HTMLAttributes<HTMLDivElement>", description: "class and other div attributes pass through" },
+		],
+		examples: [
+			{
+				title: "Basic",
+				code: '<LogViewer\n  lines={lines}\n  label="run log"\n  height={320}\n  highlight="error"\n/>',
+			},
+			{ title: "Empty state", code: '<LogViewer lines={[]} label="run log" height={200} empty={<p>Nothing yet</p>} />' },
+		],
+		accessibilityNotes: [
+			"The viewport is role=region with tabindex=0, labelled by the label prop",
+			"Every rendered line carries aria-posinset/aria-setsize for its real position in the full list",
+			"The level is rendered as the word in tone text (WCAG 1.4.1), never colour alone",
+			"announce={false} by default: a fast log would spam the live region; opt in when lines arrive slowly",
+		],
+		compositionPatterns: [
+			"Deploy tail: <LogViewer lines={run.lines} label=\"run log\" height={400} follow={following()} onFollowChange={setFollowing} />",
+			"Search the tail: highlight={query} wraps every match in <mark>",
+		],
+		commonMistakes: [
+			"Passing Date-formatted time strings on the server that differ on the client — preformat time yourself so server and client agree",
+			"Wrapping long lines — rows are fixed-height and never wrap; wide lines scroll horizontally",
+			"Reading line.content for the level colour — pass level and let the component render the word",
+		],
+	},
 ];
 
 export const componentsByName = new Map(components.map(c => [c.name, c]));
