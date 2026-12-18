@@ -64,6 +64,15 @@ export type DataTableProps<T extends object> = {
 
 const NAV_KEYS = new Set(["ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);
 
+// The native click already toggled the input, but the selection state is the source of truth:
+// hand the pre-click value back so the bound `checked` applies the committed answer (a rejected
+// controlled edit stays rejected). Never preventDefault the click instead: the browser restores
+// the pre-click `checked` AFTER the handler, undoing the reactive write, and Solid reports an
+// uncommitted input edit when a range select moves other rows.
+const restoreChecked = (input: HTMLInputElement, before: boolean) => {
+	input.checked = before;
+};
+
 const px = (value: number): string => `${String(value)}px`;
 
 function cellValue(row: object, key: string): JSX.Element {
@@ -314,7 +323,11 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 								aria-label="Select all rows"
 								indeterminate={headState() === "some"}
 								checked={headState() === "all"}
-								onClick={selectAll}
+								onClick={(e) => {
+									const before = headState() === "all";
+									selectAll();
+									restoreChecked(e.currentTarget, before);
+								}}
 							/>
 						</th>
 					</Show>
@@ -387,8 +400,10 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 										checked={selectedKeys().includes(keyOf(entry.row, entry.index))}
 										disabled={rowDisabled(entry.row)}
 										onClick={(e) => {
-											e.preventDefault();
-											toggleRow(keyOf(entry.row, entry.index), entry.index, e.shiftKey);
+											const key = keyOf(entry.row, entry.index);
+											const before = selectedKeys().includes(key);
+											toggleRow(key, entry.index, e.shiftKey);
+											restoreChecked(e.currentTarget, before);
 										}}
 									/>
 								</td>

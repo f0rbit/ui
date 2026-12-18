@@ -168,15 +168,18 @@
 }
 
 .data-table-table .data-table-select {
+	position: relative;
 	width: 2.5rem;
 	padding: 0;
 }
 
+/* The label fills the whole cell (the hit area), whatever height the row's other cells give it. */
 .data-table-select .checkbox {
+	position: absolute;
+	inset: 0;
 	display: flex;
+	align-items: center;
 	justify-content: center;
-	width: 100%;
-	padding: var(--space-ms) var(--space-md);
 }
 
 .data-table[data-selectable] .data-table-select .checkbox-box {
@@ -215,6 +218,8 @@
    itself). The narrow-container card layout is off (Q4). */
 .data-table-scroll {
 	overflow: auto;
+	/* The window swaps rows under the viewport; browser scroll anchoring would fight the spacers. */
+	overflow-anchor: none;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-lg);
 }
@@ -230,6 +235,27 @@
 	position: sticky;
 	top: 0;
 	z-index: 1;
+}
+
+/* Rows are EXACTLY rowHeight: the windowing and spacer maths assume it, and the 1px
+   border-bottom would otherwise add to it and drift ~1px per row from the scrollbar. */
+.data-table-scroll tbody tr[data-row-index] {
+	height: var(--data-table-row-height);
+}
+
+.data-table-scroll tbody tr[data-row-index] td {
+	box-sizing: border-box;
+	height: var(--data-table-row-height);
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	/* Collapsed borders add to the row, so the separator is painted inside the cell instead. */
+	border-bottom: none;
+	box-shadow: inset 0 -1px 0 var(--border);
+}
+
+.data-table-scroll tbody tr[data-row-index]:last-child td {
+	box-shadow: none;
 }
 
 .data-table-spacer td {
