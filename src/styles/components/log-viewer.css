@@ -1,0 +1,106 @@
+/* LogViewer — windowed log tail. 5:A anatomy (no · time · level word · message) on --code-bg;
+   6:A floating "N new lines" pill. */
+
+.log-viewer {
+	position: relative;
+}
+
+.log-viewer-viewport {
+	overflow: auto;
+	/* The window swaps rows under the viewport; browser scroll anchoring would fight the spacers. */
+	overflow-anchor: none;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	background: var(--code-bg);
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+	line-height: var(--text-xs-lh);
+	color: var(--code-fg);
+}
+
+.log-viewer-lines {
+	margin: 0;
+	list-style: none;
+	/* Wrap is off: fixed-height windowing can't wrap (Q4) — wide lines scroll horizontally. */
+	min-width: max-content;
+	padding-inline: var(--space-ms);
+}
+
+/* Lines are EXACTLY --log-row-height: the window and spacer maths assume it. No borders or
+   margins between lines; padding-inline lives on the <ol>. */
+.log-viewer-line {
+	display: flex;
+	align-items: center;
+	gap: var(--space-ms);
+	box-sizing: border-box;
+	height: var(--log-row-height);
+	white-space: pre;
+}
+
+.log-viewer-no {
+	flex: none;
+	min-width: 3ch;
+	text-align: right;
+	color: var(--fg-faint);
+	font-variant-numeric: tabular-nums;
+	user-select: none;
+}
+
+.log-viewer-time {
+	flex: none;
+	color: var(--fg-faint);
+}
+
+/* The level is the WORD in tone text (WCAG 1.4.1): no wash, no badge, fixed 5ch column so the
+   message column stays aligned. */
+.log-viewer-level {
+	flex: none;
+	width: 5ch;
+}
+
+.log-viewer-level-debug {
+	color: var(--fg-faint);
+}
+
+.log-viewer-level-info {
+	color: var(--info-fg);
+}
+
+.log-viewer-level-warn {
+	color: var(--warning-fg);
+}
+
+.log-viewer-level-error {
+	color: var(--error-fg);
+}
+
+.log-viewer-msg {
+	min-width: 0;
+	color: var(--code-fg);
+}
+
+.log-viewer-mark {
+	color: inherit;
+	background: color-mix(in oklab, var(--info-fg) 16%, transparent);
+	border-radius: 2px;
+}
+
+/* After button.css alphabetically, so these win the equal-specificity secondary-button rules. */
+.log-viewer-pill {
+	position: absolute;
+	right: var(--space-sm);
+	bottom: var(--space-sm);
+	background: var(--bg);
+	border-color: var(--border-card);
+	border-radius: var(--radius-full);
+	box-shadow: var(--shadow);
+	color: var(--fg);
+}
+
+.log-viewer-empty {
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	padding: var(--space-md);
+	color: var(--fg-faint);
+	font-size: var(--text-sm);
+}
