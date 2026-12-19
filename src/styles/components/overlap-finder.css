@@ -1,0 +1,335 @@
+/* OverlapFinder (1:A, aligned strips). One shared axis, one lane per person, a green band over
+   the required lanes only and an accent-outlined proposal inside it. Every segment positions
+   itself from the inline --time-axis-at / --overlap-size vars the server renders, so the CSS owns
+   no axis maths. The component root is a size container: "narrow" is a container query, never a
+   viewport one. */
+
+.overlap-finder {
+	position: relative;
+	container-type: inline-size;
+}
+
+.overlap-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--space-md);
+	margin-bottom: var(--space-md);
+}
+
+.overlap-title {
+	font-size: var(--text-sm);
+	font-weight: 600;
+	color: var(--fg);
+}
+
+.overlap-sub {
+	font-size: var(--text-xs);
+	color: var(--fg-faint);
+	font-variant-numeric: tabular-nums;
+}
+
+.overlap-body {
+	--overlap-people: 9.5rem;
+	--overlap-axis-h: 26px;
+	--overlap-lane-h: 38px;
+	position: relative;
+}
+
+.overlap-axis-row,
+.overlap-lane,
+.overlap-divider {
+	display: grid;
+	grid-template-columns: var(--overlap-people) minmax(0, 1fr);
+	column-gap: var(--space-md);
+}
+
+.overlap-axis-row {
+	height: var(--overlap-axis-h);
+}
+
+.overlap-caption {
+	padding-top: 2px;
+	font-size: var(--text-xs);
+	color: var(--fg-faint);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.overlap-axis-cell {
+	position: relative;
+	padding-top: 3px;
+}
+
+.overlap-axis-narrow {
+	display: none;
+}
+
+.overlap-lanes {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.overlap-lane {
+	position: relative;
+	height: var(--overlap-lane-h);
+}
+
+.overlap-person {
+	display: flex;
+	align-items: center;
+	gap: var(--space-ms);
+	min-width: 0;
+}
+
+.overlap-person .avatar {
+	flex: none;
+}
+
+.overlap-who {
+	display: block;
+	min-width: 0;
+}
+
+.overlap-name {
+	display: block;
+	font-size: var(--text-sm);
+	font-weight: 500;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.overlap-meta {
+	display: block;
+	font-size: var(--text-2xs);
+	line-height: var(--text-2xs-lh);
+	color: var(--fg-faint);
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.overlap-meta b {
+	font-weight: 600;
+	color: var(--fg-muted);
+}
+
+.overlap-day {
+	margin-inline-start: 0.25em;
+}
+
+.overlap-cell {
+	position: relative;
+	min-width: 0;
+}
+
+/* Outside working hours the bar shows its hatch; working and busy segments paint over it. */
+.overlap-bar {
+	position: absolute;
+	inset-inline: 0;
+	top: 8px;
+	height: 22px;
+	border-radius: var(--radius);
+	background: repeating-linear-gradient(
+		135deg,
+		transparent 0 4px,
+		color-mix(in oklab, var(--fg) 6%, transparent) 4px 5px
+	);
+}
+
+.overlap-seg {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: var(--time-axis-at);
+	width: var(--overlap-size);
+	box-sizing: border-box;
+}
+
+.overlap-work {
+	background: var(--bg-alt);
+	border: 1px solid var(--border-card);
+	border-radius: var(--radius);
+}
+
+.overlap-busy {
+	background: repeating-linear-gradient(
+		135deg,
+		color-mix(in oklab, var(--fg-faint) 30%, var(--bg-alt)) 0 3px,
+		var(--bg-alt) 3px 6px
+	);
+	border-block: 1px solid var(--border-card);
+}
+
+.overlap-local {
+	position: absolute;
+	top: 3px;
+	left: var(--time-axis-at);
+	transform: translateX(-50%);
+	font: 0.625rem/14px var(--font-mono);
+	color: var(--fg-faint);
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;
+}
+
+/* A lane that is not free for the whole proposal: dashed, in the proposal's span. */
+.overlap-marker {
+	position: absolute;
+	top: 8px;
+	height: 22px;
+	left: var(--time-axis-at);
+	width: var(--overlap-size);
+	box-sizing: border-box;
+	display: grid;
+	place-items: center;
+	border: 1.5px dashed var(--fg-faint);
+	border-radius: var(--radius);
+	color: var(--fg-faint);
+}
+
+.overlap-divider {
+	height: 22px;
+}
+
+.overlap-divider-label {
+	align-self: end;
+	padding-bottom: 3px;
+	font: 500 var(--text-2xs) / var(--text-2xs-lh) var(--font-mono);
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+	color: var(--fg-faint);
+}
+
+.overlap-divider-line {
+	align-self: end;
+	margin-bottom: 7px;
+	border-top: 1px dashed var(--border-card);
+}
+
+/* Bands and the proposal span the required lanes only: the optional ones sit below them. */
+.overlap-overlay {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: calc(var(--overlap-people) + var(--space-md));
+	inset-inline-end: 0;
+	pointer-events: none;
+}
+
+.overlap-band {
+	position: absolute;
+	top: var(--overlap-axis-h);
+	left: var(--time-axis-at);
+	width: var(--overlap-size);
+	height: calc(var(--overlap-lane-h) * var(--overlap-required));
+	box-sizing: border-box;
+	background: color-mix(in oklab, var(--success-bg) 80%, transparent);
+	border-inline: 1px dashed var(--success-border);
+}
+
+.overlap-proposal {
+	position: absolute;
+	top: calc(var(--overlap-axis-h) + 3px);
+	left: var(--time-axis-at);
+	width: var(--overlap-size);
+	height: max(0px, calc(var(--overlap-lane-h) * var(--overlap-required) - 6px));
+	box-sizing: border-box;
+	border: 1.5px solid var(--accent);
+	border-radius: var(--radius);
+	box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 12%, transparent);
+}
+
+.overlap-proposal-label {
+	position: absolute;
+	bottom: calc(100% + 3px);
+	left: 50%;
+	transform: translateX(-50%);
+	padding: 3px 5px;
+	border-radius: var(--radius-sm);
+	background: var(--accent);
+	color: var(--accent-fg);
+	font: 600 var(--text-2xs) / 1 var(--font-mono);
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.overlap-foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-ms) var(--space-md);
+	margin-top: var(--space-md);
+	padding-top: var(--space-md);
+	border-top: 1px solid var(--border);
+}
+
+.overlap-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-md);
+	font-size: var(--text-2xs);
+	color: var(--fg-faint);
+}
+
+.overlap-legend > span {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+}
+
+.overlap-key {
+	display: inline-block;
+	width: 14px;
+	height: 9px;
+	border-radius: 2px;
+}
+
+.overlap-key-work {
+	background: var(--bg-alt);
+	border: 1px solid var(--border-card);
+}
+
+.overlap-key-busy {
+	background: repeating-linear-gradient(
+		135deg,
+		color-mix(in oklab, var(--fg-faint) 40%, var(--bg-alt)) 0 2px,
+		var(--bg-alt) 2px 4px
+	);
+	border: 1px solid var(--border-card);
+}
+
+.overlap-key-shared {
+	background: var(--success-bg);
+	border: 1px dashed var(--success-border);
+}
+
+.overlap-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-sm);
+}
+
+/* Narrow: a tighter people column, and the extras go. The axis swaps to the copy that also hides
+   labels within 3.5 h of the proposal. */
+@container (max-width: 470px) {
+	.overlap-body {
+		--overlap-people: 6.75rem;
+	}
+
+	.overlap-local,
+	.overlap-place,
+	.overlap-last {
+		display: none;
+	}
+
+	.overlap-axis-wide {
+		display: none;
+	}
+
+	.overlap-axis-narrow {
+		display: block;
+	}
+}

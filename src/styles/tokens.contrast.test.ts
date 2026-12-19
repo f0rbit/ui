@@ -329,6 +329,8 @@ export const documentedPairs: Pair[] = [
 	// Tier 3 CalendarHeatmap (1.2.0): the top ramp level is the --accent fill itself and must read
 	// as a boundary against the page surface, in both themes (look decision 9:A).
 	{ name: "heatmap top level (--accent) vs --bg", fg: v("--accent"), on: ["--bg"], min: UI },
+	// OverlapFinder (1.3.0): the proposal's time pill is --accent-fg text on an --accent fill.
+	{ name: "overlap proposal pill (--accent-fg on --accent)", fg: v("--accent-fg"), on: ["--accent"], min: TEXT },
 ];
 
 export type Finding = { theme: Theme; pair: string; ratio: number; min: number; pass: boolean };

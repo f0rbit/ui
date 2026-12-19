@@ -1926,6 +1926,53 @@ export const components: ComponentMeta[] = [
 			"Changing weekStartsOn or locale between server and client — the grid is UTC arithmetic, so both sides must use the same values to hydrate unchanged",
 		],
 	},
+	{
+		name: "OverlapFinder",
+		description: "Aligned strips for finding a meeting time across time zones: one shared UTC-offset axis, a lane per person, a green band over the required lanes' shared free time and an accent-outlined proposal inside it. The slot is display-only; your own controls change it.",
+		importStatement: 'import { OverlapFinder } from "@f0rbit/ui";',
+		props: [
+			{ name: "label", type: "string", description: "Title and accessible name of the group" },
+			{ name: "description", type: "string", description: "Sub line under the title (\"45 min · Tue 12 Jan 2027 · 3 required, 1 optional\")" },
+			{ name: "lanes", type: "readonly OverlapLane[]", description: "{ id, name, avatarSrc?, place?, offsetMinutes, available, busy?, optional? } — available/busy are instants in ms; offsetMinutes is a resolved UTC offset (zoneOffsetMinutes)" },
+			{ name: "range", type: "TimeRange", description: "The visible window as [start, end] ms; every interval is clipped to it, never wrapped" },
+			{ name: "duration", type: "number", description: "Meeting length in ms; sizes the default proposal" },
+			{ name: "proposal", type: "TimeRange | null", description: "The proposed slot (controlled). null draws none; undefined falls back to defaultProposal" },
+			{ name: "defaultProposal", type: "TimeRange | null", default: "first shared window that fits duration", description: "Used while proposal is undefined. Nothing inside the component edits the proposal" },
+			{ name: "tickStep", type: "ClockStepMinutes", default: "180", description: "Minutes between axis ticks: 60, 120, 180, 240 or 360" },
+			{ name: "axisOffsetMinutes", type: "number", default: "0", description: "UTC offset of the axis clock in minutes" },
+			{ name: "axisLabel", type: "string", default: '"UTC"', description: "Name of the axis clock, used in the caption, the pill sentences and the screen-reader text" },
+			{ name: "locale", type: "string", default: '"en-US"', description: "BCP 47 tag for the weekday names of day shifts (always formatted in UTC, so server and client agree)" },
+			{ name: "text", type: "Partial<OverlapFinderText>", description: "Legend, optional eyebrow, badge (\"{d} shared\"), axis caption and screen-reader templates" },
+			{ name: "actions", type: "JSX.Element", description: "Footer, right side (\"Other slots\", \"Propose 14:30 UTC\")" },
+			{ name: "…div attrs", type: "JSX.HTMLAttributes<HTMLDivElement>", description: "class and other div attributes pass through" },
+		],
+		examples: [
+			{
+				title: "Basic",
+				code: '<OverlapFinder\n  label="Billing API access review"\n  range={[start, end]}\n  duration={45 * 60_000}\n  lanes={lanes}\n/>',
+			},
+			{
+				title: "Controlled proposal with actions",
+				code: '<OverlapFinder\n  label="Billing API access review"\n  range={range}\n  duration={duration}\n  lanes={lanes}\n  proposal={slot()}\n  actions={<Button variant="ghost" size="sm" onClick={nextSlot}>Other slots</Button>}\n/>',
+			},
+		],
+		accessibilityNotes: [
+			"role=\"group\" named by the title; the lanes are a list and each item carries hidden text with the lane's working hours, busy time and whether it is free at the proposed time",
+			"One hidden summary reads the shared windows and the proposal; the bars, band, proposal box, axis and legend are aria-hidden",
+			"Colour and hatching are never the only signal: the badge, the pill and the hidden text carry the same facts",
+			"The proposal pill (--accent-fg on --accent) is contrast-tested at 4.5:1 in both themes",
+		],
+		compositionPatterns: [
+			"Resolve zone offsets once on the server: offsetMinutes: zoneOffsetMinutes(at, \"Europe/London\"), then pass numbers down so hydration agrees",
+			"Candidate slots: keep the chosen slot in a signal and hand it to proposal; an \"Other slots\" button in the actions slot just writes the signal",
+		],
+		commonMistakes: [
+			"Passing a zone name instead of a resolved offsetMinutes, or resolving it only on the client, so server and client disagree on local times",
+			"One offset per lane across the whole window: around a DST change inside range, local labels are approximate. Keep the window short or resolve the offset at the proposal's instant",
+			"Passing duration or intervals in minutes: every time value is milliseconds",
+			"Expecting an optional lane to narrow the band — it never does",
+		],
+	},
 ];
 
 export const componentsByName = new Map(components.map(c => [c.name, c]));

@@ -56,6 +56,7 @@ import {
 	IconExternal,
 	IconLink,
 	IconMinus,
+	IconMoon,
 	IconMore,
 	IconPlus,
 	IconSearch,
@@ -79,6 +80,7 @@ import {
 	NavItem,
 	NavList,
 	NumberInput,
+	OverlapFinder,
 	PageHeader,
 	Pagination,
 	Popover,
@@ -113,6 +115,7 @@ import {
 	Waterfall,
 	type WaterfallSpan,
 } from "../src/index";
+import { haldenDuration, haldenLanes, haldenRange } from "../docs/src/components/demos/overlap-fixture";
 
 const noop = () => undefined;
 const DAY = 86_400_000;
@@ -552,4 +555,15 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 		/>
 	),
 	Waterfall: () => <Waterfall spans={waterfallSpans()} label="run trace" />,
+	// OverlapFinder (1.3.0)
+	IconMoon: () => <IconMoon />,
+	OverlapFinder: () => (
+		<OverlapFinder
+			label="Billing API access review"
+			lanes={haldenLanes}
+			range={haldenRange}
+			duration={haldenDuration}
+			actions={<button type="button">Propose</button>}
+		/>
+	),
 };

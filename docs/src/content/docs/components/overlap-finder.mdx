@@ -1,0 +1,91 @@
+---
+title: OverlapFinder
+description: Aligned strips for finding a meeting time across time zones, with one shared axis, a lane per person, a green band over everyone required and a proposed slot drawn inside it.
+---
+
+import { OverlapFinderDemo } from '../../../components/demos/OverlapFinderDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<OverlapFinderDemo client:load />
+
+## Usage
+
+```tsx
+import { OverlapFinder, zoneOffsetMinutes } from "@f0rbit/ui";
+
+const at = Date.UTC(2027, 0, 12);
+
+<OverlapFinder
+  label="Billing API access review"
+  description="45 min · Tue 12 Jan 2027 · 3 required, 1 optional"
+  range={[Date.UTC(2027, 0, 12, 6), Date.UTC(2027, 0, 13)]}
+  duration={45 * 60_000}
+  lanes={[
+    {
+      id: "priya",
+      name: "Priya Raman",
+      place: "London",
+      offsetMinutes: zoneOffsetMinutes(at, "Europe/London"),
+      available: [[Date.UTC(2027, 0, 12, 8), Date.UTC(2027, 0, 12, 18)]],
+      busy: [{ start: Date.UTC(2027, 0, 12, 14), end: Date.UTC(2027, 0, 12, 14, 30), label: "1:1 with Grace" }],
+    },
+  ]}
+/>
+```
+
+Everything is an instant in milliseconds. `available` is a lane's working hours as intervals (an overnight shift is one interval that crosses midnight), `busy` is subtracted from it, and `range` is the visible window: anything outside it is clipped, never wrapped.
+
+## Props
+
+<PropsTable props={getComponent("OverlapFinder").props} client:load />
+
+## How the band and the proposal are derived
+
+Nothing about the result is a prop, so it cannot contradict the lanes.
+
+- A lane's free time is its working hours minus its busy time.
+- The shared windows are the intersection of every required lane's free time. A lane with `optional` is listed under a divider and never narrows them.
+- The badge reads the total shared time (`2h shared`), or turns into a warning badge reading `No shared time` and draws no band.
+- With no `proposal`, the slot defaults to the start of the first shared window that is at least `duration` long. Pass `proposal` to control it (`null` draws none), or `defaultProposal` to choose the slot used while `proposal` is undefined.
+- Any lane that is not free for the whole proposal gets a dashed marker in the proposal's span. It carries a moon when the lane is outside working hours, and no glyph when it is busy, since the hatch already shows that.
+
+The proposal is display-only. Nothing is dragged or nudged by keyboard: your own controls, such as the "Other slots" and "Propose" buttons in the demo, change `proposal`. Put them in the `actions` slot and they sit at the right of the footer.
+
+## Time zones and DST
+
+Pass each lane's UTC offset as a resolved number of minutes, not a zone name. `zoneOffsetMinutes(at, "Europe/London")` returns it for an instant, and it is the only call in the time helpers that touches `Intl`. Resolve the offsets once, in a loader or on the server, and pass the numbers down: then the server and the client render the same local times and hydration agrees.
+
+One offset per lane means one offset across the whole visible window. If a zone changes its offset inside `range` (London moves from 0 to +60 at 01:00 UTC on 28 Mar 2027), the lane's local labels use the offset you gave it. That is an approximation, and a good one for a window of a day, but around a change a lane's local labels can be an hour off after it. Keep the window short, or resolve the offset at the proposal's instant. The component renders such a window without complaint; it does not guess.
+
+The weekday name shown for a day shift (a lane whose clock is a day ahead or behind) comes from `locale` and is always formatted in UTC, so it is the same on both sides.
+
+## Layout and narrow containers
+
+Every bar, band and the proposal position themselves from `--time-axis-at` and `--overlap-size`, percentages of the visible range that are rendered on the server, so the first paint is already correct. The axis is the same internal ticks strip Waterfall uses, at `tickStep` minutes (default 180). Axis labels within 1.6 hours of the proposal's midpoint hide their text, and their marks stay, so the time pill never collides with a label.
+
+"Narrow" is a container query on the component's own root, 470px or less, not a viewport query, so a side panel narrows it the same way a phone does. When narrow:
+
+- the people column shrinks to 6.75rem;
+- the place, the last name and the in-bar local hours are hidden (a single-word name is never cut);
+- axis labels within 3.5 hours of the proposal's midpoint hide, instead of 1.6.
+
+## Wording
+
+`text` replaces any of the strings: the legend labels, the `optional` eyebrow, the badge (`{d} shared`), the axis caption (`{axis} · local at {time}`), and every sentence read by screen readers. Placeholders are written in braces inside the template, such as `{d}` and `{range}`.
+
+## Accessibility
+
+- The root is `role="group"`, named by the title.
+- The lanes are a list. Each item holds the visible person cell plus hidden text, such as "Working 08:00–18:00 UTC. Busy 14:00–14:30: 1:1 with Grace. Free at the proposed time."
+- One hidden summary reads "Everyone required is free 13:30–14:00 and 14:30–16:00 UTC. Proposed 14:30–15:15 UTC."
+- The bars, the band, the proposal box, the axis and the legend are `aria-hidden`. Colour and hatching are never the only signal: the badge, the pill and the hidden text say the same things.
+- The proposal pill is `--accent-fg` on `--accent`, contrast-tested at 4.5:1 in both themes. The band's dashed edge is below 3:1 by design and is redundant with the badge and the text.
+
+## Common mistakes
+
+- Passing a zone name instead of a resolved `offsetMinutes`, or resolving it per render on the client only, so the server and the client disagree on local times.
+- Expecting an optional lane to narrow the band, or a lane with no `available` intervals to count as free (it counts as never working).
+- Expecting `lanes` order to be the display order. Required lanes always list first and optional ones after the divider, each group in the order you passed it.
+- Passing `duration` in minutes. It is milliseconds, as are `range` and every interval.
+- Treating `proposal` as state the component owns. It never changes by itself, so wire your own controls to it.

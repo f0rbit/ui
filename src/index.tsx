@@ -34,6 +34,7 @@ export {
 	IconCopy,
 	IconLink,
 	IconCheck,
+	IconMoon,
 	type IconProps,
 } from "./components/icon";
 export { Empty, type EmptyProps } from "./components/empty";
@@ -290,6 +291,15 @@ export type { DiffEntry, DiffFold, DiffLine } from "./components/diff-model";
 // CalendarHeatmap (1.2.0)
 export { CalendarHeatmap, type CalendarHeatmapProps } from "./components/calendar-heatmap";
 export { heatmapWeeks, isOutsideRange, levelOf, quantileThresholds } from "./components/heatmap-model";
+
+// OverlapFinder (1.3.0)
+export {
+	OverlapFinder,
+	type OverlapFinderProps,
+	type OverlapFinderText,
+	type OverlapLane,
+	type OverlapBusy,
+} from "./components/overlap-finder";
 
 // Design tokens
 export { tokens, type TokenName, type TokenMap, type Theme } from "./styles/tokens";

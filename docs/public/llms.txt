@@ -638,7 +638,7 @@ const [expanded, setExpanded] = createSignal(false);
 ### icon
 Stroke glyphs on a shared 24px grid — IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar and IconLink
 
-**Exports:** IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar, IconArrowUp, IconArrowDown, IconCopy, IconLink, IconCheck
+**Exports:** IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar, IconArrowUp, IconArrowDown, IconCopy, IconLink, IconCheck, IconMoon
 
 **Examples:**
 
@@ -3107,6 +3107,38 @@ import { CalendarHeatmap } from "@f0rbit/ui";
 
 ### heatmap-model
 **Exports:** heatmapWeeks, isOutsideRange, levelOf, quantileThresholds
+
+---
+
+### overlap-finder
+Aligned strips for finding a meeting time across time zones, with one shared axis, a lane per person, a green band over everyone required and a proposed slot drawn inside it.
+
+**Exports:** OverlapFinder
+
+**Examples:**
+
+```tsx
+import { OverlapFinder, zoneOffsetMinutes } from "@f0rbit/ui";
+
+const at = Date.UTC(2027, 0, 12);
+
+<OverlapFinder
+  label="Billing API access review"
+  description="45 min · Tue 12 Jan 2027 · 3 required, 1 optional"
+  range={[Date.UTC(2027, 0, 12, 6), Date.UTC(2027, 0, 13)]}
+  duration={45 * 60_000}
+  lanes={[
+    {
+      id: "priya",
+      name: "Priya Raman",
+      place: "London",
+      offsetMinutes: zoneOffsetMinutes(at, "Europe/London"),
+      available: [[Date.UTC(2027, 0, 12, 8), Date.UTC(2027, 0, 12, 18)]],
+      busy: [{ start: Date.UTC(2027, 0, 12, 14), end: Date.UTC(2027, 0, 12, 14, 30), label: "1:1 with Grace" }],
+    },
+  ]}
+/>
+```
 
 ---
 

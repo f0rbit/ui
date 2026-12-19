@@ -77,6 +77,7 @@ const MOBILE_PAGES = new Set([
 	"waterfall",
 	"diff-view",
 	"calendar-heatmap",
+	"overlap-finder",
 	"installation",
 	"upgrading-to-1",
 ]);
@@ -6887,6 +6888,250 @@ const CHECKS: Check[] = [
 		},
 	},
 ];
+
+// --- OverlapFinder checks (1.3.0, task 6.1) ------------------------------------
+// Failure prefixes say whose fault it is: [demo] = the fixture no longer shows what the check pins
+// (see test/overlap-demo.test.ts), [component] = geometry or visibility the CSS/markup got wrong,
+// [check] = this measurement itself.
+
+const OVERLAP = "#overlap-finder-demo";
+const OVERLAP_NONE = "#overlap-finder-none-demo";
+
+type OverlapBoxRead = { cssStart: number; cssSize: number; dLeft: number; dWidth: number };
+
+type OverlapRead = {
+	bands: OverlapBoxRead[];
+	proposal: (OverlapBoxRead & { insideBand: boolean; pill: string; pillHitsLabel: string[] }) | null;
+	badge: string;
+	badgeClass: string;
+};
+
+/** Every band and the proposal box against the lane column and their own css vars (runs in the page). */
+const readOverlap = (scope: string): OverlapRead => {
+	const root = document.querySelector(scope);
+	const column = root?.querySelector(".overlap-axis-cell")?.getBoundingClientRect();
+	const read = (el: HTMLElement): OverlapBoxRead => {
+		const cssStart = Number.parseFloat(el.style.getPropertyValue("--time-axis-at"));
+		const cssSize = Number.parseFloat(el.style.getPropertyValue("--overlap-size"));
+		const box = el.getBoundingClientRect();
+		return {
+			cssStart,
+			cssSize,
+			dLeft: box.left - ((column?.left ?? Number.NaN) + (cssStart / 100) * (column?.width ?? Number.NaN)),
+			dWidth: box.width - (cssSize / 100) * (column?.width ?? Number.NaN),
+		};
+	};
+	const bandEls = [...(root?.querySelectorAll<HTMLElement>(".overlap-band") ?? [])];
+	const proposalEl = root?.querySelector<HTMLElement>(".overlap-proposal") ?? null;
+	const pillEl = root?.querySelector<HTMLElement>(".overlap-proposal-label") ?? null;
+	const badge = root?.querySelector(".badge");
+	const proposalBox = proposalEl?.getBoundingClientRect();
+	const pillBox = pillEl?.getBoundingClientRect();
+	const labelHits = [...(root?.querySelectorAll<HTMLElement>(".overlap-axis-wide .time-axis-tick") ?? [])].flatMap(
+		(tick) => {
+			const label = tick.querySelector<HTMLElement>(".time-axis-label");
+			if (!label || !pillBox) return [];
+			const colour = getComputedStyle(label).color;
+			if (colour === "rgba(0, 0, 0, 0)" || colour === "transparent") return [];
+			const box = label.getBoundingClientRect();
+			const overlaps =
+				box.left < pillBox.right && box.right > pillBox.left && box.top < pillBox.bottom && box.bottom > pillBox.top;
+			return overlaps ? [label.textContent] : [];
+		},
+	);
+	return {
+		bands: bandEls.map(read),
+		proposal:
+			proposalEl && proposalBox
+				? {
+						...read(proposalEl),
+						insideBand: bandEls.some((band) => {
+							const box = band.getBoundingClientRect();
+							return (
+								proposalBox.left >= box.left - 0.5 &&
+								proposalBox.right <= box.right + 0.5 &&
+								proposalBox.top >= box.top - 0.5 &&
+								proposalBox.bottom <= box.bottom + 0.5
+							);
+						}),
+						pill: pillEl?.textContent ?? "",
+						pillHitsLabel: labelHits,
+					}
+				: null,
+		badge: badge?.textContent ?? "",
+		badgeClass: badge?.className ?? "",
+	};
+};
+
+type OverlapNarrowRead = {
+	pageOverflow: number;
+	wideAxis: string;
+	narrowAxis: string;
+	localLabelsShown: number;
+	lastNamesShown: number;
+	placesShown: number;
+	visibleAxisLabels: string[];
+};
+
+/** What the narrow container hides, by computed display / colour (runs in the page). */
+const readOverlapNarrow = (scope: string): OverlapNarrowRead => {
+	const root = document.querySelector(scope);
+	const shown = (selector: string): number =>
+		[...(root?.querySelectorAll<HTMLElement>(selector) ?? [])].filter((el) => getComputedStyle(el).display !== "none")
+			.length;
+	const axis = (name: string): string => {
+		const el = root?.querySelector(name);
+		return el ? getComputedStyle(el).display : "missing";
+	};
+	const visibleAxisLabels = [
+		...(root?.querySelectorAll<HTMLElement>(".overlap-axis-narrow .time-axis-tick") ?? []),
+	].flatMap((tick) => {
+		const label = tick.querySelector<HTMLElement>(".time-axis-label");
+		if (!label || getComputedStyle(label).color === "rgba(0, 0, 0, 0)") return [];
+		return [label.textContent];
+	});
+	return {
+		pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+		wideAxis: axis(".overlap-axis-wide"),
+		narrowAxis: axis(".overlap-axis-narrow"),
+		localLabelsShown: shown(".overlap-local"),
+		lastNamesShown: shown(".overlap-last"),
+		placesShown: shown(".overlap-place"),
+		visibleAxisLabels,
+	};
+};
+
+type OverlapNoneRead = {
+	badge: string;
+	badgeClass: string;
+	bands: number;
+	proposals: number;
+	lanes: number;
+	summary: string;
+};
+
+const readOverlapNone = (scope: string): OverlapNoneRead => {
+	const root = document.querySelector(scope);
+	const badge = root?.querySelector(".badge");
+	return {
+		badge: badge?.textContent ?? "",
+		badgeClass: badge?.className ?? "",
+		bands: root?.querySelectorAll(".overlap-band").length ?? -1,
+		proposals: root?.querySelectorAll(".overlap-proposal").length ?? -1,
+		lanes: root?.querySelectorAll("ul.overlap-lanes > li").length ?? -1,
+		summary: root?.querySelector("p.sr-only")?.textContent ?? "",
+	};
+};
+
+const overlapBoxFailures = (label: string, box: OverlapBoxRead): string[] =>
+	Math.abs(box.dLeft) <= 1 && Math.abs(box.dWidth) <= 1
+		? []
+		: [
+				`[component] ${label} is off its css vars by ${String(box.dLeft)} / ${String(box.dWidth)}px (start ${String(box.cssStart)}%, size ${String(box.cssSize)}%)`,
+			];
+
+const overlapFinderChecks: Check[] = [
+	{
+		// Each band's box matches spanPercent of the shared windows (13:30–14:00 and 14:30–16:00 of
+		// 06–24 UTC) within 1px, and the proposal box (14:30–15:15, inside the second window) lies
+		// inside a band. The pill must not sit on top of a visible axis label.
+		name: "overlap-finder-bands",
+		route: `${BASE}/components/overlap-finder/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(OVERLAP).scrollIntoViewIfNeeded();
+			await settle(page);
+			const seen = await page.evaluate(readOverlap, OVERLAP);
+			await capture("proposal", OVERLAP);
+			return { seen };
+		},
+		failures: (result) => {
+			const seen = result.seen as OverlapRead;
+			return [
+				...expectEqual(
+					"[demo] shared windows as band vars (start, size)",
+					seen.bands.map((band) => [band.cssStart, band.cssSize]),
+					[
+						[41.6667, 2.7778],
+						[47.2222, 8.3333],
+					],
+				),
+				...seen.bands.flatMap((band, i) => overlapBoxFailures(`band ${String(i)}`, band)),
+				...(seen.proposal === null
+					? ["[component] no proposal box drawn (the demo's first slot is 14:30–15:15)"]
+					: [
+							...expectEqual(
+								"[demo] proposal vars (start, size)",
+								[seen.proposal.cssStart, seen.proposal.cssSize],
+								[47.2222, 4.1667],
+							),
+							...overlapBoxFailures("proposal", seen.proposal),
+							...(seen.proposal.insideBand ? [] : ["[component] the proposal box is not inside a band"]),
+							...expectEqual("[demo] pill text", seen.proposal.pill, "14:30–15:15"),
+							...expectEqual("[component] axis labels under the pill", seen.proposal.pillHitsLabel, []),
+						]),
+				...expectEqual("[demo] badge", seen.badge, "2h shared"),
+			];
+		},
+	},
+	{
+		// 390px: the narrow container swaps to the 3.5 h axis, hides the in-bar local labels, the
+		// last names and the places, and the page itself never overflows.
+		name: "overlap-finder-390",
+		route: `${BASE}/components/overlap-finder/`,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await page.locator(OVERLAP).scrollIntoViewIfNeeded();
+			await settle(page);
+			const seen = await page.evaluate(readOverlapNarrow, OVERLAP);
+			await capture("narrow", OVERLAP);
+			return { seen };
+		},
+		failures: (result) => {
+			const seen = result.seen as OverlapNarrowRead;
+			return [
+				...(seen.pageOverflow <= 1
+					? []
+					: [`[component] the PAGE overflows horizontally by ${String(seen.pageOverflow)}px at 390`]),
+				...expectEqual("[component] wide axis hidden (narrow container query did not match?)", seen.wideAxis, "none"),
+				...expectEqual("[component] narrow axis shown", seen.narrowAxis === "none", false),
+				...expectEqual("[component] in-bar local labels hidden", seen.localLabelsShown, 0),
+				...expectEqual("[component] last names hidden", seen.lastNamesShown, 0),
+				...expectEqual("[component] places hidden", seen.placesShown, 0),
+				...expectEqual(
+					"[component] labels within 3.5 h of the proposal turn transparent (12, 15, 18)",
+					seen.visibleAxisLabels,
+					["06", "09", "21", "24"],
+				),
+			];
+		},
+	},
+	{
+		// The fixture whose required lanes never meet: the warning badge, no band, no proposal.
+		name: "overlap-finder-none",
+		route: `${BASE}/components/overlap-finder/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(OVERLAP_NONE).scrollIntoViewIfNeeded();
+			await settle(page);
+			const seen = await page.evaluate(readOverlapNone, OVERLAP_NONE);
+			await capture("none", OVERLAP_NONE);
+			return { seen };
+		},
+		failures: (result) => {
+			const seen = result.seen as OverlapNoneRead;
+			return [
+				...expectEqual("[component] badge text", seen.badge, "No shared time"),
+				...expectEqual("[component] warning badge", seen.badgeClass.includes("badge-warning"), true),
+				...expectEqual("[component] bands drawn", seen.bands, 0),
+				...expectEqual("[component] proposals drawn", seen.proposals, 0),
+				...expectEqual("[demo] lanes in the fixture", seen.lanes, 3),
+				...expectEqual("[component] summary", seen.summary, "No time is shared by everyone required."),
+			];
+		},
+	},
+];
+CHECKS.push(...overlapFinderChecks);
 
 const wanted = (slug: string) => !only || only.includes(slug);
 // --only doubles as a check filter: a name in the list runs that check alone (page slugs are

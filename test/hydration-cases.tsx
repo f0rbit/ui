@@ -40,6 +40,7 @@ import {
 	NavItem,
 	NavList,
 	NumberInput,
+	OverlapFinder,
 	PageHeader,
 	Popover,
 	Progress,
@@ -67,6 +68,7 @@ import {
 	Waterfall,
 	type WaterfallSpan,
 } from "../src/index";
+import { haldenDuration, haldenLanes, haldenRange, haldenSlots } from "../docs/src/components/demos/overlap-fixture";
 
 const noop = () => undefined;
 
@@ -681,6 +683,36 @@ export const cases: Record<string, () => JSX.Element> = {
 			columns={[{ key: "kind", header: "kind", render: (span) => <b>{span.tone ?? "ok"}</b> }]}
 		/>
 	),
+	// OverlapFinder (1.3.0): the Halden fixture with its derived first-fit proposal and day shift.
+	"OverlapFinder day": () => (
+		<OverlapFinder
+			label="Billing API access review"
+			description="45 min · Tue 12 Jan 2027"
+			lanes={haldenLanes}
+			range={haldenRange}
+			duration={haldenDuration}
+		/>
+	),
+	// A filled actions slot (JSX read through slot()) beside a controlled proposal.
+	"OverlapFinder actions": () => (
+		<OverlapFinder
+			label="Billing API access review"
+			lanes={haldenLanes}
+			range={haldenRange}
+			duration={haldenDuration}
+			proposal={haldenSlots[1]}
+			actions={
+				<>
+					<Button variant="ghost" size="sm">
+						Other slots
+					</Button>
+					<Button variant="primary" size="sm">
+						Propose 15:15 UTC
+					</Button>
+				</>
+			}
+		/>
+	),
 };
 
 const field = (root: Element, selector: string) => {
@@ -1053,4 +1085,42 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 			root.querySelectorAll(".waterfall-axis-cell .time-axis-tick").length > 2 ? "" : "axis ticks missing",
 		].filter(Boolean);
 	},
+	// Two bands at 41.6667% / 47.2222%, the first-fit proposal at 14:30 and each person's local
+	// time (Noah rolls into Wednesday); no actions slot, so no footer actions at all.
+	"OverlapFinder day": (root) => {
+		const bands = [...root.querySelectorAll(".overlap-band")].map((band) =>
+			(band.getAttribute("style") ?? "").replace(/\s+/g, ""),
+		);
+		return overlapProblems(root, [
+			bands.length === 2 &&
+			bands[0]?.includes("--time-axis-at:41.6667%") &&
+			bands[1]?.includes("--time-axis-at:47.2222%")
+				? ""
+				: `band positions drifted: ${bands.join(" | ")}`,
+			overlapMeta(root, "priya") === "London · 14:30" ? "" : `priya meta: ${overlapMeta(root, "priya")}`,
+			overlapMeta(root, "jonas") === "Berlin · 15:30" ? "" : `jonas meta: ${overlapMeta(root, "jonas")}`,
+			overlapMeta(root, "noah") === "Adelaide · 01:00Wed" ? "" : `noah meta: ${overlapMeta(root, "noah")}`,
+			root.querySelector(".overlap-proposal-label")?.textContent === "14:30–15:15" ? "" : "proposal pill drifted",
+			root.querySelector(".overlap-actions") === null ? "" : "an empty actions slot rendered a footer",
+		]);
+	},
+	// The controlled 15:15 proposal moves every local time; both footer buttons survive as JSX.
+	"OverlapFinder actions": (root) => {
+		const buttons = [...root.querySelectorAll(".overlap-actions button")].map((button) => button.textContent);
+		return overlapProblems(root, [
+			overlapMeta(root, "priya") === "London · 15:15" ? "" : `priya meta: ${overlapMeta(root, "priya")}`,
+			root.querySelector(".overlap-caption")?.textContent === "UTC · local at 15:15" ? "" : "axis caption drifted",
+			buttons.join("|") === "Other slots|Propose 15:15 UTC" ? "" : `actions slot lost its JSX: ${buttons.join("|")}`,
+		]);
+	},
 };
+
+const overlapMeta = (root: Element, id: string): string =>
+	root.querySelector(`[data-lane="${id}"] .overlap-meta`)?.textContent ?? "";
+
+const overlapProblems = (root: Element, problems: string[]): string[] =>
+	[
+		...problems.filter(Boolean),
+		root.querySelectorAll("ul.overlap-lanes > li").length === 4 ? "" : "lane rows lost",
+		root.querySelector("p.sr-only")?.textContent.includes("14:30–16:00 UTC") === true ? "" : "summary text lost",
+	].filter(Boolean);
