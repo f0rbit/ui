@@ -72,6 +72,32 @@ The default message is "That didn't work. Try again." Remove any hand-rolled err
 timeouts you wrapped around `confirmDialog()` in 0.5.x — 0.5 left the dialog open with no feedback
 and the promise never resolved; 1.0 handles it.
 
+To move focus somewhere other than Confirm after a failure, pass `retryFocus` (see [Body content and focus hooks](#body-content-and-focus-hooks)).
+
+## Body content and focus hooks
+
+Pass `children` to put content (a code field, a reason box) between the description and the error region. Four additive props shape the flow, and a dialog that sets none of them is unchanged:
+
+- `children`: the body. While it is passed, Enter in a single-line text input inside it runs the same path as clicking Confirm, so it is ignored while an attempt is pending or when `confirmDisabled` is set.
+- `confirmDisabled`: disables Confirm until the body is valid. Click and Enter both honour it.
+- `initialFocus`: where focus lands on open. The default stays the Cancel button.
+- `retryFocus`: the element that takes focus after a failed attempt, for example the field to retype. The default stays Confirm. Focus waits for the flush that re-enables the controls, so a target that is disabled during the attempt still receives it.
+
+```tsx
+let code: HTMLInputElement | undefined;
+
+<AlertDialog
+  open={open()}
+  title="Confirm access change"
+  confirmDisabled={value().length < 6}
+  retryFocus={() => code}
+  initialFocus={() => code}
+  onConfirm={() => verify(value())}
+>
+  <input aria-label="Code" ref={(el) => (code = el)} onInput={(e) => setValue(e.currentTarget.value)} />
+</AlertDialog>
+```
+
 ## Behaviour
 
 - It is a Modal with `role="alertdialog"`, labelled by `title` and, when given, described by `description` (`aria-describedby`).

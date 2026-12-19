@@ -1058,6 +1058,10 @@ export const components: ComponentMeta[] = [
 			{ name: "onConfirm", type: "() => void | Promise<void>", description: "Runs on confirm; the confirm button shows its loading state while the promise is in flight. A rejection shows an inline error (errorMessage) and keeps the dialog open so Confirm retries" },
 			{ name: "errorMessage", type: "(error: unknown) => JSX.Element", default: '"That didn\'t work. Try again."', description: "Renders the inline error in the dialog body (role=alert) when onConfirm rejects" },
 			{ name: "onCancel", type: "() => void", description: "Runs on Cancel or Escape" },
+			{ name: "children", type: "JSX.Element", description: "Body content after the description and before the error region. While passed, Enter in a single-line text input inside it confirms (ignored while pending or confirmDisabled)" },
+			{ name: "initialFocus", type: 'ModalInitialFocus', default: "the Cancel button", description: 'Where focus lands on open: "dialog" or a function returning an element' },
+			{ name: "retryFocus", type: "() => HTMLElement | undefined", default: "the Confirm button", description: "Focus target after a failed attempt; focus waits until the target is enabled" },
+			{ name: "confirmDisabled", type: "boolean", default: "false", description: "Disables Confirm; the click and Enter paths both honour it" },
 		],
 		examples: [
 			{ title: "Imperative confirm", code: "import { AlertDialogHost, confirmDialog } from \"@f0rbit/ui\";\n\n// once, near the root of the app\n<AlertDialogHost />\n\n// anywhere\nconst confirmed = await confirmDialog({ title: \"Deploy to production?\" });" },

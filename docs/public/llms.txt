@@ -2420,6 +2420,21 @@ const confirmed = await confirmDialog({
 });
 ```
 
+```tsx
+let code: HTMLInputElement | undefined;
+
+<AlertDialog
+  open={open()}
+  title="Confirm access change"
+  confirmDisabled={value().length < 6}
+  retryFocus={() => code}
+  initialFocus={() => code}
+  onConfirm={() => verify(value())}
+>
+  <input aria-label="Code" ref={(el) => (code = el)} onInput={(e) => setValue(e.currentTarget.value)} />
+</AlertDialog>
+```
+
 ---
 
 ### tooltip

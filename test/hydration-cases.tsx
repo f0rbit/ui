@@ -7,6 +7,7 @@ import { For, Show, type JSX } from "@solidjs/web";
 import {
 	Accordion,
 	AccordionItem,
+	AlertDialog,
 	Badge,
 	Banner,
 	Button,
@@ -788,6 +789,17 @@ export const cases: Record<string, () => JSX.Element> = {
 			</Tooltip>
 			<Badge>after</Badge>
 		</>
+	),
+	// Modal renders nothing on the server (the dialog opens client-side), so the case needs siblings
+	// to have markup at all: a JSX body, retryFocus and confirmDisabled must not shift their keys.
+	"AlertDialog body": () => (
+		<div>
+			<p>before</p>
+			<AlertDialog open title="Verify" description="Enter the code." confirmDisabled retryFocus={() => undefined}>
+				<input aria-label="code" />
+			</AlertDialog>
+			<p>after</p>
+		</div>
 	),
 };
 

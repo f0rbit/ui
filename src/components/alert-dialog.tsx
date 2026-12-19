@@ -13,7 +13,8 @@ import {
 } from "solid-js";
 import { isServer, type JSX } from "@solidjs/web";
 import { Button } from "./button";
-import { Modal, ModalBody, ModalFooter, ModalTitle } from "./modal";
+import { Modal, ModalBody, ModalFooter, ModalTitle, type ModalInitialFocus } from "./modal";
+import { slot } from "./slot";
 
 export type AlertDialogTone = "default" | "destructive";
 
@@ -34,6 +35,18 @@ export type AlertDialogProps = {
 	onCancel?: () => void;
 	/** Renders the inline error shown when `onConfirm` rejects. Default: "That didn't work. Try again.". */
 	errorMessage?: (error: unknown) => JSX.Element;
+	/**
+	 * Body content, after the description and before the error region. While it is passed,
+	 * Enter in a single-line text input inside it runs the Confirm path (ignored while an
+	 * attempt is pending or `confirmDisabled` is set).
+	 */
+	children?: JSX.Element;
+	/** Where focus lands on open. Default: the Cancel button. */
+	initialFocus?: ModalInitialFocus;
+	/** The focus target after a failed attempt, resolved once the controls are re-enabled. Default: the Confirm button. */
+	retryFocus?: () => HTMLElement | undefined;
+	/** Disables Confirm; the click and Enter paths both honour it. */
+	confirmDisabled?: boolean;
 	// `onClose` is omitted: it collides with the native <dialog> close event, and the
 	// dialog's close is the cancel path, which stays internal.
 } & Omit<JSX.DialogHtmlAttributes<HTMLDialogElement>, "onClose">;
@@ -47,6 +60,7 @@ export type ConfirmDialogOptions = Omit<AlertDialogProps, "open" | "onConfirm" |
 const DEFAULT_CONFIRM_LABEL = "Confirm";
 const DEFAULT_CANCEL_LABEL = "Cancel";
 const DEFAULT_ERROR_MESSAGE = "That didn't work. Try again.";
+const TEXT_INPUT_TYPES = new Set(["text", "search", "email", "url", "tel", "password", "number"]);
 
 /**
  * A modal confirmation dialog: `role="alertdialog"`, labelled by its title, described
@@ -71,8 +85,13 @@ export function AlertDialog(props: AlertDialogProps) {
 		"onConfirm",
 		"onCancel",
 		"errorMessage",
+		"children",
+		"initialFocus",
+		"retryFocus",
+		"confirmDisabled",
 		"class",
 	);
+	const body = slot(() => props.children);
 	const [attempt, setAttempt] = createSignal(0);
 	// The confirm attempt lives in the graph: the memo returns `onConfirm`'s promise,
 	// so a rejection is caught here and surfaces through the <Errored> region — never
@@ -113,9 +132,9 @@ export function AlertDialog(props: AlertDialogProps) {
 	 * so a still-busy target waits for the next flush to commit.
 	 */
 	const refocusConfirm = () => {
-		const target = confirm_ref;
+		const target = props.retryFocus?.() ?? confirm_ref;
 		if (!target?.isConnected) return;
-		if (target.disabled) onFlush(refocusConfirm);
+		if (target.matches(":disabled")) onFlush(refocusConfirm);
 		else target.focus();
 	};
 
@@ -125,12 +144,23 @@ export function AlertDialog(props: AlertDialogProps) {
 	};
 
 	const handleConfirm = () => {
-		if (isPending(() => outcome())) return;
+		if (props.confirmDisabled || isPending(() => outcome())) return;
 		// Disabling the busy Confirm on commit would drop its focus to <body>: park it
 		// on Cancel (which stays enabled) so focus never leaves the dialog while the
 		// attempt is in flight. The failed-attempt settle path moves it back.
 		if (document.activeElement === confirm_ref) cancel_ref?.focus();
 		setAttempt(attempt() + 1);
+	};
+
+	// Native, not delegated: Modal's Escape lives on `document`, and a delegated handler
+	// would run there too. Only single-line text inputs submit; the slot gates it so a
+	// dialog without a body is unchanged.
+	const handleBodyKey = (event: KeyboardEvent) => {
+		if (event.key !== "Enter" || event.isComposing) return;
+		if (!(event.target instanceof HTMLInputElement) || !TEXT_INPUT_TYPES.has(event.target.type)) return;
+		if (!body.filled()) return;
+		event.preventDefault();
+		handleConfirm();
 	};
 
 	return (
@@ -141,7 +171,7 @@ export function AlertDialog(props: AlertDialogProps) {
 			{...rest}
 			role="alertdialog"
 			aria-describedby={props.description !== undefined ? descriptionId : undefined}
-			initialFocus={() => cancel_ref}
+			initialFocus={props.initialFocus ?? (() => cancel_ref)}
 			class={["alert-dialog", props.class]}
 		>
 			{/* The boundary owns every read of the attempt's outcome: at mount attempt 0 has
@@ -151,12 +181,17 @@ export function AlertDialog(props: AlertDialogProps) {
 				<div class="modal-header">
 					<ModalTitle>{props.title}</ModalTitle>
 				</div>
-				<ModalBody>
+				<ModalBody
+					ref={(el) => {
+						el.addEventListener("keydown", handleBodyKey);
+					}}
+				>
 					<Show when={props.description !== undefined}>
 						<p class="alert-dialog-description" id={descriptionId}>
 							{props.description}
 						</p>
 					</Show>
+					<Show when={body.filled()}>{body()}</Show>
 					<Errored
 						fallback={(err) => (
 							<div class="alert-dialog-error" role="alert">
@@ -178,6 +213,7 @@ export function AlertDialog(props: AlertDialogProps) {
 						tone={destructive() ? "error" : undefined}
 						type="button"
 						ref={(el) => (confirm_ref = el)}
+						disabled={props.confirmDisabled}
 						loading={isPending(() => outcome())}
 						onClick={handleConfirm}
 					>
