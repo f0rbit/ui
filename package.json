@@ -1,6 +1,6 @@
 {
 	"name": "@f0rbit/ui",
-	"version": "1.1.0",
+	"version": "1.2.0",
 	"description": "A packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps",
 	"keywords": [
 		"components",
