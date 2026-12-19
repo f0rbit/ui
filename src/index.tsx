@@ -287,5 +287,9 @@ export {
 export { DiffView, parseUnifiedDiff, diffLines, collapseContext, type DiffViewProps } from "./components/diff-view";
 export type { DiffEntry, DiffFold, DiffLine } from "./components/diff-model";
 
+// CalendarHeatmap (1.2.0)
+export { CalendarHeatmap, type CalendarHeatmapProps } from "./components/calendar-heatmap";
+export { heatmapWeeks, isOutsideRange, levelOf, quantileThresholds } from "./components/heatmap-model";
+
 // Design tokens
 export { tokens, type TokenName, type TokenMap, type Theme } from "./styles/tokens";

@@ -16,6 +16,7 @@ import {
 	Breadcrumb,
 	Button,
 	Calendar,
+	CalendarHeatmap,
 	Card,
 	CardContent,
 	CardDescription,
@@ -206,6 +207,9 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 		</>
 	),
 	Calendar: () => <Calendar value="2026-12-18" today="2026-12-14" />,
+	CalendarHeatmap: () => (
+		<CalendarHeatmap label="runs" start="2026-12-01" end="2026-12-31" values={{ "2026-12-03": 12, "2026-12-17": 2 }} />
+	),
 	Card: () => <Card>body</Card>,
 	CardContent: () => <CardContent>content</CardContent>,
 	CardDescription: () => <CardDescription>description</CardDescription>,

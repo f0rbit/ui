@@ -3071,6 +3071,45 @@ import { DiffView } from "@f0rbit/ui";
 
 ---
 
+### calendar-heatmap
+A GitHub-style activity grid on an --accent ramp — week columns, quantile level thresholds, roving-focus arrow keys and one readout line instead of 365 tooltips.
+
+**Exports:** CalendarHeatmap
+
+**Examples:**
+
+```tsx
+import { CalendarHeatmap } from "@f0rbit/ui";
+
+<CalendarHeatmap
+  label="runs"
+  start="2026-08-01"
+  end="2026-12-17"
+  values={runsByDate}
+/>
+```
+
+```tsx
+<CalendarHeatmap label="runs" start={start} end={end} values={values} thresholds={[1, 4, 8]} />
+```
+
+```tsx
+<CalendarHeatmap
+  label="runs"
+  start={start}
+  end={end}
+  values={values}
+  formatValue={(value) => (value === 0 ? "quiet" : `${value} builds`)}
+/>
+```
+
+---
+
+### heatmap-model
+**Exports:** heatmapWeeks, isOutsideRange, levelOf, quantileThresholds
+
+---
+
 ## CSS Tokens
 
 The library uses CSS custom properties for theming. Key tokens:

@@ -326,6 +326,9 @@ export const documentedPairs: Pair[] = [
 	},
 	// DiffView header stats sit on the --bg-alt header; --success-fg on --bg-alt is above.
 	{ name: "--error-fg on --bg-alt", fg: v("--error-fg"), on: ["--bg-alt"], min: TEXT },
+	// Tier 3 CalendarHeatmap (1.2.0): the top ramp level is the --accent fill itself and must read
+	// as a boundary against the page surface, in both themes (look decision 9:A).
+	{ name: "heatmap top level (--accent) vs --bg", fg: v("--accent"), on: ["--bg"], min: UI },
 ];
 
 export type Finding = { theme: Theme; pair: string; ratio: number; min: number; pass: boolean };

@@ -76,6 +76,7 @@ const MOBILE_PAGES = new Set([
 	"log-viewer",
 	"waterfall",
 	"diff-view",
+	"calendar-heatmap",
 	"installation",
 	"upgrading-to-1",
 ]);
@@ -2055,6 +2056,50 @@ const waterfallChecks: Check[] = [
 	},
 	...waterfallBarChecks,
 ];
+
+// CalendarHeatmap: the demo's fixed data ends on 2026-12-17, so the roving tab stop and the
+// day after it are pinned expectations.
+const HEATMAP = "#calendar-heatmap-demo";
+const HEATMAP_YEAR = "#calendar-heatmap-year-demo";
+
+/** Roving tab stop, readout and level histogram of one heatmap demo (runs in the page). */
+const readHeatState = (
+	scope: string,
+): {
+	roving: string | null;
+	readout: string | null;
+	levelCounts: Record<string, number>;
+} => {
+	const root = document.querySelector(scope);
+	if (root === null) return { roving: null, readout: null, levelCounts: {} };
+	const levelCounts: Record<string, number> = {};
+	for (const cell of root.querySelectorAll<HTMLElement>(".calendar-heatmap-day")) {
+		const level = [...cell.classList].find((name) => name.startsWith("calendar-heatmap-l")) ?? "none";
+		levelCounts[level] = (levelCounts[level] ?? 0) + 1;
+	}
+	return {
+		roving: root.querySelector('[data-roving="true"]')?.getAttribute("data-date") ?? null,
+		readout: root.querySelector(".calendar-heatmap-readout")?.textContent ?? null,
+		levelCounts,
+	};
+};
+
+/** Overflow of the year heatmap's internal scroller vs the PAGE (runs in the page). */
+const readHeatScroll = (scope: string): { scrollWidth: number; clientWidth: number; pageOverflow: number } => {
+	const scroller = document.querySelector(`${scope} .calendar-heatmap-scroll`);
+	return {
+		scrollWidth: scroller?.scrollWidth ?? 0,
+		clientWidth: scroller?.clientWidth ?? 0,
+		pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+	};
+};
+
+/** Focus the roving cell and press one key, then let the flush + scroll settle. */
+const pressHeatKey = async (page: Page, scope: string, key: string) => {
+	await page.locator(`${scope} [data-roving="true"]`).focus();
+	await page.keyboard.press(key);
+	await settle(page);
+};
 
 const CHECKS: Check[] = [
 	{
@@ -6691,6 +6736,76 @@ const CHECKS: Check[] = [
 							`the split table does not overflow its scroller (scrollWidth ${String(scrollWidth)} ≤ clientWidth ${String(clientWidth)})`,
 						]),
 				...expectEqual("the page does not scroll horizontally", seen.pageOverflow, false),
+			];
+		},
+	},
+	{
+		// Anatomy + keyboard: the ramp reaches the top level, the readout follows the roving
+		// tab stop, and ArrowRight moves exactly one day right. The tab stop starts on the
+		// range's end, so the check steps back a day (ArrowLeft) before the ArrowRight move.
+		name: "calendar-heatmap",
+		route: `${BASE}/components/calendar-heatmap/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(HEATMAP).scrollIntoViewIfNeeded();
+			const rest = await page.evaluate(readHeatState, HEATMAP);
+			await pressHeatKey(page, HEATMAP, "ArrowLeft");
+			const back = await page.evaluate(readHeatState, HEATMAP);
+			await pressHeatKey(page, HEATMAP, "ArrowRight");
+			const focused = await page.evaluate(readHeatState, HEATMAP);
+			await capture("focused", HEATMAP);
+			return { rest, back, focused };
+		},
+		failures: (seen) => {
+			const rest = asRecord(seen.rest);
+			const back = asRecord(seen.back);
+			const focused = asRecord(seen.focused);
+			const counts = asRecord(rest.levelCounts);
+			const top = Number(counts["calendar-heatmap-l4"] ?? 0);
+			return [
+				...expectEqual("the tab stop starts on the demo's last day", rest.roving, "2026-12-17"),
+				...(top > 0 ? [] : ["the demo data never reaches the top level (l4)"]),
+				...expectEqual("ArrowLeft moves the tab stop one day left", back.roving, "2026-12-16"),
+				...expectEqual("ArrowRight moves the tab stop one day right", focused.roving, "2026-12-17"),
+				...(typeof focused.readout === "string" && focused.readout.includes(" on ")
+					? []
+					: ["the readout line lost its 'value on date' shape"]),
+			];
+		},
+	},
+	{
+		// 390px: a year overflows its OWN scroller while the page stays put, and keyboard focus
+		// still moves a day (the scroller reveals the new cell). Same end-of-range dance as the
+		// desktop check: back one day, then ArrowRight.
+		name: "calendar-heatmap-390",
+		route: `${BASE}/components/calendar-heatmap/`,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await page.locator(HEATMAP_YEAR).scrollIntoViewIfNeeded();
+			const rest = await page.evaluate(readHeatScroll, HEATMAP_YEAR);
+			await pressHeatKey(page, HEATMAP_YEAR, "ArrowLeft");
+			const back = await page.evaluate(readHeatState, HEATMAP_YEAR);
+			await pressHeatKey(page, HEATMAP_YEAR, "ArrowRight");
+			const focused = await page.evaluate(readHeatState, HEATMAP_YEAR);
+			await capture("focused", HEATMAP_YEAR);
+			return { rest, back, focused };
+		},
+		failures: (seen) => {
+			const rest = asRecord(seen.rest);
+			const back = asRecord(seen.back);
+			const focused = asRecord(seen.focused);
+			const scrollWidth = Number(rest.scrollWidth);
+			const clientWidth = Number(rest.clientWidth);
+			const pageOverflow = Number(rest.pageOverflow);
+			return [
+				...(scrollWidth > clientWidth
+					? []
+					: [
+							`the year does not overflow its scroller (scrollWidth ${String(scrollWidth)} ≤ clientWidth ${String(clientWidth)})`,
+						]),
+				...(pageOverflow <= 1 ? [] : [`the PAGE overflows horizontally by ${String(pageOverflow)}px at 390`]),
+				...expectEqual("ArrowLeft moves the tab stop one day left", back.roving, "2026-12-16"),
+				...expectEqual("ArrowRight moves the tab stop one day right", focused.roving, "2026-12-17"),
 			];
 		},
 	},

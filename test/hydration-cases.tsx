@@ -11,6 +11,7 @@ import {
 	Banner,
 	Button,
 	Calendar,
+	CalendarHeatmap,
 	Collapsible,
 	ContextMenu,
 	DataTable,
@@ -284,6 +285,19 @@ export const cases: Record<string, () => JSX.Element> = {
 		<FileDrop onFiles={noop} accept=".csv" hint="or drop .csv here · up to 10 MB" dropHint="release to import" />
 	),
 	Calendar: () => <Calendar value="2026-12-18" today="2026-12-14" onChange={noop} />,
+	// One day at each level (thresholds explicit: [1, 4, 8]), so the level classes and the void
+	// padding of the year's first and last week are pinned on both sides.
+	"CalendarHeatmap year": () => (
+		<CalendarHeatmap
+			label="runs"
+			start="2026-01-01"
+			end="2026-12-18"
+			weekStartsOn={1}
+			thresholds={[1, 4, 8]}
+			values={{ "2026-01-15": 12, "2026-02-01": 0, "2026-03-08": 3, "2026-06-21": 7, "2026-12-18": 9 }}
+			onSelect={noop}
+		/>
+	),
 	DatePicker: () => <DatePicker label="release date" value="2026-12-18" today="2026-12-14" onChange={noop} />,
 	"DatePicker (hideLabel)": () => (
 		<DatePicker label="release date" value="2026-12-18" today="2026-12-14" onChange={noop} hideLabel />
@@ -766,6 +780,24 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 		return day.parentElement?.getAttribute("aria-selected") === "true" ? [] : ["selected cell lost aria-selected"];
 	},
 	DatePicker: (root, phase) => [...valueIs("input", "2026-12-18")(root, phase), ...captionIs("release date")(root)],
+	"CalendarHeatmap year": (root) => {
+		const roving = root.querySelector('[data-roving="true"]');
+		const level4 = root.querySelector('[data-date="2026-12-18"]');
+		const level0 = root.querySelector('[data-date="2026-02-01"]');
+		const readout = root.querySelector(".calendar-heatmap-readout");
+		return [
+			root.querySelector('[role="grid"]')?.getAttribute("aria-label") === "runs" ? "" : "the grid lost its label",
+			root.querySelectorAll('[role="row"]').length === 7 ? "" : "the grid does not have 7 weekday rows",
+			roving?.getAttribute("data-date") === "2026-12-18" ? "" : "the roving tab stop is not the end date",
+			level4?.getAttribute("aria-label") === "9 runs on Friday, December 18, 2026"
+				? ""
+				: `the level-4 cell label is ${JSON.stringify(level4?.getAttribute("aria-label"))}`,
+			level4?.classList.contains("calendar-heatmap-l4") ? "" : "the 9-run day is not level 4",
+			level0?.classList.contains("calendar-heatmap-l0") ? "" : "the zero day is not level 0",
+			root.querySelector(".calendar-heatmap-void") ? "" : "the padded week cells are not voids",
+			readout?.textContent === "9 runs on Friday, December 18, 2026" ? "" : "the readout line is wrong",
+		].filter(Boolean);
+	},
 	"DatePicker (hideLabel)": (root, phase) => [...valueIs("input", "2026-12-18")(root, phase), ...captionIs(null)(root)],
 	"Progress (hideLabel)": (root) => {
 		const bar = root.querySelector('[role="progressbar"]');

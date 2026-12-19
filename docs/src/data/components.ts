@@ -1887,6 +1887,45 @@ export const components: ComponentMeta[] = [
 			"Reusing the row tone colours in your own CSS — the tones live in diff-view.css and carry over to consumers",
 		],
 	},
+	{
+		name: "CalendarHeatmap",
+		description: "A GitHub-style activity grid on an --accent ramp: week columns aligned to an explicit week start, floor-method quantile level thresholds, APG roving-focus arrow keys and one readout line under the grid instead of 365 tooltips.",
+		importStatement: 'import { CalendarHeatmap } from "@f0rbit/ui";',
+		props: [
+			{ name: "values", type: "Readonly<Record<IsoDate, number>>", description: "Counts per ISO date; a missing date counts 0 (the empty level)" },
+			{ name: "start", type: "IsoDate", description: "First day of the range (inclusive); columns extend to the enclosing week's start" },
+			{ name: "end", type: "IsoDate", description: "Last day of the range (inclusive); columns extend to the enclosing week's end" },
+			{ name: "label", type: "string", description: "Accessible name of the grid AND the unit of the default value text (\"12 runs\")" },
+			{ name: "thresholds", type: "readonly number[]", description: "Ascending level thresholds; default: floor-method quantiles of the non-zero values, 4 levels" },
+			{ name: "weekStartsOn", type: "0 | 1", default: "1", description: "First day of the week: 0 = Sunday, 1 = Monday" },
+			{ name: "locale", type: "string", default: '"en-US"', description: "BCP 47 tag for weekday/month/date names (always formatted in UTC, so server and client agree)" },
+			{ name: "formatValue", type: "(value: number, date: IsoDate) => string", description: "The value text in the readout and each cell's aria-label; default \"N runs\" / \"No runs\"" },
+			{ name: "onSelect", type: "(date: IsoDate) => void", description: "Called with the ISO date when a cell is activated" },
+			{ name: "…div attrs", type: "JSX.HTMLAttributes<HTMLDivElement>", description: "class and other div attributes pass through" },
+		],
+		examples: [
+			{
+				title: "Basic",
+				code: '<CalendarHeatmap\n  label="runs"\n  start="2026-08-01"\n  end="2026-12-17"\n  values={runsByDate}\n/>',
+			},
+			{ title: "Explicit thresholds", code: '<CalendarHeatmap label="runs" start={start} end={end} values={values} thresholds={[1, 4, 8]} />' },
+		],
+		accessibilityNotes: [
+			"APG data grid: one row per weekday, a focusable <button> cell per day, roving focus (tabindex 0 on the focused cell, which starts on end)",
+			"Every cell's aria-label is the full sentence \"12 runs on Thursday, March 12, 2026\" — no colour-only levels and no 365 tooltips; one readout line mirrors the focused or hovered day",
+			"Keyboard: arrows move a day/week, Home/End the focused week's bounds, PageUp/PageDown four weeks; movement clamps to the range so voids are never focused",
+			"The top ramp level (--accent) is contrast-tested at 3:1 against --bg in both themes",
+		],
+		compositionPatterns: [
+			"Pipeline activity per day: feed values from your own date-keyed counts; the component never reads the clock",
+			"Custom wording: formatValue={(v) => (v === 0 ? \"quiet\" : `${v} builds`)} changes the readout and every cell label",
+		],
+		commonMistakes: [
+			"Reading the level out of the DOM — pass thresholds explicitly if you need the exact split elsewhere; the default quantiles depend on the data",
+			"Wide ranges page-overflow — the strip scrolls horizontally INSIDE the component; never wrap it in a second scroller",
+			"Changing weekStartsOn or locale between server and client — the grid is UTC arithmetic, so both sides must use the same values to hydrate unchanged",
+		],
+	},
 ];
 
 export const componentsByName = new Map(components.map(c => [c.name, c]));
