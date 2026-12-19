@@ -331,6 +331,28 @@ export const documentedPairs: Pair[] = [
 	{ name: "heatmap top level (--accent) vs --bg", fg: v("--accent"), on: ["--bg"], min: UI },
 	// OverlapFinder (1.3.0): the proposal's time pill is --accent-fg text on an --accent fill.
 	{ name: "overlap proposal pill (--accent-fg on --accent)", fg: v("--accent-fg"), on: ["--accent"], min: TEXT },
+	// ImpactPreview (1.3.0) [anchor: impact-preview]: header counts and label sit on --code-bg;
+	// the detail/role "dim" is --code-fg at 75% over each line's surface (never opacity).
+	{ name: "impact header --success-fg on --code-bg", fg: v("--success-fg"), on: ["--code-bg"], min: TEXT },
+	{ name: "impact header --fg-subtle on --code-bg", fg: v("--fg-subtle"), on: ["--code-bg"], min: TEXT },
+	{
+		name: "impact dim (--code-fg 75%) on --code-bg + --success-bg",
+		fg: "color-mix(in oklab, var(--code-fg) 75%, transparent)",
+		on: ["--code-bg", "--success-bg"],
+		min: TEXT,
+	},
+	{
+		name: "impact dim (--code-fg 75%) on --code-bg + --error-bg",
+		fg: "color-mix(in oklab, var(--code-fg) 75%, transparent)",
+		on: ["--code-bg", "--error-bg"],
+		min: TEXT,
+	},
+	{
+		name: "impact dim (--code-fg 75%) on --code-bg",
+		fg: "color-mix(in oklab, var(--code-fg) 75%, transparent)",
+		on: ["--code-bg"],
+		min: TEXT,
+	},
 ];
 
 export type Finding = { theme: Theme; pair: string; ratio: number; min: number; pass: boolean };

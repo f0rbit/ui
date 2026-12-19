@@ -78,6 +78,7 @@ const MOBILE_PAGES = new Set([
 	"diff-view",
 	"calendar-heatmap",
 	"overlap-finder",
+	"impact-preview",
 	"installation",
 	"upgrading-to-1",
 ]);
@@ -2101,6 +2102,223 @@ const pressHeatKey = async (page: Page, scope: string, key: string) => {
 	await page.keyboard.press(key);
 	await settle(page);
 };
+
+// --- ImpactPreview checks (1.3.0) [anchor: impact-preview] -----------------------
+// The demo's main fixture (#impact-preview-demo): 1 removed, 9 added (4 shown), 6 unchanged, so the
+// closed list is 7 lines (removed + 4 added + 2 folds) and the added fold opens onto 5 more.
+// Each failure message says which layer broke: "demo fixture" = the demo, "check" = this probe,
+// anything else = the component.
+
+const IMPACT = "#impact-preview-demo";
+
+type ImpactState = {
+	lineCount: number;
+	foldCount: number;
+	expanded: (string | null)[];
+	roles: (string | null)[];
+	afterFold: string[];
+	focusOnFirstFold: boolean;
+	summary: string | null;
+	stats: string | null;
+	pageOverflow: number;
+};
+
+/** One read of the ImpactPreview under `scope` (runs in the page). */
+const readImpactState = (scope: string): ImpactState => {
+	const root = document.querySelector(`${scope} .impact-preview`);
+	const items = [...(root?.querySelectorAll<HTMLElement>(".impact-preview-lines > li") ?? [])];
+	const buttons = [...(root?.querySelectorAll<HTMLButtonElement>(".impact-preview-fold-btn") ?? [])];
+	const foldAt = items.findIndex((item) => item.classList.contains("impact-preview-fold"));
+	return {
+		lineCount: items.length,
+		foldCount: buttons.length,
+		expanded: buttons.map((button) => button.getAttribute("aria-expanded")),
+		roles: buttons.map((button) => button.querySelector(".impact-preview-role")?.textContent ?? null),
+		afterFold: items
+			.slice(foldAt + 1, foldAt + 6)
+			.map((item) => item.querySelector(".sr-only")?.textContent ?? item.className),
+		focusOnFirstFold: buttons.length > 0 && document.activeElement === buttons.at(0),
+		summary: root?.querySelector(".impact-preview-header .sr-only")?.textContent ?? null,
+		stats: root?.querySelector(".impact-preview-stats")?.textContent ?? null,
+		pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+	};
+};
+
+type ImpactTones = {
+	removed: string | null;
+	added: string | null;
+	fold: string | null;
+	probeRemoved: string;
+	probeAdded: string;
+	probeFold: string;
+	roleOpacity: string | null;
+	roleColor: string | null;
+	lineColor: string | null;
+};
+
+/** Computed tone backgrounds of the demo's lines next to bare DiffView-class probes (runs in the page). */
+const readImpactTones = (scope: string): ImpactTones => {
+	const root = document.querySelector(`${scope} .impact-preview`);
+	const lines = [
+		".impact-preview-line.diff-line-removed",
+		".impact-preview-line.diff-line-added",
+		".impact-preview-fold",
+	].map((selector) => {
+		const el = root?.querySelector(selector);
+		return el ? getComputedStyle(el).backgroundColor : null;
+	});
+	const probes = ["diff-line-removed", "diff-line-added", "diff-line-fold"].map((name) => {
+		const el = document.createElement("div");
+		el.className = name;
+		document.body.append(el);
+		const color = getComputedStyle(el).backgroundColor;
+		el.remove();
+		return color;
+	});
+	const removedLine = root?.querySelector(".impact-preview-line.diff-line-removed") ?? null;
+	const role = removedLine?.querySelector(".impact-preview-role") ?? null;
+	return {
+		removed: lines.at(0) ?? null,
+		added: lines.at(1) ?? null,
+		fold: lines.at(2) ?? null,
+		probeRemoved: probes.at(0) ?? "",
+		probeAdded: probes.at(1) ?? "",
+		probeFold: probes.at(2) ?? "",
+		roleOpacity: role ? getComputedStyle(role).opacity : null,
+		roleColor: role ? getComputedStyle(role).color : null,
+		lineColor: removedLine ? getComputedStyle(removedLine).color : null,
+	};
+};
+
+type ImpactNarrow = {
+	textClipped: boolean;
+	textOverflow: string | null;
+	roleInside: boolean;
+	rootWidth: number;
+	viewport: number;
+	pageOverflow: number;
+};
+
+/** The removed line's clip state and whether its role column stayed inside the box (runs in the page). */
+const readImpactNarrow = (scope: string): ImpactNarrow => {
+	const root = document.querySelector(`${scope} .impact-preview`);
+	const text = root?.querySelector<HTMLElement>(".impact-preview-line.diff-line-removed .impact-preview-text") ?? null;
+	const role = root?.querySelector(".impact-preview-line.diff-line-removed .impact-preview-role") ?? null;
+	const box = root?.getBoundingClientRect();
+	const roleBox = role?.getBoundingClientRect();
+	return {
+		textClipped: text ? text.scrollWidth > text.clientWidth : false,
+		textOverflow: text ? getComputedStyle(text).textOverflow : null,
+		roleInside: box && roleBox ? roleBox.right <= box.right + 0.5 && roleBox.left >= box.left : false,
+		rootWidth: box?.width ?? 0,
+		viewport: window.innerWidth,
+		pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+	};
+};
+
+const impactPreviewChecks: Check[] = [
+	{
+		// Clicking the added fold: 5 hidden people appear AFTER the same button, which stays focused and
+		// reads collapse; clicking again restores the closed list. Also pins the demo fixture's counts.
+		name: "impact-preview-fold",
+		route: `${BASE}/components/impact-preview/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(IMPACT).scrollIntoViewIfNeeded();
+			const closed = await page.evaluate(readImpactState, IMPACT);
+			await capture("closed", IMPACT);
+			await page.locator(`${IMPACT} .impact-preview-fold-btn`).first().click();
+			await settle(page);
+			const open = await page.evaluate(readImpactState, IMPACT);
+			await capture("expanded", IMPACT);
+			await page.locator(`${IMPACT} .impact-preview-fold-btn`).first().click();
+			await settle(page);
+			const reclosed = await page.evaluate(readImpactState, IMPACT);
+			return { closed, open, reclosed };
+		},
+		failures: (seen) => {
+			const closed = asRecord(seen.closed);
+			const open = asRecord(seen.open);
+			const reclosed = asRecord(seen.reclosed);
+			return [
+				...expectEqual(
+					"demo fixture: closed, the list is removed + 4 added + 2 folds",
+					[closed.lineCount, closed.foldCount, closed.expanded],
+					[7, 2, ["false", "false"]],
+				),
+				...expectEqual(
+					"demo fixture: header summary and counts",
+					[closed.summary, closed.stats],
+					["1 loses access, 9 gain access, 6 unchanged", "−1+96 unchanged"],
+				),
+				...expectEqual(
+					"opening the added fold flips aria-expanded and the label",
+					[open.expanded, open.roles],
+					[
+						["true", "false"],
+						["collapse", "expand"],
+					],
+				),
+				...expectEqual("the 5 hidden people appear after the fold button", open.lineCount, 12),
+				...expectEqual(
+					"every revealed line carries its sr-only prefix",
+					open.afterFold,
+					Array.from({ length: 5 }, () => "gains access: "),
+				),
+				...expectEqual("the fold button keeps focus after opening", open.focusOnFirstFold, true),
+				...expectEqual(
+					"closing it again restores the list",
+					[reclosed.lineCount, reclosed.expanded, reclosed.roles],
+					[7, ["false", "false"], ["expand", "expand"]],
+				),
+			];
+		},
+	},
+	{
+		// The tones are DiffView's: a removed/added/fold line computes the same background as a bare
+		// element carrying the shared class (so ImpactPreview never re-declared them), and the dim
+		// role text is a colour mix, not opacity.
+		name: "impact-preview-tones",
+		route: `${BASE}/components/impact-preview/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(IMPACT).scrollIntoViewIfNeeded();
+			const tones = await page.evaluate(readImpactTones, IMPACT);
+			await capture("tones", IMPACT);
+			return { ...tones };
+		},
+		failures: (seen) => [
+			...expectEqual("removed line background equals DiffView's .diff-line-removed", seen.removed, seen.probeRemoved),
+			...expectEqual("added line background equals DiffView's .diff-line-added", seen.added, seen.probeAdded),
+			...expectEqual("fold row background equals DiffView's .diff-line-fold", seen.fold, seen.probeFold),
+			...(seen.probeRemoved !== seen.probeAdded
+				? []
+				: ["check: the removed and added probes computed the same colour, so the comparison proves nothing"]),
+			...expectEqual("the role column is dimmed without opacity", seen.roleOpacity, "1"),
+			...(seen.roleColor !== seen.lineColor ? [] : ["the role column is not dimmed (same colour as the line text)"]),
+		],
+	},
+	{
+		// 390px: nothing overflows the page, the long removed line ellipsises its text and the
+		// role column stays inside the box (nothing is hidden).
+		name: "impact-preview-390",
+		route: `${BASE}/components/impact-preview/`,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await page.locator(IMPACT).scrollIntoViewIfNeeded();
+			const narrow = await page.evaluate(readImpactNarrow, IMPACT);
+			await capture("narrow", IMPACT);
+			return { ...narrow };
+		},
+		failures: (seen) => [
+			...expectEqual("the page does not scroll horizontally", Number(seen.pageOverflow) <= 0, true),
+			...expectEqual("the box fits the viewport", Number(seen.rootWidth) <= Number(seen.viewport), true),
+			...expectEqual("the removed line's text is clipped", seen.textClipped, true),
+			...expectEqual("the clipped text ellipsises", seen.textOverflow, "ellipsis"),
+			...expectEqual("the role column stays inside the box", seen.roleInside, true),
+		],
+	},
+];
 
 const CHECKS: Check[] = [
 	{
@@ -6887,6 +7105,8 @@ const CHECKS: Check[] = [
 			];
 		},
 	},
+	// [anchor: impact-preview]
+	...impactPreviewChecks,
 ];
 
 // --- OverlapFinder checks (1.3.0, task 6.1) ------------------------------------

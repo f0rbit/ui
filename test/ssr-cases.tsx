@@ -60,6 +60,7 @@ import {
 	IconMore,
 	IconPlus,
 	IconSearch,
+	ImpactPreview,
 	Input,
 	JsonTree,
 	Kbd,
@@ -564,6 +565,16 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			range={haldenRange}
 			duration={haldenDuration}
 			actions={<button type="button">Propose</button>}
+		/>
+	),
+	// [anchor: impact-preview]
+	ImpactPreview: () => (
+		<ImpactPreview
+			label="access · billing-api"
+			removed={[{ id: "kai", name: "Kai Brennan", role: "guest" }]}
+			added={["Aiko", "Ben", "Chloé", "Dev", "Elif"].map((name) => ({ id: name, name, role: "developer" }))}
+			unchanged={[{ id: "priya", name: "Priya Raman" }]}
+			addedVisible={3}
 		/>
 	),
 };

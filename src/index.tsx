@@ -301,5 +301,14 @@ export {
 	type OverlapBusy,
 } from "./components/overlap-finder";
 
+// ImpactPreview (1.3.0) [anchor: impact-preview]
+export {
+	ImpactPreview,
+	type ImpactPreviewProps,
+	type ImpactPreviewText,
+	type ImpactMember,
+	type ImpactSummary,
+} from "./components/impact-preview";
+
 // Design tokens
 export { tokens, type TokenName, type TokenMap, type Theme } from "./styles/tokens";

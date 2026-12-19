@@ -1973,6 +1973,47 @@ export const components: ComponentMeta[] = [
 			"Expecting an optional lane to narrow the band — it never does",
 		],
 	},
+	// [anchor: impact-preview]
+	{
+		name: "ImpactPreview",
+		description: "A git-style access diff for a change that adds and removes people: everyone losing access is listed, the first few gains are shown, and the rest plus the unchanged group fold behind disclosure rows.",
+		importStatement: 'import { ImpactPreview } from "@f0rbit/ui";',
+		props: [
+			{ name: "label", type: "string", description: "Header left and the accessible name of the region, e.g. \"access · billing-api\"" },
+			{ name: "removed", type: "readonly ImpactMember[]", description: "People losing access; always shown, listed first" },
+			{ name: "added", type: "readonly ImpactMember[]", description: "People gaining access; the first addedVisible are shown and the rest fold" },
+			{ name: "unchanged", type: "readonly ImpactMember[]", description: "People who keep access; folded into one row" },
+			{ name: "addedVisible", type: "number", default: "4", description: "How many added people are listed before the fold" },
+			{ name: "unchangedSummary", type: "string", description: "The unchanged fold's text, e.g. \"Platform team\"; default: the first 3 names and an ellipsis" },
+			{ name: "text", type: "Partial<ImpactPreviewText>", description: "Wording: the line prefixes (removed, added, unchanged), the sr-only summary, the two fold templates and expand/collapse" },
+			{ name: "…section attrs", type: "JSX.HTMLAttributes<HTMLElement>", description: "class and other section attributes pass through" },
+		],
+		examples: [
+			{
+				title: "Basic",
+				code: '<ImpactPreview\n  label="access · billing-api"\n  removed={losing}\n  added={gaining}\n  unchanged={keeping}\n  unchangedSummary="Platform team"\n/>',
+			},
+			{
+				title: "Show more people before the fold",
+				code: '<ImpactPreview label="access · docs" removed={[]} added={gaining} unchanged={[]} addedVisible={8} />',
+			},
+		],
+		accessibilityNotes: [
+			"Every person's line starts with an sr-only \"loses access: \" / \"gains access: \" / \"unchanged: \" prefix — colour and the gutter glyph are never the only signal",
+			"The visible header counts are aria-hidden and mirrored by an sr-only summary such as \"1 loses access, 9 gain access, 6 unchanged\"",
+			"Each fold is a full-row button with aria-expanded and aria-controls; the button stays mounted when it opens, so focus is kept",
+		],
+		compositionPatterns: [
+			"Wrap it with your own from → to Badges and Cancel / Apply Buttons — those are the page's composition, not the component's",
+			"Confirm a sensitive change: render it inside an AlertDialog so the person sees who gains and loses access before confirming",
+			"The .diff-surface / .diff-line-* classes it uses are DiffView's — never re-declare the tones",
+		],
+		commonMistakes: [
+			"Expecting the from → to pills and the Apply button to come with it — they are not part of the component",
+			"Re-declaring the tone colours in your own CSS — they live in diff-view.css and carry over",
+			"Reusing an id within a group — the member id is the row's identity",
+		],
+	},
 ];
 
 export const componentsByName = new Map(components.map(c => [c.name, c]));

@@ -28,6 +28,7 @@ import {
 	Combobox,
 	Fieldset,
 	IconBookmark,
+	ImpactPreview,
 	Input,
 	JsonTree,
 	Kbd,
@@ -713,6 +714,33 @@ export const cases: Record<string, () => JSX.Element> = {
 			}
 		/>
 	),
+	// [anchor: impact-preview] both folds, a detail and a role on the removed line
+	"ImpactPreview folded": () => (
+		<ImpactPreview
+			label="access · billing-api"
+			removed={[{ id: "kai", name: "Kai Brennan", detail: "2 open reviews", role: "guest" }]}
+			added={["Aiko", "Ben", "Chloé", "Dev", "Elif", "Felix"].map((name) => ({
+				id: name,
+				name,
+				role: "developer",
+			}))}
+			unchanged={[
+				{ id: "priya", name: "Priya Raman" },
+				{ id: "jonas", name: "Jonas Weber" },
+			]}
+			unchangedSummary="Platform team"
+			addedVisible={4}
+		/>
+	),
+	// [anchor: impact-preview] nothing to fold
+	"ImpactPreview unfolded": () => (
+		<ImpactPreview
+			label="access · docs"
+			removed={[]}
+			added={[{ id: "aiko", name: "Aiko", role: "viewer" }]}
+			unchanged={[]}
+		/>
+	),
 };
 
 const field = (root: Element, selector: string) => {
@@ -1113,6 +1141,36 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 			buttons.join("|") === "Other slots|Propose 15:15 UTC" ? "" : `actions slot lost its JSX: ${buttons.join("|")}`,
 		]);
 	},
+	// [anchor: impact-preview]
+	"ImpactPreview folded": (root) => {
+		const lineItems = [...root.querySelectorAll(".impact-preview-lines > li")];
+		const buttons = [...root.querySelectorAll(".impact-preview-fold-btn")];
+		return [
+			lineItems.length === 7 ? "" : `expected 7 lines (1 removed, 4 added, 2 folds), found ${String(lineItems.length)}`,
+			buttons.map((button) => button.getAttribute("aria-expanded")).join() === "false,false"
+				? ""
+				: "a fold lost aria-expanded=false",
+			buttons.map((button) => button.getAttribute("aria-controls")).every((id) => id === root.querySelector("ul")?.id)
+				? ""
+				: "a fold's aria-controls no longer names the list",
+			root.querySelector(".impact-preview-header .sr-only")?.textContent ===
+			"1 loses access, 6 gain access, 2 unchanged"
+				? ""
+				: "the sr-only summary drifted",
+			root.querySelector(".impact-preview-stats")?.textContent === "−1+62 unchanged" ? "" : "the header counts drifted",
+			root.querySelector(".impact-preview-line .sr-only")?.textContent === "loses access: "
+				? ""
+				: "the removed line lost its sr-only prefix",
+			buttons.at(1)?.textContent === "2 unchanged · Platform teamexpand" ? "" : "the unchanged fold text drifted",
+		].filter(Boolean);
+	},
+	// [anchor: impact-preview]
+	"ImpactPreview unfolded": (root) =>
+		[
+			root.querySelectorAll(".impact-preview-lines > li").length === 1 ? "" : "expected a single line",
+			root.querySelector(".impact-preview-fold-btn") === null ? "" : "a fold rendered with nothing to fold",
+			root.querySelector(".impact-preview-stat-removed") === null ? "" : "the header kept an empty removed count",
+		].filter(Boolean),
 };
 
 const overlapMeta = (root: Element, id: string): string =>
