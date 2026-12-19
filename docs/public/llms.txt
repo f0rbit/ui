@@ -1,4 +1,4 @@
-# @f0rbit/ui v1.0.0
+# @f0rbit/ui v1.1.0
 
 > A packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps
 
@@ -636,9 +636,9 @@ const [expanded, setExpanded] = createSignal(false);
 ---
 
 ### icon
-Stroke glyphs on a shared 24px grid — IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight and IconCalendar
+Stroke glyphs on a shared 24px grid — IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar and IconLink
 
-**Exports:** IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar, IconArrowUp, IconArrowDown, IconCopy, IconCheck
+**Exports:** IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar, IconArrowUp, IconArrowDown, IconCopy, IconLink, IconCheck
 
 **Examples:**
 
@@ -654,6 +654,7 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconCalendar,
+  IconLink,
 } from "@f0rbit/ui";
 
 <IconClose />
@@ -1905,6 +1906,19 @@ const [expanded, setExpanded] = createSignal<string[]>(["src"]);
     </Button>
   )}
 />
+```
+
+```tsx
+const onRowKey = (id: string, event: KeyboardEvent) => {
+  if (event.key === "c") {
+    event.preventDefault();
+    copyValue(id);
+    return true;
+  }
+  return false;
+};
+
+<Tree nodes={nodes} onRowKey={onRowKey} />
 ```
 
 ```tsx

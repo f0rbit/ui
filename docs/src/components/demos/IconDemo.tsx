@@ -6,6 +6,7 @@ import {
 	IconChevronRight,
 	IconClose,
 	IconExternal,
+	IconLink,
 	IconMinus,
 	IconMore,
 	IconPlus,
@@ -13,7 +14,7 @@ import {
 } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
-const icons = [IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar];
+const icons = [IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar, IconLink];
 
 const iconButtons = [
 	{ label: "close", icon: () => <IconClose /> },
@@ -26,6 +27,7 @@ const iconButtons = [
 	{ label: "previous", icon: () => <IconChevronLeft /> },
 	{ label: "next", icon: () => <IconChevronRight /> },
 	{ label: "schedule", icon: () => <IconCalendar /> },
+	{ label: "copy link", icon: () => <IconLink /> },
 ];
 
 export function IconDemo() {
@@ -44,7 +46,7 @@ export function IconDemo() {
 							<Icon size={20} />
 						))}
 					</div>
-					<p class="demo-hint">the same ten glyphs at 16 and 20</p>
+					<p class="demo-hint">the same eleven glyphs at 16 and 20</p>
 				</div>
 			</div>
 

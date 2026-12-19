@@ -43,11 +43,17 @@ const sortColumns: DataTableColumn<Run>[] = [
 ];
 
 const selectColumns: DataTableColumn<Run>[] = [
-	{ key: "id", header: "run" },
+	{ key: "id", header: "run", sortable: true },
 	{ key: "status", header: "status", render: statusBadge },
-	{ key: "branch", header: "branch" },
-	{ key: "duration", header: "seconds", numeric: true },
+	{ key: "branch", header: "branch", sortable: true },
+	{ key: "duration", header: "seconds", numeric: true, sortable: true },
 ];
+
+/** The hint names the column the way the table does: by its header text. */
+const sortHeaderOf = (key: string): string => {
+	const header = sortColumns.find((column) => column.key === key)?.header;
+	return typeof header === "string" ? header : key;
+};
 
 type VirtualRun = { id: string; stage: string; duration: number };
 
@@ -61,9 +67,9 @@ const generateRuns = (count: number): VirtualRun[] =>
 	}));
 
 const virtualColumns: DataTableColumn<VirtualRun>[] = [
-	{ key: "id", header: "run", width: "40%" },
-	{ key: "stage", header: "stage", width: "35%" },
-	{ key: "duration", header: "seconds", numeric: true, width: "25%" },
+	{ key: "id", header: "run", width: "40%", sortable: true },
+	{ key: "stage", header: "stage", width: "35%", sortable: true },
+	{ key: "duration", header: "seconds", numeric: true, width: "25%", sortable: true },
 ];
 
 export function DataTableDemo() {
@@ -100,7 +106,7 @@ export function DataTableDemo() {
 					onSortChange={(next) => setSort(next)}
 				/>
 				<p class="demo-hint">
-					{sort() ? `sorted by ${sort()?.key ?? ""} (${sort()?.direction ?? ""})` : "Click a header to sort."}
+					{sort() ? `sorted by ${sortHeaderOf(sort()?.key ?? "")} (${sort()?.direction ?? ""})` : "Click a header to sort."}
 				</p>
 			</div>
 
@@ -124,8 +130,12 @@ export function DataTableDemo() {
 					rowKey={(row) => row.id}
 					columns={virtualColumns}
 					virtual={{ height: 320, rowHeight: 36 }}
+					selectable
+					selectionText={(selected, total) =>
+						selected > 0 ? `${String(selected)} of ${String(total)} runs selected` : `${String(total)} runs`
+					}
 				/>
-				<p class="demo-hint">10,000 rows in a 320px scroller; the header stays sticky.</p>
+				<p class="demo-hint">10,000 rows in a 320px scroller; the header stays sticky. Sortable and selectable, like the demos above.</p>
 			</div>
 		</DemoContainer>
 	);

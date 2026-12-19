@@ -49,7 +49,9 @@ Scroll anchoring is disabled on the viewport (`overflow-anchor: none`); the wind
 
 ## Line anatomy
 
-Each line renders `line no · time · level word · message`. The level is the word in tone text (debug faint, info/warn/error in their tone `-fg` tokens) — never a badge and never colour alone. The whole list sits on `--code-bg` in the mono face. `source` is data only and is never rendered.
+Each line renders `line no · time · level word · message`. The level is the word in tone text (debug faint, info/warn/error in their tone `-fg` tokens) — never a badge and never colour alone. The whole list sits on `--code-bg` in the mono face.
+
+`source` is kept on the line for your own filtering — group or filter lines by `source` before you pass them to the viewer; it is never rendered.
 
 ## Empty state
 
@@ -65,6 +67,6 @@ Each line renders `line no · time · level word · message`. The level is the w
 
 ## Common mistakes
 
-- Passing `Date`-formatted time strings on the server that differ on the client — preformat `time` yourself (AD4) so server and client agree.
+- Passing `Date`-formatted time strings on the server that differ on the client — preformat `time` yourself so server and client agree.
 - Expecting wrapping — rows are fixed-height and never wrap; wide lines scroll horizontally.
 - Enabling `announce` on a firehose — that is a screen-reader denial-of-service.

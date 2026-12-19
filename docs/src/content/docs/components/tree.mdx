@@ -116,6 +116,28 @@ Add action buttons to nodes with `renderActions`:
 />
 ```
 
+Actions reveal on row hover and on row focus (keyboard users see the controls they can reach), and
+a row's content can shrink under them on narrow screens.
+
+## Row Key Handling
+
+`onRowKey(rowId, event) => boolean` is called when a key is pressed on a focused row, after Tree's
+interactive-descendant guard (keys aimed at links, buttons or inputs inside the row never reach
+it). Return `true` to consume the key — Tree then skips its own arrow-key navigation:
+
+```tsx
+const onRowKey = (id: string, event: KeyboardEvent) => {
+  if (event.key === "c") {
+    event.preventDefault();
+    copyValue(id);
+    return true;
+  }
+  return false;
+};
+
+<Tree nodes={nodes} onRowKey={onRowKey} />
+```
+
 ## Rich Rows (header + body)
 
 `renderBody` adds a block zone below the row's header, inside the same treeitem and aligned to the content column — for threaded content where a row is a post plus its text. The row callbacks receive a third argument, a `state` object with reactive `expanded`, a `toggle()` function and the node's `childCount`:

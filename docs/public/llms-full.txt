@@ -1,4 +1,4 @@
-# @f0rbit/ui v1.0.0 - Full Documentation
+# @f0rbit/ui v1.1.0 - Full Documentation
 
 > A packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps
 
@@ -978,6 +978,15 @@ export function IconCopy(props: IconProps) {
 		<Svg {...props}>
 			<rect width="13" height="13" x="9" y="9" rx="2" />
 			<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+		</Svg>
+	);
+}
+
+export function IconLink(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+			<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
 		</Svg>
 	);
 }
@@ -3358,6 +3367,10 @@ export type TreeProps<T = unknown> = {
 	renderNode?: (node: TreeNode<T>, depth: number, state: TreeNodeState) => JSX.Element;
 	renderBody?: (node: TreeNode<T>, depth: number, state: TreeNodeState) => JSX.Element;
 	renderActions?: (node: TreeNode<T>, depth: number) => JSX.Element;
+	/** Row keyboard hook, called after the interactive-descendant guard (keys from a
+	   link/button/input inside the row never reach it) with the row's `data-tree-id`.
+	   Return true to consume the key; the tree then skips its own navigation. */
+	onRowKey?: (rowId: string, event: KeyboardEvent) => boolean;
 	/** Accessible name of the tree root. */
 	label?: string;
 	/** Concise name per row; a parent's name then excludes its nested group's text. */
@@ -3424,6 +3437,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 		"renderNode",
 		"renderBody",
 		"renderActions",
+		"onRowKey",
 		"label",
 		"itemLabel",
 		"showGuides",
@@ -3507,6 +3521,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 		if (target?.closest(interactiveSelector)) return;
 		const id = target?.closest<HTMLElement>("[data-tree-id]")?.dataset.treeId;
 		if (id === undefined) return;
+		if (props.onRowKey?.(id, e)) return;
 		const rows = visible();
 		const index = rows.findIndex((row) => row.id === id);
 		if (index === -1) return;
@@ -8099,6 +8114,17 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 
 	const colSpan = (): number => columns().length + (props.selectable ? 1 : 0);
 
+	// Card mode (narrow containers) restyles thead into a compact toolbar — but only when it
+	// holds interactive controls (select-all / sort buttons). Without them the visually-hidden
+	// thead stays: no focusable control may ever be invisible.
+	const hasCardToolbar = (): boolean =>
+		props.selectable === true || columns().some((column) => column.sortable === true);
+
+	// A virtual scroller whose rows are not focusable needs a keyboard-reachable scroll region
+	// (WCAG 2.1.1); LogViewer's viewport pattern.
+	const isScrollRegion = (): boolean => !!props.virtual && !props.onRowClick;
+	const regionLabel = (): string => props.label ?? "Table rows";
+
 	const pageRows = (): number => {
 		const v = props.virtual;
 		if (!v) return 1;
@@ -8152,7 +8178,12 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 	});
 
 	const table = (
-		<table class="data-table-table" aria-label={props.label} aria-rowcount={win() ? rows().length + 1 : undefined}>
+		<table
+			class="data-table-table"
+			aria-label={props.label}
+			aria-rowcount={win() ? rows().length + 1 : undefined}
+			data-card-toolbar={hasCardToolbar() ? "" : undefined}
+		>
 			<thead>
 				<tr>
 					<Show when={props.selectable}>
@@ -8295,6 +8326,9 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 					<div
 						class="data-table-scroll"
 						ref={(el) => (scroll_ref = el)}
+						role={isScrollRegion() ? "region" : undefined}
+						aria-label={isScrollRegion() ? regionLabel() : undefined}
+						tabindex={isScrollRegion() ? 0 : undefined}
 						style={scrollStyle()}
 						onScroll={(event) => {
 							setScrollTop(event.currentTarget.scrollTop);
@@ -9820,7 +9854,7 @@ import { Show, createMemo, createSignal, omit, onSettled, untrack } from "solid-
 import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
 import { Tree } from "./tree";
-import { IconCheck, IconCopy } from "./icon";
+import { IconCheck, IconCopy, IconLink } from "./icon";
 import type { ClipboardWriter } from "./code-block";
 import { idsToDepth, jsonToNodes, type JsonNodeData, type JsonTreeNode, type JsonValue } from "./json-tree-model";
 
@@ -9855,6 +9889,18 @@ const primitiveText = (data: JsonNodeData): string => {
 	if (typeof value === "number" || typeof value === "boolean") return String(value);
 	// Unreachable for primitive rows, but stringify rather than String() a container.
 	return JSON.stringify(value);
+};
+
+/** The row's data by RFC 6901 pointer id ("" is the root, never falsy-tested). */
+const findData = (nodes: JsonTreeNode[], id: string): JsonNodeData | undefined => {
+	const stack = [...nodes];
+	while (stack.length > 0) {
+		const node = stack.pop();
+		if (node === undefined) return undefined;
+		if (node.id === id) return node.data;
+		stack.push(...(node.children ?? []));
+	}
+	return undefined;
 };
 
 const renderNode = (node: JsonTreeNode): JSX.Element => {
@@ -9958,12 +10004,32 @@ export function JsonTree(props: JsonTreeProps) {
 						writeClipboard(node.id, "path", node.id);
 					}}
 				>
-					<Show when={kind("path")} fallback={<IconCopy size={14} />}>
+					<Show when={kind("path")} fallback={<IconLink size={14} />}>
 						<IconCheck size={14} class="json-tree-copied" />
 					</Show>
 				</Button>
 			</>
 		);
+	};
+
+	/** Keyboard copy on a focused row: `c` copies the value, Shift+C the path (the row's
+	   RFC 6901 pointer). Tree calls this only when the event target is the row itself, so
+	   keys from the copy buttons and other controls stay theirs. */
+	const onRowKey = (id: string, e: KeyboardEvent): boolean => {
+		if (props.copy === false) return false;
+		const data = findData(nodes(), id);
+		if (data === undefined || data.kind === "range") return false;
+		if (e.key === "c" && !e.shiftKey) {
+			e.preventDefault();
+			writeClipboard(id, "value", JSON.stringify(data.value));
+			return true;
+		}
+		if (e.key === "C" && e.shiftKey) {
+			e.preventDefault();
+			writeClipboard(id, "path", id);
+			return true;
+		}
+		return false;
 	};
 
 	return (
@@ -9978,6 +10044,7 @@ export function JsonTree(props: JsonTreeProps) {
 			onExpandedChange={props.onExpandedChange}
 			renderNode={renderNode}
 			renderActions={props.copy === false ? undefined : renderActions}
+			onRowKey={onRowKey}
 		/>
 	);
 }
@@ -12509,6 +12576,9 @@ export function LogViewer(props: LogViewerProps) {
 	.data-table-selection {
 		display: flex;
 		align-items: center;
+		/* Stable height: the Clear button (.btn-sm) is 30px tall (button.css), so the line never
+		   grows and shifts the table when the button appears. */
+		min-height: 1.875rem;
 		gap: var(--space-xs);
 		font-size: var(--text-xs);
 		line-height: var(--text-xs-lh);
@@ -12637,7 +12707,10 @@ export function LogViewer(props: LogViewerProps) {
 			overflow: visible;
 		}
 
-		.data-table:not([data-virtual]) .data-table-table thead {
+		/* The visually-hidden thead is only for a header with NO interactive controls: with sort
+		   buttons or the select-all inside, hiding it would make focusable controls invisible
+		   (and drop them from the card layout entirely). */
+		.data-table:not([data-virtual]) .data-table-table:not([data-card-toolbar]) thead {
 			position: absolute;
 			width: 1px;
 			height: 1px;
@@ -12646,10 +12719,72 @@ export function LogViewer(props: LogViewerProps) {
 			white-space: nowrap;
 		}
 
+		/* Card-mode header toolbar: select-all first, then one compact sort chip per sortable
+		   column (plain labels repeat on every card). The th keeps its aria-sort state, so the
+		   semantics are unchanged — only the geometry is compact. */
+		.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead {
+			display: block;
+			position: static;
+			width: auto;
+			height: auto;
+			overflow: visible;
+			clip-path: none;
+			white-space: normal;
+			border-bottom: 1px solid var(--border);
+		}
+
+		.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead tr {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: var(--space-xs);
+		}
+
+		.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead th {
+			padding: 0;
+			background: none;
+			border-bottom: none;
+			white-space: normal;
+		}
+
+		.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead th.data-table-select {
+			width: auto;
+		}
+
+		.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead th.data-table-select .checkbox {
+			position: static;
+		}
+
+		/* The header select-all is the touch entry point (Q9): always visible in the toolbar. */
+		.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead .data-table-select .checkbox-box {
+			opacity: 1;
+		}
+
+		/* Compact sort chips: same buttons, same arrows (active one darkened by the base rules). */
+		.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead .data-table-sort {
+			width: auto;
+			padding: var(--space-xs) var(--space-sm);
+			background: var(--bg-alt);
+			border: 1px solid var(--border);
+			border-radius: var(--radius);
+		}
+
+		/* Card-mode selection: the select cell anchors to the card's top-right instead of taking
+		   its own block line, and the tint paints on the tr (rounded card) rather than per td. */
+		.data-table:not([data-virtual]) .data-table-table td.data-table-select {
+			position: absolute;
+			top: 0;
+			inset-inline-end: 0;
+			width: 2.5rem;
+			height: 2.5rem;
+			padding: 0;
+		}
+
 		.data-table:not([data-virtual]) .data-table-table tbody tr {
 			border: 1px solid var(--border);
 			border-radius: var(--radius-lg);
 			padding: var(--space-xs) 0;
+			position: relative;
 		}
 
 		.data-table:not([data-virtual]) .data-table-table tbody tr + tr {
@@ -12675,6 +12810,25 @@ export function LogViewer(props: LogViewerProps) {
 
 		.data-table:not([data-virtual]) .data-table-table td[data-label=""]::before {
 			content: none;
+		}
+
+		/* Hover and selection tint the whole card (tr), not per td — per-td paint leaves the tr's
+		   padding strip untinted with square corners inside the rounded card. Selected beats hover. */
+		.data-table:not([data-virtual]) .data-table-table tbody tr:hover {
+			background: var(--bg-alt);
+		}
+
+		.data-table:not([data-virtual]) .data-table-table tbody tr.data-table-row-selected {
+			background: var(--primary-tint-active);
+		}
+
+		.data-table:not([data-virtual]) .data-table-table tbody tr.data-table-row-selected td {
+			background: none;
+		}
+
+		/* Keep the first label/value value clear of the anchored select cell. */
+		.data-table[data-selectable]:not([data-virtual]) .data-table-table tbody tr td:nth-child(2) {
+			padding-inline-end: 3rem;
 		}
 	}
 
@@ -13262,9 +13416,9 @@ export function LogViewer(props: LogViewerProps) {
 	}
 
 	.json-tree-key {
-		/* A key keeps its full width up to half the row; the preview/value ellipsize first. */
+		/* A key keeps its full width up to 70% of the row; the preview/value ellipsize first. */
 		flex: 0 0 auto;
-		max-width: 50%;
+		max-width: 70%;
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -13315,9 +13469,10 @@ export function LogViewer(props: LogViewerProps) {
 		color: var(--fg);
 	}
 
-	/* Row states: hover --bg-alt; keyboard focus also gets the inset ring (the tree's
-	   box-shadow ring is replaced here because the row spans the panel edge-to-edge). */
-	.json-tree .tree-node:hover > .tree-main {
+	/* Row states: hover --bg-alt keyed on the row itself — the old descendant-keyed
+	   selector tinted every ancestor row too; keyboard focus also gets the inset ring (the
+	   tree's box-shadow ring is replaced here because the row spans the panel edge-to-edge). */
+	.json-tree .tree-main:hover {
 		background: var(--bg-alt);
 	}
 
@@ -13329,9 +13484,22 @@ export function LogViewer(props: LogViewerProps) {
 		outline-offset: -2px;
 	}
 
+	/* Copy actions hang out of the row's end over an opaque backing, so at rest they
+	   reserve NO width (the in-flow buttons used to truncate keys on narrow panels) and a
+	   revealed pair covers the preview that runs underneath. The backing matches the
+	   row's --bg-alt on hover and keyboard focus — the two reveal states. */
+	.json-tree .tree-line {
+		position: relative;
+	}
+
 	.json-tree .tree-actions {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-end: 0;
 		display: inline-flex;
+		align-items: center;
 		gap: 0.125rem;
+		background: var(--bg-alt);
 	}
 
 	/* kbd */
@@ -13609,6 +13777,13 @@ export function LogViewer(props: LogViewerProps) {
 		font-size: var(--text-xs);
 		line-height: var(--text-xs-lh);
 		color: var(--code-fg);
+	}
+
+	.log-viewer-viewport:focus-visible {
+		/* Inset, like the DataTable/JsonTree row rings: the viewport is a rounded scroll box, so an
+		   outside ring would clip against the page and an inset one tracks the border. */
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
 	}
 
 	.log-viewer-lines {
@@ -16169,7 +16344,11 @@ export function LogViewer(props: LogViewerProps) {
 		opacity: 0;
 	}
 
-	.tree-node:hover .tree-actions {
+	/* Reveal keys on the ROW itself: the old `.tree-node:hover` descendant selector matched
+	   every ancestor row of the hovered one, tinting its actions too. Focus on the row is a
+	   reveal path as well, so keyboard users see the actions they trigger. */
+	.tree-main:hover .tree-actions,
+	.tree-node:focus-visible > .tree-main .tree-actions {
 		opacity: 1;
 	}
 

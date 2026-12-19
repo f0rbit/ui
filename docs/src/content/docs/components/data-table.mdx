@@ -35,9 +35,9 @@ import { DataTable } from "@f0rbit/ui";
 
 A column with `sortable: true` renders its header as a full-cell button. Clicking it cycles
 unsorted → ascending → descending for that column, and the sorted `<th>` carries `aria-sort` —
-sortability and order are conveyed semantically, not by the arrows. The always-visible ↑↓ pair is
-a visual cue: the inactive arrow is deliberately faint (~1.6:1) and decorative, so the pair is not
-a documented contrast pair. The sorted arrow and every label state keep their tested pairs.
+sortability and order are announced by the header button and `aria-sort`, so the always-visible
+↑↓ pair is a visual cue only and the inactive arrows are decorative. The sorted arrow and every
+label state keep their tested contrast pairs.
 
 ```tsx
 <DataTable
@@ -112,6 +112,16 @@ match `rowHeight` exactly, so keep cells single-line; the narrow-container card 
 and rows are clickable-and-navigable (ArrowUp/ArrowDown, Home/End, PageUp/PageDown) when
 `onRowClick` is set, with focus moved through the rendered window via `scrollTopToReveal`.
 
+Without `onRowClick` the rendered window has no focusable rows, so the scroller itself becomes the
+keyboard path: it is `role="region"` with `tabindex={0}`, named by `label` (default "Table rows").
+Focus it and PageUp/PageDown/arrow keys scroll it natively.
+
 ## Narrow containers
 
 Below a container width, rows stack into label/value pairs; a column's `label` (or a string `header`) names each value. Virtual mode keeps the tabular form at every width.
+
+A header with interactive controls becomes a visible toolbar above the cards: the select-all box
+first, then one compact sort chip per sortable column (plain header labels would repeat on every
+card). A header with no controls stays visually hidden for sighted users and screen readers only —
+no focusable control is ever made invisible. The select cell of a selected card anchors to the
+card's top-right and the tint paints the whole card, and the first value clears that corner.

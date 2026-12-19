@@ -63,7 +63,7 @@ Range rows (`[0 … 99]`, from `chunkSize`) show no preview and no copy actions.
 
 ## Copy actions
 
-Every row carries "Copy value" / "Copy path" ghost buttons (`copy={false}` to remove them). Pass a `clipboard` writer to route the writes:
+Every row carries "Copy value" / "Copy path" ghost buttons (`copy={false}` to remove them) — a copy glyph and a link glyph, which briefly turn into a check after the write lands. Pass a `clipboard` writer to route the writes:
 
 ```tsx
 <JsonTree
@@ -78,7 +78,8 @@ Every row carries "Copy value" / "Copy path" ghost buttons (`copy={false}` to re
 - Built on the [Tree](/components/tree/) component: `role="tree"`/`treeitem` semantics, arrow-key roving focus, `Home`/`End`, `aria-expanded` — all inherited.
 - Each row's accessible name is a concise `key: value` / `key, array, N items` label (`itemLabel` under the hood), never the raw 60-character preview.
 - The preview is `aria-hidden`; screen readers hear the concise label instead.
-- Copy buttons are `tabindex={-1}`: rows are reached with arrow keys, and the buttons stay mouse-only affordances.
+- Copy buttons are `tabindex={-1}`: rows are reached with arrow keys, and the buttons stay pointer-only affordances.
+- On a focused row, `c` copies the row's value and `Shift+C` copies its path (the RFC 6901 pointer). Keys from the copy buttons and other interactive descendants are ignored, and range rows take neither.
 
 ## Common mistakes
 

@@ -1082,6 +1082,159 @@ const readVirtualSticky = (): VirtualRead => {
 	};
 };
 
+type CardChip = {
+	text: string | null;
+	x: number;
+	width: number;
+	height: number;
+	bg: string | null;
+	thSort: string | null;
+};
+
+/** Card-mode header toolbar of #data-table-select-demo at a narrow width (runs in the page). */
+const readCardToolbar = (): {
+	hasToolbarAttr: boolean;
+	toolbarWidth: number | null;
+	toolbarHeight: number | null;
+	selectAllX: number | null;
+	selectAllOpacity: string | null;
+	selectAllWidth: number;
+	selectAllHeight: number;
+	chips: CardChip[];
+} => {
+	const table = document.querySelector("#data-table-select-demo .data-table-table");
+	const thead = table?.querySelector("thead");
+	if (!(table instanceof HTMLElement) || !(thead instanceof HTMLElement)) {
+		return {
+			hasToolbarAttr: false,
+			toolbarWidth: null,
+			toolbarHeight: null,
+			selectAllX: null,
+			selectAllOpacity: null,
+			selectAllWidth: 0,
+			selectAllHeight: 0,
+			chips: [],
+		};
+	}
+	const headBox = thead.getBoundingClientRect();
+	const headSelect = thead.querySelector<HTMLElement>(".data-table-select");
+	const headBoxEl = headSelect?.querySelector<HTMLElement>(".checkbox-box") ?? null;
+	const headRect = headBoxEl?.getBoundingClientRect();
+	const chips = [...thead.querySelectorAll<HTMLElement>(".data-table-sort")].map((chip) => {
+		const chipBox = chip.getBoundingClientRect();
+		const th = chip.closest("th");
+		return {
+			text: chip.querySelector(".data-table-sort-label")?.textContent ?? null,
+			x: chipBox.x,
+			width: chipBox.width,
+			height: chipBox.height,
+			bg: getComputedStyle(chip).backgroundColor,
+			thSort: th?.getAttribute("aria-sort") ?? null,
+		};
+	});
+	return {
+		hasToolbarAttr: table.hasAttribute("data-card-toolbar"),
+		toolbarWidth: headBox.width,
+		toolbarHeight: headBox.height,
+		selectAllX: headRect ? headRect.x : null,
+		selectAllOpacity: headBoxEl ? getComputedStyle(headBoxEl).opacity : null,
+		selectAllWidth: headRect ? headRect.width : 0,
+		selectAllHeight: headRect ? headRect.height : 0,
+		chips,
+	};
+};
+
+/**
+ * Focusable controls inside a visually-hidden card-mode thead would be unreachable traps, so
+ * every `.data-table-table thead` on the page is scanned. Native checkbox/radio inputs are
+ * skipped: they are the zero-size half of a paired control whose styled box is the visible half.
+ */
+const readInvisibleTheadControls = (): Array<{ label: string; reason: string }> => {
+	const offenders: Array<{ label: string; reason: string }> = [];
+	for (const thead of document.querySelectorAll(".data-table-table thead")) {
+		for (const el of thead.querySelectorAll<HTMLElement>(
+			'button, input:not([type="checkbox"]):not([type="radio"]), a[href], select, textarea, [tabindex]',
+		)) {
+			const box = el.getBoundingClientRect();
+			const style = getComputedStyle(el);
+			if (box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none") continue;
+			offenders.push({
+				label: el.getAttribute("aria-label") ?? (el.textContent || "").trim().slice(0, 24),
+				reason: `${String(Math.round(box.width))}x${String(Math.round(box.height))} ${style.visibility}/${style.display}`,
+			});
+		}
+	}
+	return offenders;
+};
+
+/** Selected first card of #data-table-select-demo in card mode (runs in the page). */
+const readCardSelection = (): {
+	selectedClass: boolean;
+	rowBg: string | null;
+	corners: boolean[];
+	selectLeft: number | null;
+	valueRight: number | null;
+	checked: boolean | null;
+} => {
+	const row = document.querySelector("#data-table-select-demo .data-table-table tbody tr");
+	if (!(row instanceof HTMLElement)) {
+		return { selectedClass: false, rowBg: null, corners: [], selectLeft: null, valueRight: null, checked: null };
+	}
+	const box = row.getBoundingClientRect();
+	const hit = (x: number, y: number) => {
+		const top = document.elementFromPoint(x, y);
+		return top !== null && (top === row || row.contains(top));
+	};
+	const corners = [
+		[box.left + 3, box.top + 3],
+		[box.right - 3, box.top + 3],
+		[box.left + 3, box.bottom - 3],
+		[box.right - 3, box.bottom - 3],
+	].map(([x, y]) => hit(x, y));
+	const selectCell = row.querySelector<HTMLElement>(".data-table-select");
+	const valueCell = row.querySelector<HTMLElement>("td:nth-child(2)");
+	const input = row.querySelector<HTMLInputElement>(".checkbox-input");
+	return {
+		selectedClass: row.classList.contains("data-table-row-selected"),
+		rowBg: getComputedStyle(row).backgroundColor,
+		corners,
+		selectLeft: selectCell ? selectCell.getBoundingClientRect().left : null,
+		valueRight: valueCell
+			? valueCell.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(valueCell).paddingRight || "0")
+			: null,
+		checked: input ? input.checked : null,
+	};
+};
+
+/** Table top + count-line height of #data-table-select-demo, sampled around a selection (runs in the page). */
+const readSelectionShift = (): { tableTop: number | null; lineHeight: number | null; status: string | null } => {
+	const table = document.querySelector("#data-table-select-demo .data-table-table");
+	const line = document.querySelector("#data-table-select-demo .data-table-selection");
+	return {
+		tableTop: table instanceof HTMLElement ? table.getBoundingClientRect().top : null,
+		lineHeight: line instanceof HTMLElement ? line.getBoundingClientRect().height : null,
+		status: line?.textContent ?? null,
+	};
+};
+
+/** Region semantics + scroll offset of the virtual scroller without onRowClick (runs in the page). */
+const readVirtualRegion = (): {
+	role: string | null;
+	label: string | null;
+	tabIndex: number | null;
+	scrollTop: number | null;
+} => {
+	const el = document.querySelector("#data-table-virtual-demo .data-table-scroll");
+	return el instanceof HTMLElement
+		? {
+				role: el.getAttribute("role"),
+				label: el.getAttribute("aria-label"),
+				tabIndex: el.tabIndex,
+				scrollTop: el.scrollTop,
+			}
+		: { role: null, label: null, tabIndex: null, scrollTop: null };
+};
+
 /** Coercions for `measure` results, which reach `failures` as unknown records. */
 const asRecord = (value: unknown): Record<string, unknown> =>
 	typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
@@ -1089,11 +1242,13 @@ const stringList = (value: unknown): string[] =>
 	Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
 const boolList = (value: unknown): boolean[] =>
 	Array.isArray(value) ? value.filter((entry): entry is boolean => typeof entry === "boolean") : [];
+const recordList = (value: unknown): Array<Record<string, unknown>> =>
+	Array.isArray(value)
+		? value.filter((entry): entry is Record<string, unknown> => typeof entry === "object" && entry !== null)
+		: [];
 const headerList = (value: unknown): Array<Record<string, unknown>> => {
 	const headers = asRecord(value).headers;
-	return Array.isArray(headers)
-		? headers.filter((entry): entry is Record<string, unknown> => typeof entry === "object" && entry !== null)
-		: [];
+	return recordList(headers);
 };
 const hasText = (value: unknown, needle: string): boolean => typeof value === "string" && value.includes(needle);
 
@@ -1480,6 +1635,67 @@ const pillBottomRightFailures = (which: Record<string, unknown>): string[] =>
 	which.pillBottom >= which.viewportBottom - 20
 		? []
 		: ["the pill does not sit at the viewport's bottom-right"];
+
+/** Computed outline ring of one element (runs in the page). */
+const readOutlineRing = (
+	selector: string,
+): { outline: string | null; offset: string | null; colour: string | null } => {
+	const el = document.querySelector(selector);
+	return el instanceof HTMLElement
+		? {
+				outline: getComputedStyle(el).outlineStyle,
+				offset: getComputedStyle(el).outlineOffset,
+				colour: getComputedStyle(el).outlineColor,
+			}
+		: { outline: null, offset: null, colour: null };
+};
+
+/** Hover state of one JsonTree row: its own tint and its own actions only (runs in the page). */
+const readJsonHoverRow = (id: string): { mainBg: string | null; actionOpacity: string | null } | null => {
+	const row = document.querySelector<HTMLElement>(`#json-tree-demo [data-tree-id="${id}"]`);
+	if (!row) return null;
+	const main = row.querySelector<HTMLElement>(":scope > .tree-main");
+	const actions = main?.querySelector<HTMLElement>(":scope > .tree-col .tree-actions") ?? null;
+	return {
+		mainBg: main ? getComputedStyle(main).backgroundColor : null,
+		actionOpacity: actions ? getComputedStyle(actions).opacity : null,
+	};
+};
+
+/** Actions geometry of the narrow demo's root row + page-wide key truncation (runs in the page). */
+const readJsonActionsGeometry = (): {
+	actionsPosition: string | null;
+	actionsOpacity: string | null;
+	contentGap: number | null;
+	keys: number;
+	truncatedKeys: number;
+} => {
+	const row = document.querySelector('#json-tree-narrow-demo [data-tree-id=""]');
+	const main = row?.querySelector<HTMLElement>(":scope > .tree-main") ?? null;
+	const line = main?.querySelector<HTMLElement>(":scope .tree-line") ?? null;
+	const content = line?.querySelector<HTMLElement>(":scope .tree-content") ?? null;
+	const actions = main?.querySelector<HTMLElement>(":scope .tree-actions") ?? null;
+	const keys = [...document.querySelectorAll<HTMLElement>(".json-tree .json-tree-key")];
+	return {
+		actionsPosition: actions ? getComputedStyle(actions).position : null,
+		actionsOpacity: actions ? getComputedStyle(actions).opacity : null,
+		contentGap: line && content ? line.getBoundingClientRect().right - content.getBoundingClientRect().right : null,
+		keys: keys.length,
+		truncatedKeys: keys.filter((key) => key.scrollWidth > key.clientWidth + 0.5).length,
+	};
+};
+
+/** Whether one JsonTree row's copy buttons currently flash the check icon (runs in the page). */
+const readJsonCopyFlash = (id: string): { valueFlash: boolean; pathFlash: boolean } | null => {
+	const row = document.querySelector<HTMLElement>(`#json-tree-demo [data-tree-id="${id}"]`);
+	if (!row) return null;
+	const main = row.querySelector<HTMLElement>(":scope > .tree-main");
+	const flash = (label: string): boolean => {
+		const button = main?.querySelector<HTMLButtonElement>(`:scope .tree-actions button[aria-label="${label}"]`) ?? null;
+		return button !== null && button.querySelector(".json-tree-copied") !== null;
+	};
+	return { valueFlash: flash("Copy value"), pathFlash: flash("Copy path") };
+};
 
 const CHECKS: Check[] = [
 	{
@@ -2643,16 +2859,16 @@ const CHECKS: Check[] = [
 		failures: (seen) => {
 			const sizes = Array.isArray(seen.sizes) ? seen.sizes : [];
 			return [
-				...expectEqual("icon glyph count (ten glyphs × two sizes)", sizes.length, 20),
+				...expectEqual("icon glyph count (eleven glyphs × two sizes)", sizes.length, 22),
 				...expectEqual(
-					"the first ten glyphs render at 16px",
-					sizes.slice(0, 10),
-					Array.from({ length: 10 }, () => 16),
+					"the first eleven glyphs render at 16px",
+					sizes.slice(0, 11),
+					Array.from({ length: 11 }, () => 16),
 				),
 				...expectEqual(
-					"the second ten glyphs render at 20px",
-					sizes.slice(10),
-					Array.from({ length: 10 }, () => 20),
+					"the second eleven glyphs render at 20px",
+					sizes.slice(11),
+					Array.from({ length: 11 }, () => 20),
 				),
 			];
 		},
@@ -5174,9 +5390,12 @@ const CHECKS: Check[] = [
 			await page.mouse.move(0, 0);
 			await page.locator("#data-table-select-demo").scrollIntoViewIfNeeded();
 			await page.evaluate(() => {
-				document
-					.querySelector<HTMLInputElement>("#data-table-select-demo .data-table-table thead .checkbox-input")
-					?.focus();
+				// The last header control (the demo's headers are sortable buttons after the select-all
+				// box), so one Tab lands on row 1's checkbox.
+				const controls = document.querySelectorAll<HTMLElement>(
+					"#data-table-select-demo .data-table-table thead .checkbox-input, #data-table-select-demo .data-table-table thead .data-table-sort",
+				);
+				controls.item(controls.length - 1).focus();
 			});
 			await page.keyboard.press("Tab");
 			await settle(page);
@@ -5358,6 +5577,171 @@ const CHECKS: Check[] = [
 				true,
 			),
 		],
+	},
+	{
+		// Card mode below 640px (touch + coarse): the thead becomes a visible toolbar — select-all
+		// first, then compact sort chips — and no focusable control is left invisible anywhere.
+		name: "data-table-card-toolbar",
+		route: `${BASE}/components/data-table/`,
+		viewport: MOBILE,
+		touch: true,
+		measure: async (page, capture) => {
+			await page.locator("#data-table-select-demo").scrollIntoViewIfNeeded();
+			const [bgAlt, tint, coarse] = await Promise.all([
+				probeColor(page, "var(--bg-alt)"),
+				probeColor(page, "var(--primary-tint-active)"),
+				isCoarse(page),
+			]);
+			const toolbar = await page.evaluate(readCardToolbar);
+			const invisible = await page.evaluate(readInvisibleTheadControls);
+			await capture("toolbar", "#data-table-select-demo");
+			// A tap on the "seconds" chip sorts by it: the th's aria-sort appears.
+			const secondsChip = page
+				.locator("#data-table-select-demo thead th", { hasText: "seconds" })
+				.locator(".data-table-sort");
+			await secondsChip.tap();
+			await settle(page);
+			const sorted = await page.evaluate(readCardToolbar);
+			// Tapping the first card's select cell selects it; the tint paints the whole card.
+			await page.locator("#data-table-select-demo tbody tr").nth(0).locator(".data-table-select").tap();
+			await settle(page);
+			const selection = await page.evaluate(readCardSelection);
+			await capture("selected", "#data-table-select-demo");
+			return { bgAlt, tint, coarse, toolbar, invisible, sorted, selection };
+		},
+		failures: (seen) => {
+			const toolbar = asRecord(seen.toolbar);
+			const sorted = asRecord(seen.sorted);
+			const selection = asRecord(seen.selection);
+			const chips = recordList(toolbar.chips);
+			const sortedChips = recordList(sorted.chips);
+			const seconds = sortedChips.find((chip) => asRecord(chip).text === "seconds");
+			const others = sortedChips.filter((chip) => asRecord(chip).text !== "seconds");
+			return [
+				...expectEqual("pointer: coarse is emulated", seen.coarse, true),
+				...expectEqual("the table opts into the card toolbar", toolbar.hasToolbarAttr, true),
+				...(Number(toolbar.toolbarWidth) > 0 && Number(toolbar.toolbarHeight) > 0
+					? []
+					: [
+							`the toolbar is not visible (${JSON.stringify(toolbar.toolbarWidth)}x${JSON.stringify(toolbar.toolbarHeight)})`,
+						]),
+				...expectEqual("the select-all box is visible in the toolbar", toolbar.selectAllOpacity, "1"),
+				...(Number(toolbar.selectAllWidth) > 0 && Number(toolbar.selectAllHeight) > 0
+					? []
+					: ["the select-all box has no size in the toolbar"]),
+				...expectEqual("one compact chip per sortable column", chips.length, 3),
+				...chips.flatMap((chip, index) =>
+					Number(asRecord(chip).width) > 0 && Number(asRecord(chip).height) > 0
+						? []
+						: [`chip ${String(index)} (${String(asRecord(chip).text)}) has no size`],
+				),
+				...expectEqual("the chips use the --bg-alt chip surface", asRecord(chips.at(0)).bg, seen.bgAlt),
+				...expectEqual(
+					"the select-all sits before the first chip",
+					Number(toolbar.selectAllX) < Number(asRecord(chips.at(0)).x),
+					true,
+				),
+				...expectEqual("no invisible focusable control in any thead", seen.invisible, []),
+				...expectEqual("tapping the seconds chip sorts by it", asRecord(seconds).thSort, "ascending"),
+				...expectEqual(
+					"the other headers stay unsorted",
+					others.map((chip) => asRecord(chip).thSort),
+					[null, null],
+				),
+				...expectEqual("tapping a card's select cell selects it", selection.selectedClass, true),
+				...expectEqual("the selected card's native checkbox follows", selection.checked, true),
+				...expectEqual("the selected card paints the selection tint", selection.rowBg, seen.tint),
+				...expectEqual("the selected card's corners resolve into it (3px inset)", selection.corners, [
+					true,
+					true,
+					true,
+					true,
+				]),
+				...(typeof selection.selectLeft === "number" && typeof selection.valueRight === "number"
+					? selection.valueRight <= selection.selectLeft + 1
+						? []
+						: [
+								`the first value runs ${String(Math.round(selection.valueRight - selection.selectLeft))}px into the anchored select cell`,
+							]
+					: ["the first value's clear-of-select-cell geometry was not read"]),
+			];
+		},
+	},
+	{
+		// The count line is height-reserved (min-height), so the first selection must not push the
+		// table down by growing the line when the Clear button appears.
+		name: "data-table-selection-no-shift",
+		route: `${BASE}/components/data-table/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator("#data-table-select-demo").scrollIntoViewIfNeeded();
+			await settle(page);
+			const before = await page.evaluate(readSelectionShift);
+			await page.locator("#data-table-select-demo tbody tr").nth(0).locator(".data-table-select").click();
+			await settle(page);
+			const after = await page.evaluate(readSelectionShift);
+			await capture("selected", "#data-table-select-demo");
+			return { before, after };
+		},
+		failures: (seen) => {
+			const before = asRecord(seen.before);
+			const after = asRecord(seen.after);
+			const topDelta =
+				typeof before.tableTop === "number" && typeof after.tableTop === "number"
+					? Math.abs(after.tableTop - before.tableTop)
+					: null;
+			const lineDelta =
+				typeof before.lineHeight === "number" && typeof after.lineHeight === "number"
+					? Math.abs(after.lineHeight - before.lineHeight)
+					: null;
+			return [
+				...(topDelta !== null && topDelta <= 0.5
+					? []
+					: [`the table's top moved ${JSON.stringify(topDelta)}px on the first selection (expected ±0.5)`]),
+				...(lineDelta !== null && lineDelta <= 0.5
+					? []
+					: [
+							`the count line's height changed by ${JSON.stringify(lineDelta)}px on the first selection (expected ±0.5)`,
+						]),
+				...expectEqual("the count line announces the selection", hasText(after.status, "1 of 6 runs selected"), true),
+			];
+		},
+	},
+	{
+		// A virtual table without onRowClick has no focusable rows: the scroller itself is the
+		// keyboard path (role=region, named, tabindex 0, natively scrollable on PageDown).
+		name: "data-table-virtual-region",
+		route: `${BASE}/components/data-table/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator("#data-table-virtual-demo").scrollIntoViewIfNeeded();
+			const region = await page.evaluate(readVirtualRegion);
+			await page.evaluate(() =>
+				document.querySelector<HTMLElement>("#data-table-virtual-demo .data-table-scroll")?.focus(),
+			);
+			await settle(page);
+			await page.keyboard.press("PageDown");
+			await settle(page);
+			const after = await page.evaluate(readVirtualRegion);
+			await capture("paged", "#data-table-virtual-demo .data-table-scroll");
+			return { region, after };
+		},
+		failures: (seen) => {
+			const region = asRecord(seen.region);
+			const after = asRecord(seen.after);
+			return [
+				...expectEqual("the scroller is a region", region.role, "region"),
+				...expectEqual("the region is named by the table's label", region.label, "runs, virtual"),
+				...expectEqual("the region is keyboard-reachable", region.tabIndex, 0),
+				...(typeof region.scrollTop === "number" &&
+				typeof after.scrollTop === "number" &&
+				after.scrollTop > region.scrollTop
+					? []
+					: [
+							`PageDown did not scroll the focused region (scrollTop ${JSON.stringify(region.scrollTop)} → ${JSON.stringify(after.scrollTop)})`,
+						]),
+			];
+		},
 	},
 	// --- JsonTree + LogViewer registrations (tier 3, task 2.4) --------------------
 
@@ -5561,6 +5945,115 @@ const CHECKS: Check[] = [
 		},
 	},
 	{
+		// Hover keys on the row (.tree-main:hover), not on descendants: hovering a child row
+		// reveals only that row's actions and tints only that row — never its ancestors.
+		name: "json-tree-hover-single",
+		route: `${BASE}/components/json-tree/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const bgAlt = await probeColor(page, "var(--bg-alt)");
+			await page.locator(JSON_TREE).scrollIntoViewIfNeeded();
+			await page.evaluate(() =>
+				document.querySelector<HTMLElement>('#json-tree-demo [data-tree-id="/stages"]')?.focus(),
+			);
+			await page.keyboard.press("ArrowRight");
+			await settle(page);
+			// Blur so the keyboard focus tint can't double as a hover tint on the ancestor.
+			await page.evaluate(() => {
+				if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+			});
+			await settle(page);
+			await page.locator('#json-tree-demo [data-tree-id="/stages/0"] > .tree-main').hover();
+			await settle(page);
+			const child = await page.evaluate(readJsonHoverRow, "/stages/0");
+			const parent = await page.evaluate(readJsonHoverRow, "/stages");
+			const root = await page.evaluate(readJsonHoverRow, "");
+			await capture("hovered", JSON_TREE);
+			return { bgAlt, child, parent, root };
+		},
+		failures: (seen) => {
+			const child = asRecord(seen.child);
+			const parent = asRecord(seen.parent);
+			const root = asRecord(seen.root);
+			return [
+				...expectEqual("the hovered child row tints --bg-alt", child.mainBg, seen.bgAlt),
+				...expectEqual("the hovered child row reveals its actions", child.actionOpacity, "1"),
+				...expectEqual("the ancestor row's tint stays off", parent.mainBg, "rgba(0, 0, 0, 0)"),
+				...expectEqual("the ancestor row's actions stay hidden", parent.actionOpacity, "0"),
+				...expectEqual("the root row's tint stays off", root.mainBg, "rgba(0, 0, 0, 0)"),
+				...expectEqual("the root row's actions stay hidden", root.actionOpacity, "0"),
+			];
+		},
+	},
+	{
+		// At 390px the copy actions hang absolute (zero width at rest), so they no longer eat
+		// the row's width and the demo's keys fit instead of truncating.
+		name: "json-tree-actions-no-width",
+		route: `${BASE}/components/json-tree/`,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await page.locator("#json-tree-narrow-demo").scrollIntoViewIfNeeded();
+			await settle(page);
+			const seen = await page.evaluate(readJsonActionsGeometry);
+			await capture("narrow", "#json-tree-narrow-demo");
+			return seen;
+		},
+		failures: (seen) => [
+			...expectEqual("the actions hang out of the flow", seen.actionsPosition, "absolute"),
+			...expectEqual("the actions are invisible at rest", seen.actionsOpacity, "0"),
+			...(typeof seen.contentGap === "number" && seen.contentGap <= 1
+				? []
+				: [`the actions reserve ${JSON.stringify(seen.contentGap)}px of the row's width at rest`]),
+			...(Number(seen.keys) >= 10 ? [] : [`expected the page's json keys, saw ${String(seen.keys)}`]),
+			...expectEqual("keys truncate at 390px", seen.truncatedKeys, 0),
+		],
+	},
+	{
+		// Keyboard copy: `c` on a focused row copies the value, Shift+C the path; the demo's
+		// injectable clipboard records the write on the section's data-clipboard attribute and
+		// the row's copy button flashes the check icon.
+		name: "json-tree-keyboard-copy",
+		route: `${BASE}/components/json-tree/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(JSON_TREE).scrollIntoViewIfNeeded();
+			await page.evaluate(() => document.querySelector<HTMLElement>('#json-tree-demo [data-tree-id="/id"]')?.focus());
+			await settle(page);
+			await page.keyboard.press("c");
+			await settle(page);
+			const valueFlash = await page.evaluate(readJsonCopyFlash, "/id");
+			const copied = await page.evaluate(
+				() => document.querySelector("#json-tree-demo")?.getAttribute("data-clipboard") ?? null,
+			);
+			await capture("copied-value", JSON_TREE);
+			await page.keyboard.press("Shift+C");
+			await settle(page);
+			const pathFlash = await page.evaluate(readJsonCopyFlash, "/id");
+			const copiedPath = await page.evaluate(
+				() => document.querySelector("#json-tree-demo")?.getAttribute("data-clipboard") ?? null,
+			);
+			return { valueFlash, copied, pathFlash, copiedPath };
+		},
+		failures: (seen) => {
+			const valueFlash = asRecord(seen.valueFlash);
+			const pathFlash = asRecord(seen.pathFlash);
+			return [
+				...expectEqual("c copies the focused row's value", seen.copied, '"r_9f2c"'),
+				...expectEqual(
+					"the Copy value button flashes the check",
+					[valueFlash.valueFlash, valueFlash.pathFlash],
+					[true, false],
+				),
+				...expectEqual("Shift+C copies the row's path", seen.copiedPath, "/id"),
+				...expectEqual(
+					"the Copy path button flashes the check",
+					[pathFlash.valueFlash, pathFlash.pathFlash],
+					[false, true],
+				),
+			];
+		},
+	},
+	{
 		// 5:A + AD2: lines are exactly rowHeight tall and never drift after a deep scroll.
 		name: "log-viewer-row-height",
 		route: `${BASE}/components/log-viewer/`,
@@ -5703,6 +6196,33 @@ const CHECKS: Check[] = [
 					[true, true, true, true],
 				),
 				...expectEqual("no pill while following", seen.pill, null),
+			];
+		},
+	},
+	{
+		// The keyboard-reachable viewport shows the inset --focus ring when focused, matching
+		// the DataTable/JsonTree row rings.
+		name: "log-viewer-focus",
+		route: `${BASE}/components/log-viewer/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const focus = await probeColor(page, "var(--focus)");
+			await page.locator(LOG_VIEWER).scrollIntoViewIfNeeded();
+			await page.evaluate(() => document.querySelector<HTMLElement>("#log-viewer-demo .log-viewer-viewport")?.focus());
+			await settle(page);
+			const ring = await page.evaluate(readOutlineRing, "#log-viewer-demo .log-viewer-viewport");
+			await capture("focused", LOG_VIEWER);
+			return { focus, ring };
+		},
+		failures: (seen) => {
+			const ring = asRecord(seen.ring);
+			return [
+				...expectEqual(
+					"the focused viewport's ring is an inset outline",
+					[ring.outline, ring.offset],
+					["solid", "-2px"],
+				),
+				...expectEqual("the ring colour is --focus", ring.colour, seen.focus),
 			];
 		},
 	},

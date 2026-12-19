@@ -98,6 +98,22 @@ is a full-height inner `.btn` with `border-inline-start: 1px solid var(--border)
   caption (`.field-caption`) unless `hideLabel` is set. Demos pass `hideLabel` in dense sections
   instead of wrapping in `FormField`.
 
+## Tier 3 patterns (1.1.0) — DataTable, JsonTree, LogViewer
+
+- **UI SDK decision:** not adopted. Its default `dist/*.js` is DOM-compiled (`template`/`insert` are `notSup` in `@solidjs/web`'s server build) and SSR works only via the `solid` condition; it costs ~24 KB gz minimum per widget and its betas change keys. Revisit criteria live in `.plans/tier3-and-ui-sdk.html` (AD1). Borrow its "Tested Behavior" lists as test checklists.
+- **Windowing:** every virtualised component goes through `virtual-window.ts` with a fixed px `rowHeight` mirrored into one CSS var (`--data-table-row-height`, `--log-row-height`). Compute scroll bounds; never read `scrollHeight` (happy-dom has no layout). The initial window is a pure function of the initial `scrollTop`, so SSR and hydration agree. Keep the window object referentially stable across scrolls inside one band (the plain-closure `let` pattern above).
+- **Sticky inside a rounded table:** `overflow: hidden` on a table makes it a scroll container, so a sticky `th` sticks to the table. Virtual DataTable moves border and radius to `.data-table-scroll`.
+- **Sort determinism:** collate with `Intl.Collator("en", { numeric: true })`, never the default locale — server and client must sort identically or hydration keys drift.
+- **`aria-selected` isn't valid on plain table rows:** DataTable selection state lives on the row checkbox, and the look on `.data-table-row-selected`.
+- **`color-scheme` lives in `reset.css`** under the same selectors as the dark tokens (`DARK_MEDIA_SELECTOR` inside the media query, `DARK_ATTRIBUTE_SELECTOR` for `data-theme`). Native scrollbars and UA controls only follow a forced theme because of it.
+- **JsonTree ids are RFC 6901 pointers** (with `~0`/`~1` escaping); chunk ranges use a `#start-end` suffix, which can never collide with a pointer. Empty string is a valid pointer (the root) — never truthiness-test an id.
+- **Hover-revealed controls stay reachable:** fade only the visual part (`.checkbox-box { opacity: 0 }`) — never `visibility`, `display`, `inert` or `tabindex`. Reveal on `:hover`, `:focus-within` and a state attribute (`[data-selecting]`) rendered on the server. Under `(hover: none)` only the header select-all box is always shown (owner Q9: touch matches desktop; the header box is the touch entry point). Reserve the space so the reveal doesn't shift layout. happy-dom can't evaluate `:hover` — the visual assertions live in docs-shots.
+- **Full-cell buttons in tables:** sort buttons and select checkboxes fill their cell and take over its padding; the cell is the hit area. They stay out of the `_base.css` 44px extension list (or get `inset: 0`), because rows and headers are contiguous on both axes.
+- **JsonTree previews are budgeted:** `previewOf` stops at 60 characters, so it never stringifies a subtree. Previews are `aria-hidden`; the treeitem name comes from Tree's `itemLabel`.
+- **Row-revealed actions key on the row, never on descendants:** `.tree-node:hover` matches every ancestor of the hovered row (each ancestor is a `.tree-node`), so tint/reveal selectors must be `.tree-main:hover` (+ `.tree-node:focus-visible > .tree-main` for the keyboard path). JsonTree's copy actions hang ABSOLUTE at the row's end over a `--bg-alt` backing (`.json-tree .tree-line { position: relative }`), reserving no width at rest. Keyboard copy rides Tree's `onRowKey(rowId, event)` hook (called after the interactive-descendant guard; return true to consume): `c` = copy value, Shift+C = copy path, with the same check-icon flash.
+- **DataTable inactive sort arrows are ~1.6:1 by owner decision (2026-12-18).** `color-mix(in oklab, var(--fg-faint) 35%, transparent)` is decorative: sortability is the `<button>` + `aria-sort` + the active `--fg` arrow. Do not "fix" the arrows to 3:1 and do not add them to `documentedPairs`; the active arrow and label states keep their existing pairs.
+- **Colour ramps and tints mix `in oklab`:** `color-mix(in oklch, …)` between a tone and a neutral of a different hue rotates the hue (success-green through teal). There is no `--primary` token; the brand hue is `--accent`, which is nearly neutral in light.
+
 ## Scripts
 
 ```bash
@@ -248,6 +264,7 @@ Bumped `@f0rbit/lint` 0.1.4 → 0.3.0 (spans the 0.2.0 and 0.3.0 rule waves in o
 
 ### Docs on Astro 7 (phase 3 findings)
 
+- **`typecheck:docs` does NOT refresh the copy, and it typechecks demos against it.** After a new export is added to `src/index.tsx` and used by a demo, `typecheck:docs` reports `TS2305 … has no exported member` until `bun run build && bun run docs:sync` (an install step) has run — the failure is stale-copy noise, not a demo error.
 - **`docs/` is outside every root lint and format config.** Its checks are `typecheck:docs` (in the gate), `docs:build` and `docs:shots`. Docs coders self-check with `bun run typecheck:docs`, not lint or format.
 - **Astro 7 settings pinned on purpose:** `compressHTML: true` (Astro 7's default `"jsx"` changes whitespace) and `scopedStyleStrategy: "where"` (Starlight 0.43 stopped forcing it; the `"attribute"` default would raise specificity above the library CSS).
 - **ThemeSelect override:** `StarlightThemeProvider.updatePickers()` was removed in Starlight 0.43. The override writes `document.documentElement.dataset.theme` and `localStorage["starlight-theme"]` directly.

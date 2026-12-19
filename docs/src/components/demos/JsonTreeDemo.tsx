@@ -1,9 +1,17 @@
+import { createSignal } from "solid-js";
 import { JsonTree } from "@f0rbit/ui";
 import type { JsonValue } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 export function JsonTreeDemo() {
   // Built inside the component: demos keep no module-scope JSX or payloads that feed it.
+  // The clipboard writer is injected and records the last write on the section, so tests
+  // (and the docs-shots keyboard-copy check) can assert what was copied deterministically.
+  const [lastCopy, setLastCopy] = createSignal<string>();
+  const clipboard = (text: string) => {
+    setLastCopy(text);
+    return Promise.resolve();
+  };
   const stages: JsonValue[] = [
     { name: "staging", traffic: 0, bake: "0m" },
     { name: "onebox", traffic: 1, bake: "30m" },
@@ -34,13 +42,14 @@ export function JsonTreeDemo() {
 
   return (
     <DemoContainer title="JsonTree">
-      <div class="demo-section" id="json-tree-demo">
+      <div class="demo-section" id="json-tree-demo" data-clipboard={lastCopy()}>
         <h4>pipeline run payload</h4>
         <p class="demo-hint">
           The root starts expanded and its children collapsed. Containers show a faint devtools-style preview; arrow
-          keys expand (<kbd>→</kbd>) and collapse (<kbd>←</kbd>).
+          keys expand (<kbd>→</kbd>) and collapse (<kbd>←</kbd>). On a focused row, <kbd>c</kbd> copies the value and{" "}
+          <kbd>Shift</kbd>+<kbd>C</kbd> copies the path.
         </p>
-        <JsonTree value={run} label="run" />
+        <JsonTree value={run} label="run" clipboard={clipboard} />
       </div>
 
       <div class="demo-section">

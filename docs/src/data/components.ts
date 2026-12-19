@@ -597,15 +597,15 @@ export const components: ComponentMeta[] = [
 	},
 	{
 		name: "IconClose",
-		description: "A small stroke glyph rendered through one shared <svg>: close, search, more, external, bookmark, minus, plus, chevron-left, chevron-right and calendar.",
-		importStatement: 'import { IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar } from "@f0rbit/ui";',
+		description: "A small stroke glyph rendered through one shared <svg>: close, search, more, external, bookmark, minus, plus, chevron-left, chevron-right, calendar and link.",
+		importStatement: 'import { IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar, IconLink } from "@f0rbit/ui";',
 		props: [
 			{ name: "size", type: "number | string", default: "16", description: "Edge length in px (or any CSS length)" },
 			{ name: "IconBookmark filled", type: "boolean", default: "false", description: "Fill the bookmark glyph with the current colour" },
 			{ name: "…svg attrs", type: "JSX.SvgSVGAttributes", description: "class and other svg attributes pass through; class merges onto the base .icon class" },
 		],
 		examples: [
-			{ title: "Basic", code: '<IconClose />\n<IconSearch size={20} />\n<IconBookmark filled />\n<IconPlus /> <IconMinus />\n<IconChevronLeft /> <IconChevronRight /> <IconCalendar />' },
+			{ title: "Basic", code: '<IconClose />\n<IconSearch size={20} />\n<IconBookmark filled />\n<IconPlus /> <IconMinus />\n<IconChevronLeft /> <IconChevronRight /> <IconCalendar /> <IconLink />' },
 			{ title: "In a Button", code: '<Button variant="ghost" icon label="bookmark"><IconBookmark /></Button>' },
 		],
 		accessibilityNotes: [
@@ -926,7 +926,8 @@ export const components: ComponentMeta[] = [
 			{ name: "nodes", type: "TreeNode[] | TreeNode", description: "Tree node(s) to render" },
 			{ name: "renderNode", type: "(node: TreeNode, depth: number, state: TreeNodeState) => JSX.Element", description: "Custom node label rendering; state has reactive expanded, toggle() and childCount" },
 			{ name: "renderBody", type: "(node: TreeNode, depth: number, state: TreeNodeState) => JSX.Element", description: "Block zone under the row's header, aligned to the content column (rich/tall rows, e.g. threaded comments)" },
-			{ name: "renderActions", type: "(node: TreeNode, depth: number) => JSX.Element", description: "Render action buttons for each node" },
+			{ name: "renderActions", type: "(node: TreeNode, depth: number) => JSX.Element", description: "Render action buttons for each node; they reveal on row hover and row focus" },
+			{ name: "onRowKey", type: "(rowId: string, event: KeyboardEvent) => boolean", description: "Called when a key is pressed on a focused row, after the interactive-descendant guard; return true to consume the key (e.g. c = copy value, Shift+C = copy path in JsonTree)" },
 			{ name: "showGuides", type: "boolean", default: "true", description: "Show tree guide lines" },
 			{ name: "defaultExpanded", type: "boolean | string[]", default: "true", description: "Initial expansion state (uncontrolled)" },
 			{ name: "expanded", type: "string[]", description: "Controlled expansion state (node IDs)" },

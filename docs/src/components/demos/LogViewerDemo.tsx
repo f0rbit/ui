@@ -39,9 +39,11 @@ export function LogViewerDemo() {
           jump back.
         </p>
         <LogViewer lines={lines()} label="run log" height={240} rowHeight={20} />
-        <Button variant="secondary" size="sm" onClick={append}>
-          append 200 lines
-        </Button>
+        <div class="cluster" style={{ "margin-top": "var(--space-sm)" }}>
+          <Button variant="secondary" size="sm" onClick={append}>
+            append 200 lines
+          </Button>
+        </div>
       </div>
 
       <div class="demo-section">
