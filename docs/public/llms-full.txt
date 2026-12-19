@@ -6157,9 +6157,9 @@ export function AlertDialogHost() {
 ### tooltip.tsx
 
 ```tsx
-import { children, createEffect, createSignal, createUniqueId, omit } from "solid-js";
-import { isServer, type JSX } from "@solidjs/web";
-import { anchorPanel } from "./anchor";
+import { omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { useHoverPanel } from "./hover-panel";
 
 export type TooltipPlacement = "top" | "bottom";
 
@@ -6178,73 +6178,38 @@ export type TooltipProps = {
  */
 export function Tooltip(props: TooltipProps) {
 	const rest = omit(props, "content", "children", "placement", "class");
-	const id = createUniqueId();
-	const tooltipId = `tooltip-${id}`;
-	const [open, setOpen] = createSignal(false);
-	const trigger = children(() => props.children);
-	let wrapper_ref: HTMLSpanElement | undefined;
-	let bubble_ref: HTMLSpanElement | undefined;
-
-	// The trigger's first element points at the tooltip. The compute tracks the resolved children;
-	// the apply does the DOM write (with the isServer guard kept for SSR). The predicate is
-	// SSR-safe: 2.0 effects run their compute during SSR, where the `Element` global doesn't exist.
-	createEffect(
-		() => trigger.toArray().find((node): node is Element => typeof Element === "function" && node instanceof Element),
-		(first) => {
-			if (isServer || !first) return;
-			const existing = first.getAttribute("aria-describedby");
-			const ids = new Set((existing ?? "").split(" ").filter(Boolean));
-			ids.add(tooltipId);
-			first.setAttribute("aria-describedby", [...ids].join(" "));
-		},
-	);
-
-	// Anchoring takes over while open; the apply's returned cleanup unpins when open flips (or the
-	// placement changes). Without the Popover API (happy-dom) stop is undefined and the `hidden`
-	// attribute drives visibility. The refs are read in the APPLY (the phase-0 Popover bug: the
-	// compute runs before the open bubble's DOM commit, so a ref read there is undefined).
-	createEffect(
-		() => ({ open: open(), side: props.placement ?? "top" }),
-		(state) => {
-			if (isServer || !state.open) return;
-			const wrapper = wrapper_ref;
-			const bubble = bubble_ref;
-			if (!wrapper || !bubble) return;
-			const stop = anchorPanel(wrapper, bubble, {
-				side: state.side,
-				align: "center",
-				avoidCollisions: true,
-			});
-			return () => stop?.();
-		},
-	);
+	const hover = useHoverPanel({
+		idPrefix: "tooltip",
+		trigger: () => props.children,
+		side: () => props.placement ?? "top",
+		align: () => "center",
+		openDelay: () => 0,
+		closeDelay: () => 0,
+		hoverable: false,
+		touch: "emulated-hover",
+		pointerFocusOpens: true,
+	});
 
 	const classes = () => ["tooltip", `tooltip-${props.placement ?? "top"}`, props.class];
 
 	return (
 		<span
-			ref={(el) => (wrapper_ref = el)}
+			ref={hover.wrapperRef}
 			class={classes()}
-			data-open={open() ? "" : undefined}
-			onMouseEnter={() => setOpen(true)}
-			onMouseLeave={() => setOpen(false)}
-			onFocusIn={() => setOpen(true)}
-			onFocusOut={() => setOpen(false)}
-			onKeyDown={(e) => {
-				if (e.key === "Escape" && open()) {
-					e.stopPropagation();
-					setOpen(false);
-				}
-			}}
+			data-open={hover.open() ? "" : undefined}
+			onMouseEnter={hover.on.enter}
+			onMouseLeave={hover.on.leave}
+			onFocusIn={hover.on.focusIn}
+			onFocusOut={hover.on.focusOut}
 			{...rest}
 		>
-			{trigger()}
+			{hover.trigger()}
 			<span
-				id={tooltipId}
+				id={hover.id}
 				role="tooltip"
 				class="tooltip-bubble tooltip-surface"
-				ref={(el) => (bubble_ref = el)}
-				hidden={!open()}
+				ref={hover.panelRef}
+				hidden={!hover.open()}
 			>
 				{props.content}
 			</span>
@@ -12239,6 +12204,769 @@ export function OverlapFinder(props: OverlapFinderProps) {
 
 ---
 
+### impact-preview.tsx
+
+```tsx
+import { For, Show, createMemo, createSignal, createUniqueId, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import {
+	impactRows,
+	impactSummary,
+	type ImpactExpanded,
+	type ImpactFoldRow,
+	type ImpactMember,
+	type ImpactMemberRow,
+	type ImpactRow,
+	type ImpactSummary,
+} from "./impact-model";
+
+export { impactRows, impactSummary };
+export type {
+	ImpactExpanded,
+	ImpactFoldRow,
+	ImpactGroup,
+	ImpactMember,
+	ImpactMemberRow,
+	ImpactRow,
+	ImpactSummary,
+} from "./impact-model";
+
+export type ImpactPreviewText = {
+	/** sr-only line prefixes, read as "loses access: Kai Brennan" */
+	removed: string;
+	added: string;
+	unchanged: string;
+	/** The sr-only summary, e.g. "1 loses access, 9 gain access, 6 unchanged" */
+	summary: (counts: ImpactSummary) => string;
+	/** The added fold's text; `preview` is the first hidden names */
+	foldAdded: (count: number, preview: string) => string;
+	foldUnchanged: (count: number, preview: string) => string;
+	expand: string;
+	collapse: string;
+};
+
+export type ImpactPreviewProps = {
+	/** Header left, and the accessible name of the region, e.g. "access · billing-api" */
+	label: string;
+	/** Always shown, listed first */
+	removed: readonly ImpactMember[];
+	/** The first `addedVisible` are shown; the rest fold */
+	added: readonly ImpactMember[];
+	/** Folded by default */
+	unchanged: readonly ImpactMember[];
+	/** Added people listed before the fold (default 4) */
+	addedVisible?: number;
+	/** The unchanged fold's text, e.g. "Platform team"; default: the first 3 names and an ellipsis */
+	unchangedSummary?: string;
+	text?: Partial<ImpactPreviewText>;
+} & JSX.HTMLAttributes<HTMLElement>;
+
+const withPreview = (head: string, preview: string): string => (preview === "" ? head : `${head} · ${preview}`);
+
+const plural = (count: number, one: string, many: string): string => `${String(count)} ${count === 1 ? one : many}`;
+
+const DEFAULT_IMPACT_TEXT: ImpactPreviewText = {
+	removed: "loses access",
+	added: "gains access",
+	unchanged: "unchanged",
+	summary: (counts) =>
+		[
+			counts.removed > 0 ? plural(counts.removed, "loses access", "lose access") : "",
+			counts.added > 0 ? plural(counts.added, "gains access", "gain access") : "",
+			counts.unchanged > 0 ? `${String(counts.unchanged)} unchanged` : "",
+		]
+			.filter(Boolean)
+			.join(", "),
+	foldAdded: (count, preview) => withPreview(`${String(count)} more gaining access`, preview),
+	foldUnchanged: (count, preview) => withPreview(`${String(count)} unchanged`, preview),
+	expand: "expand",
+	collapse: "collapse",
+};
+
+const GLYPH: Record<ImpactMemberRow["kind"], string> = { removed: "−", added: "+", unchanged: "" };
+const TONE: Record<ImpactMemberRow["kind"], string | undefined> = {
+	removed: "diff-line-removed",
+	added: "diff-line-added",
+	unchanged: undefined,
+};
+
+const isFold = (row: ImpactRow): row is ImpactFoldRow => row.kind === "fold";
+
+const MemberLine = (props: { row: ImpactMemberRow; text: () => ImpactPreviewText }) => (
+	<li class={["impact-preview-line", TONE[props.row.kind]]}>
+		<span class="impact-preview-gutter diff-mark-glyph" aria-hidden="true">
+			{GLYPH[props.row.kind]}
+		</span>
+		<span class="impact-preview-text">
+			<span class="sr-only">{`${props.text()[props.row.kind]}: `}</span>
+			{props.row.member.name}
+			<Show when={props.row.member.detail}>
+				{(detail) => <span class="impact-preview-dim">{` · ${detail()}`}</span>}
+			</Show>
+		</span>
+		<span class="impact-preview-role impact-preview-dim">{props.row.member.role}</span>
+	</li>
+);
+
+const FoldLine = (props: {
+	row: ImpactFoldRow;
+	text: () => ImpactPreviewText;
+	open: () => boolean;
+	controls: string;
+	onToggle: (group: ImpactFoldRow["group"]) => void;
+}) => (
+	<li class="impact-preview-fold diff-line-fold">
+		<button
+			type="button"
+			class="impact-preview-fold-btn"
+			aria-expanded={props.open() ? "true" : "false"}
+			aria-controls={props.controls}
+			onClick={() => {
+				props.onToggle(props.row.group);
+			}}
+		>
+			<span class="impact-preview-gutter" aria-hidden="true">
+				{props.row.group === "added" ? "⋯" : ""}
+			</span>
+			<span class="impact-preview-text">
+				{props.row.group === "added"
+					? props.text().foldAdded(props.row.count, props.row.preview)
+					: props.text().foldUnchanged(props.row.count, props.row.preview)}
+			</span>
+			<span class="impact-preview-role">{props.open() ? props.text().collapse : props.text().expand}</span>
+		</button>
+	</li>
+);
+
+export function ImpactPreview(props: ImpactPreviewProps) {
+	const rest = omit(
+		props,
+		"label",
+		"removed",
+		"added",
+		"unchanged",
+		"addedVisible",
+		"unchangedSummary",
+		"text",
+		"class",
+	);
+	const listId = createUniqueId();
+	const text = createMemo<ImpactPreviewText>(() => ({ ...DEFAULT_IMPACT_TEXT, ...props.text }));
+	const input = () => ({
+		removed: props.removed,
+		added: props.added,
+		unchanged: props.unchanged,
+		addedVisible: props.addedVisible,
+		unchangedSummary: props.unchangedSummary,
+	});
+	const [expanded, setExpanded] = createSignal<ImpactExpanded>({ added: false, unchanged: false });
+	const toggle = (group: ImpactFoldRow["group"]) => {
+		setExpanded((prev) => ({ ...prev, [group]: !prev[group] }));
+	};
+
+	// A fold keeps its object across toggles, so <For> never unmounts the button and focus stays on it.
+	const folds = new Map<ImpactFoldRow["group"], ImpactFoldRow>();
+	const stable = (row: ImpactRow): ImpactRow => {
+		if (!isFold(row)) return row;
+		const prev = folds.get(row.group);
+		if (prev?.count === row.count && prev.preview === row.preview) return prev;
+		folds.set(row.group, row);
+		return row;
+	};
+	const rows = createMemo(() => impactRows(input(), expanded()).map(stable));
+	const counts = createMemo(() => impactSummary(input()));
+
+	return (
+		<section class={["impact-preview diff-surface", props.class]} aria-label={props.label} {...rest}>
+			<div class="impact-preview-header">
+				<span class="impact-preview-label">{props.label}</span>
+				<span class="sr-only">{text().summary(counts())}</span>
+				<span class="impact-preview-stats" aria-hidden="true">
+					<Show when={counts().removed > 0}>
+						<span class="impact-preview-stat-removed">{`−${String(counts().removed)}`}</span>
+					</Show>
+					<Show when={counts().added > 0}>
+						<span class="impact-preview-stat-added">{`+${String(counts().added)}`}</span>
+					</Show>
+					<Show when={counts().unchanged > 0}>
+						<span>{`${String(counts().unchanged)} ${text().unchanged}`}</span>
+					</Show>
+				</span>
+			</div>
+			<ul class="impact-preview-lines" id={listId}>
+				<For each={rows()}>
+					{(row) =>
+						isFold(row) ? (
+							<FoldLine row={row} text={text} open={() => expanded()[row.group]} controls={listId} onToggle={toggle} />
+						) : (
+							<MemberLine row={row} text={text} />
+						)
+					}
+				</For>
+			</ul>
+		</section>
+	);
+}
+
+```
+
+---
+
+### setting-trace.tsx
+
+```tsx
+import { For, Show, createMemo, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Badge } from "./badge";
+import { templateParts, traceOf, type SettingLayers, type SettingStatus } from "./setting-trace-model";
+
+export type SettingTraceText = {
+	scope: string;
+	value: string;
+	setBy: string;
+	status: string;
+	source: string;
+	inherits: string;
+	overridden: string;
+	effective: string;
+	/** Footer template; `{scope}` and `{name}` are replaced by the source layer's. */
+	from: string;
+};
+
+export type SettingTraceProps<T> = {
+	/** Title, and the table's accessible name. */
+	label: string;
+	/** Mono sub line, e.g. "deploy.approvals.required". */
+	settingKey?: string;
+	/** Most general layer first. The base layer MUST be set, so an effective value always exists. */
+	layers: SettingLayers<T>;
+	/** Value text; default String(value). */
+	format?: (value: T) => string;
+	text?: Partial<SettingTraceText>;
+} & Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">;
+
+const DEFAULT_TEXT: SettingTraceText = {
+	scope: "Scope",
+	value: "Value",
+	setBy: "Set by",
+	status: "Status",
+	source: "source",
+	inherits: "inherits",
+	overridden: "overridden",
+	effective: "Effective",
+	from: "from {scope} · {name}",
+};
+
+type TraceRowView = {
+	scope: string;
+	name: string;
+	setBy: string;
+	value: string;
+	status: SettingStatus;
+};
+
+export function SettingTrace<T>(props: SettingTraceProps<T>) {
+	const rest = omit(props, "label", "settingKey", "layers", "format", "text", "class");
+	const words = createMemo<SettingTraceText>(() => ({ ...DEFAULT_TEXT, ...props.text }));
+
+	// Everything the rows render is computed here, in one tracked memo, so the row callbacks
+	// only touch plain data (STRICT_READ_UNTRACKED) and server and client agree byte for byte.
+	const view = createMemo(() => {
+		const trace = traceOf(props.layers);
+		const show = (value: T): string => props.format?.(value) ?? String(value);
+		const rows: readonly TraceRowView[] = trace.rows.map(({ layer, status }) => ({
+			scope: layer.scope,
+			name: layer.name,
+			setBy: layer.setBy ?? "",
+			value: layer.kind === "set" ? show(layer.value) : "",
+			status,
+		}));
+		return {
+			rows,
+			effective: show(trace.effective),
+			from: templateParts(words().from, { scope: trace.source.scope, name: trace.source.name }),
+		};
+	});
+
+	const statusCell = (status: SettingStatus) =>
+		status === "source" ? (
+			<Badge variant="accent" size="sm">
+				{words().source}
+			</Badge>
+		) : status === "inherits" ? (
+			<Badge size="sm">{words().inherits}</Badge>
+		) : (
+			<span class="setting-trace-overridden">{words().overridden}</span>
+		);
+
+	return (
+		<div {...rest} class={["setting-trace", props.class]}>
+			<div class="setting-trace-head">
+				<div class="setting-trace-label">{props.label}</div>
+				<Show when={props.settingKey}>
+					<div class="setting-trace-key">{props.settingKey}</div>
+				</Show>
+			</div>
+			<table class="setting-trace-table">
+				<caption class="sr-only">{props.label}</caption>
+				<thead>
+					<tr>
+						<th scope="col">{words().scope}</th>
+						<th scope="col">{words().value}</th>
+						<th scope="col" class="setting-trace-setby">
+							{words().setBy}
+						</th>
+						<th scope="col">{words().status}</th>
+					</tr>
+				</thead>
+				<tbody>
+					<For each={view().rows}>
+						{(row) => (
+							<tr class={["setting-trace-row", `setting-trace-row-${row.status}`]} data-status={row.status}>
+								<th scope="row">
+									<span class="setting-trace-scope">{row.scope}</span>
+									{row.name}
+								</th>
+								<td class="setting-trace-value">
+									{row.status === "inherits" ? <span aria-hidden="true">—</span> : row.value}
+								</td>
+								<td class="setting-trace-setby">{row.setBy}</td>
+								<td class="setting-trace-status">{statusCell(row.status)}</td>
+							</tr>
+						)}
+					</For>
+				</tbody>
+				<tfoot>
+					<tr class="setting-trace-total">
+						<th scope="row">{words().effective}</th>
+						<td class="setting-trace-value">{view().effective}</td>
+						<td class="setting-trace-setby">
+							<For each={view().from}>
+								{(part) => (
+									<span class={part.token === "scope" ? "setting-trace-from-scope" : undefined}>{part.text}</span>
+								)}
+							</For>
+						</td>
+						<td />
+					</tr>
+				</tfoot>
+			</table>
+		</div>
+	);
+}
+
+```
+
+---
+
+### setting-trace-model.ts
+
+```tsx
+type LayerBase = { scope: string; name: string; setBy?: string };
+
+export type SettingLayerSet<T> = LayerBase & { kind: "set"; value: T };
+export type SettingLayerInherit = LayerBase & { kind: "inherit" };
+export type SettingLayer<T> = SettingLayerSet<T> | SettingLayerInherit;
+
+/** Most general layer first; the base layer must be set so an effective value always exists. */
+export type SettingLayers<T> = readonly [SettingLayerSet<T>, ...SettingLayer<T>[]];
+
+export type SettingStatus = "source" | "overridden" | "inherits";
+
+export type TraceRow<T> = { layer: SettingLayer<T>; status: SettingStatus };
+
+export type Trace<T> = {
+	effective: T;
+	sourceIndex: number;
+	source: SettingLayerSet<T>;
+	rows: readonly TraceRow<T>[];
+};
+
+/** The source is the LAST set layer; an earlier set layer is overridden; an inherit layer inherits. */
+export function traceOf<T>(layers: SettingLayers<T>): Trace<T> {
+	const base: { index: number; layer: SettingLayerSet<T> } = { index: 0, layer: layers[0] };
+	const source = layers.reduce<{ index: number; layer: SettingLayerSet<T> }>(
+		(found, layer, index) => (layer.kind === "set" ? { index, layer } : found),
+		base,
+	);
+	const statusOf = (layer: SettingLayer<T>, index: number): SettingStatus =>
+		index === source.index ? "source" : layer.kind === "inherit" ? "inherits" : "overridden";
+	return {
+		effective: source.layer.value,
+		sourceIndex: source.index,
+		source: source.layer,
+		rows: layers.map((layer, index) => ({ layer, status: statusOf(layer, index) })),
+	};
+}
+
+export type TemplatePart = { text: string; token: string | null };
+
+/** Splits "from {scope} · {name}" into literal and token parts, so a token can be styled on its own. */
+export function templateParts(template: string, values: Readonly<Record<string, string>>): TemplatePart[] {
+	return template
+		.split(/(\{\w+\})/)
+		.filter((piece) => piece !== "")
+		.map((piece) => {
+			const token = /^\{(\w+)\}$/.exec(piece)?.at(1);
+			return token === undefined ? { text: piece, token: null } : { text: values[token] ?? piece, token };
+		});
+}
+
+```
+
+---
+
+### otp-input.tsx
+
+```tsx
+import type { JSX } from "@solidjs/web";
+import { For, Show, createEffect, createMemo, createSignal, flush, omit, untrack } from "solid-js";
+import {
+	activeRange,
+	caretSelection,
+	insertAt,
+	layoutOf,
+	lengthOf,
+	sanitize,
+	showsCaret,
+	type OtpCharset,
+	type OtpSelection,
+} from "./otp-model";
+
+export type { OtpCharset } from "./otp-model";
+
+export type OtpInputProps = {
+	/** Accessible name for the input, shown as a visible caption unless hideLabel is set. */
+	label: string;
+	/** Hide the visible caption; `label` stays the accessible name. */
+	hideLabel?: boolean;
+	/** Slot count per group; the code length is their sum. Default [3, 3]. */
+	groups?: readonly number[];
+	/** Controlled code. Omit to use defaultValue. */
+	value?: string;
+	defaultValue?: string;
+	onValueChange?: (value: string) => void;
+	/** Fires each time an edit takes the code to full length; never on mount. */
+	onComplete?: (code: string) => void;
+	/** Default "numeric"; "alphanumeric" accepts letters and uppercases them. */
+	charset?: OtpCharset;
+	/** Sets aria-invalid and the error styling. Always pair it with visible message text (aria-describedby). */
+	error?: boolean;
+	onFocus?: (event: FocusEvent) => void;
+	onBlur?: (event: FocusEvent) => void;
+} & Omit<
+	JSX.InputHTMLAttributes<HTMLInputElement>,
+	| "value"
+	| "defaultValue"
+	| "maxlength"
+	| "pattern"
+	| "inputmode"
+	| "autocomplete"
+	| "type"
+	| "onInput"
+	| "onPaste"
+	| "onKeyDown"
+	| "onKeyUp"
+	| "onClick"
+	| "onSelect"
+	| "onFocus"
+	| "onBlur"
+>;
+
+const defaultGroups: readonly number[] = [3, 3];
+
+/** Where a navigation key puts the caret: `size` is the code length typed so far. */
+const moves = new Map<string, (selection: OtpSelection, size: number) => number>([
+	["ArrowLeft", (selection) => selection.start - 1],
+	["ArrowRight", (selection) => (selection.end > selection.start ? selection.end : selection.start + 1)],
+	["Home", () => 0],
+	["End", (_selection, size) => size],
+]);
+
+/** Index of the slot under `x`, or undefined when the point is between or outside the slots. */
+const slotAt = (input: HTMLInputElement, x: number): number | undefined => {
+	const slots = [...(input.parentElement?.querySelectorAll(".otp-input-slot") ?? [])];
+	const index = slots.findIndex((slot) => {
+		const rect = slot.getBoundingClientRect();
+		return x >= rect.left && x < rect.right;
+	});
+	return index === -1 ? undefined : index;
+};
+
+export function OtpInput(props: OtpInputProps) {
+	const rest = omit(
+		props,
+		"label",
+		"hideLabel",
+		"groups",
+		"value",
+		"defaultValue",
+		"onValueChange",
+		"onComplete",
+		"charset",
+		"error",
+		"disabled",
+		"class",
+		"onFocus",
+		"onBlur",
+	);
+	const charset = () => props.charset ?? "numeric";
+	const layout = createMemo(() => layoutOf(props.groups ?? defaultGroups));
+	const length = createMemo(() => lengthOf(props.groups ?? defaultGroups));
+	const clean = (text: string) => sanitize(text, charset()).slice(0, length());
+
+	const [internal, setInternal] = createSignal(untrack(() => clean(props.defaultValue ?? "")));
+	const committed = () => (props.value === undefined ? internal() : clean(props.value));
+
+	// null while the user is editing; an edit shows through it before the parent has answered.
+	const [draft, setDraft] = createSignal<string | null>(null);
+	const display = () => draft() ?? committed();
+
+	const [selection, setSelection] = createSignal<OtpSelection>({ start: 0, end: 0 });
+	const [focused, setFocused] = createSignal(false);
+	const range = () => activeRange(display(), selection(), length(), focused());
+	const isActive = (index: number) => {
+		const current = range();
+		return current !== null && index >= current.start && index < current.end;
+	};
+	const hasCaret = (index: number) => isActive(index) && showsCaret(display(), range());
+
+	// The last code this component emitted or was handed; onComplete compares against it.
+	let last_value = untrack(committed);
+	createEffect(committed, (value) => {
+		last_value = value;
+		setDraft(null);
+	});
+
+	const commit = (next: string) => {
+		const previous = last_value;
+		last_value = next;
+		if (props.value === undefined) setInternal(next);
+		if (next === previous) return;
+		props.onValueChange?.(next);
+		if (next.length === length() && previous.length !== length()) props.onComplete?.(next);
+	};
+
+	const select = (input: HTMLInputElement, target: OtpSelection) => {
+		input.setSelectionRange(target.start, target.end);
+		setSelection(target);
+	};
+
+	// A collapsed caret before the append position becomes a 1-character selection, so typing replaces that slot.
+	const syncSelection = (input: HTMLInputElement) => {
+		const start = input.selectionStart ?? 0;
+		const end = input.selectionEnd ?? start;
+		const target = start === end ? caretSelection(input.value.length, start) : { start, end };
+		if (target.start !== start || target.end !== end) input.setSelectionRange(target.start, target.end);
+		setSelection(target);
+	};
+
+	const write = (input: HTMLInputElement, next: string, caret: number) => {
+		setDraft(next);
+		input.value = next;
+		select(input, caretSelection(next.length, caret));
+		commit(next);
+		// A controlled parent that ignored the edit never re-runs the committed effect: settle the
+		// parent's answer now and snap back to it, instead of showing the rejected text until blur.
+		if (props.value !== undefined) {
+			flush();
+			const answer = untrack(committed);
+			if (answer !== next) {
+				last_value = answer;
+				setDraft(null);
+				input.value = answer;
+				select(input, caretSelection(answer.length, Math.min(caret, answer.length)));
+			}
+		}
+	};
+
+	const handleInput: JSX.EventHandler<HTMLInputElement, InputEvent> = (event) => {
+		const input = event.currentTarget;
+		const caret = input.selectionStart ?? input.value.length;
+		write(input, clean(input.value), clean(input.value.slice(0, caret)).length);
+	};
+
+	// maxlength would truncate "123 456" before it could be sanitised, so paste never reaches the native path.
+	const handlePaste: JSX.EventHandler<HTMLInputElement, ClipboardEvent> = (event) => {
+		event.preventDefault();
+		const input = event.currentTarget;
+		if (input.readOnly) return;
+		const text = sanitize(event.clipboardData?.getData("text") ?? "", charset());
+		const at = { start: input.selectionStart ?? input.value.length, end: input.selectionEnd ?? input.value.length };
+		const next = insertAt(input.value, at, text, length());
+		write(input, next.value, next.caret);
+	};
+
+	const handleKeyDown: JSX.EventHandler<HTMLInputElement, KeyboardEvent> = (event) => {
+		if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+		const input = event.currentTarget;
+		const start = input.selectionStart ?? 0;
+		const move = moves.get(event.key);
+		if (move === undefined) return;
+		event.preventDefault();
+		const at = move({ start, end: input.selectionEnd ?? start }, input.value.length);
+		select(input, caretSelection(input.value.length, at));
+	};
+
+	const handleClick: JSX.EventHandler<HTMLInputElement, MouseEvent> = (event) => {
+		const input = event.currentTarget;
+		const index = input.selectionStart === input.selectionEnd ? slotAt(input, event.clientX) : undefined;
+		if (index === undefined) {
+			syncSelection(input);
+			return;
+		}
+		select(input, caretSelection(input.value.length, index));
+	};
+
+	const handleFocus: JSX.EventHandler<HTMLInputElement, FocusEvent> = (event) => {
+		const input = event.currentTarget;
+		setFocused(true);
+		if (input.selectionStart === input.selectionEnd) input.setSelectionRange(input.value.length, input.value.length);
+		syncSelection(input);
+		props.onFocus?.(event);
+	};
+
+	const handleBlur: JSX.EventHandler<HTMLInputElement, FocusEvent> = (event) => {
+		setFocused(false);
+		setDraft(null);
+		props.onBlur?.(event);
+	};
+
+	return (
+		<span class={["otp-input", props.class]}>
+			<Show when={!props.hideLabel}>
+				<span class="field-caption">{props.label}</span>
+			</Show>
+			<span class={["otp-input-box", { "otp-input-error": props.error === true }]}>
+				<span class="otp-input-slots" aria-hidden="true">
+					<For each={layout()}>
+						{(group) => (
+							<>
+								<Show when={group.offset > 0}>
+									<span class="otp-input-sep" />
+								</Show>
+								<span class="otp-input-group">
+									<For each={group.indexes}>
+										{(index) => (
+											<span class="otp-input-slot" data-active={isActive(index) ? "" : undefined}>
+												{display().charAt(index)}
+												<Show when={hasCaret(index)}>
+													<span class="otp-input-caret" />
+												</Show>
+											</span>
+										)}
+									</For>
+								</span>
+							</>
+						)}
+					</For>
+				</span>
+				<input
+					type="text"
+					class="otp-input-field"
+					autocomplete="one-time-code"
+					inputmode={charset() === "numeric" ? "numeric" : "text"}
+					pattern={charset() === "numeric" ? "[0-9]*" : "[A-Za-z0-9]*"}
+					maxlength={length()}
+					spellcheck="false"
+					autocapitalize="off"
+					autocorrect="off"
+					aria-label={props.label}
+					aria-invalid={props.error ? "true" : undefined}
+					disabled={props.disabled}
+					{...rest}
+					value={display()}
+					onInput={handleInput}
+					onPaste={handlePaste}
+					onKeyDown={handleKeyDown}
+					onKeyUp={(event) => {
+						syncSelection(event.currentTarget);
+					}}
+					onSelect={(event) => {
+						syncSelection(event.currentTarget);
+					}}
+					onClick={handleClick}
+					onFocus={handleFocus}
+					onBlur={handleBlur}
+				/>
+			</span>
+		</span>
+	);
+}
+
+```
+
+---
+
+### hover-card.tsx
+
+```tsx
+import { omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import type { AnchorAlign, AnchorSide } from "./anchor";
+import { type HoverSchedule, useHoverPanel } from "./hover-panel";
+
+export type HoverCardProps = {
+	/** The card's content: one non-interactive line. It is the trigger's description, so no links or buttons inside. */
+	content: JSX.Element;
+	/** The trigger, usually a link. Its first element gets `aria-describedby` pointing at the card. */
+	children: JSX.Element;
+	/** The preferred side. The card flips to the other side when it doesn't fit. Default "bottom". */
+	side?: AnchorSide;
+	/** Which trigger edge the card lines up with. Default "start". */
+	align?: AnchorAlign;
+	/** ms of pointer hover before the card opens. Default 500. */
+	openDelay?: number;
+	/** ms after the pointer leaves the trigger and the card before it closes. Default 300. */
+	closeDelay?: number;
+	/** Injected timers (tests drive them manually); returns the cancel function. */
+	schedule?: HoverSchedule;
+} & Omit<JSX.HTMLAttributes<HTMLSpanElement>, "content">;
+
+/**
+ * A description card for a link: opens after a hover delay, immediately on keyboard focus, and on
+ * touch the first tap opens it and the second follows the link. The card is `role="tooltip"` linked
+ * with `aria-describedby`, so it is non-interactive; anything clickable belongs in a Popover.
+ */
+export function HoverCard(props: HoverCardProps) {
+	const rest = omit(props, "content", "children", "side", "align", "openDelay", "closeDelay", "schedule", "class");
+	const hover = useHoverPanel({
+		idPrefix: "hover-card",
+		trigger: () => props.children,
+		side: () => props.side ?? "bottom",
+		align: () => props.align ?? "start",
+		openDelay: () => props.openDelay ?? 500,
+		closeDelay: () => props.closeDelay ?? 300,
+		hoverable: true,
+		touch: "tap-twice",
+		pointerFocusOpens: false,
+		schedule: props.schedule,
+	});
+
+	return (
+		<span
+			ref={hover.wrapperRef}
+			class={["hover-card", props.class]}
+			data-open={hover.open() ? "" : undefined}
+			data-opened-by={hover.openedBy()}
+			onPointerEnter={hover.on.enter}
+			onPointerLeave={hover.on.leave}
+			onFocusIn={hover.on.focusIn}
+			onFocusOut={hover.on.focusOut}
+			{...rest}
+		>
+			{hover.trigger()}
+			<span id={hover.id} role="tooltip" class="hover-card-panel" ref={hover.panelRef} hidden={!hover.open()}>
+				{props.content}
+			</span>
+		</span>
+	);
+}
+
+```
+
+---
+
 ## Styles
 
 ### tokens.css
@@ -15570,6 +16298,167 @@ export function OverlapFinder(props: OverlapFinderProps) {
 		color: var(--error-fg);
 	}
 
+	/* hover-card */
+	.hover-card {
+		position: relative;
+		display: inline;
+	}
+
+	/* The card surface: one line, start-aligned under the trigger. The consumer supplies the content
+	   and the trigger's own look (HoverCard styles nothing on the trigger). */
+	.hover-card-panel {
+		position: absolute;
+		top: calc(100% + var(--space-xs));
+		left: 0;
+		z-index: var(--z-tooltip);
+		display: flex;
+		align-items: center;
+		gap: var(--space-ms);
+		width: max-content;
+		max-width: calc(100vw - 2 * var(--space-xs));
+		overflow: hidden;
+		padding: var(--space-ms) var(--space-md) var(--space-ms) var(--space-ms);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+		background: var(--bg);
+		box-shadow: var(--shadow-lg);
+		color: var(--fg-subtle);
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+		white-space: nowrap;
+		pointer-events: auto;
+	}
+
+	.hover-card-panel[hidden] {
+		display: none;
+	}
+
+	/* Top layer: the open card is pinned by anchor.ts with viewport coordinates. The UA [popover]
+	   sheet sets position: fixed; inset: 0; margin: auto, so those three are reset here; padding,
+	   border, colour and overflow are already declared above and beat the UA sheet. */
+	.hover-card-panel:popover-open {
+		position: fixed;
+		inset: auto;
+		margin: 0;
+	}
+
+	/* The trigger scrolled entirely out of the viewport: hide instead of closing. */
+	.hover-card-panel[data-anchor-hidden] {
+		visibility: hidden;
+	}
+
+	.hover-card-strong {
+		color: var(--fg);
+		font-size: var(--text-sm);
+		font-weight: 600;
+	}
+
+	.hover-card-sep {
+		color: var(--border-card);
+	}
+
+	.hover-card-mono {
+		color: var(--fg-muted);
+		font-family: var(--font-mono);
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* impact-preview */
+	/* ImpactPreview — an access diff (look 2:C). The box (.diff-surface) and the line tones
+	   (.diff-line-added/removed/fold) belong to diff-view.css; this file only lays out, so a wash
+	   change there carries over. Never declare a background or a tone colour for those classes here. */
+
+	/* position: relative makes the root the containing block of the absolute .sr-only prefixes, so
+	   they cannot escape the clip and widen the page. */
+	.impact-preview {
+		position: relative;
+		font-size: var(--text-xs);
+		line-height: 1.85;
+	}
+
+	.impact-preview-header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-ms);
+		padding: var(--space-sm) var(--space-md);
+		border-bottom: 1px solid var(--code-border);
+		font-family: var(--font);
+		color: var(--fg-subtle);
+	}
+
+	.impact-preview-stats {
+		display: flex;
+		gap: var(--space-ms);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.impact-preview-stat-removed {
+		color: var(--error-fg);
+	}
+
+	.impact-preview-stat-added {
+		color: var(--success-fg);
+	}
+
+	.impact-preview-lines {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.impact-preview-line,
+	.impact-preview-fold-btn {
+		display: grid;
+		grid-template-columns: 2rem minmax(0, 1fr) auto;
+		column-gap: var(--space-md);
+		padding-inline-end: var(--space-md);
+	}
+
+	.impact-preview-line {
+		position: relative;
+		color: var(--code-fg);
+	}
+
+	.impact-preview-gutter {
+		color: var(--fg-faint);
+		text-align: center;
+		user-select: none;
+	}
+
+	.impact-preview-text {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.impact-preview-role {
+		white-space: nowrap;
+	}
+
+	/* Dimmed with a colour, never opacity: the mix is a contrast-tested pair per tone. */
+	.impact-preview-dim {
+		color: color-mix(in oklab, currentColor 75%, transparent);
+	}
+
+	.impact-preview-fold-btn {
+		width: 100%;
+		margin: 0;
+		padding-block: 0;
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+
+	.impact-preview-fold-btn:focus-visible {
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
+	}
+
 	/* input */
 	.input,
 	.textarea,
@@ -16859,6 +17748,189 @@ export function OverlapFinder(props: OverlapFinderProps) {
 		border-inline-start: 1px solid var(--border);
 	}
 
+	/* otp-input */
+	/* OtpInput — look 4:A: joined 3·3 slot groups drawn over ONE real input.
+	   The input covers the whole box (so every tap, paste, autofill and screen reader lands on it) and
+	   stays opacity 1: iOS won't paste into an opacity: 0 input. Its text, caret and selection are
+	   transparent; the slots paint the digits. The box owns the focus look through the active slot. */
+	.otp-input {
+		display: block;
+	}
+
+	.otp-input-box {
+		position: relative;
+		isolation: isolate;
+		display: inline-flex;
+		align-items: center;
+		max-width: 100%;
+	}
+
+	.otp-input-box:has(.otp-input-field:disabled) {
+		opacity: var(--opacity-disabled);
+	}
+
+	.otp-input-slots {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-ms);
+		pointer-events: none;
+	}
+
+	.otp-input-group {
+		display: inline-flex;
+	}
+
+	.otp-input-slot {
+		position: relative;
+		box-sizing: border-box;
+		display: grid;
+		place-items: center;
+		width: 2.5rem;
+		height: 2.75rem;
+		font: 500 var(--text-lg) / 1 var(--font);
+		font-variant-numeric: tabular-nums;
+		color: var(--fg);
+		background: var(--field-bg);
+		border: 1px solid var(--field-border);
+		border-inline-start-width: 0;
+		transition: border-color var(--transition);
+	}
+
+	.otp-input-slot:first-child {
+		border-inline-start-width: 1px;
+		border-start-start-radius: var(--radius);
+		border-end-start-radius: var(--radius);
+	}
+
+	.otp-input-slot:last-child {
+		border-start-end-radius: var(--radius);
+		border-end-end-radius: var(--radius);
+	}
+
+	.otp-input-sep {
+		width: 10px;
+		height: 2px;
+		background: var(--fg-faint);
+		border-radius: 1px;
+	}
+
+	/* Hover darkens the edges (light only); the box has no per-slot hover. */
+	.otp-input-box:hover:not(:focus-within, .otp-input-error, .form-field-has-error *) .otp-input-slot {
+		border-color: var(--field-border-hover);
+	}
+
+	.otp-input-slot[data-active] {
+		z-index: 1;
+		outline: 1px solid var(--accent);
+		outline-offset: -1px;
+		box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus) 30%, transparent);
+	}
+
+	.otp-input-caret {
+		width: 1.5px;
+		height: 1.15rem;
+		background: var(--fg);
+		animation: otp-input-blink 1.1s steps(1) infinite;
+	}
+
+	@keyframes otp-input-blink {
+		50% {
+			opacity: 0;
+		}
+	}
+
+	/* Error: the edge is --error-border, decorative by owner decision (about 1.5:1, deliberately below 3:1).
+	   The error is carried by aria-invalid on the input and visible message text the consumer links with
+	   aria-describedby, plus the --error-fg digits. Never "fix" the edge to 3:1 and never use it alone. */
+	.otp-input-error .otp-input-slot {
+		color: var(--error-fg);
+		border-color: var(--error-border);
+	}
+
+	.otp-input-error .otp-input-slots {
+		animation: otp-input-nudge 300ms ease 1;
+	}
+
+	@keyframes otp-input-nudge {
+		25% {
+			transform: translateX(-2px);
+		}
+
+		75% {
+			transform: translateX(2px);
+		}
+	}
+
+	/* reset.css gives every element a 0.01ms transition under reduced motion; animations need their own opt-out. */
+	@media (prefers-reduced-motion: reduce) {
+		.otp-input-caret,
+		.otp-input-error .otp-input-slots {
+			animation: none;
+		}
+	}
+
+	.otp-input-field {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		box-sizing: border-box;
+		width: 100%;
+		height: 100%;
+		margin: 0;
+		padding: 0;
+		font: inherit;
+		font-size: 1rem;
+		color: transparent;
+		caret-color: transparent;
+		background: transparent;
+		border: 0;
+		outline: none;
+		opacity: 1;
+		cursor: text;
+	}
+
+	.otp-input-field::selection {
+		color: transparent;
+		background: transparent;
+	}
+
+	.otp-input-field:disabled {
+		cursor: not-allowed;
+	}
+
+	.otp-input-field:-webkit-autofill,
+	.otp-input-field:autofill {
+		-webkit-text-fill-color: transparent;
+		transition: background-color 600000s 0s;
+	}
+
+	@media (max-width: 380px) {
+		.otp-input-slot {
+			width: 2.2rem;
+		}
+	}
+
+	/* Without scripts nothing mirrors the input into slots, so show the plain input. */
+	@media (scripting: none) {
+		.otp-input-slots {
+			display: none;
+		}
+
+		.otp-input-field {
+			position: static;
+			width: auto;
+			height: 2.75rem;
+			padding: 0 var(--space-sm);
+			font-variant-numeric: tabular-nums;
+			letter-spacing: 1.6rem;
+			color: var(--fg);
+			caret-color: auto;
+			background: var(--field-bg);
+			border: 1px solid var(--field-border);
+			border-radius: var(--radius);
+		}
+	}
+
 	/* overlap-finder */
 	/* OverlapFinder (1:A, aligned strips). One shared axis, one lane per person, a green band over
 	   the required lanes only and an accent-outlined proposal inside it. Every segment positions
@@ -17832,6 +18904,140 @@ export function OverlapFinder(props: OverlapFinderProps) {
 		width: 1px;
 		align-self: stretch;
 		background: var(--border);
+	}
+
+	/* setting-trace */
+	/* SettingTrace (look 3:C, layer table): a quiet report. Only the source row is tinted, an
+	   overridden value is struck through and faint, and the Effective total stands out. The cells
+	   stay real table cells (no display:flex on th/td); the narrow query hides Set by instead. */
+
+	.setting-trace {
+		container-type: inline-size;
+		/* The caption is .sr-only (absolute), so the component must be its containing block. */
+		position: relative;
+		max-width: 100%;
+	}
+
+	.setting-trace-head {
+		margin-bottom: var(--space-md);
+	}
+
+	.setting-trace-label {
+		font-size: var(--text-sm);
+		font-weight: 600;
+		color: var(--fg);
+	}
+
+	.setting-trace-key {
+		font-family: var(--font-mono);
+		font-size: var(--text-2xs);
+		line-height: 1.4;
+		color: var(--fg-faint);
+	}
+
+	.setting-trace-table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: var(--text-xs);
+		text-align: start;
+	}
+
+	.setting-trace-table thead th {
+		padding: 0 var(--space-ms) var(--space-ms);
+		border-bottom: 1px solid var(--border);
+		font: 500 var(--text-2xs) / 1 var(--font-mono);
+		letter-spacing: 0.04em;
+		text-align: start;
+		text-transform: uppercase;
+		white-space: nowrap;
+		color: var(--fg-faint);
+	}
+
+	.setting-trace-table :is(tbody, tfoot) :is(th, td) {
+		padding: var(--space-ms);
+		border-bottom: 1px solid var(--border);
+		vertical-align: middle;
+		white-space: nowrap;
+		text-align: start;
+	}
+
+	.setting-trace-table :is(tbody, tfoot) tr > :first-child,
+	.setting-trace-table thead th:first-child {
+		padding-inline-start: var(--space-xs);
+	}
+
+	.setting-trace-table tbody th {
+		font-weight: 400;
+		color: var(--fg);
+	}
+
+	.setting-trace-scope {
+		margin-inline-end: 6px;
+		font-family: var(--font-mono);
+		font-size: var(--text-2xs);
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--fg-faint);
+	}
+
+	.setting-trace-value {
+		font: 600 var(--text-sm) / 1.4 var(--font-mono);
+		font-variant-numeric: tabular-nums;
+		color: var(--fg);
+	}
+
+	.setting-trace-setby {
+		color: var(--fg-subtle);
+	}
+
+	.setting-trace-overridden {
+		font-size: var(--text-xs);
+		color: var(--fg-faint);
+	}
+
+	.setting-trace-row-overridden .setting-trace-value {
+		font-weight: 400;
+		color: var(--fg-faint);
+		text-decoration: line-through;
+	}
+
+	.setting-trace-row-inherits .setting-trace-value {
+		font-weight: 400;
+		color: var(--fg-faint);
+	}
+
+	/* The one tinted row: the row-state "current" recipe, no accent bar. */
+	.setting-trace-row-source > :is(th, td) {
+		background: var(--primary-tint-active);
+	}
+
+	.setting-trace-table tfoot :is(th, td) {
+		border-bottom: none;
+		font-weight: 600;
+	}
+
+	.setting-trace-table tfoot th {
+		color: var(--fg);
+	}
+
+	.setting-trace-table tfoot .setting-trace-value {
+		font-size: var(--text-lg);
+		line-height: 1.2;
+	}
+
+	.setting-trace-table tfoot .setting-trace-setby {
+		font-weight: 400;
+	}
+
+	.setting-trace-from-scope {
+		text-transform: capitalize;
+	}
+
+	/* A narrow container keeps Status and drops Set by (the footer's "from" cell included). */
+	@container (max-width: 470px) {
+		.setting-trace-setby {
+			display: none;
+		}
 	}
 
 	/* skeleton */
