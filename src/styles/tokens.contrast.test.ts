@@ -360,6 +360,14 @@ export const documentedPairs: Pair[] = [
 		on: ["--bg", "--primary-tint-active"],
 		min: TEXT,
 	},
+	// OtpInput (1.3.0): the error digits. The error EDGE (--error-border, ~1.5:1) is decorative by owner
+	// decision Q6 and is deliberately NOT a pair; the error is carried by aria-invalid + visible text.
+	{
+		name: "otp error digits --error-fg on --field-bg over --bg",
+		fg: v("--error-fg"),
+		on: ["--bg", "--field-bg"],
+		min: TEXT,
+	},
 ];
 
 export type Finding = { theme: Theme; pair: string; ratio: number; min: number; pass: boolean };

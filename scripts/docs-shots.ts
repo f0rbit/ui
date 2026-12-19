@@ -82,6 +82,7 @@ const MOBILE_PAGES = new Set([
 	"setting-trace",
 	"installation",
 	"upgrading-to-1",
+	"otp-input",
 ]);
 
 const args = process.argv.slice(2);
@@ -2318,6 +2319,220 @@ const impactPreviewChecks: Check[] = [
 			...expectEqual("the clipped text ellipsises", seen.textOverflow, "ellipsis"),
 			...expectEqual("the role column stays inside the box", seen.roleInside, true),
 		],
+	},
+];
+
+// OtpInput (1.3.0). Every check runs on the OtpInput docs page; the demo sections own the inputs:
+// #otp-type (typing, empty), #otp-paste (paste + onComplete counter), #otp-error-input (wrong code).
+const OTP_PAGE = `${BASE}/components/otp-input/`;
+
+type OtpRead = {
+	value: string | null;
+	digits: string[];
+	active: number[];
+	caretSlot: number;
+	color: string | null;
+	opacity: string | null;
+	caretAnimation: string | null;
+	invalid: string | null;
+	slotBorder: string | null;
+	slotColor: string | null;
+	describedText: string | null;
+	describedVisible: boolean;
+	boxWidth: number;
+	boxRight: number;
+	pageOverflow: number;
+};
+
+/** One OtpInput's state: the input, the drawn slots and the message aria-describedby points at (runs in the page). */
+const readOtp = (selector: string): OtpRead => {
+	const input = document.querySelector<HTMLInputElement>(selector);
+	const box = input?.closest<HTMLElement>(".otp-input-box") ?? null;
+	const slots = [...(box?.querySelectorAll<HTMLElement>(".otp-input-slot") ?? [])];
+	const style = input ? getComputedStyle(input) : null;
+	const caret = box?.querySelector<HTMLElement>(".otp-input-caret") ?? null;
+	const describedId = input?.getAttribute("aria-describedby") ?? null;
+	const described = describedId === null ? null : document.getElementById(describedId);
+	const describedRect = described?.getBoundingClientRect();
+	const first = slots.at(0);
+	const boxRect = box?.getBoundingClientRect();
+	return {
+		value: input?.value ?? null,
+		digits: slots.map((slot) => slot.textContent),
+		active: slots.flatMap((slot, index) => (slot.hasAttribute("data-active") ? [index] : [])),
+		caretSlot: slots.findIndex((slot) => slot.contains(caret)),
+		color: style?.color ?? null,
+		opacity: style?.opacity ?? null,
+		caretAnimation: caret ? getComputedStyle(caret).animationName : null,
+		invalid: input?.getAttribute("aria-invalid") ?? null,
+		slotBorder: first ? getComputedStyle(first).borderTopColor : null,
+		slotColor: first ? getComputedStyle(first).color : null,
+		describedText: described?.textContent.trim() ?? null,
+		describedVisible:
+			describedRect !== undefined &&
+			describedRect.width > 0 &&
+			describedRect.height > 0 &&
+			getComputedStyle(described ?? document.body).visibility === "visible",
+		boxWidth: boxRect?.width ?? 0,
+		boxRight: boxRect?.right ?? 0,
+		pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+	};
+};
+
+/** Whether elementFromPoint at each slot's centre is the input itself (runs in the page). */
+const readOtpHits = (selector: string): boolean[] => {
+	const input = document.querySelector<HTMLInputElement>(selector);
+	const slots = [...(input?.closest(".otp-input-box")?.querySelectorAll(".otp-input-slot") ?? [])];
+	return slots.map((slot) => {
+		const rect = slot.getBoundingClientRect();
+		return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === input;
+	});
+};
+
+const otpChecks: Check[] = [
+	{
+		// 4:A: typing fills slots left to right, the next empty slot is active with the fake caret, and the
+		// real input stays opacity 1 with transparent text (iOS won't paste into an opacity: 0 input).
+		name: "otp-input-type",
+		route: OTP_PAGE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const section = page.locator('.demo-section[data-demo="typing"]');
+			await section.scrollIntoViewIfNeeded();
+			await page.locator("#otp-type").focus();
+			await page.keyboard.type("4829");
+			await settle(page);
+			await capture("typing", '.demo-section[data-demo="typing"]');
+			const typed = await page.evaluate(readOtp, "#otp-type");
+			await page.keyboard.type("x");
+			await settle(page);
+			const afterLetter = await page.evaluate(readOtp, "#otp-type");
+			return { typed, afterLetter };
+		},
+		failures: (seen) => {
+			const typed = asRecord(seen.typed);
+			return [
+				...expectEqual("the input holds the typed digits", typed.value, "4829"),
+				...expectEqual("the slots show the digits and two empty slots", typed.digits, ["4", "8", "2", "9", "", ""]),
+				...expectEqual("slot 5 is the active slot", typed.active, [4]),
+				...expectEqual("the fake caret sits in slot 5", typed.caretSlot, 4),
+				...expectEqual("the input text is transparent", typed.color, "rgba(0, 0, 0, 0)"),
+				...expectEqual("the input stays opacity 1", typed.opacity, "1"),
+				...expectEqual("the caret does not blink under reduced motion", typed.caretAnimation, "none"),
+				...expectEqual("a letter is ignored", asRecord(seen.afterLetter).value, "4829"),
+			];
+		},
+	},
+	{
+		// Paste goes through the component (maxlength would cut "123 456" before sanitising): the spaces
+		// are dropped, the code fills in one step and onComplete fires exactly once.
+		name: "otp-input-paste",
+		route: OTP_PAGE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await page
+				.context()
+				.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(page.url()).origin });
+			await page.locator('.demo-section[data-demo="paste"]').scrollIntoViewIfNeeded();
+			const before = await page.locator("#otp-paste-count").textContent();
+			await page.locator("#otp-paste").focus();
+			await page.evaluate(() => navigator.clipboard.writeText("123 456"));
+			await page.keyboard.press("ControlOrMeta+V");
+			await settle(page);
+			return {
+				before,
+				pasted: await page.evaluate(readOtp, "#otp-paste"),
+				count: await page.locator("#otp-paste-count").textContent(),
+				readout: await page.locator("#otp-paste-value").textContent(),
+			};
+		},
+		failures: (seen) => {
+			const pasted = asRecord(seen.pasted);
+			return [
+				...expectEqual("onComplete starts at 0 (fixture sanity)", seen.before, "0"),
+				...expectEqual("the pasted code is sanitised into the input", pasted.value, "123456"),
+				...expectEqual("every slot is filled", pasted.digits, ["1", "2", "3", "4", "5", "6"]),
+				...expectEqual("the demo's value readout follows", seen.readout, "123456"),
+				...expectEqual("onComplete fired exactly once", seen.count, "1"),
+			];
+		},
+	},
+	{
+		// Owner decision Q6: the error edge is --error-border (about 1.5:1, decorative), never --error-fg.
+		// The error itself is aria-invalid + visible message text reached through aria-describedby.
+		name: "otp-input-error",
+		route: OTP_PAGE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const section = page.locator('.demo-section[data-demo="error"]');
+			await section.scrollIntoViewIfNeeded();
+			await settle(page);
+			await capture("error", '.demo-section[data-demo="error"]');
+			return {
+				error: await page.evaluate(readOtp, "#otp-error-input"),
+				errorBorder: await probeColor(page, "var(--error-border)"),
+				errorFg: await probeColor(page, "var(--error-fg)"),
+			};
+		},
+		failures: (seen) => {
+			const error = asRecord(seen.error);
+			return [
+				...expectEqual("the fixture is a full wrong code", error.digits, ["4", "8", "2", "9", "1", "6"]),
+				...expectEqual("the slot edge is --error-border", error.slotBorder, seen.errorBorder),
+				...(error.slotBorder === seen.errorFg
+					? ["the slot edge was changed to --error-fg (owner Q6 keeps the soft edge)"]
+					: []),
+				...expectEqual("the digits are --error-fg", error.slotColor, seen.errorFg),
+				...expectEqual("the input has aria-invalid", error.invalid, "true"),
+				...(typeof error.describedText === "string" && error.describedText !== ""
+					? []
+					: ["aria-describedby does not resolve to non-empty error text"]),
+				...expectEqual("the error text is visible", error.describedVisible, true),
+			];
+		},
+	},
+	{
+		// The input covers every slot, so a hit test at any slot centre lands on it (and slots never steal focus).
+		name: "otp-input-hit",
+		route: OTP_PAGE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await page.locator('.demo-section[data-demo="typing"]').scrollIntoViewIfNeeded();
+			return {
+				typing: await page.evaluate(readOtpHits, "#otp-type"),
+				error: await page.evaluate(readOtpHits, "#otp-error-input"),
+			};
+		},
+		failures: (seen) => [
+			...expectEqual(
+				"elementFromPoint at each of the 6 slot centres is the input",
+				seen.typing,
+				Array<boolean>(6).fill(true),
+			),
+			...expectEqual("the same in the error state", seen.error, Array<boolean>(6).fill(true)),
+		],
+	},
+	{
+		// 390px: the 3·3 box is about 16.6rem wide, inside 17rem, and the page never overflows.
+		name: "otp-input-390",
+		route: OTP_PAGE,
+		viewport: MOBILE,
+		measure: async (page) => {
+			await page.locator('.demo-section[data-demo="typing"]').scrollIntoViewIfNeeded();
+			return { typing: await page.evaluate(readOtp, "#otp-type"), viewport: page.viewportSize()?.width ?? 0 };
+		},
+		failures: (seen) => {
+			const typing = asRecord(seen.typing);
+			return [
+				...(Number(typing.boxWidth) <= 272 && Number(typing.boxWidth) > 0
+					? []
+					: [`the box is ${String(typing.boxWidth)}px wide, expected 0 < width ≤ 17rem (272px)`]),
+				...(Number(typing.boxRight) <= Number(seen.viewport) ? [] : ["the box runs past the viewport edge"]),
+				...(Number(typing.pageOverflow) <= 1
+					? []
+					: [`the PAGE overflows horizontally by ${String(typing.pageOverflow)}px`]),
+			];
+		},
 	},
 ];
 
@@ -7184,6 +7399,7 @@ const CHECKS: Check[] = [
 			];
 		},
 	},
+	...otpChecks,
 ];
 
 // --- OverlapFinder checks (1.3.0, task 6.1) ------------------------------------

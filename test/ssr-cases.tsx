@@ -82,6 +82,7 @@ import {
 	NavList,
 	NumberInput,
 	OverlapFinder,
+	OtpInput,
 	PageHeader,
 	Pagination,
 	Popover,
@@ -589,5 +590,13 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 				{ kind: "inherit", scope: "project", name: "billing-api" },
 			]}
 		/>
+	),
+	// OtpInput (1.3.0)
+	OtpInput: () => (
+		<>
+			<OtpInput label="Verification code" defaultValue="4829" />
+			<OtpInput label="Verification code" hideLabel value="123456" error aria-describedby="otp-error" />
+			<OtpInput label="PIN" groups={[4]} charset="alphanumeric" defaultValue="a1b2" />
+		</>
 	),
 };

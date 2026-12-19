@@ -122,6 +122,14 @@ is a full-height inner `.btn` with `border-inline-start: 1px solid var(--border)
 - **Position overflow scrollers containing absolutely positioned `.sr-only` text.** Put `position: relative` on the scroller so it establishes the containing block. Otherwise those descendants can escape its clip and widen the page, as DiffView did at 390px.
 - **Keep `th` and `td` as table cells.** `display: flex` on the cell breaks table layout. Wrap its content in an inner flex element instead, as in Waterfall's `.waterfall-rh-body`.
 
+## OtpInput patterns (1.3.0)
+
+- **One real input, drawn slots.** The `<input>` covers the box (`z-index: 2`, the slots container is `pointer-events: none`) with transparent text, caret and `::selection`, but `opacity: 1` — iOS won't paste into `opacity: 0`, and the input is never `display: none`/`visibility: hidden`. `@media (scripting: none)` shows the plain input instead.
+- **The error edge is `--error-border` (~1.5:1) by owner decision Q6 (2026-12-19). Do not "fix" it to `--error-fg`/3:1 and do not add a contrast pair for it.** The error is `aria-invalid` + visible message text the consumer links with `aria-describedby` (or a `role="alert"` region); the digits are `--error-fg` (that pair IS documented). Every docs usage of `error` renders visible text. Input and NumberInput keep their `--error-fg` edge — the difference is deliberate.
+- **Selection model:** the active slots come from a selection signal fed by `select`/`keyup`/`click`/`focus`/`input` handlers (never `selectionchange`; happy-dom doesn't fire it). A collapsed caret before the append position is rewritten to a 1-character selection (`caretSelection`), so ArrowLeft/ArrowRight/Home/End are handled in `keydown` (move by slot) — letting the browser collapse a rewritten selection leaves the caret stuck. A click maps to the slot under `clientX`; in happy-dom every rect is zero, so it falls back to the native selection.
+- **Draft signal:** edits write `draft` and the committed value in the same flush, and an effect on the committed value clears the draft, so a parent that transforms or clears the code wins. A controlled parent that ignores an edit is detected right after the commit (`flush()` in the handler, then compare) and the input snaps back to the parent's value.
+- Caption follows the 1.0 label rule (a `.field-caption` span + `aria-label`, never a `<label>`), not the plan's `<label for>`. `onFocus`/`onBlur` are plain `(event) => void` props; the other input handlers belong to the component and are omitted from the props type.
+
 ## Scripts
 
 ```bash

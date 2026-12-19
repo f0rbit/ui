@@ -42,6 +42,7 @@ import {
 	NavList,
 	NumberInput,
 	OverlapFinder,
+	OtpInput,
 	PageHeader,
 	Popover,
 	Progress,
@@ -755,6 +756,17 @@ export const cases: Record<string, () => JSX.Element> = {
 			]}
 		/>
 	),
+	// OtpInput (1.3.0): slots rendered from the value, the input bound as a property (no server-only child).
+	"OtpInput partial": () => <OtpInput label="Verification code" defaultValue="4829" />,
+	// Siblings before and after: a hydration-id drift in the slots would show up on the later components.
+	"OtpInput after NumberInput": () => (
+		<div>
+			<NumberInput label="replicas" min={0} max={12} value={4} onChange={noop} />
+			<OtpInput label="Verification code" defaultValue="4829" />
+			<OtpInput label="Backup code" hideLabel value="123456" error aria-describedby="otp-error" />
+			<Textarea data-demo="after-otp" value="static" />
+		</div>
+	),
 };
 
 const field = (root: Element, selector: string) => {
@@ -808,6 +820,25 @@ const captionIs =
 		const caption = root.querySelector(".field-caption");
 		if (expected === null) return caption === null ? [] : ["caption rendered under hideLabel"];
 		return caption?.textContent === expected ? [] : [`caption shows ${JSON.stringify(caption?.textContent)}`];
+	};
+
+/**
+ * The nth OtpInput's first paint: the input's value, the digit in every slot (comma-joined, empty
+ * slots as ""), and no active slot or caret before anything is focused.
+ */
+const otpFirstPaint =
+	(index: number, value: string, digits: string) =>
+	(root: Element): string[] => {
+		const box = root.querySelectorAll(".otp-input-box").item(index);
+		const slots = [...box.querySelectorAll(".otp-input-slot")].map((slot) => slot.textContent).join(",");
+		return [
+			box.querySelector<HTMLInputElement>(".otp-input-field")?.value === value
+				? ""
+				: `otp ${String(index)} lost its value`,
+			slots === digits ? "" : `otp ${String(index)} slots show ${slots}`,
+			box.querySelectorAll(".otp-input-sep").length === 1 ? "" : `otp ${String(index)} separator count`,
+			box.querySelector("[data-active], .otp-input-caret") === null ? "" : `otp ${String(index)} active before focus`,
+		].filter(Boolean);
 	};
 
 /** Assertions on the parsed server markup and on the hydrated DOM (`test/hydration.ts`). */
@@ -1199,6 +1230,21 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 				? ""
 				: "the footer scope span is missing",
 			root.querySelector("caption")?.textContent === "Required approvals" ? "" : "the caption lost the label",
+		].filter(Boolean);
+	},
+	// "4829" + two empty slots, one separator, nothing active on first paint (no focus yet).
+	"OtpInput partial": otpFirstPaint(0, "4829", "4,8,2,9,,"),
+	"OtpInput after NumberInput": (root, phase) => {
+		const fields = [...root.querySelectorAll(".otp-input-field")];
+		return [
+			...otpFirstPaint(0, "4829", "4,8,2,9,,")(root),
+			...otpFirstPaint(1, "123456", "1,2,3,4,5,6")(root),
+			fields.at(1)?.getAttribute("aria-invalid") === "true" ? "" : "error lost aria-invalid",
+			fields.at(0)?.hasAttribute("aria-invalid") ? "aria-invalid on the wrong box" : "",
+			fields.at(1)?.getAttribute("aria-describedby") === "otp-error" ? "" : "aria-describedby lost",
+			root.querySelectorAll(".otp-input-error").length === 1 ? "" : "error class on the wrong boxes",
+			valueIs('textarea[data-demo="after-otp"]', "static")(root, phase).join(""),
+			valueIs(".number-input-field", "4")(root, phase).join(""),
 		].filter(Boolean);
 	},
 };

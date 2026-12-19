@@ -2049,6 +2049,42 @@ export const components: ComponentMeta[] = [
 			"Expecting an Override button or a badge in the header — the layer table draws neither; compose them beside it",
 		],
 	},
+	// OtpInput (1.3.0)
+	{
+		name: "OtpInput",
+		description: "A one-time-code field: joined slot groups drawn over one real input, so paste, SMS autofill and screen readers behave like a normal field.",
+		importStatement: 'import { OtpInput } from "@f0rbit/ui";',
+		props: [
+			{ name: "label", type: "string", description: "Accessible name of the input, shown as a visible caption unless hideLabel is set" },
+			{ name: "hideLabel", type: "boolean", default: "false", description: "Hide the visible caption; label stays the accessible name (aria-label)" },
+			{ name: "groups", type: "readonly number[]", default: "[3, 3]", description: "Slot count per group; the code length is their sum, so there is no separate length prop. [4] is one group of four with no separator" },
+			{ name: "value", type: "string", description: "Controlled code; sanitised and clipped to the length for display. Omit to use defaultValue" },
+			{ name: "defaultValue", type: "string", description: "Initial code of the uncontrolled field" },
+			{ name: "onValueChange", type: "(value: string) => void", description: "Called with the sanitised code after every edit that changes it" },
+			{ name: "onComplete", type: "(code: string) => void", description: "Called once each time an edit takes the code to full length; never on mount" },
+			{ name: "charset", type: "\"numeric\" | \"alphanumeric\"", default: "\"numeric\"", description: "Accepted characters; alphanumeric uppercases letters" },
+			{ name: "error", type: "boolean", default: "false", description: "Sets aria-invalid and the soft error edge with red digits. Always pair it with visible message text linked through aria-describedby" },
+			{ name: "aria-describedby", type: "string", description: "Id of the help or error text; forwarded to the input" },
+			{ name: "disabled", type: "boolean", default: "false", description: "Disable the field" },
+			{ name: "onFocus / onBlur", type: "(event: FocusEvent) => void", description: "Focus handlers on the input; blur also drops any uncommitted draft" },
+		],
+		examples: [
+			{ title: "Basic", code: '<OtpInput label="Verification code" onComplete={verify} />' },
+			{ title: "With an error", code: '<OtpInput label="Verification code" error aria-describedby="otp-error" />\n<p id="otp-error">That code didn\'t match.</p>' },
+		],
+		accessibilityNotes: [
+			"One control: one tab stop, one name (label) and one value; a screen reader reads the code as typed",
+			"The slots are aria-hidden drawings; only the input is focusable and it covers every slot, so any tap lands on it",
+			"error sets aria-invalid=\"true\"; the red edge is decorative, so the error text must be visible and linked with aria-describedby (or announced from a role=\"alert\" region)",
+			"autocomplete=\"one-time-code\" and inputmode let phones offer SMS codes and a numeric keypad",
+		],
+		commonMistakes: [
+			"Setting error without visible message text — the soft edge alone is not an error message",
+			"Building a six-input row instead — it breaks SMS autofill, paste, undo and screen readers",
+			"Reading the length from a prop — it is the sum of groups",
+			"Expecting a controlled parent to veto characters — the field sanitises first, then reports the cleaned code",
+		],
+	},
 ];
 
 export const componentsByName = new Map(components.map(c => [c.name, c]));

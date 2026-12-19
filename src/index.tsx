@@ -324,5 +324,8 @@ export type {
 	TemplatePart,
 } from "./components/setting-trace-model";
 
+// OtpInput (1.3.0)
+export { OtpInput, type OtpInputProps, type OtpCharset } from "./components/otp-input";
+
 // Design tokens
 export { tokens, type TokenName, type TokenMap, type Theme } from "./styles/tokens";
