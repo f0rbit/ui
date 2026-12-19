@@ -3024,6 +3024,38 @@ const lines = [
 
 ---
 
+### waterfall
+A span/timing treegrid with Tree guides, accent-tinted CSS-placed bars, the duration after each bar, marks, extra columns, a zoomable range and an optional windowed mode.
+
+**Exports:** Waterfall
+
+**Examples:**
+
+```tsx
+import { Waterfall } from "@f0rbit/ui";
+
+const spans = [
+  {
+    id: "root", label: "POST /runs", start: 0, duration: 920,
+    children: [
+      { id: "grants", label: "grants.check", start: 12, duration: 64 },
+      { id: "vault", label: "vault.messages", start: 400, duration: 470, tone: "error" },
+    ],
+  },
+];
+
+<Waterfall spans={spans} label="run trace" />
+```
+
+```tsx
+import { durationTicks, spanPercent } from "@f0rbit/ui";
+
+const ticks = durationTicks([0, 1200]);          // 0 ms … 1.2 s, as { percent, label, edge? }
+const bar = spanPercent([400, 870], [0, 1200]);   // { start: 33.3333, size: 39.1667 }
+```
+
+---
+
 ## CSS Tokens
 
 The library uses CSS custom properties for theming. Key tokens:

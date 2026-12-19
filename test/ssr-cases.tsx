@@ -108,10 +108,25 @@ import {
 	ToolbarSeparator,
 	Tooltip,
 	Tree,
+	Waterfall,
+	type WaterfallSpan,
 } from "../src/index";
 
 const noop = () => undefined;
 const DAY = 86_400_000;
+
+const waterfallSpans = (): WaterfallSpan[] => [
+	{
+		id: "root",
+		label: "POST /runs",
+		start: 0,
+		duration: 920,
+		children: [
+			{ id: "grants", label: "grants.check", start: 12, duration: 64 },
+			{ id: "vault", label: "vault.messages", start: 400, duration: 470, tone: "error" },
+		],
+	},
+];
 
 /** The plan's run fixture: a staged pipeline rollout, as plain data. */
 const RUN = {
@@ -521,4 +536,5 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			renderBody={(node) => <p>body for {node.data}</p>}
 		/>
 	),
+	Waterfall: () => <Waterfall spans={waterfallSpans()} label="run trace" />,
 };

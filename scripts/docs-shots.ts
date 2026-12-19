@@ -74,6 +74,7 @@ const MOBILE_PAGES = new Set([
 	"file-drop",
 	"json-tree",
 	"log-viewer",
+	"waterfall",
 	"installation",
 	"upgrading-to-1",
 ]);
@@ -1696,6 +1697,329 @@ const readJsonCopyFlash = (id: string): { valueFlash: boolean; pathFlash: boolea
 	};
 	return { valueFlash: flash("Copy value"), pathFlash: flash("Copy path") };
 };
+
+// --- Waterfall checks (tier 3, task 4.1) --------------------------------------
+
+const WATERFALL = "#waterfall-demo";
+const WATERFALL_ZOOM = "#waterfall-zoom-demo";
+const WATERFALL_COLUMNS = "#waterfall-columns-demo";
+
+type WaterfallBarRead = {
+	durationFits: boolean;
+	id: string | null;
+	dLeft: number;
+	dWidth: number;
+	cssStart: number;
+	cssSize: number;
+};
+
+/** Every drawn bar's native box against its --waterfall-start/size inside the lane's padding box (runs in the page). */
+const readWaterfallBars = (scope: string): WaterfallBarRead[] => {
+	const bars = [...document.querySelectorAll<HTMLElement>(`${scope} tr[data-waterfall-id] .waterfall-bar`)];
+	return bars.map((bar) => {
+		const lane = bar.closest<HTMLElement>(".waterfall-lane");
+		const cssStart = Number.parseFloat(bar.style.getPropertyValue("--waterfall-start"));
+		const cssSize = Number.parseFloat(bar.style.getPropertyValue("--waterfall-size"));
+		const id = bar.closest("tr")?.getAttribute("data-waterfall-id") ?? null;
+		if (!lane) return { id, dLeft: Number.NaN, dWidth: Number.NaN, cssStart, cssSize, durationFits: false };
+		const laneRect = lane.getBoundingClientRect();
+		const duration = lane.querySelector(".waterfall-dur")?.getBoundingClientRect();
+		const box = bar.getBoundingClientRect();
+		const innerLeft = laneRect.left + lane.clientLeft;
+		return {
+			id,
+			dLeft: box.left - (innerLeft + (cssStart / 100) * lane.clientWidth),
+			durationFits: !!duration && duration.left >= box.right && duration.right <= laneRect.right,
+			dWidth: box.width - Math.max((cssSize / 100) * lane.clientWidth, 2),
+			cssStart,
+			cssSize,
+		};
+	});
+};
+
+const waterfallBarFailures = (label: string, bars: WaterfallBarRead[], expected_count: number): string[] => [
+	...expectEqual(`${label}: drawn bars`, bars.length, expected_count),
+	...expectEqual(
+		`${label}: no clipped durations`,
+		bars.every((bar) => bar.durationFits),
+		true,
+	),
+	...bars.flatMap((bar) =>
+		Math.abs(bar.dLeft) <= 1 && Math.abs(bar.dWidth) <= 1
+			? []
+			: [
+					`${label}: bar ${String(bar.id)} is off its css vars by ${String(bar.dLeft)} / ${String(bar.dWidth)}px (start ${String(bar.cssStart)}%, size ${String(bar.cssSize)}%)`,
+				],
+	),
+];
+
+type WaterfallFocusRead = {
+	row: string | null;
+	cell: number | null;
+	tabStops: number;
+	rows: number;
+	rootExpanded: string | null;
+};
+
+/** The native focus position, tab-stop count and row state of the trace demo (runs in the page). */
+const readWaterfallFocus = (scope: string): WaterfallFocusRead => {
+	const active = document.activeElement;
+	const row = active instanceof Element ? active.closest("tr[data-waterfall-id]") : null;
+	const cellAttr = active instanceof Element ? active.getAttribute("data-waterfall-cell") : null;
+	const stops = [
+		...document.querySelectorAll<HTMLElement>(`${scope} tr[data-waterfall-id], ${scope} [data-waterfall-cell]`),
+	];
+	return {
+		row: row?.getAttribute("data-waterfall-id") ?? null,
+		cell: row === null ? null : active === row ? -1 : cellAttr === null ? null : Number(cellAttr),
+		tabStops: stops.filter((el) => el.tabIndex === 0).length,
+		rows: document.querySelectorAll(`${scope} tr[data-waterfall-id]`).length,
+		rootExpanded:
+			document.querySelector(`${scope} tr[data-waterfall-id="root"]`)?.getAttribute("aria-expanded") ?? null,
+	};
+};
+
+type WaterfallAnatomyRead = {
+	role: string | null;
+	groups: number;
+	levels: Array<string | null>;
+	selectedRows: Array<string | null>;
+	vaultTone: string | null;
+	durAfterBar: boolean;
+	gridcell: string | null;
+};
+
+/** Structure and per-row geometry of the trace demo (runs in the page). */
+const readWaterfallAnatomy = (scope: string): WaterfallAnatomyRead => {
+	const rows = [...document.querySelectorAll<HTMLElement>(`${scope} tr[data-waterfall-id]`)];
+	const durAfterBar = rows.every((row) => {
+		const bar = row.querySelector(".waterfall-bar")?.getBoundingClientRect();
+		const dur = row.querySelector(".waterfall-dur")?.getBoundingClientRect();
+		return bar === undefined || dur === undefined || dur.left >= bar.right - 0.5;
+	});
+	const vault = document.querySelector(`${scope} tr[data-waterfall-id="vault"]`);
+	return {
+		role: document.querySelector(`${scope} table`)?.getAttribute("role") ?? null,
+		groups: document.querySelectorAll(`${scope} [role="group"]`).length,
+		levels: rows.map((row) => row.getAttribute("aria-level")),
+		selectedRows: rows
+			.filter((row) => row.getAttribute("aria-selected") === "true")
+			.map((row) => row.getAttribute("data-waterfall-id")),
+		vaultTone: vault?.querySelector(".waterfall-bar")?.getAttribute("data-tone") ?? null,
+		durAfterBar,
+		gridcell: vault?.querySelector(".waterfall-lane")?.getAttribute("aria-label") ?? null,
+	};
+};
+
+type WaterfallAxisRead = {
+	labels: Array<{ text: string; left: number; right: number; edge: string | null }>;
+	boxLeft: number;
+	boxRight: number;
+	pageOverflow: number;
+};
+
+/** Visible axis labels (colour not transparent, not data-hidden) with their native rects (runs in the page). */
+const readWaterfallAxis = (scope: string): WaterfallAxisRead => {
+	const axis = document.querySelector<HTMLElement>(`${scope} .waterfall-axis-cell .time-axis`);
+	const box = axis?.getBoundingClientRect();
+	const ticks = [...(axis?.querySelectorAll<HTMLElement>(".time-axis-tick") ?? [])];
+	const labels = ticks.flatMap((tick) => {
+		const label = tick.querySelector<HTMLElement>(".time-axis-label");
+		if (!label || tick.hasAttribute("data-hidden")) return [];
+		const colour = getComputedStyle(label).color;
+		if (colour === "rgba(0, 0, 0, 0)" || colour === "transparent") return [];
+		const rect = label.getBoundingClientRect();
+		return [{ text: label.textContent, left: rect.left, right: rect.right, edge: tick.getAttribute("data-edge") }];
+	});
+	return {
+		labels,
+		boxLeft: box?.left ?? Number.NaN,
+		boxRight: box?.right ?? Number.NaN,
+		pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+	};
+};
+
+const waterfallAxisFailures = (label: string, seen: WaterfallAxisRead): string[] => {
+	const sorted = seen.labels.toSorted((a, b) => a.left - b.left);
+	const overlaps = sorted.flatMap((current, i) => {
+		const next = sorted.at(i + 1);
+		return next && current.right > next.left + 0.5 ? [`"${current.text}" overlaps "${next.text}"`] : [];
+	});
+	const outside = seen.labels.filter(
+		(item) => item.edge !== null && (item.left < seen.boxLeft - 0.5 || item.right > seen.boxRight + 0.5),
+	);
+	return [
+		...(seen.labels.length >= 2 ? [] : [`${label}: fewer than two visible tick labels`]),
+		...overlaps.map((message) => `${label}: ${message}`),
+		...outside.map((item) => `${label}: edge label "${item.text}" leaves the axis box`),
+		...(seen.pageOverflow <= 1 ? [] : [`${label}: the page overflows horizontally by ${String(seen.pageOverflow)}px`]),
+	];
+};
+
+const waterfallPress = async (page: Page, key: string) => {
+	await page.keyboard.press(key);
+	await settle(page);
+};
+
+const waterfallBarChecks: Check[] = [
+	{ name: "waterfall-bars", viewport: DESKTOP },
+	{ name: "waterfall-bars-390", viewport: MOBILE },
+].map(
+	({ name, viewport }): Check => ({
+		// --waterfall-start/size map to the native bar box at rest and after a range change, with
+		// the second capture showing the zoomed range (a span outside it draws no bar).
+		name,
+		route: `${BASE}/components/waterfall/`,
+		viewport,
+		measure: async (page, capture) => {
+			await page.locator(WATERFALL).scrollIntoViewIfNeeded();
+			await settle(page);
+			const rest = await page.evaluate(readWaterfallBars, WATERFALL);
+			await page.locator(`${WATERFALL_ZOOM} button`).first().click();
+			await settle(page);
+			await page.locator(WATERFALL_ZOOM).scrollIntoViewIfNeeded();
+			const zoomed = await page.evaluate(readWaterfallBars, WATERFALL_ZOOM);
+			await capture("zoomed", WATERFALL_ZOOM);
+			return { rest, zoomed };
+		},
+		failures: (seen) => [
+			...waterfallBarFailures("rest", seen.rest as WaterfallBarRead[], 7),
+			...waterfallBarFailures("zoomed 380–900 ms", seen.zoomed as WaterfallBarRead[], 4),
+		],
+	}),
+);
+
+const waterfallChecks: Check[] = [
+	{
+		// 7:A anatomy: a flat treegrid (aria-level, no nested groups), the duration label after
+		// each bar, the error tone on vault.messages and the controlled selection.
+		name: "waterfall",
+		route: `${BASE}/components/waterfall/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(WATERFALL).scrollIntoViewIfNeeded();
+			await settle(page);
+			const seen = await page.evaluate(readWaterfallAnatomy, WATERFALL);
+			await capture("anatomy", WATERFALL);
+			return { ...seen };
+		},
+		failures: (seen) => [
+			...expectEqual("the table is a treegrid", seen.role, "treegrid"),
+			...expectEqual("no nested role=group", seen.groups, 0),
+			...expectEqual("aria-level runs 1,2,2,3,3,2,2", seen.levels, ["1", "2", "2", "3", "3", "2", "2"]),
+			...expectEqual("the demo selects vault", seen.selectedRows, ["vault"]),
+			...expectEqual("the errored span is tone-marked", seen.vaultTone, "error"),
+			...expectEqual("every duration label sits after its bar", seen.durAfterBar, true),
+			...expectEqual("the bar gridcell is named", seen.gridcell, "starts at 400 ms, lasts 470 ms"),
+		],
+	},
+	{
+		// APG treegrid, rows first: Right enters the cells, Left walks back out then collapses, a
+		// leaf's Left goes to the parent, typeahead and PageDown jump rows, one tab stop throughout.
+		name: "waterfall-keyboard",
+		route: `${BASE}/components/waterfall/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const focus = await probeColor(page, "var(--focus)");
+			await page.locator(WATERFALL).scrollIntoViewIfNeeded();
+			await page.evaluate(() =>
+				document.querySelector<HTMLElement>('#waterfall-demo tr[data-waterfall-id="root"]')?.focus(),
+			);
+			await settle(page);
+			const start = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await waterfallPress(page, "ArrowDown");
+			const down = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await waterfallPress(page, "ArrowRight");
+			const header = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await waterfallPress(page, "ArrowRight");
+			const lane = await page.evaluate(readWaterfallFocus, WATERFALL);
+			const ring = await page.evaluate(readOutlineRing, `${WATERFALL} tr[data-waterfall-id="grants"] .waterfall-lane`);
+			await capture("lane-focus", WATERFALL);
+			await waterfallPress(page, "Escape");
+			const escaped = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await waterfallPress(page, "ArrowLeft");
+			const parent = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await waterfallPress(page, "ArrowLeft");
+			const collapsed = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await capture("collapsed", WATERFALL);
+			await waterfallPress(page, "ArrowRight");
+			const expanded = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await waterfallPress(page, "v");
+			const typed = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await waterfallPress(page, "PageDown");
+			const paged = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await waterfallPress(page, "Home");
+			const home = await page.evaluate(readWaterfallFocus, WATERFALL);
+			return { focus, start, down, header, lane, ring, escaped, parent, collapsed, expanded, typed, paged, home };
+		},
+		failures: (seen) => {
+			const at = (key: string): WaterfallFocusRead => seen[key] as WaterfallFocusRead;
+			const ring = asRecord(seen.ring);
+			const where = (key: string): [string | null, number | null] => [at(key).row, at(key).cell];
+			return [
+				...expectEqual("start: the root row is focused", where("start"), ["root", -1]),
+				...expectEqual("ArrowDown moves to the next row", where("down"), ["grants", -1]),
+				...expectEqual("ArrowRight enters the rowheader", where("header"), ["grants", 0]),
+				...expectEqual("ArrowRight again lands in the bar lane", where("lane"), ["grants", 1]),
+				...expectEqual("Escape returns to the row", where("escaped"), ["grants", -1]),
+				...expectEqual("ArrowLeft on a leaf moves to its parent", where("parent"), ["root", -1]),
+				...expectEqual("ArrowLeft on an open parent collapses it in place", where("collapsed"), ["root", -1]),
+				...expectEqual(
+					"collapsed: aria-expanded false and one row",
+					[at("collapsed").rootExpanded, at("collapsed").rows],
+					["false", 1],
+				),
+				...expectEqual(
+					"ArrowRight on a closed parent expands in place",
+					[at("expanded").rootExpanded, at("expanded").rows, ...where("expanded")],
+					["true", 7, "root", -1],
+				),
+				...expectEqual("typeahead v jumps to vault.messages", where("typed"), ["vault", -1]),
+				...expectEqual("PageDown clamps to the last row", where("paged"), ["pulse", -1]),
+				...expectEqual("Home returns to the first row", where("home"), ["root", -1]),
+				...[
+					"start",
+					"down",
+					"header",
+					"lane",
+					"escaped",
+					"parent",
+					"collapsed",
+					"expanded",
+					"typed",
+					"paged",
+					"home",
+				].flatMap((key) =>
+					at(key).tabStops === 1 ? [] : [`${key}: ${String(at(key).tabStops)} tab stops, expected exactly 1`],
+				),
+				...expectEqual("the focused lane cell has an inset ring", [ring.outline, ring.offset], ["solid", "-2px"]),
+				...expectEqual("the ring colour is --focus", ring.colour, seen.focus),
+			];
+		},
+	},
+	{
+		// At 390 no two visible tick labels overlap and the edge labels stay inside the axis box
+		// (the middle labels hide under the narrow-container query, their marks stay).
+		name: "waterfall-axis-390",
+		route: `${BASE}/components/waterfall/`,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await page.locator(WATERFALL).scrollIntoViewIfNeeded();
+			await settle(page);
+			const trace = await page.evaluate(readWaterfallAxis, WATERFALL);
+			await capture("axis", WATERFALL);
+			await page.locator(WATERFALL_COLUMNS).scrollIntoViewIfNeeded();
+			const columns = await page.evaluate(readWaterfallAxis, WATERFALL_COLUMNS);
+			await capture("axis-columns", WATERFALL_COLUMNS);
+			return { trace, columns };
+		},
+		failures: (seen) => [
+			...waterfallAxisFailures("trace", seen.trace as WaterfallAxisRead),
+			...waterfallAxisFailures("columns", seen.columns as WaterfallAxisRead),
+		],
+	},
+	...waterfallBarChecks,
+];
 
 const CHECKS: Check[] = [
 	{
@@ -6226,6 +6550,7 @@ const CHECKS: Check[] = [
 			];
 		},
 	},
+	...waterfallChecks,
 ];
 
 const wanted = (slug: string) => !only || only.includes(slug);

@@ -62,9 +62,32 @@ import {
 	Toolbar,
 	ToolbarSeparator,
 	Tree,
+	Waterfall,
+	type WaterfallSpan,
 } from "../src/index";
 
 const noop = () => undefined;
+
+/** Built per case (no module-scope JSX or shared nodes): a nested trace with one errored span. */
+const waterfallSpans = (): WaterfallSpan[] => [
+	{
+		id: "root",
+		label: "POST /runs",
+		start: 0,
+		duration: 920,
+		children: [
+			{ id: "grants", label: "grants.check", start: 12, duration: 64 },
+			{
+				id: "corpus",
+				label: "corpus.upload",
+				start: 80,
+				duration: 310,
+				children: [{ id: "r2", label: "r2.put", start: 96, duration: 140 }],
+			},
+			{ id: "vault", label: "vault.messages", start: 400, duration: 470, tone: "error" },
+		],
+	},
+];
 /**
  * The plain DataTable's server markup, pinned: with no new props nothing may change. The
  * hydration runner compiles with dev bookkeeping (`_hk` owner ids, comment anchors), which is
@@ -618,6 +641,15 @@ export const cases: Record<string, () => JSX.Element> = {
 	// Tab must work without a Tabs parent (the Astro-island path): its context is
 	// nullable after the port, so a standalone Tab hydrates unchanged.
 	"Tab (no Tabs parent)": () => <Tab value="a">a</Tab>,
+	// Nested rows (Show/For under the treegrid), a JSX column cell, a mark and the shared axis.
+	"Waterfall nested": () => (
+		<Waterfall
+			spans={waterfallSpans()}
+			label="run trace"
+			marks={[{ time: 500, label: "p95" }]}
+			columns={[{ key: "kind", header: "kind", render: (span) => <b>{span.tone ?? "ok"}</b> }]}
+		/>
+	),
 };
 
 const field = (root: Element, selector: string) => {
@@ -909,5 +941,28 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 	"Tab (no Tabs parent)": (root) => {
 		const tab = root.querySelector('[data-tab-value="a"]');
 		return tab?.textContent === "a" ? [] : ["standalone tab markup lost on hydration"];
+	},
+	// Everything is expanded by default: 5 rows, vault's bar at 43.4783% / 51.087% of 0–920,
+	// one tab stop (the first row), a header mark label and the JSX column cell.
+	"Waterfall nested": (root) => {
+		const rowsSeen = [...root.querySelectorAll("tr[data-waterfall-id]")];
+		const vaultBar = root.querySelector('tr[data-waterfall-id="vault"] .waterfall-bar');
+		const style = (vaultBar?.getAttribute("style") ?? "").replace(/\s+/g, "");
+		const stops = rowsSeen.filter((row) => row.getAttribute("tabindex") === "0");
+		return [
+			rowsSeen.length === 5 ? "" : `expected 5 rows, found ${String(rowsSeen.length)}`,
+			rowsSeen.at(3)?.getAttribute("aria-level") === "3" ? "" : "r2 lost aria-level=3",
+			style.includes("--waterfall-start:43.4783%") && style.includes("--waterfall-size:51.087%")
+				? ""
+				: `vault bar geometry drifted: ${style}`,
+			stops.length === 1 && stops.at(0)?.getAttribute("data-waterfall-id") === "root"
+				? ""
+				: "the roving tab stop is not the single first row",
+			root.querySelector(".waterfall-mark-label")?.textContent === "p95" ? "" : "mark label lost",
+			root.querySelector('tr[data-waterfall-id="vault"] .waterfall-col')?.textContent === "error"
+				? ""
+				: "the column cell lost its JSX content",
+			root.querySelectorAll(".waterfall-axis-cell .time-axis-tick").length > 2 ? "" : "axis ticks missing",
+		].filter(Boolean);
 	},
 };

@@ -1802,6 +1802,48 @@ export const components: ComponentMeta[] = [
 			"Reading line.content for the level colour — pass level and let the component render the word",
 		],
 	},
+	{
+		name: "Waterfall",
+		description: "A span/timing treegrid: nested rows with Tree guides, accent-tinted CSS bars placed by --waterfall-start/size, the duration after each bar, marks, extra columns and an optional windowed mode.",
+		importStatement: 'import { Waterfall } from "@f0rbit/ui";',
+		props: [
+			{ name: "spans", type: "readonly WaterfallSpan[]", description: "{ id, label, start, duration, tone?, children?, data? } — start and duration share one unit (ms), absolute or trace-relative" },
+			{ name: "label", type: "string", description: "Accessible name of the treegrid" },
+			{ name: "range", type: "[number, number]", description: "Zoom/pan window in the spans' unit. Default: min start → max end over every span. Spans outside it draw no bar" },
+			{ name: "marks", type: "{ time: number; label: string }[]", description: "Vertical reference lines through every lane, labelled in the header only" },
+			{ name: "columns", type: "{ key: string; header: string; render: (span) => JSX.Element }[]", description: "Extra gridcells between the span name and the bar lane" },
+			{ name: "defaultExpanded", type: "boolean | string[]", default: "true", description: "Initial expansion (read once): true = every parent open, false = none, or the ids to open" },
+			{ name: "expanded", type: "string[]", description: "Controlled expanded ids" },
+			{ name: "onExpandedChange", type: "(expanded: string[]) => void", description: "Called with the next expanded ids" },
+			{ name: "selected", type: "string | null", description: "Controlled selected span id" },
+			{ name: "onSelectedChange", type: "(id: string | null) => void", description: "Called on row click, Enter or Space; selecting the selected row clears it" },
+			{ name: "formatTime", type: "(ms: number) => string", description: "Formats the duration label and the bar cell's accessible name (default formatDuration: 182 ms, 1.24 s)" },
+			{ name: "virtual", type: "{ height: number; rowHeight: number }", description: "Fixed-height windowed scrolling; rows are exactly rowHeight px and never wrap" },
+			{ name: "…div attrs", type: "JSX.HTMLAttributes<HTMLDivElement>", description: "class and other div attributes pass through" },
+		],
+		examples: [
+			{
+				title: "Basic",
+				code: '<Waterfall\n  label="run trace"\n  spans={[\n    { id: "root", label: "POST /runs", start: 0, duration: 920, children: [\n      { id: "vault", label: "vault.messages", start: 400, duration: 470, tone: "error" },\n    ] },\n  ]}\n/>',
+			},
+			{ title: "Zoomed with a mark", code: '<Waterfall spans={spans} label="run trace" range={[380, 900]} marks={[{ time: 500, label: "p95" }]} />' },
+		],
+		accessibilityNotes: [
+			"APG treegrid: flat role=row rows carry aria-level/aria-posinset/aria-setsize/aria-expanded/aria-selected, with no nested groups",
+			"Each row has a rowheader (the span name) and a bar gridcell named \"starts at 120 ms, lasts 340 ms\"",
+			"Rows first: Up/Down/Home/End/PageUp/PageDown move rows, Right expands then enters the cells, Left walks back out then collapses, Escape returns to the row, typing jumps to the next row starting with the letter",
+			"Selection is on the row (aria-selected); tone is also carried by the duration text colour and the accessible name, never colour alone",
+		],
+		compositionPatterns: [
+			"Trace detail pane: selected={id()} onSelectedChange={setId} and render the chosen span's data beside it",
+			"Zoom control: keep range in a signal and hand it to Waterfall; the axis ticks and every bar re-derive",
+		],
+		commonMistakes: [
+			"Mixing units — start, duration, range and marks must all be in the same unit as formatTime expects",
+			"Expecting bars for spans outside range — they draw no bar and the cell reads \"outside the visible range\"",
+			"Reading defaultExpanded after mount — it seeds once; control expansion with expanded",
+		],
+	},
 ];
 
 export const componentsByName = new Map(components.map(c => [c.name, c]));

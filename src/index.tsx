@@ -276,6 +276,14 @@ export {
 } from "./components/time-axis";
 export { JsonTree, type JsonTreeProps, type JsonValue } from "./components/json-tree";
 export { LogViewer, type LogViewerProps, type LogLine, type LogLevel } from "./components/log-viewer";
+export {
+	Waterfall,
+	type WaterfallProps,
+	type WaterfallSpan,
+	type WaterfallTone,
+	type WaterfallColumn,
+	type WaterfallMark,
+} from "./components/waterfall";
 
 // Design tokens
 export { tokens, type TokenName, type TokenMap, type Theme } from "./styles/tokens";
