@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.1.0
+
+The Tier 3 data-tooling release: DataTable gains **sorting, row selection and virtual rows**, and two new devtool components join the set — **JsonTree** (an interactive JSON viewer) and **LogViewer** (a virtualised log tail). Tree learns `label`/`itemLabel`, five `Icon*` glyphs are added, native scrollbars follow the theme, and the async Combobox takes an injectable `schedule`. Everything is additive — no breaking changes and no union members changed.
+
+### Added
+
+- **DataTable sorting:** `sortable`/`sortValue` on a column render a full-cell sort button in the header (the button's accessible name is the header text) with the `aria-sort` cycle ascending → descending → ascending, driven by `IconArrowUp`/`IconArrowDown` (the active one darkens). `sort`/`defaultSort`/`onSortChange` control it; `manualSort` renders rows as given while headers still show the state and fire `onSortChange`. Sorting is stable, puts nulls last, and collates with `Intl.Collator("en", { numeric: true })` so server and client agree — no hydration drift.
+- **DataTable row selection:** `selectable` adds a select column of full-cell checkboxes, revealed by row hover, focus-within or once anything is selected (under `(hover: none)` only the header select-all box is always visible). `selected`/`defaultSelected`/`onSelectedChange` control the key list, `rowLabel` names each checkbox ("Select {rowLabel}"), `isRowSelectable` excludes rows from select-all, and a `role="status"` count line announces one text change per user action — its strings are overridden by `selectionText`.
+- **DataTable virtual rows:** `virtual: { height, rowHeight, overscan }` renders a window in a sticky-header scroller at fixed `rowHeight` (`--data-table-row-height`), with `aria-rowcount`/`aria-rowindex` and roving arrow keys on clickable rows (End jumps to the last row via scroll-to-reveal). The window maths lives in `virtual-window.ts`, shared with LogViewer.
+- **`JsonTree`** (+ `JsonValue`, `JsonTreeProps`): a collapsible JSON viewer on Tree semantics. Ids are RFC 6901 pointers (`~0`/`~1` escaped), large arrays chunk into `/items#0-99` range rows, every container carries a budgeted single-line preview (60 characters, `aria-hidden`), primitive values are type-coloured, and copy value/copy path actions go through an injectable `clipboard`. `label` names the tree, `defaultExpandDepth` pre-expands, `expanded`/`onExpandedChange` control it, and a swapped `value` keeps the expanded ids that still exist.
+- **`LogViewer`** (+ `LogLine`, `LogLevel`, `LogViewerProps`): a virtualised log viewport on `--code-bg` — line-number gutter, the level as a tone-coloured word (no badge, no row wash), case-insensitive `<mark>` substring highlighting and an `empty` slot. Follow-to-bottom tracks appended lines (`follow`/`defaultFollow`/`onFollowChange`); while unfollowed, a "{n} new lines" pill jumps back to the newest line. `announce` opts into `role="log"`.
+- **Tree `label`/`itemLabel`:** `aria-label` on the `role="tree"` root and on each `role="treeitem"` (`itemLabel(node, depth)`, so a parent's name need not fold in its descendants' text) — the hook JsonTree's labels are built on. Absent → no attribute, today's markup.
+- Icons: `IconArrowUp`, `IconArrowDown`, `IconCopy`, `IconCheck` and `IconLink` join the `Icon*` set (CodeBlock's copy button uses `IconCopy`/`IconCheck`; JsonTree's copy-path button uses `IconLink`).
+- **Tree `onRowKey(rowId, event) => boolean`:** a row keyboard hook, called after the interactive-descendant guard (keys from a link, button or input inside the row never reach it) with the row's `data-tree-id`. Return `true` to consume the key and the tree skips its own navigation. JsonTree uses it for keyboard copy.
+- **JsonTree keyboard copy:** on a focused row, `c` copies the value and `Shift+C` copies the path through the same `clipboard` as the row buttons, which flash the check icon.
+- **DataTable card-mode toolbar:** in the narrow-container card layout a table with `selectable` or any `sortable` column keeps its header as a visible toolbar (`table[data-card-toolbar]`), so sort buttons and select-all stay reachable. Card rows place the select checkbox at the card's top-right and paint the selected tint on the whole card.
+- **DataTable scroll-region semantics:** a virtual table without `onRowClick` gets `role="region"`, `aria-label` (`label`, else "Table rows") and `tabindex="0"` on its scroller, so it is keyboard-scrollable.
+- **Combobox `schedule`:** an injectable debounce scheduler (`(run, ms) => () => cancel`, default `setTimeout`) on the async modes — tests drive the debounce with a manual queue instead of real timers. Landed on main after 1.0.0.
+
+### Fixed
+
+- Tree row hover keys on the row itself (`.tree-main:hover`) instead of a descendant selector, so hovering a child no longer tints and reveals the actions of every ancestor row; the actions also reveal on keyboard focus. JsonTree's copy actions are absolutely positioned, so at rest they reserve no width and no longer truncate keys on narrow panels.
+- The DataTable selection count line has a fixed minimum height (1.875rem), so it no longer shifts the table when the Clear button appears.
+- `color-scheme` follows the theme (`light` by default, `dark` under the same selectors as the dark tokens), so a page forced to `data-theme="dark"` on a light OS gets dark UA scrollbars and form chrome.
+- Virtual rows render at exactly `rowHeight` (the row separator is an inset shadow inside the box), and virtual scrollers set `overflow-anchor: none` — Chrome's scroll anchoring no longer shifts `scrollTop` by rows on a window swap, and long tables no longer drift ~1px per row.
+- A controlled checkbox keeps its committed state: never `preventDefault` the click (the browser restored the pre-click `checked`, so a selected DataTable row showed an empty box); the pre-click value is handed back and the bound `checked` applies the committed answer.
+- Tree keyboard works from an empty-string id: JsonTree's root row is the pointer `""`, which the old `if (!id)` truthiness check swallowed.
+- Virtual window spacers ignore reduced-motion transitions (`transition-property: none`): reset.css's reduced-motion rule gives every element a 0.01ms `all` transition, so a spacer kept its stale size for a frame and a same-flush `scrollTop` write clamped short — follow-to-bottom silently failed under `prefers-reduced-motion`.
+- CodeBlock's copy icons render through the shared `Svg` (`IconCopy`/`IconCheck`); the inline copies are gone.
+- The per-test timeout is honoured: bunfig.toml's `[test] timeout` key is silently ignored by bun's parser (oven-sh/bun#7789), so every `bun test` call site (the package.json script, the test-files/gate scripts and CI) passes `--timeout 20000` explicitly.
+
+### Notes
+
+- **Virtual-mode limits** (owner decision Q4): fixed px row heights everywhere — no variable row heights, no line wrap in LogViewer, and no narrow-container card layout in virtual DataTable. The non-virtual DataTable keeps auto row heights and no wrap.
+- **Inactive sort arrows are decorative** (owner decision Q8, 2026-12-18): they are drawn at 35% `--fg-faint` (~1.6:1) as the demo showed; sortability is the `<button>` + `aria-sort` + the active `--fg` arrow. No contrast pair is documented for them and no threshold is lowered.
+
 ## 1.0.0
 
 The Solid 2 release: a packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps, now on Solid 2. The component APIs survived the port almost intact — the breaking surface is the Solid 2 JSX rules plus three deliberate API decisions (label rule A, the `ProgressRingTone` removal, `.number-input-box`). New in 1.0 are three APIs built on Solid 2's async-in-graph: Combobox async option sources, AlertDialog retry on a failed Confirm and `toastPromise()`. The step-by-step guide is [Upgrading to 1.0](https://f0rbit.github.io/ui/getting-started/upgrading-to-1/).

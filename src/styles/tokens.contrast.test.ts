@@ -264,12 +264,44 @@ export const documentedPairs: Pair[] = [
 		on: ["--bg", "--primary-tint-hover"],
 		min: TEXT,
 	},
+	// DataTable 2:B: a selected row's checkbox (--accent box) and cell text (--fg-muted) sit on the
+	// selected-row tint. The ~1.6:1 inactive sort arrows (1:B) are decorative (owner decision Q8,
+	// 2026-12-18) and deliberately NOT a documented pair.
+	{
+		name: "selected-row checkbox (--accent) vs --bg + --primary-tint-active",
+		fg: v("--accent"),
+		on: ["--bg", "--primary-tint-active"],
+		min: UI,
+	},
+	{
+		name: "selected-row text (--fg-muted) on --bg + --primary-tint-active",
+		fg: v("--fg-muted"),
+		on: ["--bg", "--primary-tint-active"],
+		min: TEXT,
+	},
 	{ name: "progress fill --accent vs --border track", fg: v("--accent"), on: ["--border"], min: UI },
 	{ name: "progress fill --success-fg vs --border track", fg: v("--success-fg"), on: ["--border"], min: UI },
 	{ name: "progress fill --warning-fg vs --border track", fg: v("--warning-fg"), on: ["--border"], min: UI },
 	{ name: "progress fill --error-fg vs --border track", fg: v("--error-fg"), on: ["--border"], min: UI },
 	{ name: "progress fill --info-fg vs --border track", fg: v("--info-fg"), on: ["--border"], min: UI },
 	{ name: "progress fill --neutral-fg vs --border track", fg: v("--neutral-fg"), on: ["--border"], min: UI },
+	// Tier 3 JsonTree: tone words on a focused/hovered row surface.
+	{ name: "--success-fg on --bg-alt", fg: v("--success-fg"), on: ["--bg-alt"], min: TEXT },
+	{ name: "--info-fg on --bg-alt", fg: v("--info-fg"), on: ["--bg-alt"], min: TEXT },
+	{ name: "--warning-fg on --bg-alt", fg: v("--warning-fg"), on: ["--bg-alt"], min: TEXT },
+	// Tier 3 LogViewer: the gutter/time (--fg-faint) and level words sit on --code-bg.
+	{ name: "--fg-faint on --code-bg", fg: v("--fg-faint"), on: ["--code-bg"], min: TEXT },
+	{ name: "--info-fg on --code-bg", fg: v("--info-fg"), on: ["--code-bg"], min: TEXT },
+	{ name: "--warning-fg on --code-bg", fg: v("--warning-fg"), on: ["--code-bg"], min: TEXT },
+	{ name: "--error-fg on --code-bg", fg: v("--error-fg"), on: ["--code-bg"], min: TEXT },
+	// LogViewer's <mark>: --code-fg on the 16% --info-fg oklab wash over --code-bg
+	// (10.38 / 8.61), measured with the file's own maths.
+	{
+		name: "log mark --code-fg on --code-bg + 16% info wash",
+		fg: v("--code-fg"),
+		on: ["--code-bg", "color-mix(in oklab, var(--info-fg) 16%, transparent)"],
+		min: TEXT,
+	},
 ];
 
 export type Finding = { theme: Theme; pair: string; ratio: number; min: number; pass: boolean };

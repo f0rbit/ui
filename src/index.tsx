@@ -29,6 +29,11 @@ export {
 	IconChevronLeft,
 	IconChevronRight,
 	IconCalendar,
+	IconArrowUp,
+	IconArrowDown,
+	IconCopy,
+	IconLink,
+	IconCheck,
 	type IconProps,
 } from "./components/icon";
 export { Empty, type EmptyProps } from "./components/empty";
@@ -216,6 +221,7 @@ export {
 // Data display
 export { ListRow, ListRowGroup, type ListRowProps, type ListRowGroupProps } from "./components/list-row";
 export { DataTable, type DataTableProps, type DataTableColumn, type DataTableAlign } from "./components/data-table";
+export type { DataTableSort, DataTableSortDirection, DataTableSortValue } from "./components/data-table-model";
 export { CodeBlock, type CodeBlockProps, type ClipboardWriter } from "./components/code-block";
 export { Skeleton, type SkeletonProps } from "./components/skeleton";
 export { Breadcrumb, type BreadcrumbProps, type BreadcrumbItem } from "./components/breadcrumb";
@@ -255,6 +261,8 @@ export {
 	formatNumber,
 	formatDay,
 } from "./components/mini-chart-scale";
+export { JsonTree, type JsonTreeProps, type JsonValue } from "./components/json-tree";
+export { LogViewer, type LogViewerProps, type LogLine, type LogLevel } from "./components/log-viewer";
 
 // Design tokens
 export { tokens, type TokenName, type TokenMap, type Theme } from "./styles/tokens";

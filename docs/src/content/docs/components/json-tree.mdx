@@ -1,0 +1,88 @@
+---
+title: JsonTree
+description: A collapsible JSON viewer on Tree semantics with RFC 6901 pointer ids, devtools-style inline previews, copy value/path actions and chunked arrays.
+---
+
+import { JsonTreeDemo } from '../../../components/demos/JsonTreeDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<JsonTreeDemo client:load />
+
+## Usage
+
+```tsx
+import { JsonTree } from "@f0rbit/ui";
+
+const run = {
+  id: "r_9f2c",
+  package: "anthropic-search",
+  stages: [
+    { name: "staging", traffic: 0, bake: "0m" },
+    { name: "full", traffic: 100, bake: "0m" },
+  ],
+  cached: false,
+  error: null,
+};
+
+<JsonTree value={run} label="run" />
+```
+
+## Props
+
+<PropsTable props={getComponent("JsonTree").props} client:load />
+
+## Expansion
+
+`defaultExpandDepth` seeds how many levels start expanded — the default `1` expands the root only, so its children are visible and collapsed. `2` also expands the children:
+
+```tsx
+<JsonTree value={run} label="run" defaultExpandDepth={2} />
+```
+
+For controlled expansion pass `expanded` (RFC 6901 pointer ids) and handle `onExpandedChange`:
+
+```tsx
+const [ids, setIds] = createSignal<string[]>([]);
+
+<JsonTree
+  value={run}
+  label="run"
+  expanded={ids()}
+  onExpandedChange={setIds}
+/>
+```
+
+Swapping `value` keeps every expanded id that still exists in the new document and silently ignores stale ones, so refreshing a poll payload never collapses the user's view.
+
+## Previews and value colours
+
+Containers render a faint, single-line devtools-style preview (`{id: "r_9f2c", package: "anthropic-search", …}`), truncated at a fixed character budget. It is `aria-hidden` and shows whether the node is collapsed or expanded. Primitive values are tone-coloured by type — strings keep their quotes, `null` renders as the word null — so the type is never colour alone.
+
+Range rows (`[0 … 99]`, from `chunkSize`) show no preview and no copy actions.
+
+## Copy actions
+
+Every row carries "Copy value" / "Copy path" ghost buttons (`copy={false}` to remove them) — a copy glyph and a link glyph, which briefly turn into a check after the write lands. Pass a `clipboard` writer to route the writes:
+
+```tsx
+<JsonTree
+  value={run}
+  label="run"
+  clipboard={(text) => navigator.clipboard.writeText(text)}
+/>
+```
+
+## Accessibility
+
+- Built on the [Tree](/components/tree/) component: `role="tree"`/`treeitem` semantics, arrow-key roving focus, `Home`/`End`, `aria-expanded` — all inherited.
+- Each row's accessible name is a concise `key: value` / `key, array, N items` label (`itemLabel` under the hood), never the raw 60-character preview.
+- The preview is `aria-hidden`; screen readers hear the concise label instead.
+- Copy buttons are `tabindex={-1}`: rows are reached with arrow keys, and the buttons stay pointer-only affordances.
+- On a focused row, `c` copies the row's value and `Shift+C` copies its path (the RFC 6901 pointer). Keys from the copy buttons and other interactive descendants are ignored, and range rows take neither.
+
+## Common mistakes
+
+- Expecting deep content visible at `defaultExpandDepth={1}` — the default expands the root only.
+- Parsing the visible preview text — it is truncated for display; "Copy value" gives the real JSON.
+- Long ids and URLs are normal here — rows truncate with an ellipsis instead of widening the page.

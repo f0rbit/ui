@@ -1,4 +1,4 @@
-# @f0rbit/ui v1.0.0
+# @f0rbit/ui v1.1.0
 
 > A packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps
 
@@ -636,9 +636,9 @@ const [expanded, setExpanded] = createSignal(false);
 ---
 
 ### icon
-Stroke glyphs on a shared 24px grid — IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight and IconCalendar
+Stroke glyphs on a shared 24px grid — IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar and IconLink
 
-**Exports:** IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar
+**Exports:** IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar, IconArrowUp, IconArrowDown, IconCopy, IconLink, IconCheck
 
 **Examples:**
 
@@ -654,6 +654,7 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconCalendar,
+  IconLink,
 } from "@f0rbit/ui";
 
 <IconClose />
@@ -1908,6 +1909,19 @@ const [expanded, setExpanded] = createSignal<string[]>(["src"]);
 ```
 
 ```tsx
+const onRowKey = (id: string, event: KeyboardEvent) => {
+  if (event.key === "c") {
+    event.preventDefault();
+    copyValue(id);
+    return true;
+  }
+  return false;
+};
+
+<Tree nodes={nodes} onRowKey={onRowKey} />
+```
+
+```tsx
 import type { TreeNodeState } from "@f0rbit/ui";
 
 <Tree
@@ -2700,7 +2714,7 @@ import { ListRow, ListRowGroup } from "@f0rbit/ui";
 ---
 
 ### data-table
-A typed table with aligned numeric columns, an empty state and clickable rows
+A typed table with aligned numeric columns, sortable headers, row selection, virtual scrolling, an empty state and clickable rows
 
 **Exports:** DataTable
 
@@ -2717,6 +2731,44 @@ import { DataTable } from "@f0rbit/ui";
     { key: "id", header: "run" },
     { key: "duration", header: "seconds", numeric: true },
   ]}
+/>
+```
+
+```tsx
+<DataTable
+  label="Runs"
+  rows={runs()}
+  rowKey={(run) => run.id}
+  defaultSort={{ key: "duration", direction: "descending" }}
+  onSortChange={(sort) => setSort(sort)}
+  columns={[
+    { key: "id", header: "run", sortable: true },
+    { key: "duration", header: "seconds", numeric: true, sortable: true, sortValue: (run) => run.durationMs },
+  ]}
+/>
+```
+
+```tsx
+<DataTable
+  label="Runs"
+  rows={runs()}
+  rowKey={(run) => run.id}
+  columns={columns}
+  selectable
+  rowLabel={(run) => run.id}
+  isRowSelectable={(run) => run.status !== "archived"}
+  selectionText={(selected, total) => (selected > 0 ? `${selected} of ${total} runs selected` : `${total} runs`)}
+  onSelectedChange={(keys) => setSelected(keys)}
+/>
+```
+
+```tsx
+<DataTable
+  label="Runs"
+  rows={tenThousandRuns()}
+  rowKey={(run) => run.id}
+  columns={columns}
+  virtual={{ height: 320, rowHeight: 36 }}
 />
 ```
 
@@ -2885,6 +2937,84 @@ import { MiniChart } from "@f0rbit/ui";
     { id: "errors", label: "errors", points: errors, tone: "error", band: "sub" },
   ]}
 />
+```
+
+---
+
+### json-tree
+A collapsible JSON viewer on Tree semantics with RFC 6901 pointer ids, devtools-style inline previews, copy value/path actions and chunked arrays.
+
+**Exports:** JsonTree
+
+**Examples:**
+
+```tsx
+import { JsonTree } from "@f0rbit/ui";
+
+const run = {
+  id: "r_9f2c",
+  package: "anthropic-search",
+  stages: [
+    { name: "staging", traffic: 0, bake: "0m" },
+    { name: "full", traffic: 100, bake: "0m" },
+  ],
+  cached: false,
+  error: null,
+};
+
+<JsonTree value={run} label="run" />
+```
+
+```tsx
+<JsonTree value={run} label="run" defaultExpandDepth={2} />
+```
+
+```tsx
+const [ids, setIds] = createSignal<string[]>([]);
+
+<JsonTree
+  value={run}
+  label="run"
+  expanded={ids()}
+  onExpandedChange={setIds}
+/>
+```
+
+```tsx
+<JsonTree
+  value={run}
+  label="run"
+  clipboard={(text) => navigator.clipboard.writeText(text)}
+/>
+```
+
+---
+
+### log-viewer
+A windowed log tail on --code-bg with fixed-height virtual rows, follow-to-bottom with a jump-to-latest pill, tone-coloured level words and <mark> highlighting.
+
+**Exports:** LogViewer
+
+**Examples:**
+
+```tsx
+import { LogViewer } from "@f0rbit/ui";
+
+const lines = [
+  { id: "log-1", time: "12:04:01.112", level: "info", text: "pipeline run r_9f2c started" },
+  { id: "log-2", time: "12:04:03.880", level: "warn", text: "pulse /summary slow: 1840 ms" },
+  { id: "log-3", time: "12:04:05.551", level: "error", text: "vault messages.create → 529 overloaded" },
+];
+
+<LogViewer lines={lines} label="run log" height={320} />
+```
+
+```tsx
+<LogViewer lines={lines} label="run log" height={320} highlight="error" />
+```
+
+```tsx
+<LogViewer lines={[]} label="run log" height={200} empty={<p>Nothing yet</p>} />
 ```
 
 ---

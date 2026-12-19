@@ -1,12 +1,17 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { cleanup, render } from "../../test/solid";
 import {
+	IconArrowDown,
+	IconArrowUp,
 	IconBookmark,
 	IconCalendar,
+	IconCheck,
 	IconChevronLeft,
 	IconChevronRight,
 	IconClose,
+	IconCopy,
 	IconExternal,
+	IconLink,
 	IconMinus,
 	IconMore,
 	IconPlus,
@@ -26,6 +31,11 @@ const icons = {
 	IconChevronLeft,
 	IconChevronRight,
 	IconCalendar,
+	IconArrowUp,
+	IconArrowDown,
+	IconCopy,
+	IconLink,
+	IconCheck,
 };
 
 type Screen = { container: HTMLElement };

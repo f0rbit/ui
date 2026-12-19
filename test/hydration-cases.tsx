@@ -27,10 +27,12 @@ import {
 	Fieldset,
 	IconBookmark,
 	Input,
+	JsonTree,
 	Kbd,
 	KeyValue,
 	KeyValueRow,
 	ListRow,
+	LogViewer,
 	MiniChart,
 	NavGroup,
 	NavItem,
@@ -63,6 +65,14 @@ import {
 } from "../src/index";
 
 const noop = () => undefined;
+/**
+ * The plain DataTable's server markup, pinned: with no new props nothing may change. The
+ * hydration runner compiles with dev bookkeeping (`_hk` owner ids, comment anchors), which is
+ * stripped here, so this equals 1.0.0's markup byte-for-byte.
+ */
+const EXPECTED_DATA_TABLE_SSR =
+	'<div class="data-table"><table class="data-table-table"><thead><tr><th scope="col" class="data-table-align-left"><span>name</span></th></tr></thead><tbody><tr data-key="row"><td class="data-table-align-left" data-label="">row</td></tr></tbody></table></div>';
+const normalizeSsr = (html: string) => html.replace(/ _hk="[^"]*"/g, "").replace(/<!--[^>]*-->/g, "");
 // Counts loader runs across the async Combobox case: the loader must never run at first paint.
 let async_loader_calls = 0;
 const rows = [
@@ -71,6 +81,33 @@ const rows = [
 ];
 
 const letters = ["a", "b", "c"];
+
+/** /stages' inline preview: the first entry fits the 60-char budget, the rest collapse to {…}. */
+const EXPECTED_STAGES_PREVIEW = '[{name: "staging", traffic: 0, bake: "0m"}, {…}, {…}, {…}]';
+
+/** The plan's run fixture: a staged pipeline rollout, as plain data (no module-scope JSX). */
+const RUN = {
+	id: "r_9f2c",
+	package: "anthropic-search",
+	stages: [
+		{ name: "staging", traffic: 0, bake: "0m" },
+		{ name: "onebox", traffic: 1, bake: "30m" },
+		{ name: "wave1", traffic: 10, bake: "1h" },
+		{ name: "full", traffic: 100, bake: "0m" },
+	],
+	attempt: 2,
+	duration_ms: 142_000,
+	cached: false,
+	error: null,
+};
+
+const logLines = (count: number) =>
+	Array.from({ length: count }, (_, i) => ({
+		id: `l${String(i + 1)}`,
+		text: `deploy step ${String(i + 1)} finished`,
+		level: i % 5 === 4 ? ("error" as const) : ("info" as const),
+		time: "12:00",
+	}));
 
 export const cases: Record<string, () => JSX.Element> = {
 	// Value-bearing form controls: see `checks` below.
@@ -135,6 +172,9 @@ export const cases: Record<string, () => JSX.Element> = {
 		</div>
 	),
 	Input: () => <Input value="typed" onInput={noop} />,
+	// defaultExpandDepth 2: the root and /stages start expanded, so an expanded
+	// container's preview is in the server markup.
+	"JsonTree nested": () => <JsonTree value={RUN} label="run" defaultExpandDepth={2} />,
 	Checkbox: () => <Checkbox label="on" checked onChange={noop} />,
 	Toggle: () => <Toggle label="on" checked onChange={noop} />,
 	ChipInput: () => <ChipInput value={["one", "two"]} onChange={noop} />,
@@ -358,6 +398,13 @@ export const cases: Record<string, () => JSX.Element> = {
 			)}
 		</For>
 	),
+	// The tail while following: SSR renders the last window deterministically (the
+	// view offset is maxScrollTop, since the server has no DOM scrollTop).
+	"LogViewer following": () => <LogViewer lines={logLines(500)} label="run log" height={200} rowHeight={20} />,
+	// The `empty` JSX slot through slot(): the fallback branch is the whole render here.
+	"LogViewer empty slot": () => (
+		<LogViewer lines={[]} label="run log" height={120} empty={<p class="log-viewer-empty-demo">Nothing yet</p>} />
+	),
 	NavList: () => (
 		<NavList label="docs" value="hacker-news">
 			<NavItem value="inbox" count={12} leading={<i>▣</i>} trailing={<Badge>new</Badge>}>
@@ -504,6 +551,48 @@ export const cases: Record<string, () => JSX.Element> = {
 				empty={<em>no rows</em>}
 			/>
 		</Show>
+	),
+	// Mixed-case and accented fixture: the sort order must be identical before and after
+	// hydration (the collator is pinned to "en", AD4).
+	"DataTable sortable": () => (
+		<DataTable
+			columns={[
+				{ key: "name", header: <span>name</span>, sortable: true },
+				{
+					key: "duration",
+					header: "duration",
+					numeric: true,
+					sortable: true,
+					sortValue: (row: { name: string; duration: number }) => row.duration,
+				},
+			]}
+			rows={[
+				{ name: "édit", duration: 3 },
+				{ name: "Banana", duration: 1 },
+				{ name: "apple", duration: 2 },
+			]}
+			rowKey={(row) => row.name}
+			defaultSort={{ key: "name", direction: "ascending" }}
+		/>
+	),
+	// One row pre-selected, so `data-selecting` is in the server markup at first paint.
+	"DataTable selectable": () => (
+		<DataTable
+			columns={[{ key: "name", header: "name", sortable: true }]}
+			rows={[{ name: "a" }, { name: "b" }, { name: "c" }]}
+			rowKey={(row) => row.name}
+			selectable
+			defaultSelected={["b"]}
+		/>
+	),
+	// Rows are generated inside the case (never at module scope).
+	"DataTable virtual": () => (
+		<DataTable
+			columns={[{ key: "name", header: "name" }]}
+			rows={Array.from({ length: 10 }, (_, i) => ({ name: `row ${String(i)}` }))}
+			rowKey={(row) => row.name}
+			virtual={{ height: 60, rowHeight: 20 }}
+		/>
 	),
 	MiniChart: () => (
 		<MiniChart ariaLabel="requests" series={[{ id: "r", label: "requests", points: [] }]} empty={<b>none</b>} />
@@ -713,9 +802,97 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 		const body = root.querySelector(".tree-body");
 		return body?.textContent === "body for root body" ? [] : ["renderBody content lost on hydration"];
 	},
-	DataTable: (root) => {
+	"JsonTree nested": (root) => {
+		const stages = root.querySelector('[data-tree-id="/stages"]');
+		if (!stages) return ["missing /stages row"];
+		const preview = stages.querySelector(".json-tree-preview");
+		return [
+			stages.getAttribute("aria-expanded") === "true" ? "" : "/stages is not expanded",
+			preview?.textContent === EXPECTED_STAGES_PREVIEW
+				? ""
+				: `stages preview shows ${JSON.stringify(preview?.textContent)}`,
+			...[0, 1, 2, 3].map((i) =>
+				root.querySelector(`[data-tree-id="/stages/${String(i)}"]`) ? "" : `missing /stages/${String(i)} row`,
+			),
+		].filter(Boolean);
+	},
+	// 500 lines at height 200 / rowHeight 20, following: the window is start 487, end 500,
+	// so padTop is 9740px and the last rendered line is #500.
+	"LogViewer following": (root) => {
+		const last = [...root.querySelectorAll("li.log-viewer-line")].at(-1);
+		const list = root.querySelector("ol.log-viewer-lines");
+		const viewer = root.querySelector(".log-viewer");
+		const viewport = root.querySelector(".log-viewer-viewport");
+		return [
+			last?.getAttribute("aria-posinset") === "500" ? "" : "the last line lost aria-posinset=500",
+			last?.getAttribute("aria-setsize") === "500" ? "" : "the last line lost aria-setsize=500",
+			list?.getAttribute("style")?.includes("9740px") ? "" : "the list style lost the padTop px value",
+			viewer?.hasAttribute("data-following") ? "" : "the root is not data-following",
+			root.querySelector(".log-viewer-pill") === null ? "" : "a pill rendered while following",
+			viewport?.getAttribute("tabindex") === "0" ? "" : "the viewport lost tabindex=0",
+		].filter(Boolean);
+	},
+	"LogViewer empty slot": (root) => {
+		const empty = root.querySelector(".log-viewer-empty");
+		return [
+			empty?.textContent === "Nothing yet" ? "" : `the empty slot shows ${JSON.stringify(empty?.textContent)}`,
+			root.querySelector(".log-viewer-viewport") === null ? "" : "a viewport rendered with no lines",
+		].filter(Boolean);
+	},
+	DataTable: (root, phase) => {
 		const cell = [...root.querySelectorAll("td")].find((el) => el.textContent === "row");
-		return cell ? [] : ["data-table cell lost on hydration"];
+		const failures = cell ? [] : ["data-table cell lost on hydration"];
+		if (phase === "server" && normalizeSsr(root.innerHTML) !== EXPECTED_DATA_TABLE_SSR) {
+			failures.push(`server markup drifted from 1.0.0: ${JSON.stringify(normalizeSsr(root.innerHTML))}`);
+		}
+		return failures;
+	},
+	"DataTable sortable": (root) => {
+		const sortedTh = root.querySelector('th[aria-sort="ascending"]');
+		const failures = sortedTh ? [] : ["missing aria-sort=ascending th"];
+		const icons = [...root.querySelectorAll(".data-table-sort-icons svg")];
+		if (icons.length !== 4) failures.push(`expected 4 sort arrows, found ${String(icons.length)}`);
+		if (icons.length > 0 && !icons.at(0)?.hasAttribute("data-active")) {
+			failures.push("the active arrow lost data-active");
+		}
+		const keys = [...root.querySelectorAll("tbody tr[data-key]")].map((tr) => tr.getAttribute("data-key"));
+		if (keys.join(",") !== "apple,Banana,édit") failures.push(`sort order mismatch: ${keys.join(",")}`);
+		return failures;
+	},
+	"DataTable selectable": (root, phase) => {
+		const tableRoot = root.querySelector(".data-table");
+		if (!tableRoot) return ["missing .data-table root"];
+		const failures = [
+			tableRoot.hasAttribute("data-selectable") ? "" : "missing data-selectable",
+			tableRoot.hasAttribute("data-selecting") ? "" : "missing data-selecting",
+			root.querySelector('[role="status"] strong')?.textContent === "1 selected"
+				? ""
+				: "status line wrong on first paint",
+		].filter(Boolean);
+		const checked = [...root.querySelectorAll("tbody input[type=checkbox]")].filter(
+			(el) => el instanceof HTMLInputElement && (phase === "server" ? el.hasAttribute("checked") : el.checked),
+		);
+		if (checked.length !== 1 || checked.at(0)?.closest("tr")?.getAttribute("data-key") !== "b") {
+			failures.push("the pre-selected row checkbox did not survive");
+		}
+		const rowB = root.querySelector('tbody tr[data-key="b"]');
+		if (!rowB?.classList.contains("data-table-row-selected")) failures.push("row b lost the selected look");
+		return failures;
+	},
+	"DataTable virtual": (root) => {
+		const failures = [];
+		const scroller = root.querySelector(".data-table-scroll");
+		if (!scroller) failures.push("missing .data-table-scroll");
+		else if (!scroller.getAttribute("style")?.includes("height:60px")) failures.push("scroller height lost");
+		const table = root.querySelector("table");
+		if (table?.getAttribute("aria-rowcount") !== "11") failures.push("aria-rowcount mismatch");
+		const spacers = [...root.querySelectorAll("tbody tr.data-table-spacer")];
+		if (spacers.length !== 2) failures.push(`expected 2 spacer rows, found ${String(spacers.length)}`);
+		const keys = [...root.querySelectorAll("tbody tr[data-key]")].map((tr) => tr.getAttribute("data-key"));
+		if (keys.join(",") !== "row 0,row 1,row 2,row 3,row 4,row 5") {
+			failures.push(`window mismatch: ${keys.join(",")}`);
+		}
+		return failures;
 	},
 	MiniChart: (root) => {
 		const message = root.querySelector(".mini-chart-msg");

@@ -23,12 +23,21 @@ export type TreeProps<T = unknown> = {
 	renderNode?: (node: TreeNode<T>, depth: number, state: TreeNodeState) => JSX.Element;
 	renderBody?: (node: TreeNode<T>, depth: number, state: TreeNodeState) => JSX.Element;
 	renderActions?: (node: TreeNode<T>, depth: number) => JSX.Element;
+	/** Row keyboard hook, called after the interactive-descendant guard (keys from a
+	   link/button/input inside the row never reach it) with the row's `data-tree-id`.
+	   Return true to consume the key; the tree then skips its own navigation. */
+	onRowKey?: (rowId: string, event: KeyboardEvent) => boolean;
+	/** Accessible name of the tree root. */
+	label?: string;
+	/** Concise name per row; a parent's name then excludes its nested group's text. */
+	itemLabel?: (node: TreeNode<T>, depth: number) => string;
 	showGuides?: boolean;
 	defaultExpanded?: boolean | string[];
 	expanded?: string[];
 	onExpandedChange?: (expanded: string[]) => void;
 	emptyMessage?: string;
-	class?: string;
+	/** ClassValue, not string: the prop is forwarded into this component's own class array. */
+	class?: JSX.ClassValue;
 };
 
 export type FlatTreeItem = {
@@ -84,6 +93,9 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 		"renderNode",
 		"renderBody",
 		"renderActions",
+		"onRowKey",
+		"label",
+		"itemLabel",
 		"showGuides",
 		"defaultExpanded",
 		"expanded",
@@ -164,7 +176,8 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 		const target = e.target instanceof Element ? e.target : null;
 		if (target?.closest(interactiveSelector)) return;
 		const id = target?.closest<HTMLElement>("[data-tree-id]")?.dataset.treeId;
-		if (!id) return;
+		if (id === undefined) return;
+		if (props.onRowKey?.(id, e)) return;
 		const rows = visible();
 		const index = rows.findIndex((row) => row.id === id);
 		if (index === -1) return;
@@ -181,11 +194,11 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 		node: TreeNode<T>,
 		depth: number,
 		index: () => number,
-		sibling_count: number,
+		sibling_count: () => number,
 		ancestor_is_last: Array<() => boolean>,
 	): JSX.Element => {
 		const hasChildren = () => (node.children?.length ?? 0) > 0;
-		const isLast = () => index() === sibling_count - 1;
+		const isLast = () => index() === sibling_count() - 1;
 		const expanded = () => expandedIds().includes(node.id);
 		const nodeState: TreeNodeState = {
 			get expanded() {
@@ -206,8 +219,9 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 				role="treeitem"
 				aria-expanded={hasChildren() ? ariaBool(expanded()) : undefined}
 				aria-level={depth + 1}
-				aria-setsize={sibling_count}
+				aria-setsize={sibling_count()}
 				aria-posinset={index() + 1}
+				aria-label={props.itemLabel?.(node, depth)}
 				tabindex={tabStopId() === node.id ? 0 : -1}
 				data-tree-id={node.id}
 				onFocus={() => {
@@ -263,7 +277,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 					<div role="group">
 						<For each={node.children}>
 							{(child, i) =>
-								renderTreeNode(child, depth + 1, i, node.children?.length ?? 0, [...ancestor_is_last, isLast])
+								renderTreeNode(child, depth + 1, i, () => node.children?.length ?? 0, [...ancestor_is_last, isLast])
 							}
 						</For>
 					</div>
@@ -273,11 +287,11 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 	};
 
 	return (
-		<div class={["tree", props.class]} role="tree" onKeyDown={handleKeyDown} {...rest}>
+		<div class={["tree", props.class]} role="tree" aria-label={props.label} onKeyDown={handleKeyDown} {...rest}>
 			<Show when={normalizedNodes().length === 0}>
 				<div class="tree-empty">{props.emptyMessage ?? "No items"}</div>
 			</Show>
-			<For each={normalizedNodes()}>{(node, i) => renderTreeNode(node, 0, i, normalizedNodes().length, [])}</For>
+			<For each={normalizedNodes()}>{(node, i) => renderTreeNode(node, 0, i, () => normalizedNodes().length, [])}</For>
 		</div>
 	);
 }

@@ -1,6 +1,6 @@
 ---
 title: DataTable
-description: A typed table with aligned numeric columns, an empty state and clickable rows
+description: A typed table with aligned numeric columns, sortable headers, row selection, virtual scrolling, an empty state and clickable rows
 # No TOC: the content column then clears the 640px container query, so the table form renders on desktop.
 tableOfContents: false
 ---
@@ -31,6 +31,97 @@ import { DataTable } from "@f0rbit/ui";
 
 <PropsTable props={getComponent("DataTable").props} client:load />
 
+## Sorting
+
+A column with `sortable: true` renders its header as a full-cell button. Clicking it cycles
+unsorted → ascending → descending for that column, and the sorted `<th>` carries `aria-sort` —
+sortability and order are announced by the header button and `aria-sort`, so the always-visible
+↑↓ pair is a visual cue only and the inactive arrows are decorative. The sorted arrow and every
+label state keep their tested contrast pairs.
+
+```tsx
+<DataTable
+  label="Runs"
+  rows={runs()}
+  rowKey={(run) => run.id}
+  defaultSort={{ key: "duration", direction: "descending" }}
+  onSortChange={(sort) => setSort(sort)}
+  columns={[
+    { key: "id", header: "run", sortable: true },
+    { key: "duration", header: "seconds", numeric: true, sortable: true, sortValue: (run) => run.durationMs },
+  ]}
+/>
+```
+
+`sortValue` overrides the sort key (default: the row's raw `column.key` value); strings collate
+with `Intl.Collator("en", { numeric: true })`, so the order is stable across server and client.
+Pass `sort` to control the state (header clicks then become report-only) or `manualSort` when the
+rows are already sorted server-side — headers still show the state and fire `onSortChange`.
+
+## Selection
+
+`selectable` prepends a checkbox column and a count line. At rest only the boxes are faded — the
+inputs stay laid out, focusable and in the accessibility tree, so the column keeps its width and
+revealing causes no layout shift. A row's box shows on row hover, row focus, or once anything is
+selected; the header select-all shows on table hover/focus or once anything is selected. On touch
+(`hover: none`) the header box is always visible so the column is discoverable; row boxes follow
+the same focus/selection rules, and tapping a row's invisible select cell still toggles it.
+
+```tsx
+<DataTable
+  label="Runs"
+  rows={runs()}
+  rowKey={(run) => run.id}
+  columns={columns}
+  selectable
+  rowLabel={(run) => run.id}
+  isRowSelectable={(run) => run.status !== "archived"}
+  selectionText={(selected, total) => (selected > 0 ? `${selected} of ${total} runs selected` : `${total} runs`)}
+  onSelectedChange={(keys) => setSelected(keys)}
+/>
+```
+
+Selection is keyed by `rowKey`. The header checkbox is tri-state (native `indeterminate`) and, in
+virtual mode, selects every row — not just the rendered window. Shift-clicking a checkbox selects
+the range from the last plain click. After each change the `role="status"` count line announces
+the new total once, so shift-range and select-all are a single summary instead of N announcements.
+Pass `selected` to control the state (checkbox clicks then become report-only), or `defaultSelected`
+to preselect. Disabled rows (`isRowSelectable` → false) are skipped by select-all and render their
+checkbox disabled.
+
+## Virtual rows
+
+Pass `virtual: { height, rowHeight, overscan? }` (heights in px) to window a long table into a
+fixed-height scroller with a sticky header. The table stays a native `<table>` with real
+`<th>`/`<td>` cells and native row checkboxes: it exposes `aria-rowcount` and per-row
+`aria-rowindex`, keeps `<tr>` semantics, and remains fully server-rendered — the initial window is
+computed from the initial scroll position, so SSR and hydration agree.
+
+```tsx
+<DataTable
+  label="Runs"
+  rows={tenThousandRuns()}
+  rowKey={(run) => run.id}
+  columns={columns}
+  virtual={{ height: 320, rowHeight: 36 }}
+/>
+```
+
+Virtual mode limits (fixed px row heights, by design): rows must not wrap — a row's height has to
+match `rowHeight` exactly, so keep cells single-line; the narrow-container card layout is disabled;
+and rows are clickable-and-navigable (ArrowUp/ArrowDown, Home/End, PageUp/PageDown) when
+`onRowClick` is set, with focus moved through the rendered window via `scrollTopToReveal`.
+
+Without `onRowClick` the rendered window has no focusable rows, so the scroller itself becomes the
+keyboard path: it is `role="region"` with `tabindex={0}`, named by `label` (default "Table rows").
+Focus it and PageUp/PageDown/arrow keys scroll it natively.
+
 ## Narrow containers
 
-Below a container width, rows stack into label/value pairs; a column's `label` (or a string `header`) names each value.
+Below a container width, rows stack into label/value pairs; a column's `label` (or a string `header`) names each value. Virtual mode keeps the tabular form at every width.
+
+A header with interactive controls becomes a visible toolbar above the cards: the select-all box
+first, then one compact sort chip per sortable column (plain header labels would repeat on every
+card). A header with no controls stays visually hidden for sighted users and screen readers only —
+no focusable control is ever made invisible. The select cell of a selected card anchors to the
+card's top-right and the tint paints the whole card, and the first value clears that corner.

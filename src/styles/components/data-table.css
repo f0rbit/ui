@@ -76,22 +76,217 @@
 	border-radius: var(--radius-lg);
 }
 
-/* Narrow containers: every row becomes a card of label/value pairs */
+/* Sort headers (1:B): the full-cell button IS the hit area — .data-table-sort is deliberately
+   NOT in _base.css's coarse extension list (a 44px band would cover row 1 and the neighbouring
+   headers). The ~1.6:1 inactive arrows are decorative (owner decision Q8, 2026-12-18): sortability
+   is semantic (button + aria-sort), so no contrast pair and no threshold change. */
+.data-table-table th.data-table-sortable {
+	padding: 0;
+}
+
+.data-table-sort {
+	display: flex;
+	align-items: center;
+	gap: var(--space-xs);
+	width: 100%;
+	padding: var(--space-ms) var(--space-md);
+	border: 0;
+	background: none;
+	font: inherit;
+	color: inherit;
+	text-align: inherit;
+	cursor: pointer;
+}
+
+/* Right-aligned and numeric columns keep the pair after the label at the padding edge. */
+.data-table-sort-end {
+	justify-content: flex-end;
+}
+
+.data-table-sort-label {
+	color: var(--fg-faint);
+	transition: color var(--transition);
+}
+
+.data-table-sort-icons {
+	display: inline-flex;
+}
+
+.data-table-sort-icons .icon {
+	color: color-mix(in oklab, var(--fg-faint) 35%, transparent);
+	transition: color var(--transition);
+}
+
+.data-table-sort-icons .icon[data-active] {
+	color: var(--fg);
+}
+
+.data-table-table th.data-table-sortable:hover .data-table-sort-label {
+	color: var(--fg-subtle);
+}
+
+/* A sorted label stays --fg even on hover (the pair below beats the hover rule above). */
+.data-table-table th.data-table-sortable[aria-sort] .data-table-sort-label {
+	color: var(--fg);
+}
+
+.data-table-table th.data-table-sortable[aria-sort]:hover .data-table-sort-label {
+	color: var(--fg);
+}
+
+/* Inset ring: the table's overflow: hidden clips box-shadow rings at the table edge. */
+.data-table-sort:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: -2px;
+}
+
+/* Selection (2:B): the checkbox column is always laid out at 2.5rem; only the BOX fades
+   (opacity-only — never visibility/display/inert/tabindex), so the inputs stay focusable and
+   the reveal causes no layout shift. */
+.data-table[data-selectable] {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-sm);
+}
+
+.data-table-selection {
+	display: flex;
+	align-items: center;
+	/* Stable height: the Clear button (.btn-sm) is 30px tall (button.css), so the line never
+	   grows and shifts the table when the button appears. */
+	min-height: 1.875rem;
+	gap: var(--space-xs);
+	font-size: var(--text-xs);
+	line-height: var(--text-xs-lh);
+	color: var(--fg-faint);
+}
+
+.data-table-selection strong {
+	font-weight: 500;
+	color: var(--fg);
+}
+
+.data-table-selection-clear {
+	color: var(--accent);
+}
+
+.data-table-table .data-table-select {
+	position: relative;
+	width: 2.5rem;
+	padding: 0;
+}
+
+/* The label fills the whole cell (the hit area), whatever height the row's other cells give it. */
+.data-table-select .checkbox {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.data-table[data-selectable] .data-table-select .checkbox-box {
+	opacity: 0;
+	transition: opacity var(--transition);
+}
+
+/* Rows: hover, keyboard focus-within, or anything selected. Header: table hover/focus-within
+   or anything selected. */
+.data-table[data-selectable] tbody tr:hover .data-table-select .checkbox-box,
+.data-table[data-selectable] tbody tr:focus-within .data-table-select .checkbox-box,
+.data-table[data-selectable][data-selecting] .data-table-select .checkbox-box,
+.data-table[data-selectable] .data-table-table:is(:hover, :focus-within) thead .data-table-select .checkbox-box {
+	opacity: 1;
+}
+
+/* Row states: hover = --bg-alt; selected = --primary-tint-active, which wins over hover. */
+.data-table[data-selectable] tbody tr:hover td {
+	background: var(--bg-alt);
+}
+
+.data-table[data-selectable] tbody tr.data-table-row-selected td {
+	background: var(--primary-tint-active);
+}
+
+/* Touch (Q9, same rules as desktop): row boxes reveal only via :focus-within or
+   [data-selecting]; the header select-all is always visible so the column is discoverable. */
+@media (hover: none) {
+	.data-table[data-selectable] thead .data-table-select .checkbox-box {
+		opacity: 1;
+	}
+}
+
+/* Virtual mode: the scroller owns the border/radius and IS the scroll container, so the sticky
+   header sticks to the scroller (overflow: hidden on the table would make the table sticky to
+   itself). The narrow-container card layout is off (Q4). */
+.data-table-scroll {
+	overflow: auto;
+	/* The window swaps rows under the viewport; browser scroll anchoring would fight the spacers. */
+	overflow-anchor: none;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+}
+
+.data-table-scroll .data-table-table {
+	border: none;
+	border-radius: 0;
+	overflow: visible;
+	table-layout: fixed;
+}
+
+.data-table-scroll .data-table-table th {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+}
+
+/* Rows are EXACTLY rowHeight: the windowing and spacer maths assume it, and the 1px
+   border-bottom would otherwise add to it and drift ~1px per row from the scrollbar. */
+.data-table-scroll tbody tr[data-row-index] {
+	height: var(--data-table-row-height);
+}
+
+.data-table-scroll tbody tr[data-row-index] td {
+	box-sizing: border-box;
+	height: var(--data-table-row-height);
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	/* Collapsed borders add to the row, so the separator is painted inside the cell instead. */
+	border-bottom: none;
+	box-shadow: inset 0 -1px 0 var(--border);
+}
+
+.data-table-scroll tbody tr[data-row-index]:last-child td {
+	box-shadow: none;
+}
+
+.data-table-spacer td {
+	/* See log-viewer.css: the reduced-motion 0.01ms transition would stale the spacer height. */
+	transition-property: none;
+	padding: 0;
+	border-bottom: none;
+}
+
+/* Narrow containers: every row becomes a card of label/value pairs (never in virtual mode) */
 @container (max-width: 639px) {
-	.data-table-table,
-	.data-table-table tbody,
-	.data-table-table tr,
-	.data-table-table td {
+	.data-table:not([data-virtual]) .data-table-table,
+	.data-table:not([data-virtual]) .data-table-table tbody,
+	.data-table:not([data-virtual]) .data-table-table tr,
+	.data-table:not([data-virtual]) .data-table-table td {
 		display: block;
 	}
 
-	.data-table-table {
+	.data-table:not([data-virtual]) .data-table-table {
 		border: none;
 		border-radius: 0;
 		overflow: visible;
 	}
 
-	.data-table-table thead {
+	/* The visually-hidden thead is only for a header with NO interactive controls: with sort
+	   buttons or the select-all inside, hiding it would make focusable controls invisible
+	   (and drop them from the card layout entirely). */
+	.data-table:not([data-virtual]) .data-table-table:not([data-card-toolbar]) thead {
 		position: absolute;
 		width: 1px;
 		height: 1px;
@@ -100,17 +295,79 @@
 		white-space: nowrap;
 	}
 
-	.data-table-table tbody tr {
+	/* Card-mode header toolbar: select-all first, then one compact sort chip per sortable
+	   column (plain labels repeat on every card). The th keeps its aria-sort state, so the
+	   semantics are unchanged — only the geometry is compact. */
+	.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead {
+		display: block;
+		position: static;
+		width: auto;
+		height: auto;
+		overflow: visible;
+		clip-path: none;
+		white-space: normal;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead tr {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-xs);
+	}
+
+	.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead th {
+		padding: 0;
+		background: none;
+		border-bottom: none;
+		white-space: normal;
+	}
+
+	.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead th.data-table-select {
+		width: auto;
+	}
+
+	.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead th.data-table-select .checkbox {
+		position: static;
+	}
+
+	/* The header select-all is the touch entry point (Q9): always visible in the toolbar. */
+	.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead .data-table-select .checkbox-box {
+		opacity: 1;
+	}
+
+	/* Compact sort chips: same buttons, same arrows (active one darkened by the base rules). */
+	.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead .data-table-sort {
+		width: auto;
+		padding: var(--space-xs) var(--space-sm);
+		background: var(--bg-alt);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+	}
+
+	/* Card-mode selection: the select cell anchors to the card's top-right instead of taking
+	   its own block line, and the tint paints on the tr (rounded card) rather than per td. */
+	.data-table:not([data-virtual]) .data-table-table td.data-table-select {
+		position: absolute;
+		top: 0;
+		inset-inline-end: 0;
+		width: 2.5rem;
+		height: 2.5rem;
+		padding: 0;
+	}
+
+	.data-table:not([data-virtual]) .data-table-table tbody tr {
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 		padding: var(--space-xs) 0;
+		position: relative;
 	}
 
-	.data-table-table tbody tr + tr {
+	.data-table:not([data-virtual]) .data-table-table tbody tr + tr {
 		margin-top: var(--space-ms);
 	}
 
-	.data-table-table td {
+	.data-table:not([data-virtual]) .data-table-table td {
 		display: flex;
 		justify-content: space-between;
 		gap: var(--space-md);
@@ -119,7 +376,7 @@
 		text-align: right;
 	}
 
-	.data-table-table td::before {
+	.data-table:not([data-virtual]) .data-table-table td::before {
 		content: attr(data-label);
 		flex-shrink: 0;
 		text-align: left;
@@ -127,7 +384,26 @@
 		color: var(--fg-faint);
 	}
 
-	.data-table-table td[data-label=""]::before {
+	.data-table:not([data-virtual]) .data-table-table td[data-label=""]::before {
 		content: none;
+	}
+
+	/* Hover and selection tint the whole card (tr), not per td — per-td paint leaves the tr's
+	   padding strip untinted with square corners inside the rounded card. Selected beats hover. */
+	.data-table:not([data-virtual]) .data-table-table tbody tr:hover {
+		background: var(--bg-alt);
+	}
+
+	.data-table:not([data-virtual]) .data-table-table tbody tr.data-table-row-selected {
+		background: var(--primary-tint-active);
+	}
+
+	.data-table:not([data-virtual]) .data-table-table tbody tr.data-table-row-selected td {
+		background: none;
+	}
+
+	/* Keep the first label/value value clear of the anchored select cell. */
+	.data-table[data-selectable]:not([data-virtual]) .data-table-table tbody tr td:nth-child(2) {
+		padding-inline-end: 3rem;
 	}
 }
