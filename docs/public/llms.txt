@@ -2927,6 +2927,84 @@ import { MiniChart } from "@f0rbit/ui";
 
 ---
 
+### json-tree
+A collapsible JSON viewer on Tree semantics with RFC 6901 pointer ids, devtools-style inline previews, copy value/path actions and chunked arrays.
+
+**Exports:** JsonTree
+
+**Examples:**
+
+```tsx
+import { JsonTree } from "@f0rbit/ui";
+
+const run = {
+  id: "r_9f2c",
+  package: "anthropic-search",
+  stages: [
+    { name: "staging", traffic: 0, bake: "0m" },
+    { name: "full", traffic: 100, bake: "0m" },
+  ],
+  cached: false,
+  error: null,
+};
+
+<JsonTree value={run} label="run" />
+```
+
+```tsx
+<JsonTree value={run} label="run" defaultExpandDepth={2} />
+```
+
+```tsx
+const [ids, setIds] = createSignal<string[]>([]);
+
+<JsonTree
+  value={run}
+  label="run"
+  expanded={ids()}
+  onExpandedChange={setIds}
+/>
+```
+
+```tsx
+<JsonTree
+  value={run}
+  label="run"
+  clipboard={(text) => navigator.clipboard.writeText(text)}
+/>
+```
+
+---
+
+### log-viewer
+A windowed log tail on --code-bg with fixed-height virtual rows, follow-to-bottom with a jump-to-latest pill, tone-coloured level words and <mark> highlighting.
+
+**Exports:** LogViewer
+
+**Examples:**
+
+```tsx
+import { LogViewer } from "@f0rbit/ui";
+
+const lines = [
+  { id: "log-1", time: "12:04:01.112", level: "info", text: "pipeline run r_9f2c started" },
+  { id: "log-2", time: "12:04:03.880", level: "warn", text: "pulse /summary slow: 1840 ms" },
+  { id: "log-3", time: "12:04:05.551", level: "error", text: "vault messages.create → 529 overloaded" },
+];
+
+<LogViewer lines={lines} label="run log" height={320} />
+```
+
+```tsx
+<LogViewer lines={lines} label="run log" height={320} highlight="error" />
+```
+
+```tsx
+<LogViewer lines={[]} label="run log" height={200} empty={<p>Nothing yet</p>} />
+```
+
+---
+
 ## CSS Tokens
 
 The library uses CSS custom properties for theming. Key tokens:

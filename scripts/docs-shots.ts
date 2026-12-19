@@ -72,6 +72,8 @@ const MOBILE_PAGES = new Set([
 	"number-input",
 	"combobox",
 	"file-drop",
+	"json-tree",
+	"log-viewer",
 	"installation",
 	"upgrading-to-1",
 ]);
@@ -137,6 +139,10 @@ const openPage = async (browser: Browser, theme: Theme, viewport: Viewport, rout
 	await context.addInitScript((t) => {
 		localStorage.setItem("starlight-theme", t);
 	}, theme);
+	// Docs telemetry must never reach production pulse from a shot run; routing it to an
+	// empty 204 also removes the offline "[pulse] flush error" console errors. Never
+	// filter console errors by text instead — a real error must still fail the run.
+	await context.route("https://pulse.devpad.tools/**", (request_route) => request_route.fulfill({ status: 204 }));
 	const page = await context.newPage();
 	const where = `${route} [${theme} ${String(viewport.width)}]`;
 	page.on("console", (message) => {
@@ -1284,6 +1290,196 @@ const tapNoStealChecks: Check[] = noStealRoutes.map(({ slug, prepare, within }) 
 	measure: (page) => noSteal(page, within),
 	failures: (seen) => noStealFailures(seen, slug),
 }));
+
+// --- JsonTree + LogViewer checks (tier 3, task 2.4) ---------------------------
+
+const JSON_TREE = "#json-tree-demo";
+const LOG_VIEWER = "#log-viewer-demo";
+
+const STAGES_PREVIEW = '[{name: "staging", traffic: 0, bake: "0m"}, {…}, {…}, {…}]';
+const STAGE_PREVIEWS = [
+	'{name: "staging", traffic: 0, bake: "0m"}',
+	'{name: "onebox", traffic: 1, bake: "30m"}',
+	'{name: "wave1", traffic: 10, bake: "1h"}',
+	'{name: "full", traffic: 100, bake: "0m"}',
+];
+
+type TreeRowRead = {
+	id: string | null;
+	label: string | null;
+	expanded: string | null;
+	active: boolean;
+	tabIndex: number | null;
+	preview: string | null;
+	previewColour: string | null;
+	value: string | null;
+	valueColour: string | null;
+	fontStyle: string | null;
+	mainBg: string | null;
+	mainOutline: string | null;
+	mainOutlineOffset: string | null;
+	mainOutlineColour: string | null;
+};
+
+/** One JsonTree row (a .tree-node[data-tree-id]) in the given demo section; runs in the page. */
+const readTreeRow = (input: { scope: string; id: string }): TreeRowRead | null => {
+	const row = document.querySelector<HTMLElement>(`${input.scope} [data-tree-id="${input.id}"]`);
+	if (!row) return null;
+	const main = row.querySelector<HTMLElement>(":scope > .tree-main");
+	const preview = main?.querySelector<HTMLElement>(".json-tree-preview") ?? null;
+	const value = main?.querySelector<HTMLElement>(".json-tree-value") ?? null;
+	const style = main ? getComputedStyle(main) : null;
+	return {
+		id: row.getAttribute("data-tree-id"),
+		label: row.getAttribute("aria-label"),
+		expanded: row.getAttribute("aria-expanded"),
+		active: document.activeElement === row,
+		tabIndex: row.tabIndex,
+		preview: preview?.textContent ?? null,
+		previewColour: preview ? getComputedStyle(preview).color : null,
+		value: value?.textContent ?? null,
+		valueColour: value ? getComputedStyle(value).color : null,
+		fontStyle: value ? getComputedStyle(value).fontStyle : null,
+		mainBg: style ? style.backgroundColor : null,
+		mainOutline: style ? style.outlineStyle : null,
+		mainOutlineOffset: style ? style.outlineOffset : null,
+		mainOutlineColour: style ? style.outlineColor : null,
+	};
+};
+
+const readCopyButtons = (scope: string): { value: number; path: number } => ({
+	value: document.querySelectorAll(`${scope} .tree-actions button[aria-label="Copy value"]`).length,
+	path: document.querySelectorAll(`${scope} .tree-actions button[aria-label="Copy path"]`).length,
+});
+
+/** scrollWidth/clientWidth of every preview span in the narrow demo (runs in the page). */
+const readNarrowPreviews = (
+	scope: string,
+): { previews: Array<{ scrollWidth: number; clientWidth: number }>; overflows: number; pageScrollWidth: number } => {
+	const section = document.querySelector(scope);
+	const rows = [...(section?.querySelectorAll<HTMLElement>(".tree-node") ?? [])];
+	return {
+		previews: [...(section?.querySelectorAll<HTMLElement>(".json-tree-preview") ?? [])].map((el) => ({
+			scrollWidth: el.scrollWidth,
+			clientWidth: el.clientWidth,
+		})),
+		overflows: rows.filter((row) => row.getBoundingClientRect().right > window.innerWidth + 0.5).length,
+		pageScrollWidth: document.documentElement.scrollWidth,
+	};
+};
+
+type LogStateRead = {
+	anchor: string | null;
+	scrollTop: number | null;
+	scrollHeight: number | null;
+	clientHeight: number | null;
+	following: boolean;
+	pill: string | null;
+	pillRight: number | null;
+	pillBottom: number | null;
+	setsize: number | null;
+	lineCount: number;
+	heights: Array<number>;
+	firstPosinset: number | null;
+	lastPosinset: number | null;
+	lastTop: number | null;
+	lastBottom: number | null;
+	viewportTop: number | null;
+	viewportRight: number | null;
+	viewportBottom: number | null;
+	topLinePosinset: number | null;
+	levels: { debug: number; info: number; warn: number; error: number };
+};
+
+/** Full native state of one LogViewer demo (runs in the page). */
+const readLogState = (scope: string): LogStateRead => {
+	const viewport = document.querySelector<HTMLElement>(`${scope} .log-viewer-viewport`);
+	if (!viewport) {
+		return {
+			anchor: null,
+			scrollTop: null,
+			scrollHeight: null,
+			clientHeight: null,
+			following: false,
+			pill: null,
+			pillRight: null,
+			pillBottom: null,
+			setsize: null,
+			lineCount: 0,
+			heights: [],
+			firstPosinset: null,
+			lastPosinset: null,
+			lastTop: null,
+			lastBottom: null,
+			viewportTop: null,
+			viewportRight: null,
+			viewportBottom: null,
+			topLinePosinset: null,
+			levels: { debug: 0, info: 0, warn: 0, error: 0 },
+		};
+	}
+	const root = viewport.closest<HTMLElement>(".log-viewer");
+	const box = viewport.getBoundingClientRect();
+	const lines = [...viewport.querySelectorAll<HTMLLIElement>("li.log-viewer-line")];
+	const first = lines.at(0) ?? null;
+	const last = lines.at(-1) ?? null;
+	const pill = document.querySelector<HTMLElement>(`${scope} .log-viewer-pill`);
+	const pillBox = pill ? pill.getBoundingClientRect() : null;
+	const setsize = last?.getAttribute("aria-setsize");
+	const probe = document.elementFromPoint(box.x + box.width / 2, box.top + 3);
+	const probeLine = probe instanceof Element ? probe.closest("li.log-viewer-line") : null;
+	const levels = { debug: 0, info: 0, warn: 0, error: 0 };
+	for (const line of lines) {
+		const level = line.querySelector(".log-viewer-level");
+		if (level instanceof HTMLElement) {
+			if (level.classList.contains("log-viewer-level-debug")) levels.debug += 1;
+			if (level.classList.contains("log-viewer-level-info")) levels.info += 1;
+			if (level.classList.contains("log-viewer-level-warn")) levels.warn += 1;
+			if (level.classList.contains("log-viewer-level-error")) levels.error += 1;
+		}
+	}
+	return {
+		anchor: getComputedStyle(viewport).overflowAnchor,
+		scrollTop: viewport.scrollTop,
+		scrollHeight: viewport.scrollHeight,
+		clientHeight: viewport.clientHeight,
+		following: root?.hasAttribute("data-following") ?? false,
+		pill: pill?.textContent ?? null,
+		pillRight: pillBox ? pillBox.right : null,
+		pillBottom: pillBox ? pillBox.bottom : null,
+		setsize: setsize === null || setsize === undefined ? null : Number(setsize),
+		lineCount: lines.length,
+		heights: lines.map((line) => line.getBoundingClientRect().height),
+		firstPosinset: first ? Number(first.getAttribute("aria-posinset")) : null,
+		lastPosinset: last ? Number(last.getAttribute("aria-posinset")) : null,
+		lastTop: last ? last.getBoundingClientRect().top : null,
+		lastBottom: last ? last.getBoundingClientRect().bottom : null,
+		viewportTop: box.top,
+		viewportRight: box.right,
+		viewportBottom: box.bottom,
+		topLinePosinset: probeLine ? Number(probeLine.getAttribute("aria-posinset")) : null,
+		levels,
+	};
+};
+
+/** px a LogViewer viewport sits above its native bottom (scrollHeight − clientHeight − scrollTop). */
+const aboveNativeBottom = (seen: Record<string, unknown>): number | null =>
+	typeof seen.scrollHeight === "number" && typeof seen.clientHeight === "number" && typeof seen.scrollTop === "number"
+		? seen.scrollHeight - seen.clientHeight - seen.scrollTop
+		: null;
+
+/** The pill rect must sit at the viewport's bottom-right corner (±20px of each edge). */
+const pillBottomRightFailures = (which: Record<string, unknown>): string[] =>
+	typeof which.pillRight === "number" &&
+	typeof which.pillBottom === "number" &&
+	typeof which.viewportRight === "number" &&
+	typeof which.viewportBottom === "number" &&
+	which.pillRight <= which.viewportRight + 1 &&
+	which.pillRight >= which.viewportRight - 20 &&
+	which.pillBottom <= which.viewportBottom + 1 &&
+	which.pillBottom >= which.viewportBottom - 20
+		? []
+		: ["the pill does not sit at the viewport's bottom-right"];
 
 const CHECKS: Check[] = [
 	{
@@ -5162,6 +5358,353 @@ const CHECKS: Check[] = [
 				true,
 			),
 		],
+	},
+	// --- JsonTree + LogViewer registrations (tier 3, task 2.4) --------------------
+
+	{
+		// Structure of the run demo: Tree semantics, expansion seed, concise a11y labels,
+		// previews (4:B) and the per-row copy actions.
+		name: "json-tree",
+		route: `${BASE}/components/json-tree/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await page.locator(JSON_TREE).scrollIntoViewIfNeeded();
+			const rows: Record<string, unknown> = {};
+			for (const [key, id] of [
+				["root", ""],
+				["id", "/id"],
+				["stages", "/stages"],
+				["attempt", "/attempt"],
+				["cached", "/cached"],
+				["error", "/error"],
+			] as const) {
+				rows[key] = await page.evaluate(readTreeRow, { scope: JSON_TREE, id });
+			}
+			rows.copy = await page.evaluate(readCopyButtons, JSON_TREE);
+			return rows;
+		},
+		failures: (seen) => {
+			const root = asRecord(seen.root);
+			const id = asRecord(seen.id);
+			const stages = asRecord(seen.stages);
+			const attempt = asRecord(seen.attempt);
+			const cached = asRecord(seen.cached);
+			const error = asRecord(seen.error);
+			const copy = asRecord(seen.copy);
+			return [
+				...expectEqual(
+					"the root row is expanded by default",
+					[root.expanded, root.label],
+					["true", "root, object, 7 keys"],
+				),
+				...expectEqual(
+					"the root row previews the payload (4:B)",
+					root.preview,
+					'{id: "r_9f2c", package: "anthropic-search", stages: […], …}',
+				),
+				...expectEqual("the id row", [id.label, id.value], ["id: r_9f2c", '"r_9f2c"']),
+				...expectEqual("stages starts collapsed", stages.expanded, "false"),
+				...expectEqual("the stages preview matches the 4:B reference", stages.preview, STAGES_PREVIEW),
+				...expectEqual("the attempt row", [attempt.label, attempt.value], ["attempt: 2", "2"]),
+				...expectEqual("the cached row", [cached.label, cached.value], ["cached: false", "false"]),
+				...expectEqual("the error row", [error.label, error.value], ["error: null", "null"]),
+				...expectEqual("each visible row has copy value + copy path buttons", copy, { value: 8, path: 8 }),
+			];
+		},
+	},
+	{
+		// 4:B: the preview text and colours at rest, then Right on stages — four child rows,
+		// aria-expanded true, and the expanded row KEEPS its preview (Q10).
+		name: "json-tree-preview",
+		route: `${BASE}/components/json-tree/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const [faint, success, info, warning] = await Promise.all([
+				probeColor(page, "var(--fg-faint)"),
+				probeColor(page, "var(--success-fg)"),
+				probeColor(page, "var(--info-fg)"),
+				probeColor(page, "var(--warning-fg)"),
+			]);
+			await page.locator(JSON_TREE).scrollIntoViewIfNeeded();
+			const read = async (id: string) => page.evaluate(readTreeRow, { scope: JSON_TREE, id });
+			const stages = await read("/stages");
+			const idRow = await read("/id");
+			const attempt = await read("/attempt");
+			const cached = await read("/cached");
+			const error = await read("/error");
+			await capture("collapsed", JSON_TREE);
+			await page.evaluate(() =>
+				document.querySelector<HTMLElement>('#json-tree-demo [data-tree-id="/stages"]')?.focus(),
+			);
+			await page.keyboard.press("ArrowRight");
+			await settle(page);
+			const expanded = await read("/stages");
+			const children = await Promise.all([0, 1, 2, 3].map((i) => read(`/stages/${String(i)}`)));
+			await capture("expanded", JSON_TREE);
+			return {
+				faint,
+				success,
+				info,
+				warning,
+				stages,
+				idRow,
+				attempt,
+				cached,
+				error,
+				expanded,
+				children,
+			};
+		},
+		failures: (seen) => {
+			const stages = asRecord(seen.stages);
+			const expanded = asRecord(seen.expanded);
+			const children = Array.isArray(seen.children) ? seen.children.map(asRecord) : [];
+			return [
+				...expectEqual(
+					"the collapsed stages row is aria-hidden-previewed at --fg-faint",
+					[stages.preview, stages.previewColour],
+					[STAGES_PREVIEW, seen.faint],
+				),
+				...expectEqual("the string value is --success-fg", asRecord(seen.idRow).valueColour, seen.success),
+				...expectEqual("the number value is --info-fg", asRecord(seen.attempt).valueColour, seen.info),
+				...expectEqual("the boolean value is --warning-fg", asRecord(seen.cached).valueColour, seen.warning),
+				...expectEqual(
+					"null is faint italic",
+					[asRecord(seen.error).valueColour, asRecord(seen.error).fontStyle],
+					[seen.faint, "italic"],
+				),
+				...expectEqual("Right expands stages", expanded.expanded, "true"),
+				...expectEqual("four child rows exist", children.filter((child) => child.id !== null).length, 4),
+				...children.flatMap((child, index) =>
+					expectEqual(
+						`child ${String(index)} preview + label`,
+						[child.preview, child.label],
+						[STAGE_PREVIEWS.at(index) ?? null, `${String(index)}, object, 3 keys`],
+					),
+				),
+				...expectEqual("the expanded stages row keeps its preview (Q10)", expanded.preview, STAGES_PREVIEW),
+				...expectEqual("treeitems name themselves concisely", expanded.label, "stages, array, 4 items"),
+			];
+		},
+	},
+	{
+		// At 390px the previews ellipsize inside their rows; nothing widens the page.
+		name: "json-tree-long-keys-390",
+		route: `${BASE}/components/json-tree/`,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			const seen = await page.evaluate(readNarrowPreviews, "#json-tree-narrow-demo");
+			await capture("narrow", "#json-tree-narrow-demo");
+			return seen;
+		},
+		failures: (seen) => {
+			const previews = Array.isArray(seen.previews) ? seen.previews : [];
+			return [
+				...(previews.length >= 3 ? [] : [`expected the deploy demo's previews, saw ${String(previews.length)}`]),
+				...(previews.every((preview) => {
+					const record = asRecord(preview);
+					return Number(record.scrollWidth) > Number(record.clientWidth);
+				})
+					? []
+					: ["a preview span does not truncate with an ellipsis (scrollWidth <= clientWidth)"]),
+				...expectEqual("rows wider than the viewport", seen.overflows, 0),
+				...(Number(seen.pageScrollWidth) <= 390
+					? []
+					: [`page is ${String(seen.pageScrollWidth)}px wide at a 390px viewport`]),
+			];
+		},
+	},
+	{
+		// Keyboard: Right expands and Left collapses, focus never leaves the row, and the
+		// focused row paints --bg-alt with the inset ring.
+		name: "json-tree-keyboard",
+		route: `${BASE}/components/json-tree/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const [bgAlt, focus] = await Promise.all([probeColor(page, "var(--bg-alt)"), probeColor(page, "var(--focus)")]);
+			await page.locator(JSON_TREE).scrollIntoViewIfNeeded();
+			await page.evaluate(() => document.querySelector<HTMLElement>('#json-tree-demo [data-tree-id=""]')?.focus());
+			// Rows in order: root, id, package, stages — three ArrowDowns from the root.
+			for (let step = 0; step < 3; step += 1) await page.keyboard.press("ArrowDown");
+			await settle(page);
+			const read = async (id: string) => page.evaluate(readTreeRow, { scope: JSON_TREE, id });
+			const before = await read("/stages");
+			await page.keyboard.press("ArrowRight");
+			await settle(page);
+			const afterRight = await read("/stages");
+			await capture("focused", JSON_TREE);
+			await page.keyboard.press("ArrowLeft");
+			await settle(page);
+			const afterLeft = await read("/stages");
+			return { bgAlt, focus, before, afterRight, afterLeft };
+		},
+		failures: (seen) => {
+			const before = asRecord(seen.before);
+			const afterRight = asRecord(seen.afterRight);
+			const afterLeft = asRecord(seen.afterLeft);
+			return [
+				...expectEqual("ArrowDown lands on the stages row", [before.active, before.id], [true, "/stages"]),
+				...expectEqual("Right expands the focused row", afterRight.expanded, "true"),
+				...expectEqual("focus stays on the row with the tab stop", [afterRight.active, afterRight.tabIndex], [true, 0]),
+				...expectEqual("the focused row paints --bg-alt", afterRight.mainBg, seen.bgAlt),
+				...expectEqual(
+					"the focused row shows the inset --focus ring",
+					[afterRight.mainOutline, afterRight.mainOutlineOffset, afterRight.mainOutlineColour],
+					["solid", "-2px", seen.focus],
+				),
+				...expectEqual(
+					"Left collapses the row again",
+					[afterLeft.expanded, afterLeft.active, afterLeft.tabIndex],
+					["false", true, 0],
+				),
+			];
+		},
+	},
+	{
+		// 5:A + AD2: lines are exactly rowHeight tall and never drift after a deep scroll.
+		name: "log-viewer-row-height",
+		route: `${BASE}/components/log-viewer/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(LOG_VIEWER).scrollIntoViewIfNeeded();
+			const rest = await page.evaluate(readLogState, LOG_VIEWER);
+			await page.evaluate(() => {
+				const viewport = document.querySelector<HTMLElement>("#log-viewer-demo .log-viewer-viewport");
+				if (viewport) viewport.scrollTop = 4000;
+			});
+			await settle(page);
+			const scrolled = await page.evaluate(readLogState, LOG_VIEWER);
+			await capture("scrolled", LOG_VIEWER);
+			return { rest, scrolled };
+		},
+		failures: (seen) => {
+			const rest = asRecord(seen.rest);
+			const scrolled = asRecord(seen.scrolled);
+			const heights = Array.isArray(scrolled.heights) ? (scrolled.heights as number[]) : [];
+			return [
+				...expectEqual("the viewport disables scroll anchoring", rest.anchor, "none"),
+				...(heights.every((height) => Math.abs(height - 20) <= 0.5)
+					? []
+					: [`rendered line heights are ${JSON.stringify(heights)}, expected 20px ±0.5`]),
+				...expectEqual("after scrollTop = 4000 the line under the top edge is 201", scrolled.topLinePosinset, 201),
+			];
+		},
+	},
+	{
+		// 6:A while following: an append lands pinned at the bottom, the last line stays
+		// visible and no pill exists.
+		name: "log-viewer-follow",
+		route: `${BASE}/components/log-viewer/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(LOG_VIEWER).scrollIntoViewIfNeeded();
+			await settle(page);
+			const before = await page.evaluate(readLogState, LOG_VIEWER);
+			await page.getByRole("button", { name: "append 200 lines" }).click();
+			await settle(page);
+			const after = await page.evaluate(readLogState, LOG_VIEWER);
+			await capture("following", LOG_VIEWER);
+			return { before, after };
+		},
+		failures: (seen) => {
+			const before = asRecord(seen.before);
+			const after = asRecord(seen.after);
+			const gap = aboveNativeBottom(after);
+			return [
+				...expectEqual("the demo starts following with no pill", [before.following, before.pill], [true, null]),
+				...expectEqual("the append keeps following", after.following, true),
+				...(gap !== null && Math.abs(gap) <= 1
+					? []
+					: [`after the append scrollTop is ${String(gap)}px above the native bottom (expected ±1)`]),
+				...(after.lastTop !== null &&
+				after.viewportTop !== null &&
+				after.viewportBottom !== null &&
+				Number(after.lastTop) >= Number(after.viewportTop) - 1 &&
+				Number(after.lastTop) < Number(after.viewportBottom)
+					? []
+					: ["the last line's rect is not inside the viewport after the append"]),
+				...expectEqual("no pill while following", after.pill, null),
+			];
+		},
+	},
+	{
+		// 6:A unfollowed: scrolling up releases follow, an append leaves scrollTop alone and
+		// raises the "200 new lines" pill at the bottom-right; clicking it jumps to the bottom.
+		name: "log-viewer-unfollow",
+		route: `${BASE}/components/log-viewer/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(LOG_VIEWER).scrollIntoViewIfNeeded();
+			await settle(page);
+			await page.evaluate(() => {
+				const viewport = document.querySelector<HTMLElement>("#log-viewer-demo .log-viewer-viewport");
+				if (viewport) viewport.scrollTop -= 300;
+			});
+			await settle(page);
+			const scrolledUp = await page.evaluate(readLogState, LOG_VIEWER);
+			await page.getByRole("button", { name: "append 200 lines" }).click();
+			await settle(page);
+			const appended = await page.evaluate(readLogState, LOG_VIEWER);
+			await capture("unfollowed", LOG_VIEWER);
+			await page.locator(`${LOG_VIEWER} .log-viewer-pill`).click();
+			await settle(page);
+			const refollowed = await page.evaluate(readLogState, LOG_VIEWER);
+			await capture("refollowed", LOG_VIEWER);
+			return { scrolledUp, appended, refollowed };
+		},
+		failures: (seen) => {
+			const scrolledUp = asRecord(seen.scrolledUp);
+			const appended = asRecord(seen.appended);
+			const refollowed = asRecord(seen.refollowed);
+			const gap = aboveNativeBottom(refollowed);
+			return [
+				...expectEqual("scrolling up releases the follow", scrolledUp.following, false),
+				...expectEqual(
+					"the append leaves scrollTop unchanged (anchoring is off)",
+					appended.scrollTop,
+					scrolledUp.scrollTop,
+				),
+				...expectEqual("the pill counts the unseen lines", appended.pill, "200 new lines"),
+				...expectEqual("the pill shows while unfollowed", appended.following, false),
+				...pillBottomRightFailures(appended),
+				...expectEqual("clicking the pill re-engages the follow", refollowed.following, true),
+				...expectEqual("the pill is gone after the jump", refollowed.pill, null),
+				...(gap !== null && Math.abs(gap) <= 1
+					? []
+					: [`after the jump scrollTop is ${String(gap)}px above the native bottom (expected ±1)`]),
+			];
+		},
+	},
+	{
+		// Anatomy: tone-coloured level words, positions and the window at the tail on mount.
+		name: "log-viewer",
+		route: `${BASE}/components/log-viewer/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(LOG_VIEWER).scrollIntoViewIfNeeded();
+			const seen = await page.evaluate(readLogState, LOG_VIEWER);
+			await capture("tail", LOG_VIEWER);
+			return seen;
+		},
+		failures: (seen) => {
+			const heights = Array.isArray(seen.heights) ? (seen.heights as number[]) : [];
+			const levels = asRecord(seen.levels);
+			return [
+				...expectEqual("the viewport disables scroll anchoring", seen.anchor, "none"),
+				...expectEqual("the demo mounts following", seen.following, true),
+				...expectEqual("every line reports the full list size", seen.setsize, 300),
+				...expectEqual("the tail window ends at the last line", seen.lastPosinset, 300),
+				...(heights.every((height) => Math.abs(height - 20) <= 0.5)
+					? []
+					: [`line heights are ${JSON.stringify(heights)}, expected 20px ±0.5`]),
+				...expectEqual(
+					"all four level words render in the tail window",
+					[levels.debug, levels.info, levels.warn, levels.error].map(Number).map((n) => n >= 1),
+					[true, true, true, true],
+				),
+				...expectEqual("no pill while following", seen.pill, null),
+			];
+		},
 	},
 ];
 
