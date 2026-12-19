@@ -152,6 +152,9 @@
 .data-table-selection {
 	display: flex;
 	align-items: center;
+	/* Stable height: the Clear button (.btn-sm) is 30px tall (button.css), so the line never
+	   grows and shifts the table when the button appears. */
+	min-height: 1.875rem;
 	gap: var(--space-xs);
 	font-size: var(--text-xs);
 	line-height: var(--text-xs-lh);
@@ -280,7 +283,10 @@
 		overflow: visible;
 	}
 
-	.data-table:not([data-virtual]) .data-table-table thead {
+	/* The visually-hidden thead is only for a header with NO interactive controls: with sort
+	   buttons or the select-all inside, hiding it would make focusable controls invisible
+	   (and drop them from the card layout entirely). */
+	.data-table:not([data-virtual]) .data-table-table:not([data-card-toolbar]) thead {
 		position: absolute;
 		width: 1px;
 		height: 1px;
@@ -289,10 +295,72 @@
 		white-space: nowrap;
 	}
 
+	/* Card-mode header toolbar: select-all first, then one compact sort chip per sortable
+	   column (plain labels repeat on every card). The th keeps its aria-sort state, so the
+	   semantics are unchanged — only the geometry is compact. */
+	.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead {
+		display: block;
+		position: static;
+		width: auto;
+		height: auto;
+		overflow: visible;
+		clip-path: none;
+		white-space: normal;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead tr {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-xs);
+	}
+
+	.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead th {
+		padding: 0;
+		background: none;
+		border-bottom: none;
+		white-space: normal;
+	}
+
+	.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead th.data-table-select {
+		width: auto;
+	}
+
+	.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead th.data-table-select .checkbox {
+		position: static;
+	}
+
+	/* The header select-all is the touch entry point (Q9): always visible in the toolbar. */
+	.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead .data-table-select .checkbox-box {
+		opacity: 1;
+	}
+
+	/* Compact sort chips: same buttons, same arrows (active one darkened by the base rules). */
+	.data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead .data-table-sort {
+		width: auto;
+		padding: var(--space-xs) var(--space-sm);
+		background: var(--bg-alt);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+	}
+
+	/* Card-mode selection: the select cell anchors to the card's top-right instead of taking
+	   its own block line, and the tint paints on the tr (rounded card) rather than per td. */
+	.data-table:not([data-virtual]) .data-table-table td.data-table-select {
+		position: absolute;
+		top: 0;
+		inset-inline-end: 0;
+		width: 2.5rem;
+		height: 2.5rem;
+		padding: 0;
+	}
+
 	.data-table:not([data-virtual]) .data-table-table tbody tr {
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 		padding: var(--space-xs) 0;
+		position: relative;
 	}
 
 	.data-table:not([data-virtual]) .data-table-table tbody tr + tr {
@@ -318,5 +386,24 @@
 
 	.data-table:not([data-virtual]) .data-table-table td[data-label=""]::before {
 		content: none;
+	}
+
+	/* Hover and selection tint the whole card (tr), not per td — per-td paint leaves the tr's
+	   padding strip untinted with square corners inside the rounded card. Selected beats hover. */
+	.data-table:not([data-virtual]) .data-table-table tbody tr:hover {
+		background: var(--bg-alt);
+	}
+
+	.data-table:not([data-virtual]) .data-table-table tbody tr.data-table-row-selected {
+		background: var(--primary-tint-active);
+	}
+
+	.data-table:not([data-virtual]) .data-table-table tbody tr.data-table-row-selected td {
+		background: none;
+	}
+
+	/* Keep the first label/value value clear of the anchored select cell. */
+	.data-table[data-selectable]:not([data-virtual]) .data-table-table tbody tr td:nth-child(2) {
+		padding-inline-end: 3rem;
 	}
 }

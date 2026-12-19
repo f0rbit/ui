@@ -261,6 +261,17 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 
 	const colSpan = (): number => columns().length + (props.selectable ? 1 : 0);
 
+	// Card mode (narrow containers) restyles thead into a compact toolbar — but only when it
+	// holds interactive controls (select-all / sort buttons). Without them the visually-hidden
+	// thead stays: no focusable control may ever be invisible.
+	const hasCardToolbar = (): boolean =>
+		props.selectable === true || columns().some((column) => column.sortable === true);
+
+	// A virtual scroller whose rows are not focusable needs a keyboard-reachable scroll region
+	// (WCAG 2.1.1); LogViewer's viewport pattern.
+	const isScrollRegion = (): boolean => !!props.virtual && !props.onRowClick;
+	const regionLabel = (): string => props.label ?? "Table rows";
+
 	const pageRows = (): number => {
 		const v = props.virtual;
 		if (!v) return 1;
@@ -314,7 +325,12 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 	});
 
 	const table = (
-		<table class="data-table-table" aria-label={props.label} aria-rowcount={win() ? rows().length + 1 : undefined}>
+		<table
+			class="data-table-table"
+			aria-label={props.label}
+			aria-rowcount={win() ? rows().length + 1 : undefined}
+			data-card-toolbar={hasCardToolbar() ? "" : undefined}
+		>
 			<thead>
 				<tr>
 					<Show when={props.selectable}>
@@ -457,6 +473,9 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 					<div
 						class="data-table-scroll"
 						ref={(el) => (scroll_ref = el)}
+						role={isScrollRegion() ? "region" : undefined}
+						aria-label={isScrollRegion() ? regionLabel() : undefined}
+						tabindex={isScrollRegion() ? 0 : undefined}
 						style={scrollStyle()}
 						onScroll={(event) => {
 							setScrollTop(event.currentTarget.scrollTop);

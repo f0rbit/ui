@@ -358,6 +358,42 @@ describe("DataTable selection", () => {
 	});
 });
 
+describe("DataTable card-mode toolbar", () => {
+	test("tables with sortable columns get data-card-toolbar; plain tables do not", () => {
+		const plain = render(() => <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} />);
+		expect(plain.container.querySelector("table")?.hasAttribute("data-card-toolbar")).toBe(false);
+	});
+
+	test("a selectable table without sortable columns still gets the toolbar", () => {
+		const screen = render(() => (
+			<DataTable columns={selectColumns} rows={selectRows} rowKey={(row) => row.id} selectable />
+		));
+		expect(screen.container.querySelector("table")?.hasAttribute("data-card-toolbar")).toBe(true);
+	});
+
+	test("the toolbar keeps select-all first, one sort button per sortable column and the plain headers", () => {
+		const screen = render(() => (
+			<DataTable columns={sortColumns} rows={sortRowsData} rowKey={(row) => row.id} selectable />
+		));
+		const toolbarButtons = [...screen.container.querySelectorAll("thead .data-table-sort")];
+		expect(toolbarButtons.length).toBe(2);
+		expect(toolbarButtons.map((button) => button.textContent)).toEqual(["name", "duration"]);
+		const firstTh = screen.container.querySelector("thead tr")?.firstElementChild;
+		expect(firstTh?.classList.contains("data-table-select")).toBe(true);
+		const headers = [...screen.container.querySelectorAll("thead th")].map((th) => th.textContent);
+		expect(headers).toEqual(["", "name", "duration", "id"]);
+	});
+
+	test("clicking a toolbar sort button cycles aria-sort on its th", () => {
+		const screen = render(() => <DataTable columns={sortColumns} rows={sortRowsData} rowKey={(row) => row.id} />);
+		const button = screen.container.querySelector("thead .data-table-sort");
+		expect(button).toBeTruthy();
+		if (button) fireEvent.click(button);
+		const th = screen.container.querySelector("thead th.data-table-sortable");
+		expect(th?.getAttribute("aria-sort")).toBe("ascending");
+	});
+});
+
 describe("DataTable virtual", () => {
 	type VirtualExtra = {
 		label?: string;
@@ -392,6 +428,26 @@ describe("DataTable virtual", () => {
 		for (const spacer of spacers) expect(spacer.getAttribute("aria-hidden")).toBe("true");
 		const bottom = spacers.at(1)?.querySelector("td");
 		expect(bottom?.getAttribute("style")).toContain("80px");
+	});
+
+	test("without focusable rows the scroller is a labelled keyboard-reachable region", () => {
+		const screen = render(() => virtual());
+		const region = screen.getByRole("region", { name: "Table rows" });
+		expect(region.classList.contains("data-table-scroll")).toBe(true);
+		expect(region.getAttribute("tabindex")).toBe("0");
+	});
+
+	test("the label prop names the scroll region", () => {
+		const screen = render(() => virtual({ label: "runs" }));
+		expect(screen.getByRole("region", { name: "runs" }).classList.contains("data-table-scroll")).toBe(true);
+	});
+
+	test("with focusable rows the scroller is not a region tab stop", () => {
+		const screen = render(() => virtual({ onRowClick: noop }));
+		const scroller = screen.container.querySelector(".data-table-scroll");
+		expect(scroller?.getAttribute("role")).toBeNull();
+		expect(scroller?.getAttribute("aria-label")).toBeNull();
+		expect(scroller?.getAttribute("tabindex")).toBeNull();
 	});
 
 	test("scrolling shifts the window", () => {
