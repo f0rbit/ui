@@ -6809,6 +6809,73 @@ const CHECKS: Check[] = [
 			];
 		},
 	},
+	{
+		name: "scroll-fade",
+		route: `${BASE}/css/utilities/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const selector = "#scroll-fade-demo";
+			const scroller = page.locator(selector);
+			await scroller.scrollIntoViewIfNeeded();
+			const read = async (state: string, fraction: number) => {
+				await scroller.evaluate((el, progress) => {
+					el.scrollTop = (el.scrollHeight - el.clientHeight) * progress;
+				}, fraction);
+				await settle(page);
+				await capture(state, selector);
+				return scroller.evaluate((el): Record<string, unknown> => {
+					const limit = el.scrollHeight - el.clientHeight;
+					const mask = getComputedStyle(el).maskImage;
+					return {
+						progress: limit > 0 ? Math.round((100 * el.scrollTop) / limit) : null,
+						mask,
+						upward: mask.includes("to top"),
+						transparentStops: mask.match(/rgba\(0, 0, 0, 0\)/g)?.length ?? 0,
+					};
+				});
+			};
+			const top = await read("top", 0);
+			const middle = await read("middle", 0.5);
+			const bottom = await read("bottom", 1);
+			await page.setViewportSize(MOBILE);
+			const narrow = [await read("top-390", 0), await read("middle-390", 0.5), await read("bottom-390", 1)];
+			await scroller.evaluate((el) => {
+				el.style.maxHeight = "none";
+			});
+			await settle(page);
+			const fits = await scroller.evaluate((el) => getComputedStyle(el).maskImage);
+			await scroller.evaluate((el) => {
+				el.style.maxHeight = "8rem";
+			});
+			const session = await page.context().newCDPSession(page);
+			await session.send("Emulation.setEmulatedMedia", {
+				features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
+			});
+			await settle(page);
+			const reduced = await scroller.evaluate((el) => getComputedStyle(el).maskImage);
+			await session.send("Emulation.setEmulatedMedia", { features: [] });
+			await session.detach();
+			await page.emulateMedia({ forcedColors: "active" });
+			await settle(page);
+			const forced = await scroller.evaluate((el) => getComputedStyle(el).maskImage);
+			return { top, middle, bottom, narrow, fits, reduced, forced };
+		},
+		failures: (seen) => {
+			const top = asRecord(seen.top);
+			const middle = asRecord(seen.middle);
+			const bottom = asRecord(seen.bottom);
+			return [
+				...expectEqual("native scroll progress", [top.progress, middle.progress, bottom.progress], [0, 50, 100]),
+				...expectEqual("bottom edge only at the top", [top.upward, top.transparentStops], [true, 1]),
+				...expectEqual("both edges in the middle", middle.transparentStops, 2),
+				...expectEqual("top edge only at the bottom", [bottom.upward, bottom.transparentStops], [false, 1]),
+				...expectEqual("same masks and progress at 390px", seen.narrow, [top, middle, bottom]),
+				...expectEqual("no mask when content fits", seen.fits, "none"),
+				...expectEqual("no mask with reduced transparency", seen.reduced, "none"),
+				...expectEqual("no mask in forced colours", seen.forced, "none"),
+			];
+		},
+	},
 ];
 
 const wanted = (slug: string) => !only || only.includes(slug);
@@ -6898,10 +6965,12 @@ const main = async () => {
 				// Mid-state element shots are named after the state tag the measure passes in.
 				const capture: Capture = async (state, selector) => {
 					const name = `check-${check.name}__${state}__${theme}.png`;
+					// Finishing a scroll timeline detaches its mask from the scroll position.
+					const animations = check.name === "scroll-fade" ? "allow" : "disabled";
 					await page
 						.locator(selector)
 						.first()
-						.screenshot({ path: join(outDir, name), animations: "disabled" });
+						.screenshot({ path: join(outDir, name), animations });
 					shots.push(name);
 				};
 				const outcome = await prepareAndMeasure(browser, check, theme, page, prefix, capture).then(
