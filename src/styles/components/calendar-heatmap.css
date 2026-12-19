@@ -36,6 +36,10 @@
 .calendar-heatmap-scroll {
 	overflow-x: auto;
 	min-width: 0;
+	/* Leave room for the 2px focus outline and its 1px offset at either
+	   scroll limit and below the last weekday. Keep the captions aligned. */
+	padding: 0 3px 3px;
+	scroll-padding-inline: 3px;
 }
 
 .calendar-heatmap-months {

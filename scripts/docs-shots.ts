@@ -6787,8 +6787,17 @@ const CHECKS: Check[] = [
 			const back = await page.evaluate(readHeatState, HEATMAP_YEAR);
 			await pressHeatKey(page, HEATMAP_YEAR, "ArrowRight");
 			const focused = await page.evaluate(readHeatState, HEATMAP_YEAR);
+			const ringVisible = await page.locator(`${HEATMAP_YEAR} .calendar-heatmap-scroll`).evaluate((el) => {
+				const day = el.querySelector(":focus-visible");
+				if (!day) return false;
+				const style = getComputedStyle(day);
+				const ring = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
+				const cell = day.getBoundingClientRect();
+				const box = el.getBoundingClientRect();
+				return ring > 0 && cell.left - ring >= box.left && cell.right + ring <= box.left + el.clientWidth;
+			});
 			await capture("focused", HEATMAP_YEAR);
-			return { rest, back, focused };
+			return { rest, back, focused, ringVisible };
 		},
 		failures: (seen) => {
 			const rest = asRecord(seen.rest);
@@ -6806,6 +6815,7 @@ const CHECKS: Check[] = [
 				...(pageOverflow <= 1 ? [] : [`the PAGE overflows horizontally by ${String(pageOverflow)}px at 390`]),
 				...expectEqual("ArrowLeft moves the tab stop one day left", back.roving, "2026-12-16"),
 				...expectEqual("ArrowRight moves the tab stop one day right", focused.roving, "2026-12-17"),
+				...expectEqual("the final day's focus ring fits inside the scroller", seen.ringVisible, true),
 			];
 		},
 	},
