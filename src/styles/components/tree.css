@@ -47,6 +47,11 @@
 	--tree-elbow: 50%;
 }
 
+.tree-node:focus-visible {
+	/* reset.css's global :focus-visible outline would wrap the whole item, subtree included. */
+	outline: none;
+}
+
 .tree-node:focus-visible > .tree-main {
 	border-radius: var(--radius);
 	box-shadow: var(--focus-ring);

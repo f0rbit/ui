@@ -291,3 +291,15 @@ describe("Tree", () => {
 		expect(row(plain, "a1").getAttribute("aria-label")).toBeNull();
 	});
 });
+
+describe("Tree empty-string ids", () => {
+	// JsonTree's root is the RFC 6901 pointer "" — a falsy id must still take keyboard input.
+	test("a row whose id is the empty string navigates with the arrow keys", () => {
+		const root: TreeNode[] = [{ id: "", label: "root", children: [{ id: "/a", label: "a" }] }];
+		const screen = render(() => <Tree nodes={root} defaultExpanded={[""]} />);
+		const first = row(screen, "");
+		first.focus();
+		fireEvent.keyDown(first, { key: "ArrowDown" });
+		expect(document.activeElement === row(screen, "/a")).toBe(true);
+	});
+});

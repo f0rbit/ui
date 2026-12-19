@@ -171,7 +171,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 		const target = e.target instanceof Element ? e.target : null;
 		if (target?.closest(interactiveSelector)) return;
 		const id = target?.closest<HTMLElement>("[data-tree-id]")?.dataset.treeId;
-		if (!id) return;
+		if (id === undefined) return;
 		const rows = visible();
 		const index = rows.findIndex((row) => row.id === id);
 		if (index === -1) return;

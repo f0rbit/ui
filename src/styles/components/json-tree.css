@@ -20,7 +20,9 @@
 }
 
 .json-tree-key {
-	flex: 0 1 auto;
+	/* A key keeps its full width up to half the row; the preview/value ellipsize first. */
+	flex: 0 0 auto;
+	max-width: 50%;
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -59,7 +61,7 @@
 /* 4:B — the inline preview: one faint line, no per-type colours inside, shown collapsed
    and expanded (Q10). Range rows ([0 … 99]) show no preview at all. */
 .json-tree-preview {
-	flex: 1 1 auto;
+	flex: 1 1 0;
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
