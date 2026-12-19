@@ -68,6 +68,7 @@ import {
 	Tree,
 	Waterfall,
 	type WaterfallSpan,
+	SettingTrace,
 } from "../src/index";
 import { haldenDuration, haldenLanes, haldenRange, haldenSlots } from "../docs/src/components/demos/overlap-fixture";
 
@@ -741,6 +742,19 @@ export const cases: Record<string, () => JSX.Element> = {
 			unchanged={[]}
 		/>
 	),
+	// SettingTrace (1.3.0): a source Badge, an inherits Badge, a plain overridden caption, the footer's split "from" parts.
+	"SettingTrace layers": () => (
+		<SettingTrace
+			label="Required approvals"
+			settingKey="deploy.approvals.required"
+			layers={[
+				{ kind: "set", scope: "default", name: "Built-in", value: 1, setBy: "system" },
+				{ kind: "set", scope: "org", name: "Halden", value: 2, setBy: "dana" },
+				{ kind: "set", scope: "team", name: "Platform", value: 3, setBy: "priya" },
+				{ kind: "inherit", scope: "project", name: "billing-api" },
+			]}
+		/>
+	),
 };
 
 const field = (root: Element, selector: string) => {
@@ -1171,6 +1185,22 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 			root.querySelector(".impact-preview-fold-btn") === null ? "" : "a fold rendered with nothing to fold",
 			root.querySelector(".impact-preview-stat-removed") === null ? "" : "the header kept an empty removed count",
 		].filter(Boolean),
+	// Statuses derive from the layers (the last set layer is the source) and the footer names it.
+	"SettingTrace layers": (root) => {
+		const statuses = [...root.querySelectorAll("tbody tr")].map((row) => row.getAttribute("data-status"));
+		const badges = [...root.querySelectorAll("tbody .badge")].map((badge) => badge.textContent);
+		return [
+			statuses.join(",") === "overridden,overridden,source,inherits" ? "" : `statuses drifted: ${statuses.join(",")}`,
+			badges.join(",") === "source,inherits" ? "" : `status badges drifted: ${badges.join(",")}`,
+			root.querySelector("tfoot .setting-trace-setby")?.textContent === "from team · Platform"
+				? ""
+				: "the footer lost its source layer",
+			root.querySelector("tfoot .setting-trace-from-scope")?.textContent === "team"
+				? ""
+				: "the footer scope span is missing",
+			root.querySelector("caption")?.textContent === "Required approvals" ? "" : "the caption lost the label",
+		].filter(Boolean);
+	},
 };
 
 const overlapMeta = (root: Element, id: string): string =>

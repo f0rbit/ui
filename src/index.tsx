@@ -310,5 +310,19 @@ export {
 	type ImpactSummary,
 } from "./components/impact-preview";
 
+// SettingTrace (1.3.0)
+export { SettingTrace, type SettingTraceProps, type SettingTraceText } from "./components/setting-trace";
+export { traceOf, templateParts } from "./components/setting-trace-model";
+export type {
+	SettingLayer,
+	SettingLayerSet,
+	SettingLayerInherit,
+	SettingLayers,
+	SettingStatus,
+	Trace,
+	TraceRow,
+	TemplatePart,
+} from "./components/setting-trace-model";
+
 // Design tokens
 export { tokens, type TokenName, type TokenMap, type Theme } from "./styles/tokens";

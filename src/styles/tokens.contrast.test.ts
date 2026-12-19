@@ -353,6 +353,13 @@ export const documentedPairs: Pair[] = [
 		on: ["--code-bg"],
 		min: TEXT,
 	},
+	// SettingTrace (1.3.0): the source row's Set by text on the row's current-state tint.
+	{
+		name: "setting-trace set-by (--fg-subtle) on --bg + --primary-tint-active",
+		fg: v("--fg-subtle"),
+		on: ["--bg", "--primary-tint-active"],
+		min: TEXT,
+	},
 ];
 
 export type Finding = { theme: Theme; pair: string; ratio: number; min: number; pass: boolean };

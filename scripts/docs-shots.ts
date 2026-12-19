@@ -79,6 +79,7 @@ const MOBILE_PAGES = new Set([
 	"calendar-heatmap",
 	"overlap-finder",
 	"impact-preview",
+	"setting-trace",
 	"installation",
 	"upgrading-to-1",
 ]);
@@ -7107,6 +7108,82 @@ const CHECKS: Check[] = [
 	},
 	// [anchor: impact-preview]
 	...impactPreviewChecks,
+	// SettingTrace (1.3.0). Failure triage: a "demo:" line means the fixture no longer shows what
+	// it is meant to; a "component:" line means the rendered table is wrong for that fixture.
+	{
+		name: "setting-trace-source",
+		route: `${BASE}/components/setting-trace/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(SETTING_TRACE).scrollIntoViewIfNeeded();
+			const wide = await page.evaluate(readSettingTrace, SETTING_TRACE);
+			const narrow = await page.evaluate(readSettingTrace, SETTING_TRACE_NARROW);
+			await capture("table", `${SETTING_TRACE} .setting-trace-table`);
+			return { wide, narrow };
+		},
+		failures: (seen) => {
+			const wide = asRecord(seen.wide);
+			const narrow = asRecord(seen.narrow);
+			const rows = Array.isArray(wide.rows) ? wide.rows.map(asRecord) : [];
+			const [overridden, , source, inherits] = rows;
+			const tinted = rows.filter((row) => row.tinted === true).map((row) => row.scope);
+			return [
+				...expectEqual(
+					"demo: the fixture is default/org/team/project in that order",
+					rows.map((row) => row.scope),
+					["default", "org", "team", "project"],
+				),
+				...expectEqual(
+					"demo: the fixture's statuses are overridden, overridden, source, inherits",
+					rows.map((row) => row.status),
+					["overridden", "overridden", "source", "inherits"],
+				),
+				...expectEqual("component: only the source row is tinted", tinted, ["team"]),
+				...expectEqual("component: the tint is --primary-tint-active", source.tint, wide.probeTint),
+				...expectEqual("component: an overridden value is struck through", overridden.lineThrough, true),
+				...expectEqual("component: the source value is not struck through", source.lineThrough, false),
+				...expectEqual("component: an inheriting row shows a dash", inherits.value, "—"),
+				...expectEqual("component: the footer total is the source value", wide.total, "3"),
+				...expectEqual("component: the wide container shows Set by", wide.setByShown, true),
+				...expectEqual("demo: the second fixture sits under the 470px query", Number(narrow.width) < 470, true),
+				...expectEqual("component: a container under 470px hides Set by", narrow.setByShown, false),
+				...expectEqual("component: Status stays in the narrow container", narrow.statusShown, true),
+			];
+		},
+	},
+	{
+		name: "setting-trace-390",
+		route: `${BASE}/components/setting-trace/`,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await page.locator(SETTING_TRACE).scrollIntoViewIfNeeded();
+			const first = await page.evaluate(readSettingTrace, SETTING_TRACE);
+			const second = await page.evaluate(readSettingTrace, SETTING_TRACE_NARROW);
+			const pageOverflow = await page.evaluate(
+				() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+			);
+			await capture("table", `${SETTING_TRACE} .setting-trace-table`);
+			return { first, second, pageOverflow };
+		},
+		failures: (seen) => {
+			const first = asRecord(seen.first);
+			const second = asRecord(seen.second);
+			return [
+				...[first, second].flatMap((trace, index) => [
+					...expectEqual(`component: demo ${String(index + 1)} hides Set by at 390`, trace.setByShown, false),
+					...expectEqual(`component: demo ${String(index + 1)} keeps Status at 390`, trace.statusShown, true),
+					...(Number(trace.scrollWidth) <= Number(trace.clientWidth)
+						? []
+						: [
+								`component: demo ${String(index + 1)} overflows its box (scrollWidth ${String(trace.scrollWidth)} > clientWidth ${String(trace.clientWidth)})`,
+							]),
+				]),
+				...(Number(seen.pageOverflow) <= 1
+					? []
+					: [`component: the PAGE overflows horizontally by ${String(seen.pageOverflow)}px`]),
+			];
+		},
+	},
 ];
 
 // --- OverlapFinder checks (1.3.0, task 6.1) ------------------------------------
@@ -7352,6 +7429,46 @@ const overlapFinderChecks: Check[] = [
 	},
 ];
 CHECKS.push(...overlapFinderChecks);
+
+const SETTING_TRACE = "#setting-trace-demo";
+const SETTING_TRACE_NARROW = "#setting-trace-narrow-demo";
+
+/** One SettingTrace demo section: per-row status, tint, strikethrough, plus the container-query state. */
+function readSettingTrace(scope: string): Record<string, unknown> {
+	const root = document.querySelector(`${scope} .setting-trace`);
+	if (!root) return { missing: true };
+	const probe = document.createElement("span");
+	probe.style.background = "var(--primary-tint-active)";
+	root.append(probe);
+	const probeTint = getComputedStyle(probe).backgroundColor;
+	probe.remove();
+	const shown = (selector: string): boolean => {
+		const el = root.querySelector(selector);
+		return el !== null && getComputedStyle(el).display !== "none";
+	};
+	const rows = [...root.querySelectorAll("tbody tr")].map((row) => {
+		const value = row.querySelector(".setting-trace-value");
+		const tint = getComputedStyle(row.querySelector("th") ?? row).backgroundColor;
+		return {
+			scope: row.querySelector(".setting-trace-scope")?.textContent ?? null,
+			status: row.getAttribute("data-status"),
+			value: value?.textContent ?? null,
+			tint,
+			tinted: tint === probeTint,
+			lineThrough: value ? getComputedStyle(value).textDecorationLine.includes("line-through") : false,
+		};
+	});
+	return {
+		rows,
+		probeTint,
+		total: root.querySelector("tfoot .setting-trace-value")?.textContent ?? null,
+		setByShown: shown("thead .setting-trace-setby") && shown("tbody .setting-trace-setby"),
+		statusShown: shown("thead th:last-child") && shown("tbody .setting-trace-status"),
+		width: root.getBoundingClientRect().width,
+		scrollWidth: root.scrollWidth,
+		clientWidth: root.clientWidth,
+	};
+}
 
 const wanted = (slug: string) => !only || only.includes(slug);
 // --only doubles as a check filter: a name in the list runs that check alone (page slugs are

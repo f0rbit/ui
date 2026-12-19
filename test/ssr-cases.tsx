@@ -115,6 +115,7 @@ import {
 	Tree,
 	Waterfall,
 	type WaterfallSpan,
+	SettingTrace,
 } from "../src/index";
 import { haldenDuration, haldenLanes, haldenRange } from "../docs/src/components/demos/overlap-fixture";
 
@@ -575,6 +576,18 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			added={["Aiko", "Ben", "Chloé", "Dev", "Elif"].map((name) => ({ id: name, name, role: "developer" }))}
 			unchanged={[{ id: "priya", name: "Priya Raman" }]}
 			addedVisible={3}
+		/>
+	),
+	// SettingTrace (1.3.0)
+	SettingTrace: () => (
+		<SettingTrace
+			label="Required approvals"
+			settingKey="deploy.approvals.required"
+			layers={[
+				{ kind: "set", scope: "default", name: "Built-in", value: 1 },
+				{ kind: "set", scope: "team", name: "Platform", value: 3, setBy: "priya" },
+				{ kind: "inherit", scope: "project", name: "billing-api" },
+			]}
 		/>
 	),
 };

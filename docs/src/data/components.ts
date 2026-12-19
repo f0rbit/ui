@@ -2014,6 +2014,41 @@ export const components: ComponentMeta[] = [
 			"Reusing an id within a group — the member id is the row's identity",
 		],
 	},
+	{
+		name: "SettingTrace",
+		description: "A layer table that answers \"why is this value 3?\": each layer either sets a value or inherits it, the last set layer is the source, and the effective value is derived, so no status can contradict the values.",
+		importStatement: 'import { SettingTrace } from "@f0rbit/ui";',
+		props: [
+			{ name: "label", type: "string", description: "Title and the table's accessible name (the caption)" },
+			{ name: "settingKey", type: "string", description: "Mono sub line under the title, e.g. \"deploy.approvals.required\"" },
+			{ name: "layers", type: "readonly [SettingLayerSet<T>, ...SettingLayer<T>[]]", description: "Most general layer first. Each is { kind: \"set\", scope, name, value, setBy? } or { kind: \"inherit\", scope, name, setBy? }. The base layer must be set (checked at compile time)" },
+			{ name: "format", type: "(value: T) => string", description: "Value text; default String(value)" },
+			{ name: "text", type: "Partial<SettingTraceText>", description: "Column headers, status words, \"Effective\" and the footer template \"from {scope} · {name}\"" },
+			{ name: "…div attrs", type: "JSX.HTMLAttributes<HTMLDivElement>", description: "class and other div attributes pass through (children are ignored)" },
+		],
+		examples: [
+			{
+				title: "Basic",
+				code: '<SettingTrace\n  label="Required approvals"\n  settingKey="deploy.approvals.required"\n  layers={[\n    { kind: "set", scope: "default", name: "Built-in", value: 1 },\n    { kind: "set", scope: "team", name: "Platform", value: 3, setBy: "priya" },\n    { kind: "inherit", scope: "project", name: "billing-api" },\n  ]}\n/>',
+			},
+			{ title: "Custom value text", code: '<SettingTrace label="Timeout" layers={layers} format={(seconds) => `${seconds}s`} />' },
+		],
+		accessibilityNotes: [
+			"A native <table>: the caption is the label, every row header is the scope plus the name, and the Effective total is a <tfoot> row",
+			"A strikethrough is not announced, so the Status column's words (source, inherits, overridden) carry the meaning",
+			"Not interactive: there is no sorting and no focusable control",
+			"In a container narrower than 470px the Set by column and the footer's \"from\" cell are hidden; Status stays",
+		],
+		compositionPatterns: [
+			"Beside a settings field: render the field's own control next to a SettingTrace for the same key",
+			"Wording: text={{ effective: \"Total\", from: \"set by {name}\" }} rewrites the footer without touching the derivation",
+		],
+		commonMistakes: [
+			"Passing an API array whose first entry may be an inherit layer — narrow it once (layers[0]?.kind === \"set\") before rendering",
+			"Computing statuses yourself — they derive from the layers; reorder the layers instead",
+			"Expecting an Override button or a badge in the header — the layer table draws neither; compose them beside it",
+		],
+	},
 ];
 
 export const componentsByName = new Map(components.map(c => [c.name, c]));
