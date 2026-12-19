@@ -33,6 +33,7 @@ import {
 	ContextMenu,
 	DataTable,
 	DatePicker,
+	DiffView,
 	Dropdown,
 	DropdownDivider,
 	DropdownItem,
@@ -151,6 +152,15 @@ const logLines = (count: number) =>
 		level: i % 5 === 4 ? ("error" as const) : ("info" as const),
 		time: "12:00",
 	}));
+
+/** A unified patch with a fold-worthy unchanged run between the two change regions. */
+const diffPatch = [
+	"@@ -1,14 +1,14 @@",
+	...Array.from({ length: 8 }, (_, i) => ` stage staging: step ${String(i + 1)} ok`),
+	'-  { name: "onebox", traffic: 1, bake: "30m" },',
+	'+  { name: "onebox", traffic: 1, bake: "1h" },',
+	...Array.from({ length: 4 }, (_, i) => ` stage wave1: step ${String(i + 1)} ok`),
+].join("\n");
 
 export const cases: Partial<Record<string, () => JSX.Element>> = {
 	Accordion: () => (
@@ -317,6 +327,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 		</ListRowGroup>
 	),
 	LogViewer: () => <LogViewer lines={logLines(20)} label="run log" height={120} rowHeight={20} />,
+	DiffView: () => <DiffView patch={diffPatch} label="pipeline.ts diff" fileName="pipeline.ts" />,
 	Meter: () => <Meter value={84} min={0} max={100} low={50} high={80} optimum={80} label="score" />,
 	MiniChart: () => (
 		<MiniChart

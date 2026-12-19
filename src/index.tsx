@@ -284,6 +284,8 @@ export {
 	type WaterfallColumn,
 	type WaterfallMark,
 } from "./components/waterfall";
+export { DiffView, parseUnifiedDiff, diffLines, collapseContext, type DiffViewProps } from "./components/diff-view";
+export type { DiffEntry, DiffFold, DiffLine } from "./components/diff-model";
 
 // Design tokens
 export { tokens, type TokenName, type TokenMap, type Theme } from "./styles/tokens";

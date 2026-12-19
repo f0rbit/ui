@@ -15,6 +15,7 @@ import {
 	ContextMenu,
 	DataTable,
 	DatePicker,
+	DiffView,
 	Dropdown,
 	DropdownItem,
 	DropdownMenu,
@@ -131,6 +132,18 @@ const logLines = (count: number) =>
 		level: i % 5 === 4 ? ("error" as const) : ("info" as const),
 		time: "12:00",
 	}));
+
+/** A unified patch with a fold-worthy unchanged run between the two change regions. */
+const diffPatch = [
+	"@@ -1,14 +1,14 @@",
+	...Array.from({ length: 8 }, (_, i) => ` stage staging: step ${String(i + 1)} ok`),
+	'-  { name: "onebox", traffic: 1, bake: "30m" },',
+	'+  { name: "onebox", traffic: 1, bake: "1h" },',
+	...Array.from({ length: 4 }, (_, i) => ` stage wave1: step ${String(i + 1)} ok`),
+].join("\n");
+
+const diffBefore = 'stages: [\n  "staging",\n  "onebox",\n  "wave1",\n]';
+const diffAfter = 'stages: [\n  "staging",\n  "onebox",\n  "wave2",\n  "full",\n]\nnotify: "session"';
 
 export const cases: Record<string, () => JSX.Element> = {
 	// Value-bearing form controls: see `checks` below.
@@ -428,6 +441,10 @@ export const cases: Record<string, () => JSX.Element> = {
 	"LogViewer empty slot": () => (
 		<LogViewer lines={[]} label="run log" height={120} empty={<p class="log-viewer-empty-demo">Nothing yet</p>} />
 	),
+	// Unified default: tone rows, sr-only prefixes, numbers and a fold row are all server-rendered.
+	"DiffView patch": () => <DiffView patch={diffPatch} label="pipeline.ts diff" fileName="pipeline.ts" />,
+	// Split mode pairs removed→added halves; the insertion gets an empty left half.
+	"DiffView split": () => <DiffView before={diffBefore} after={diffAfter} label="config diff" mode="split" />,
 	NavList: () => (
 		<NavList label="docs" value="hacker-news">
 			<NavItem value="inbox" count={12} leading={<i>▣</i>} trailing={<Badge>new</Badge>}>
@@ -869,6 +886,45 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 		return [
 			empty?.textContent === "Nothing yet" ? "" : `the empty slot shows ${JSON.stringify(empty?.textContent)}`,
 			root.querySelector(".log-viewer-viewport") === null ? "" : "a viewport rendered with no lines",
+		].filter(Boolean);
+	},
+	"DiffView patch": (root) => {
+		const diffRows = [...root.querySelectorAll<HTMLTableRowElement>("tbody tr")];
+		const removed = diffRows.find((row) => row.classList.contains("diff-line-removed"));
+		const added = diffRows.find((row) => row.classList.contains("diff-line-added"));
+		const fold = diffRows.find((row) => row.classList.contains("diff-line-fold"));
+		return [
+			root.querySelector("caption")?.textContent === "pipeline.ts diff" ? "" : "the caption lost the label",
+			diffRows.length === 10
+				? ""
+				: `expected 10 rows (fold + 3 kept + 2 changed + 4 tail), found ${String(diffRows.length)}`,
+			removed?.querySelector(".sr-only")?.textContent === "removed: " ? "" : "the removed line lost its sr-only prefix",
+			added?.querySelector(".sr-only")?.textContent === "added: " ? "" : "the added line lost its sr-only prefix",
+			removed?.querySelector(".diff-mark-glyph")?.textContent === "−" ? "" : "the removed marker lost −",
+			added?.querySelector(".diff-mark-glyph")?.textContent === "+" ? "" : "the added marker lost +",
+			fold?.querySelector(".diff-fold-btn")?.getAttribute("aria-expanded") === "false"
+				? ""
+				: "the fold row lost aria-expanded=false",
+			root.querySelector(".diff-view-stat-added")?.textContent === "+1" ? "" : "the header lost +1",
+			root.querySelector(".diff-view-stat-removed")?.textContent === "−1" ? "" : "the header lost −1",
+		].filter(Boolean);
+	},
+	"DiffView split": (root) => {
+		const splitRows = [...root.querySelectorAll<HTMLTableRowElement>("tbody tr")];
+		const paired = splitRows.find((row) => row.querySelector("td.diff-line-removed") !== null);
+		const insertion = splitRows.find(
+			(row) =>
+				row.querySelector("td.diff-line-added") !== null &&
+				row.querySelector("td:first-child")?.className === "diff-no",
+		);
+		return [
+			root.querySelector("table")?.getAttribute("data-mode") === "split" ? "" : "the table lost data-mode=split",
+			splitRows.length === 7 ? "" : `expected 7 rows, found ${String(splitRows.length)}`,
+			paired?.querySelectorAll("td").length === 6 ? "" : "the paired row lost its 6 cells",
+			paired?.querySelector(".sr-only")?.textContent === "removed: " ? "" : "the paired row lost its removed prefix",
+			paired?.querySelector("td.diff-line-added") !== null ? "" : "the paired row lost its added right half",
+			insertion?.querySelector("td.diff-no")?.textContent === "" ? "" : "the insertion kept a left number",
+			root.querySelector(".diff-side-start") !== null ? "" : "the right half lost its edge cell",
 		].filter(Boolean);
 	},
 	DataTable: (root, phase) => {

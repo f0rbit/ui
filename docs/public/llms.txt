@@ -3056,6 +3056,21 @@ const bar = spanPercent([400, 870], [0, 1200]);   // { start: 33.3333, size: 39.
 
 ---
 
+### diff-view
+A git-style diff on --code-bg from a unified patch or a before/after pair — Myers line diff, sr-only kind prefixes, collapsed unchanged runs and a split mode.
+
+**Exports:** DiffView, parseUnifiedDiff, diffLines, collapseContext
+
+**Examples:**
+
+```tsx
+import { DiffView } from "@f0rbit/ui";
+
+<DiffView patch={patch} label="pipeline.ts diff" fileName="pipeline.ts" />
+```
+
+---
+
 ## CSS Tokens
 
 The library uses CSS custom properties for theming. Key tokens:

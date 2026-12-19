@@ -1844,6 +1844,49 @@ export const components: ComponentMeta[] = [
 			"Reading defaultExpanded after mount — it seeds once; control expansion with expanded",
 		],
 	},
+	{
+		name: "DiffView",
+		description: "A git-style diff on --code-bg: a unified patch or a before/after pair rendered through the Myers line diff, with a sr-only kind prefix on every changed line and unchanged runs collapsed behind a Show-N button.",
+		importStatement: 'import { DiffView, parseUnifiedDiff, diffLines, collapseContext } from "@f0rbit/ui";',
+		props: [
+			{ name: "patch", type: "string", description: "A unified diff to parse (exclusive with before/after)" },
+			{ name: "before", type: "string", description: "The old text; DiffView runs its Myers line diff against after (exclusive with patch)" },
+			{ name: "after", type: "string", description: "The new text (exclusive with patch)" },
+			{ name: "label", type: "string", description: "Accessible name of the diff (the sr-only table caption)" },
+			{ name: "fileName", type: "string", description: "File name shown in the header, next to the +/− counts" },
+			{ name: "mode", type: '"unified" | "split"', default: '"unified"', description: "unified shows one line per row; split pairs each removed line with the added line that replaces it and scrolls horizontally on narrow containers" },
+			{ name: "context", type: "number", default: "3", description: "Unchanged lines kept around each change; longer runs collapse behind a Show-N button" },
+			{ name: "copy", type: "boolean", default: "true", description: "Header copy button; copies the patch text (or the diff as a git-style body)" },
+			{ name: "clipboard", type: "ClipboardWriter", description: "Clipboard writer; defaults to navigator.clipboard.writeText, resolved on click" },
+			{ name: "copiedDuration", type: "number", default: "1500", description: "How long the copy button reads \"copied\", in ms" },
+			{ name: "…div attrs", type: "JSX.HTMLAttributes<HTMLDivElement>", description: "class and other div attributes pass through" },
+		],
+		examples: [
+			{
+				title: "From a patch",
+				code: '<DiffView\n  patch={patch}\n  label="pipeline.ts diff"\n  fileName="pipeline.ts"\n/>',
+			},
+			{
+				title: "From before/after",
+				code: '<DiffView before={oldConfig} after={newConfig} label="config diff" mode="split" />',
+			},
+		],
+		accessibilityNotes: [
+			"Every changed line starts with an sr-only \"added: \"/\"removed: \" prefix — colour and the +/− glyph are never the only signal",
+			"The header counts are aria-hidden and mirrored in an sr-only summary; the table is named by the sr-only caption",
+			"Fold rows are full-row buttons with aria-expanded; the button stays mounted across the toggle so focus is preserved",
+		],
+		compositionPatterns: [
+			'Run detail side panel: <DiffView patch={run.patch} label="config diff" fileName="pipeline.ts" />',
+			"Preview an edit: <DiffView before={draft} after={edited} label=\"edit preview\" />",
+			"The .diff-surface / .diff-line-added/removed/fold classes are shared — ImpactPreview-style recipes render them on their own elements",
+		],
+		commonMistakes: [
+			"Passing both patch and before/after — they are exclusive; pick one input per DiffView",
+			"Expecting word-level highlighting — the diff is line-level (Myers), never intra-line",
+			"Reusing the row tone colours in your own CSS — the tones live in diff-view.css and carry over to consumers",
+		],
+	},
 ];
 
 export const componentsByName = new Map(components.map(c => [c.name, c]));

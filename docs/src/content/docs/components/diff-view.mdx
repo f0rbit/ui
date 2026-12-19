@@ -1,0 +1,53 @@
+---
+title: DiffView
+description: A git-style diff on --code-bg from a unified patch or a before/after pair — Myers line diff, sr-only kind prefixes, collapsed unchanged runs and a split mode.
+---
+
+import { DiffViewDemo } from '../../../components/demos/DiffViewDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<DiffViewDemo client:load />
+
+## Usage
+
+```tsx
+import { DiffView } from "@f0rbit/ui";
+
+<DiffView patch={patch} label="pipeline.ts diff" fileName="pipeline.ts" />
+```
+
+Give it either a unified `patch` string or a `before`/`after` pair — never both. From a patch, `parseUnifiedDiff` parses the hunks (multiple hunks, CRLF and `\ No newline at end of file` markers, everything before the first `@@` ignored). From a pair, the built-in Myers `diffLines` computes the edit script, with every change region emitted removed-first so a removed line sits next to the line that replaces it.
+
+## Context collapse
+
+Unchanged runs longer than `2 × context` collapse behind a full-row `Show N unchanged lines` button (`context` defaults to 3). Expanding inserts the hidden lines directly after the button — the button stays mounted and keeps focus — and flips to `Hide N unchanged lines`. Each fold toggles independently.
+
+## Split mode
+
+`mode="split"` pairs each removed line with the added line that replaces it side by side (an unpaired line gets an empty half). The table keeps `white-space: pre` cells, so long lines scroll horizontally inside the component instead of stretching the page.
+
+## Copying
+
+The header's copy button (default on) writes the raw `patch` text when one was given, or the diff as a git-style body (`+`/`-`/space prefixes) for `before`/`after`. Pass `clipboard` to inject a writer (useful in tests) and `copiedDuration` for the flash length.
+
+## Shared classes
+
+The box (`.diff-surface`) and the line tones (`.diff-line-added`, `.diff-line-removed`, `.diff-line-fold`) are shared classes owned by `diff-view.css`, declared to work on any element — a `<tr>` here, an `<li>` in ImpactPreview-style recipes. Table-specific rules stay on `.diff-view` selectors, so consumers can render the tones on their own elements without inheriting table chrome. Never re-declare a tone colour in your own CSS: a DiffView wash change carries over.
+
+## Line anatomy
+
+Each row is `old no · new no · mark · code` in the mono face at `--text-xs` on `--code-bg`. Added rows wash `--success-bg` with a `--success-fg` `+` gutter; removed rows wash `--error-bg` with a `--error-fg` `−`; unchanged rows stay plain `--code-fg` with a blank marker. The `+/−` glyph is rendered through a `.diff-mark-glyph` hook.
+
+## Accessibility
+
+- The table is named by an sr-only `<caption>` (`label`).
+- Every changed line starts with an sr-only `added: ` / `removed: ` prefix — colour and the glyph are never the only signal.
+- The header counts are `aria-hidden` and mirrored in an sr-only summary.
+- Fold rows are real `<button>`s with `aria-expanded`; the inset focus ring tracks the row.
+
+## Common mistakes
+
+- Passing both `patch` and `before`/`after` — they are exclusive inputs.
+- Expecting word-level highlighting — the diff is line-level (Myers); intra-line edits render as a full removed + added pair.
+- Re-declaring the tone colours in your own stylesheet — the tones live in `diff-view.css` and are shared.

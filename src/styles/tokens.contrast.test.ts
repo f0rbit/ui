@@ -302,6 +302,30 @@ export const documentedPairs: Pair[] = [
 		on: ["--code-bg", "color-mix(in oklab, var(--info-fg) 16%, transparent)"],
 		min: TEXT,
 	},
+	// Tier 3 DiffView: the tone washes fully cover the row over --code-bg, so line text is
+	// --code-fg on the composite; toned-row line numbers take the tone -fg (--fg-faint fails
+	// 4.5:1 on the dark washes) and are covered by the existing tone -fg on -bg pairs; the fold
+	// row is --fg-faint on a 3% fg wash over --code-bg.
+	{
+		name: "diff line text (--code-fg) on --code-bg + --success-bg",
+		fg: v("--code-fg"),
+		on: ["--code-bg", "--success-bg"],
+		min: TEXT,
+	},
+	{
+		name: "diff line text (--code-fg) on --code-bg + --error-bg",
+		fg: v("--code-fg"),
+		on: ["--code-bg", "--error-bg"],
+		min: TEXT,
+	},
+	{
+		name: "diff fold text (--fg-faint) on --code-bg + 3% fg wash",
+		fg: v("--fg-faint"),
+		on: ["--code-bg", "color-mix(in oklab, var(--fg) 3%, transparent)"],
+		min: TEXT,
+	},
+	// DiffView header stats sit on the --bg-alt header; --success-fg on --bg-alt is above.
+	{ name: "--error-fg on --bg-alt", fg: v("--error-fg"), on: ["--bg-alt"], min: TEXT },
 ];
 
 export type Finding = { theme: Theme; pair: string; ratio: number; min: number; pass: boolean };

@@ -75,6 +75,7 @@ const MOBILE_PAGES = new Set([
 	"json-tree",
 	"log-viewer",
 	"waterfall",
+	"diff-view",
 	"installation",
 	"upgrading-to-1",
 ]);
@@ -1451,6 +1452,8 @@ const tapNoStealChecks: Check[] = noStealRoutes.map(({ slug, prepare, within }) 
 
 const JSON_TREE = "#json-tree-demo";
 const LOG_VIEWER = "#log-viewer-demo";
+const DIFF_VIEW = "#diff-view-demo";
+const DIFF_SPLIT = "#diff-view-split-demo";
 
 const STAGES_PREVIEW = '[{name: "staging", traffic: 0, bake: "0m"}, {…}, {…}, {…}]';
 const STAGE_PREVIEWS = [
@@ -1615,6 +1618,38 @@ const readLogState = (scope: string): LogStateRead => {
 		viewportBottom: box.bottom,
 		topLinePosinset: probeLine ? Number(probeLine.getAttribute("aria-posinset")) : null,
 		levels,
+	};
+};
+
+type DiffStateRead = {
+	rowCount: number;
+	foldLabel: string | null;
+	foldExpanded: boolean | null;
+	classes: string[];
+	marks: string[];
+	srPrefixes: string[];
+	scrollWidth: number | null;
+	clientWidth: number | null;
+	pageOverflow: boolean;
+	focusClass: string | null;
+};
+
+/** Full state of one DiffView demo (runs in the page). */
+const readDiffState = (scope: string): DiffStateRead => {
+	const scroll = document.querySelector<HTMLElement>(`${scope} .diff-view-scroll`);
+	const foldButton = document.querySelector<HTMLButtonElement>(`${scope} .diff-fold-btn`);
+	const rows = [...document.querySelectorAll<HTMLTableRowElement>(`${scope} tbody tr`)];
+	return {
+		rowCount: rows.length,
+		foldLabel: foldButton?.querySelector(".diff-fold-label")?.textContent ?? null,
+		foldExpanded: foldButton ? foldButton.getAttribute("aria-expanded") === "true" : null,
+		classes: rows.map((row) => row.className),
+		marks: rows.map((row) => row.querySelector(".diff-mark-glyph")?.textContent ?? ""),
+		srPrefixes: rows.map((row) => row.querySelector(".sr-only")?.textContent ?? ""),
+		scrollWidth: scroll?.scrollWidth ?? null,
+		clientWidth: scroll?.clientWidth ?? null,
+		pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
+		focusClass: document.activeElement?.className ?? null,
 	};
 };
 
@@ -6551,6 +6586,114 @@ const CHECKS: Check[] = [
 		},
 	},
 	...waterfallChecks,
+	{
+		// 8:A anatomy on the patch demo: tone classes on the right rows, the sr-only kind
+		// prefixes, the collapsed fold and the header counts.
+		name: "diff-view",
+		route: `${BASE}/components/diff-view/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(DIFF_VIEW).scrollIntoViewIfNeeded();
+			const seen = await page.evaluate(readDiffState, DIFF_VIEW);
+			await capture("unified", DIFF_VIEW);
+			return seen;
+		},
+		failures: (seen) => {
+			const classes = Array.isArray(seen.classes) ? (seen.classes as string[]) : [];
+			const marks = Array.isArray(seen.marks) ? (seen.marks as string[]) : [];
+			const prefixes = Array.isArray(seen.srPrefixes) ? (seen.srPrefixes as string[]) : [];
+			const removedAt = classes.indexOf("diff-line-removed");
+			const addedAt = classes.indexOf("diff-line-added");
+			return [
+				...expectEqual(
+					"the fold row is collapsed",
+					[seen.foldExpanded, seen.foldLabel],
+					[false, "Show 7 unchanged lines"],
+				),
+				...expectEqual("8 rows render (fold + 3 kept + 2 changed + 2 tail)", seen.rowCount, 8),
+				...(removedAt >= 0 && addedAt === removedAt + 1
+					? []
+					: [
+							`the added row does not follow the removed row (removed at ${String(removedAt)}, added at ${String(addedAt)})`,
+						]),
+				...expectEqual("the removed row shows − and the added row +", [marks[removedAt], marks[addedAt]], ["−", "+"]),
+				...expectEqual(
+					"only the two changed rows carry an sr-only kind prefix",
+					[prefixes[removedAt], prefixes[addedAt], prefixes[0], prefixes[1]],
+					["removed: ", "added: ", "", ""],
+				),
+				...expectEqual("unchanged rows carry no tone class", classes.filter((name) => name === "").length, 5),
+			];
+		},
+	},
+	{
+		// Expanding: the button stays mounted and focused, the hidden lines appear after it and
+		// the label flips to Hide-N; collapsing returns to the original row count.
+		name: "diff-view-expand",
+		route: `${BASE}/components/diff-view/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(DIFF_VIEW).scrollIntoViewIfNeeded();
+			const collapsed = await page.evaluate(readDiffState, DIFF_VIEW);
+			await capture("collapsed", DIFF_VIEW);
+			await page.locator(`${DIFF_VIEW} .diff-fold-btn`).click();
+			await settle(page);
+			const expanded = await page.evaluate(readDiffState, DIFF_VIEW);
+			await capture("expanded", DIFF_VIEW);
+			await page.locator(`${DIFF_VIEW} .diff-fold-btn`).click();
+			await settle(page);
+			const recollapsed = await page.evaluate(readDiffState, DIFF_VIEW);
+			return { collapsed, expanded, recollapsed };
+		},
+		failures: (seen) => {
+			const collapsed = asRecord(seen.collapsed);
+			const expanded = asRecord(seen.expanded);
+			const recollapsed = asRecord(seen.recollapsed);
+			return [
+				...expectEqual(
+					"the button flips to Hide-7 and stays expanded=true",
+					[expanded.foldExpanded, expanded.foldLabel],
+					[true, "Hide 7 unchanged lines"],
+				),
+				...expectEqual("the 7 hidden lines appear after the button", expanded.rowCount, 15),
+				...(String(expanded.focusClass).includes("diff-fold-btn")
+					? []
+					: [
+							`focus left the fold button after expanding (activeElement class ${JSON.stringify(expanded.focusClass)})`,
+						]),
+				...expectEqual(
+					"collapsing restores the original row count and label",
+					[recollapsed.rowCount, recollapsed.foldExpanded, recollapsed.foldLabel],
+					[collapsed.rowCount, false, "Show 7 unchanged lines"],
+				),
+			];
+		},
+	},
+	{
+		// 390px: the split table scrolls horizontally INSIDE the component; the page never
+		// gains a horizontal overflow.
+		name: "diff-view-390",
+		route: `${BASE}/components/diff-view/`,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await page.locator(DIFF_SPLIT).scrollIntoViewIfNeeded();
+			const seen = await page.evaluate(readDiffState, DIFF_SPLIT);
+			await capture("split-390", DIFF_SPLIT);
+			return seen;
+		},
+		failures: (seen) => {
+			const scrollWidth = Number(seen.scrollWidth);
+			const clientWidth = Number(seen.clientWidth);
+			return [
+				...(scrollWidth > clientWidth
+					? []
+					: [
+							`the split table does not overflow its scroller (scrollWidth ${String(scrollWidth)} ≤ clientWidth ${String(clientWidth)})`,
+						]),
+				...expectEqual("the page does not scroll horizontally", seen.pageOverflow, false),
+			];
+		},
+	},
 ];
 
 const wanted = (slug: string) => !only || only.includes(slug);
