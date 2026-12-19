@@ -6,6 +6,9 @@
 }
 
 .log-viewer-viewport {
+	/* `height` is the CLIENT height: with border-box the 1px borders would sit inside it, putting
+	   the native bottom (scrollHeight - clientHeight) 2px below the written maxScrollTop. */
+	box-sizing: content-box;
 	overflow: auto;
 	/* The window swaps rows under the viewport; browser scroll anchoring would fight the spacers. */
 	overflow-anchor: none;
@@ -19,6 +22,10 @@
 }
 
 .log-viewer-lines {
+	/* reset.css's reduced-motion rule gives EVERY element a 0.01ms transition (the default
+	   transition-property is `all`), which delays the spacer padding by a frame: a follow-to-bottom
+	   write then lands on the stale scrollHeight and the browser clamps it short. */
+	transition-property: none;
 	margin: 0;
 	list-style: none;
 	/* Wrap is off: fixed-height windowing can't wrap (Q4) — wide lines scroll horizontally. */

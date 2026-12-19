@@ -259,6 +259,8 @@
 }
 
 .data-table-spacer td {
+	/* See log-viewer.css: the reduced-motion 0.01ms transition would stale the spacer height. */
+	transition-property: none;
 	padding: 0;
 	border-bottom: none;
 }
