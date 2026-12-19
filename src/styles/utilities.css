@@ -1,4 +1,42 @@
 @layer utilities {
+	@supports (animation-timeline: scroll(self)) and (animation-range-end: 200%) {
+		@media not (prefers-reduced-transparency: reduce) {
+			@media not (forced-colors: active) {
+				.scroll-fade {
+					/* Keep longhands: the docs minifier folds a shorthand and timeline
+					   into an animation declaration that Chromium discards. */
+					animation-name: ui-scroll-fade;
+					animation-timing-function: linear;
+					animation-fill-mode: both;
+					animation-timeline: scroll(self);
+					/* Bottom = 50%. A finished timeline in Chromium retains its last
+					   mask if a resize removes the overflow while scrolled to the end. */
+					animation-range-end: 200%;
+				}
+			}
+		}
+
+		/* mask-image switches discretely. Keep the one-sided masks at the scroll limits. */
+		@keyframes ui-scroll-fade {
+			from {
+				mask-image: linear-gradient(to top, transparent, black var(--scroll-fade-size, 1rem));
+			}
+			0.005%,
+			49.995% {
+				mask-image: linear-gradient(
+					transparent,
+					black var(--scroll-fade-size, 1rem),
+					black calc(100% - var(--scroll-fade-size, 1rem)),
+					transparent
+				);
+			}
+			50%,
+			to {
+				mask-image: linear-gradient(transparent, black var(--scroll-fade-size, 1rem));
+			}
+		}
+	}
+
 	.stack {
 		display: flex;
 		flex-direction: column;

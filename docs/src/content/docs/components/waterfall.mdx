@@ -1,0 +1,88 @@
+---
+title: Waterfall
+description: A span/timing treegrid with Tree guides, accent-tinted CSS-placed bars, the duration after each bar, marks, extra columns, a zoomable range and an optional windowed mode.
+---
+
+import { WaterfallDemo } from '../../../components/demos/WaterfallDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<WaterfallDemo client:load />
+
+## Usage
+
+```tsx
+import { Waterfall } from "@f0rbit/ui";
+
+const spans = [
+  {
+    id: "root", label: "POST /runs", start: 0, duration: 920,
+    children: [
+      { id: "grants", label: "grants.check", start: 12, duration: 64 },
+      { id: "vault", label: "vault.messages", start: 400, duration: 470, tone: "error" },
+    ],
+  },
+];
+
+<Waterfall spans={spans} label="run trace" />
+```
+
+## Props
+
+<PropsTable props={getComponent("Waterfall").props} client:load />
+
+## Layout
+
+Each bar is placed by two inline custom properties, `--waterfall-start` and `--waterfall-size`, as percentages of the visible range, and the duration label follows at `--waterfall-end`. There is no JS layout, so the server-rendered first paint is already correct. Bars fill with an accent tint and a border; `tone` swaps in the success/error/warning/info triplet, and the same tone colours the duration text.
+
+`range` defaults to the earliest start through the latest end of every span, nested included. Pass a narrower `range` to zoom: spans are clipped to it, and a span fully outside it draws no bar (its cell reads "outside the visible range").
+
+## Keyboard
+
+The component follows the APG treegrid pattern, rows first:
+
+- **Up/Down, Home/End, PageUp/PageDown** move between rows.
+- Inside a cell, **Home/End** move across the row and **Ctrl+Home/End** jump to the first/last row in the same column.
+- **Right** expands a collapsed row, then steps into the cells; **Left** steps back out, then collapses, then moves to the parent.
+- **Enter/Space** on a row selects it (again to clear).
+- **Escape** inside the cells returns to the row. **Letters** jump to the next row whose name starts with them.
+
+One element holds the tab stop at a time. Keys from the toggle button or any control you render in a column belong to that control.
+
+## Windowing
+
+`virtual={{ height, rowHeight }}` renders only the visible window through a fixed-height scroller. Rows are exactly `rowHeight` px and never wrap; `aria-rowindex` and `aria-rowcount` carry each row's real position while the rest is virtual.
+
+## Time axis helpers
+
+The header axis and the bar geometry are built on shared pure helpers, exported from `@f0rbit/ui` so a custom timeline can use the same maths. None of them reads a clock or a locale (`zoneOffsetMinutes` is the one `Intl` call, with an explicit locale), so a server and a client render identical labels.
+
+| Helper | Does |
+| --- | --- |
+| `axisPercent(t, range)` | Position of `t` in `range` as a clamped 0–100 percent |
+| `spanPercent(span, range)` | A span's `{ start, size }` percents clipped to `range`, or `null` when it is fully outside |
+| `durationTicks(range, count?)` | Nice ticks over a duration range, labelled with `formatDuration`; the first and last sit on the axis edges |
+| `formatDuration(ms)` | Locale-free `0 ms`, `182 ms`, `1.24 s`, `2 m 5 s` |
+| `clockTicks(range, step, offset?)` | Wall-clock ticks aligned to local hours for a UTC offset in minutes; `24` instead of `00` at the range end |
+| `formatClock(t, offset?)` | `14:30` for an instant shifted by an offset |
+| `dayShift(t, reference, offset)` | `-1 \| 0 \| 1`: how many calendar days a lane's local time is from the reference |
+| `zoneOffsetMinutes(at, timeZone)` | UTC offset of an IANA zone at an instant, in minutes. Resolve it once in a loader and pass numbers down |
+
+```tsx
+import { durationTicks, spanPercent } from "@f0rbit/ui";
+
+const ticks = durationTicks([0, 1200]);          // 0 ms … 1.2 s, as { percent, label, edge? }
+const bar = spanPercent([400, 870], [0, 1200]);   // { start: 33.3333, size: 39.1667 }
+```
+
+## Accessibility
+
+- A `role="treegrid"` whose flat rows carry `aria-level`, `aria-posinset`, `aria-setsize`, `aria-expanded` (parents only) and `aria-selected`. There is no nested `role="group"`.
+- Each row has a `rowheader` (the span name) and a bar gridcell labelled "starts at 120 ms, lasts 340 ms" (through `formatTime`).
+- The bar itself and the header axis are `aria-hidden`; the duration text and the gridcell label carry the information, so tone is never colour alone.
+
+## Common mistakes
+
+- Mixing units: `start`, `duration`, `range`, `marks` and `formatTime` must share one unit (ms).
+- Expecting a bar for a span outside `range`: it is skipped by design.
+- Changing `defaultExpanded` after mount: it seeds once; use `expanded` to control it.

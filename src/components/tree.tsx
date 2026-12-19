@@ -3,6 +3,7 @@ import type { JSX } from "@solidjs/web";
 import { ariaBool } from "./aria";
 import { Chevron } from "./chevron";
 import { Button } from "./button";
+import { flattenVisible, type FlatVisibleRow } from "./tree-flatten";
 
 export type TreeNode<T = unknown> = {
 	id: string;
@@ -47,16 +48,8 @@ export type FlatTreeItem = {
 	[key: string]: unknown;
 };
 
-type VisibleItem = { id: string; parentId: string | null; hasChildren: boolean };
-
-/** The rows currently rendered, in order — what Up/Down walk. */
-const flattenVisible = <T,>(nodes: TreeNode<T>[], expanded: string[], parent_id: string | null): VisibleItem[] =>
-	nodes.flatMap((node) => {
-		const hasChildren = (node.children?.length ?? 0) > 0;
-		const self: VisibleItem = { id: node.id, parentId: parent_id, hasChildren };
-		if (!hasChildren || !expanded.includes(node.id)) return [self];
-		return [self, ...flattenVisible(node.children ?? [], expanded, node.id)];
-	});
+/** The flatten itself lives in tree-flatten.ts, shared with Waterfall's treegrid. */
+type VisibleItem = FlatVisibleRow;
 
 const collectAllIds = <T,>(nodes: TreeNode<T>[]): string[] =>
 	nodes.flatMap((n) => [n.id, ...(n.children ? collectAllIds(n.children) : [])]);

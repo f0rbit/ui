@@ -1,4 +1,4 @@
-# @f0rbit/ui v1.1.0
+# @f0rbit/ui v1.2.0
 
 > A packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps
 
@@ -2941,6 +2941,11 @@ import { MiniChart } from "@f0rbit/ui";
 
 ---
 
+### time-axis
+**Exports:** axisPercent, spanPercent, durationTicks, clockTicks, formatDuration, formatClock, dayShift, zoneOffsetMinutes
+
+---
+
 ### json-tree
 A collapsible JSON viewer on Tree semantics with RFC 6901 pointer ids, devtools-style inline previews, copy value/path actions and chunked arrays.
 
@@ -3016,6 +3021,92 @@ const lines = [
 ```tsx
 <LogViewer lines={[]} label="run log" height={200} empty={<p>Nothing yet</p>} />
 ```
+
+---
+
+### waterfall
+A span/timing treegrid with Tree guides, accent-tinted CSS-placed bars, the duration after each bar, marks, extra columns, a zoomable range and an optional windowed mode.
+
+**Exports:** Waterfall
+
+**Examples:**
+
+```tsx
+import { Waterfall } from "@f0rbit/ui";
+
+const spans = [
+  {
+    id: "root", label: "POST /runs", start: 0, duration: 920,
+    children: [
+      { id: "grants", label: "grants.check", start: 12, duration: 64 },
+      { id: "vault", label: "vault.messages", start: 400, duration: 470, tone: "error" },
+    ],
+  },
+];
+
+<Waterfall spans={spans} label="run trace" />
+```
+
+```tsx
+import { durationTicks, spanPercent } from "@f0rbit/ui";
+
+const ticks = durationTicks([0, 1200]);          // 0 ms … 1.2 s, as { percent, label, edge? }
+const bar = spanPercent([400, 870], [0, 1200]);   // { start: 33.3333, size: 39.1667 }
+```
+
+---
+
+### diff-view
+A git-style diff on --code-bg from a unified patch or a before/after pair — Myers line diff, sr-only kind prefixes, collapsed unchanged runs and a split mode.
+
+**Exports:** DiffView, parseUnifiedDiff, diffLines, collapseContext
+
+**Examples:**
+
+```tsx
+import { DiffView } from "@f0rbit/ui";
+
+<DiffView patch={patch} label="pipeline.ts diff" fileName="pipeline.ts" />
+```
+
+---
+
+### calendar-heatmap
+A GitHub-style activity grid on an --accent ramp — week columns, quantile level thresholds, roving-focus arrow keys and one readout line instead of 365 tooltips.
+
+**Exports:** CalendarHeatmap
+
+**Examples:**
+
+```tsx
+import { CalendarHeatmap } from "@f0rbit/ui";
+
+<CalendarHeatmap
+  label="runs"
+  start="2026-08-01"
+  end="2026-12-17"
+  values={runsByDate}
+/>
+```
+
+```tsx
+<CalendarHeatmap label="runs" start={start} end={end} values={values} thresholds={[1, 4, 8]} />
+```
+
+```tsx
+<CalendarHeatmap
+  label="runs"
+  start={start}
+  end={end}
+  values={values}
+  formatValue={(value) => (value === 0 ? "quiet" : `${value} builds`)}
+/>
+```
+
+---
+
+### heatmap-model
+**Exports:** heatmapWeeks, isOutsideRange, levelOf, quantileThresholds
 
 ---
 

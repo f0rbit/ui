@@ -261,8 +261,35 @@ export {
 	formatNumber,
 	formatDay,
 } from "./components/mini-chart-scale";
+export {
+	axisPercent,
+	spanPercent,
+	durationTicks,
+	clockTicks,
+	formatDuration,
+	formatClock,
+	dayShift,
+	zoneOffsetMinutes,
+	type TimeRange,
+	type ClockStepMinutes,
+	type AxisTick,
+} from "./components/time-axis";
 export { JsonTree, type JsonTreeProps, type JsonValue } from "./components/json-tree";
 export { LogViewer, type LogViewerProps, type LogLine, type LogLevel } from "./components/log-viewer";
+export {
+	Waterfall,
+	type WaterfallProps,
+	type WaterfallSpan,
+	type WaterfallTone,
+	type WaterfallColumn,
+	type WaterfallMark,
+} from "./components/waterfall";
+export { DiffView, parseUnifiedDiff, diffLines, collapseContext, type DiffViewProps } from "./components/diff-view";
+export type { DiffEntry, DiffFold, DiffLine } from "./components/diff-model";
+
+// CalendarHeatmap (1.2.0)
+export { CalendarHeatmap, type CalendarHeatmapProps } from "./components/calendar-heatmap";
+export { heatmapWeeks, isOutsideRange, levelOf, quantileThresholds } from "./components/heatmap-model";
 
 // Design tokens
 export { tokens, type TokenName, type TokenMap, type Theme } from "./styles/tokens";

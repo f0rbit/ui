@@ -74,6 +74,9 @@ const MOBILE_PAGES = new Set([
 	"file-drop",
 	"json-tree",
 	"log-viewer",
+	"waterfall",
+	"diff-view",
+	"calendar-heatmap",
 	"installation",
 	"upgrading-to-1",
 ]);
@@ -1450,6 +1453,8 @@ const tapNoStealChecks: Check[] = noStealRoutes.map(({ slug, prepare, within }) 
 
 const JSON_TREE = "#json-tree-demo";
 const LOG_VIEWER = "#log-viewer-demo";
+const DIFF_VIEW = "#diff-view-demo";
+const DIFF_SPLIT = "#diff-view-split-demo";
 
 const STAGES_PREVIEW = '[{name: "staging", traffic: 0, bake: "0m"}, {…}, {…}, {…}]';
 const STAGE_PREVIEWS = [
@@ -1617,6 +1622,38 @@ const readLogState = (scope: string): LogStateRead => {
 	};
 };
 
+type DiffStateRead = {
+	rowCount: number;
+	foldLabel: string | null;
+	foldExpanded: boolean | null;
+	classes: string[];
+	marks: string[];
+	srPrefixes: string[];
+	scrollWidth: number | null;
+	clientWidth: number | null;
+	pageOverflow: boolean;
+	focusClass: string | null;
+};
+
+/** Full state of one DiffView demo (runs in the page). */
+const readDiffState = (scope: string): DiffStateRead => {
+	const scroll = document.querySelector<HTMLElement>(`${scope} .diff-view-scroll`);
+	const foldButton = document.querySelector<HTMLButtonElement>(`${scope} .diff-fold-btn`);
+	const rows = [...document.querySelectorAll<HTMLTableRowElement>(`${scope} tbody tr`)];
+	return {
+		rowCount: rows.length,
+		foldLabel: foldButton?.querySelector(".diff-fold-label")?.textContent ?? null,
+		foldExpanded: foldButton ? foldButton.getAttribute("aria-expanded") === "true" : null,
+		classes: rows.map((row) => row.className),
+		marks: rows.map((row) => row.querySelector(".diff-mark-glyph")?.textContent ?? ""),
+		srPrefixes: rows.map((row) => row.querySelector(".sr-only")?.textContent ?? ""),
+		scrollWidth: scroll?.scrollWidth ?? null,
+		clientWidth: scroll?.clientWidth ?? null,
+		pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
+		focusClass: document.activeElement?.className ?? null,
+	};
+};
+
 /** px a LogViewer viewport sits above its native bottom (scrollHeight − clientHeight − scrollTop). */
 const aboveNativeBottom = (seen: Record<string, unknown>): number | null =>
 	typeof seen.scrollHeight === "number" && typeof seen.clientHeight === "number" && typeof seen.scrollTop === "number"
@@ -1695,6 +1732,373 @@ const readJsonCopyFlash = (id: string): { valueFlash: boolean; pathFlash: boolea
 		return button !== null && button.querySelector(".json-tree-copied") !== null;
 	};
 	return { valueFlash: flash("Copy value"), pathFlash: flash("Copy path") };
+};
+
+// --- Waterfall checks (tier 3, task 4.1) --------------------------------------
+
+const WATERFALL = "#waterfall-demo";
+const WATERFALL_ZOOM = "#waterfall-zoom-demo";
+const WATERFALL_COLUMNS = "#waterfall-columns-demo";
+
+type WaterfallBarRead = {
+	durationFits: boolean;
+	id: string | null;
+	dLeft: number;
+	dWidth: number;
+	cssStart: number;
+	cssSize: number;
+};
+
+/** Every drawn bar's native box against its --waterfall-start/size inside the lane's padding box (runs in the page). */
+const readWaterfallBars = (scope: string): WaterfallBarRead[] => {
+	const bars = [...document.querySelectorAll<HTMLElement>(`${scope} tr[data-waterfall-id] .waterfall-bar`)];
+	return bars.map((bar) => {
+		const lane = bar.closest<HTMLElement>(".waterfall-lane");
+		const cssStart = Number.parseFloat(bar.style.getPropertyValue("--waterfall-start"));
+		const cssSize = Number.parseFloat(bar.style.getPropertyValue("--waterfall-size"));
+		const id = bar.closest("tr")?.getAttribute("data-waterfall-id") ?? null;
+		if (!lane) return { id, dLeft: Number.NaN, dWidth: Number.NaN, cssStart, cssSize, durationFits: false };
+		const laneRect = lane.getBoundingClientRect();
+		const duration = lane.querySelector(".waterfall-dur")?.getBoundingClientRect();
+		const box = bar.getBoundingClientRect();
+		const innerLeft = laneRect.left + lane.clientLeft;
+		return {
+			id,
+			dLeft: box.left - (innerLeft + (cssStart / 100) * lane.clientWidth),
+			durationFits: !!duration && duration.left >= box.right && duration.right <= laneRect.right,
+			dWidth: box.width - Math.max((cssSize / 100) * lane.clientWidth, 2),
+			cssStart,
+			cssSize,
+		};
+	});
+};
+
+const waterfallBarFailures = (label: string, bars: WaterfallBarRead[], expected_count: number): string[] => [
+	...expectEqual(`${label}: drawn bars`, bars.length, expected_count),
+	...expectEqual(
+		`${label}: no clipped durations`,
+		bars.every((bar) => bar.durationFits),
+		true,
+	),
+	...bars.flatMap((bar) =>
+		Math.abs(bar.dLeft) <= 1 && Math.abs(bar.dWidth) <= 1
+			? []
+			: [
+					`${label}: bar ${String(bar.id)} is off its css vars by ${String(bar.dLeft)} / ${String(bar.dWidth)}px (start ${String(bar.cssStart)}%, size ${String(bar.cssSize)}%)`,
+				],
+	),
+];
+
+type WaterfallFocusRead = {
+	row: string | null;
+	cell: number | null;
+	tabStops: number;
+	rows: number;
+	rootExpanded: string | null;
+};
+
+/** The native focus position, tab-stop count and row state of the trace demo (runs in the page). */
+const readWaterfallFocus = (scope: string): WaterfallFocusRead => {
+	const active = document.activeElement;
+	const row = active instanceof Element ? active.closest("tr[data-waterfall-id]") : null;
+	const cellAttr = active instanceof Element ? active.getAttribute("data-waterfall-cell") : null;
+	const stops = [
+		...document.querySelectorAll<HTMLElement>(`${scope} tr[data-waterfall-id], ${scope} [data-waterfall-cell]`),
+	];
+	return {
+		row: row?.getAttribute("data-waterfall-id") ?? null,
+		cell: row === null ? null : active === row ? -1 : cellAttr === null ? null : Number(cellAttr),
+		tabStops: stops.filter((el) => el.tabIndex === 0).length,
+		rows: document.querySelectorAll(`${scope} tr[data-waterfall-id]`).length,
+		rootExpanded:
+			document.querySelector(`${scope} tr[data-waterfall-id="root"]`)?.getAttribute("aria-expanded") ?? null,
+	};
+};
+
+type WaterfallAnatomyRead = {
+	role: string | null;
+	groups: number;
+	levels: Array<string | null>;
+	selectedRows: Array<string | null>;
+	vaultTone: string | null;
+	durAfterBar: boolean;
+	gridcell: string | null;
+};
+
+/** Structure and per-row geometry of the trace demo (runs in the page). */
+const readWaterfallAnatomy = (scope: string): WaterfallAnatomyRead => {
+	const rows = [...document.querySelectorAll<HTMLElement>(`${scope} tr[data-waterfall-id]`)];
+	const durAfterBar = rows.every((row) => {
+		const bar = row.querySelector(".waterfall-bar")?.getBoundingClientRect();
+		const dur = row.querySelector(".waterfall-dur")?.getBoundingClientRect();
+		return bar === undefined || dur === undefined || dur.left >= bar.right - 0.5;
+	});
+	const vault = document.querySelector(`${scope} tr[data-waterfall-id="vault"]`);
+	return {
+		role: document.querySelector(`${scope} table`)?.getAttribute("role") ?? null,
+		groups: document.querySelectorAll(`${scope} [role="group"]`).length,
+		levels: rows.map((row) => row.getAttribute("aria-level")),
+		selectedRows: rows
+			.filter((row) => row.getAttribute("aria-selected") === "true")
+			.map((row) => row.getAttribute("data-waterfall-id")),
+		vaultTone: vault?.querySelector(".waterfall-bar")?.getAttribute("data-tone") ?? null,
+		durAfterBar,
+		gridcell: vault?.querySelector(".waterfall-lane")?.getAttribute("aria-label") ?? null,
+	};
+};
+
+type WaterfallAxisRead = {
+	labels: Array<{ text: string; left: number; right: number; edge: string | null }>;
+	boxLeft: number;
+	boxRight: number;
+	pageOverflow: number;
+};
+
+/** Visible axis labels (colour not transparent, not data-hidden) with their native rects (runs in the page). */
+const readWaterfallAxis = (scope: string): WaterfallAxisRead => {
+	const axis = document.querySelector<HTMLElement>(`${scope} .waterfall-axis-cell .time-axis`);
+	const box = axis?.getBoundingClientRect();
+	const ticks = [...(axis?.querySelectorAll<HTMLElement>(".time-axis-tick") ?? [])];
+	const labels = ticks.flatMap((tick) => {
+		const label = tick.querySelector<HTMLElement>(".time-axis-label");
+		if (!label || tick.hasAttribute("data-hidden")) return [];
+		const colour = getComputedStyle(label).color;
+		if (colour === "rgba(0, 0, 0, 0)" || colour === "transparent") return [];
+		const rect = label.getBoundingClientRect();
+		return [{ text: label.textContent, left: rect.left, right: rect.right, edge: tick.getAttribute("data-edge") }];
+	});
+	return {
+		labels,
+		boxLeft: box?.left ?? Number.NaN,
+		boxRight: box?.right ?? Number.NaN,
+		pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+	};
+};
+
+const waterfallAxisFailures = (label: string, seen: WaterfallAxisRead): string[] => {
+	const sorted = seen.labels.toSorted((a, b) => a.left - b.left);
+	const overlaps = sorted.flatMap((current, i) => {
+		const next = sorted.at(i + 1);
+		return next && current.right > next.left + 0.5 ? [`"${current.text}" overlaps "${next.text}"`] : [];
+	});
+	const outside = seen.labels.filter(
+		(item) => item.edge !== null && (item.left < seen.boxLeft - 0.5 || item.right > seen.boxRight + 0.5),
+	);
+	return [
+		...(seen.labels.length >= 2 ? [] : [`${label}: fewer than two visible tick labels`]),
+		...overlaps.map((message) => `${label}: ${message}`),
+		...outside.map((item) => `${label}: edge label "${item.text}" leaves the axis box`),
+		...(seen.pageOverflow <= 1 ? [] : [`${label}: the page overflows horizontally by ${String(seen.pageOverflow)}px`]),
+	];
+};
+
+const waterfallPress = async (page: Page, key: string) => {
+	await page.keyboard.press(key);
+	await settle(page);
+};
+
+const waterfallBarChecks: Check[] = [
+	{ name: "waterfall-bars", viewport: DESKTOP },
+	{ name: "waterfall-bars-390", viewport: MOBILE },
+].map(
+	({ name, viewport }): Check => ({
+		// --waterfall-start/size map to the native bar box at rest and after a range change, with
+		// the second capture showing the zoomed range (a span outside it draws no bar).
+		name,
+		route: `${BASE}/components/waterfall/`,
+		viewport,
+		measure: async (page, capture) => {
+			await page.locator(WATERFALL).scrollIntoViewIfNeeded();
+			await settle(page);
+			const rest = await page.evaluate(readWaterfallBars, WATERFALL);
+			await page.locator(`${WATERFALL_ZOOM} button`).first().click();
+			await settle(page);
+			await page.locator(WATERFALL_ZOOM).scrollIntoViewIfNeeded();
+			const zoomed = await page.evaluate(readWaterfallBars, WATERFALL_ZOOM);
+			await capture("zoomed", WATERFALL_ZOOM);
+			return { rest, zoomed };
+		},
+		failures: (seen) => [
+			...waterfallBarFailures("rest", seen.rest as WaterfallBarRead[], 7),
+			...waterfallBarFailures("zoomed 380–900 ms", seen.zoomed as WaterfallBarRead[], 4),
+		],
+	}),
+);
+
+const waterfallChecks: Check[] = [
+	{
+		// 7:A anatomy: a flat treegrid (aria-level, no nested groups), the duration label after
+		// each bar, the error tone on vault.messages and the controlled selection.
+		name: "waterfall",
+		route: `${BASE}/components/waterfall/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(WATERFALL).scrollIntoViewIfNeeded();
+			await settle(page);
+			const seen = await page.evaluate(readWaterfallAnatomy, WATERFALL);
+			await capture("anatomy", WATERFALL);
+			return { ...seen };
+		},
+		failures: (seen) => [
+			...expectEqual("the table is a treegrid", seen.role, "treegrid"),
+			...expectEqual("no nested role=group", seen.groups, 0),
+			...expectEqual("aria-level runs 1,2,2,3,3,2,2", seen.levels, ["1", "2", "2", "3", "3", "2", "2"]),
+			...expectEqual("the demo selects vault", seen.selectedRows, ["vault"]),
+			...expectEqual("the errored span is tone-marked", seen.vaultTone, "error"),
+			...expectEqual("every duration label sits after its bar", seen.durAfterBar, true),
+			...expectEqual("the bar gridcell is named", seen.gridcell, "starts at 400 ms, lasts 470 ms"),
+		],
+	},
+	{
+		// APG treegrid, rows first: Right enters the cells, Left walks back out then collapses, a
+		// leaf's Left goes to the parent, typeahead and PageDown jump rows, one tab stop throughout.
+		name: "waterfall-keyboard",
+		route: `${BASE}/components/waterfall/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const focus = await probeColor(page, "var(--focus)");
+			await page.locator(WATERFALL).scrollIntoViewIfNeeded();
+			await page.evaluate(() =>
+				document.querySelector<HTMLElement>('#waterfall-demo tr[data-waterfall-id="root"]')?.focus(),
+			);
+			await settle(page);
+			const start = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await waterfallPress(page, "ArrowDown");
+			const down = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await waterfallPress(page, "ArrowRight");
+			const header = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await waterfallPress(page, "ArrowRight");
+			const lane = await page.evaluate(readWaterfallFocus, WATERFALL);
+			const ring = await page.evaluate(readOutlineRing, `${WATERFALL} tr[data-waterfall-id="grants"] .waterfall-lane`);
+			await capture("lane-focus", WATERFALL);
+			await waterfallPress(page, "Escape");
+			const escaped = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await waterfallPress(page, "ArrowLeft");
+			const parent = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await waterfallPress(page, "ArrowLeft");
+			const collapsed = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await capture("collapsed", WATERFALL);
+			await waterfallPress(page, "ArrowRight");
+			const expanded = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await waterfallPress(page, "v");
+			const typed = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await waterfallPress(page, "PageDown");
+			const paged = await page.evaluate(readWaterfallFocus, WATERFALL);
+			await waterfallPress(page, "Home");
+			const home = await page.evaluate(readWaterfallFocus, WATERFALL);
+			return { focus, start, down, header, lane, ring, escaped, parent, collapsed, expanded, typed, paged, home };
+		},
+		failures: (seen) => {
+			const at = (key: string): WaterfallFocusRead => seen[key] as WaterfallFocusRead;
+			const ring = asRecord(seen.ring);
+			const where = (key: string): [string | null, number | null] => [at(key).row, at(key).cell];
+			return [
+				...expectEqual("start: the root row is focused", where("start"), ["root", -1]),
+				...expectEqual("ArrowDown moves to the next row", where("down"), ["grants", -1]),
+				...expectEqual("ArrowRight enters the rowheader", where("header"), ["grants", 0]),
+				...expectEqual("ArrowRight again lands in the bar lane", where("lane"), ["grants", 1]),
+				...expectEqual("Escape returns to the row", where("escaped"), ["grants", -1]),
+				...expectEqual("ArrowLeft on a leaf moves to its parent", where("parent"), ["root", -1]),
+				...expectEqual("ArrowLeft on an open parent collapses it in place", where("collapsed"), ["root", -1]),
+				...expectEqual(
+					"collapsed: aria-expanded false and one row",
+					[at("collapsed").rootExpanded, at("collapsed").rows],
+					["false", 1],
+				),
+				...expectEqual(
+					"ArrowRight on a closed parent expands in place",
+					[at("expanded").rootExpanded, at("expanded").rows, ...where("expanded")],
+					["true", 7, "root", -1],
+				),
+				...expectEqual("typeahead v jumps to vault.messages", where("typed"), ["vault", -1]),
+				...expectEqual("PageDown clamps to the last row", where("paged"), ["pulse", -1]),
+				...expectEqual("Home returns to the first row", where("home"), ["root", -1]),
+				...[
+					"start",
+					"down",
+					"header",
+					"lane",
+					"escaped",
+					"parent",
+					"collapsed",
+					"expanded",
+					"typed",
+					"paged",
+					"home",
+				].flatMap((key) =>
+					at(key).tabStops === 1 ? [] : [`${key}: ${String(at(key).tabStops)} tab stops, expected exactly 1`],
+				),
+				...expectEqual("the focused lane cell has an inset ring", [ring.outline, ring.offset], ["solid", "-2px"]),
+				...expectEqual("the ring colour is --focus", ring.colour, seen.focus),
+			];
+		},
+	},
+	{
+		// At 390 no two visible tick labels overlap and the edge labels stay inside the axis box
+		// (the middle labels hide under the narrow-container query, their marks stay).
+		name: "waterfall-axis-390",
+		route: `${BASE}/components/waterfall/`,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await page.locator(WATERFALL).scrollIntoViewIfNeeded();
+			await settle(page);
+			const trace = await page.evaluate(readWaterfallAxis, WATERFALL);
+			await capture("axis", WATERFALL);
+			await page.locator(WATERFALL_COLUMNS).scrollIntoViewIfNeeded();
+			const columns = await page.evaluate(readWaterfallAxis, WATERFALL_COLUMNS);
+			await capture("axis-columns", WATERFALL_COLUMNS);
+			return { trace, columns };
+		},
+		failures: (seen) => [
+			...waterfallAxisFailures("trace", seen.trace as WaterfallAxisRead),
+			...waterfallAxisFailures("columns", seen.columns as WaterfallAxisRead),
+		],
+	},
+	...waterfallBarChecks,
+];
+
+// CalendarHeatmap: the demo's fixed data ends on 2026-12-17, so the roving tab stop and the
+// day after it are pinned expectations.
+const HEATMAP = "#calendar-heatmap-demo";
+const HEATMAP_YEAR = "#calendar-heatmap-year-demo";
+
+/** Roving tab stop, readout and level histogram of one heatmap demo (runs in the page). */
+const readHeatState = (
+	scope: string,
+): {
+	roving: string | null;
+	readout: string | null;
+	levelCounts: Record<string, number>;
+} => {
+	const root = document.querySelector(scope);
+	if (root === null) return { roving: null, readout: null, levelCounts: {} };
+	const levelCounts: Record<string, number> = {};
+	for (const cell of root.querySelectorAll<HTMLElement>(".calendar-heatmap-day")) {
+		const level = [...cell.classList].find((name) => name.startsWith("calendar-heatmap-l")) ?? "none";
+		levelCounts[level] = (levelCounts[level] ?? 0) + 1;
+	}
+	return {
+		roving: root.querySelector('[data-roving="true"]')?.getAttribute("data-date") ?? null,
+		readout: root.querySelector(".calendar-heatmap-readout")?.textContent ?? null,
+		levelCounts,
+	};
+};
+
+/** Overflow of the year heatmap's internal scroller vs the PAGE (runs in the page). */
+const readHeatScroll = (scope: string): { scrollWidth: number; clientWidth: number; pageOverflow: number } => {
+	const scroller = document.querySelector(`${scope} .calendar-heatmap-scroll`);
+	return {
+		scrollWidth: scroller?.scrollWidth ?? 0,
+		clientWidth: scroller?.clientWidth ?? 0,
+		pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+	};
+};
+
+/** Focus the roving cell and press one key, then let the flush + scroll settle. */
+const pressHeatKey = async (page: Page, scope: string, key: string) => {
+	await page.locator(`${scope} [data-roving="true"]`).focus();
+	await page.keyboard.press(key);
+	await settle(page);
 };
 
 const CHECKS: Check[] = [
@@ -6226,6 +6630,262 @@ const CHECKS: Check[] = [
 			];
 		},
 	},
+	...waterfallChecks,
+	{
+		// 8:A anatomy on the patch demo: tone classes on the right rows, the sr-only kind
+		// prefixes, the collapsed fold and the header counts.
+		name: "diff-view",
+		route: `${BASE}/components/diff-view/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(DIFF_VIEW).scrollIntoViewIfNeeded();
+			const seen = await page.evaluate(readDiffState, DIFF_VIEW);
+			await capture("unified", DIFF_VIEW);
+			return seen;
+		},
+		failures: (seen) => {
+			const classes = Array.isArray(seen.classes) ? (seen.classes as string[]) : [];
+			const marks = Array.isArray(seen.marks) ? (seen.marks as string[]) : [];
+			const prefixes = Array.isArray(seen.srPrefixes) ? (seen.srPrefixes as string[]) : [];
+			const removedAt = classes.indexOf("diff-line-removed");
+			const addedAt = classes.indexOf("diff-line-added");
+			return [
+				...expectEqual(
+					"the fold row is collapsed",
+					[seen.foldExpanded, seen.foldLabel],
+					[false, "Show 7 unchanged lines"],
+				),
+				...expectEqual("8 rows render (fold + 3 kept + 2 changed + 2 tail)", seen.rowCount, 8),
+				...(removedAt >= 0 && addedAt === removedAt + 1
+					? []
+					: [
+							`the added row does not follow the removed row (removed at ${String(removedAt)}, added at ${String(addedAt)})`,
+						]),
+				...expectEqual("the removed row shows − and the added row +", [marks[removedAt], marks[addedAt]], ["−", "+"]),
+				...expectEqual(
+					"only the two changed rows carry an sr-only kind prefix",
+					[prefixes[removedAt], prefixes[addedAt], prefixes[0], prefixes[1]],
+					["removed: ", "added: ", "", ""],
+				),
+				...expectEqual("unchanged rows carry no tone class", classes.filter((name) => name === "").length, 5),
+			];
+		},
+	},
+	{
+		// Expanding: the button stays mounted and focused, the hidden lines appear after it and
+		// the label flips to Hide-N; collapsing returns to the original row count.
+		name: "diff-view-expand",
+		route: `${BASE}/components/diff-view/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(DIFF_VIEW).scrollIntoViewIfNeeded();
+			const collapsed = await page.evaluate(readDiffState, DIFF_VIEW);
+			await capture("collapsed", DIFF_VIEW);
+			await page.locator(`${DIFF_VIEW} .diff-fold-btn`).click();
+			await settle(page);
+			const expanded = await page.evaluate(readDiffState, DIFF_VIEW);
+			await capture("expanded", DIFF_VIEW);
+			await page.locator(`${DIFF_VIEW} .diff-fold-btn`).click();
+			await settle(page);
+			const recollapsed = await page.evaluate(readDiffState, DIFF_VIEW);
+			return { collapsed, expanded, recollapsed };
+		},
+		failures: (seen) => {
+			const collapsed = asRecord(seen.collapsed);
+			const expanded = asRecord(seen.expanded);
+			const recollapsed = asRecord(seen.recollapsed);
+			return [
+				...expectEqual(
+					"the button flips to Hide-7 and stays expanded=true",
+					[expanded.foldExpanded, expanded.foldLabel],
+					[true, "Hide 7 unchanged lines"],
+				),
+				...expectEqual("the 7 hidden lines appear after the button", expanded.rowCount, 15),
+				...(String(expanded.focusClass).includes("diff-fold-btn")
+					? []
+					: [
+							`focus left the fold button after expanding (activeElement class ${JSON.stringify(expanded.focusClass)})`,
+						]),
+				...expectEqual(
+					"collapsing restores the original row count and label",
+					[recollapsed.rowCount, recollapsed.foldExpanded, recollapsed.foldLabel],
+					[collapsed.rowCount, false, "Show 7 unchanged lines"],
+				),
+			];
+		},
+	},
+	{
+		// 390px: the split table scrolls horizontally INSIDE the component; the page never
+		// gains a horizontal overflow.
+		name: "diff-view-390",
+		route: `${BASE}/components/diff-view/`,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await page.locator(DIFF_SPLIT).scrollIntoViewIfNeeded();
+			const seen = await page.evaluate(readDiffState, DIFF_SPLIT);
+			await capture("split-390", DIFF_SPLIT);
+			return seen;
+		},
+		failures: (seen) => {
+			const scrollWidth = Number(seen.scrollWidth);
+			const clientWidth = Number(seen.clientWidth);
+			return [
+				...(scrollWidth > clientWidth
+					? []
+					: [
+							`the split table does not overflow its scroller (scrollWidth ${String(scrollWidth)} ≤ clientWidth ${String(clientWidth)})`,
+						]),
+				...expectEqual("the page does not scroll horizontally", seen.pageOverflow, false),
+			];
+		},
+	},
+	{
+		// Anatomy + keyboard: the ramp reaches the top level, the readout follows the roving
+		// tab stop, and ArrowRight moves exactly one day right. The tab stop starts on the
+		// range's end, so the check steps back a day (ArrowLeft) before the ArrowRight move.
+		name: "calendar-heatmap",
+		route: `${BASE}/components/calendar-heatmap/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(HEATMAP).scrollIntoViewIfNeeded();
+			const rest = await page.evaluate(readHeatState, HEATMAP);
+			await pressHeatKey(page, HEATMAP, "ArrowLeft");
+			const back = await page.evaluate(readHeatState, HEATMAP);
+			await pressHeatKey(page, HEATMAP, "ArrowRight");
+			const focused = await page.evaluate(readHeatState, HEATMAP);
+			await capture("focused", HEATMAP);
+			return { rest, back, focused };
+		},
+		failures: (seen) => {
+			const rest = asRecord(seen.rest);
+			const back = asRecord(seen.back);
+			const focused = asRecord(seen.focused);
+			const counts = asRecord(rest.levelCounts);
+			const top = Number(counts["calendar-heatmap-l4"] ?? 0);
+			return [
+				...expectEqual("the tab stop starts on the demo's last day", rest.roving, "2026-12-17"),
+				...(top > 0 ? [] : ["the demo data never reaches the top level (l4)"]),
+				...expectEqual("ArrowLeft moves the tab stop one day left", back.roving, "2026-12-16"),
+				...expectEqual("ArrowRight moves the tab stop one day right", focused.roving, "2026-12-17"),
+				...(typeof focused.readout === "string" && focused.readout.includes(" on ")
+					? []
+					: ["the readout line lost its 'value on date' shape"]),
+			];
+		},
+	},
+	{
+		// 390px: a year overflows its OWN scroller while the page stays put, and keyboard focus
+		// still moves a day (the scroller reveals the new cell). Same end-of-range dance as the
+		// desktop check: back one day, then ArrowRight.
+		name: "calendar-heatmap-390",
+		route: `${BASE}/components/calendar-heatmap/`,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await page.locator(HEATMAP_YEAR).scrollIntoViewIfNeeded();
+			const rest = await page.evaluate(readHeatScroll, HEATMAP_YEAR);
+			await pressHeatKey(page, HEATMAP_YEAR, "ArrowLeft");
+			const back = await page.evaluate(readHeatState, HEATMAP_YEAR);
+			await pressHeatKey(page, HEATMAP_YEAR, "ArrowRight");
+			const focused = await page.evaluate(readHeatState, HEATMAP_YEAR);
+			const ringVisible = await page.locator(`${HEATMAP_YEAR} .calendar-heatmap-scroll`).evaluate((el) => {
+				const day = el.querySelector(":focus-visible");
+				if (!day) return false;
+				const style = getComputedStyle(day);
+				const ring = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
+				const cell = day.getBoundingClientRect();
+				const box = el.getBoundingClientRect();
+				return ring > 0 && cell.left - ring >= box.left && cell.right + ring <= box.left + el.clientWidth;
+			});
+			await capture("focused", HEATMAP_YEAR);
+			return { rest, back, focused, ringVisible };
+		},
+		failures: (seen) => {
+			const rest = asRecord(seen.rest);
+			const back = asRecord(seen.back);
+			const focused = asRecord(seen.focused);
+			const scrollWidth = Number(rest.scrollWidth);
+			const clientWidth = Number(rest.clientWidth);
+			const pageOverflow = Number(rest.pageOverflow);
+			return [
+				...(scrollWidth > clientWidth
+					? []
+					: [
+							`the year does not overflow its scroller (scrollWidth ${String(scrollWidth)} ≤ clientWidth ${String(clientWidth)})`,
+						]),
+				...(pageOverflow <= 1 ? [] : [`the PAGE overflows horizontally by ${String(pageOverflow)}px at 390`]),
+				...expectEqual("ArrowLeft moves the tab stop one day left", back.roving, "2026-12-16"),
+				...expectEqual("ArrowRight moves the tab stop one day right", focused.roving, "2026-12-17"),
+				...expectEqual("the final day's focus ring fits inside the scroller", seen.ringVisible, true),
+			];
+		},
+	},
+	{
+		name: "scroll-fade",
+		route: `${BASE}/css/utilities/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const selector = "#scroll-fade-demo";
+			const scroller = page.locator(selector);
+			await scroller.scrollIntoViewIfNeeded();
+			const read = async (state: string, fraction: number) => {
+				await scroller.evaluate((el, progress) => {
+					el.scrollTop = (el.scrollHeight - el.clientHeight) * progress;
+				}, fraction);
+				await settle(page);
+				await capture(state, selector);
+				return scroller.evaluate((el): Record<string, unknown> => {
+					const limit = el.scrollHeight - el.clientHeight;
+					const mask = getComputedStyle(el).maskImage;
+					return {
+						progress: limit > 0 ? Math.round((100 * el.scrollTop) / limit) : null,
+						mask,
+						upward: mask.includes("to top"),
+						transparentStops: mask.match(/rgba\(0, 0, 0, 0\)/g)?.length ?? 0,
+					};
+				});
+			};
+			const top = await read("top", 0);
+			const middle = await read("middle", 0.5);
+			const bottom = await read("bottom", 1);
+			await page.setViewportSize(MOBILE);
+			const narrow = [await read("top-390", 0), await read("middle-390", 0.5), await read("bottom-390", 1)];
+			await scroller.evaluate((el) => {
+				el.style.maxHeight = "none";
+			});
+			await settle(page);
+			const fits = await scroller.evaluate((el) => getComputedStyle(el).maskImage);
+			await scroller.evaluate((el) => {
+				el.style.maxHeight = "8rem";
+			});
+			const session = await page.context().newCDPSession(page);
+			await session.send("Emulation.setEmulatedMedia", {
+				features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
+			});
+			await settle(page);
+			const reduced = await scroller.evaluate((el) => getComputedStyle(el).maskImage);
+			await session.send("Emulation.setEmulatedMedia", { features: [] });
+			await session.detach();
+			await page.emulateMedia({ forcedColors: "active" });
+			await settle(page);
+			const forced = await scroller.evaluate((el) => getComputedStyle(el).maskImage);
+			return { top, middle, bottom, narrow, fits, reduced, forced };
+		},
+		failures: (seen) => {
+			const top = asRecord(seen.top);
+			const middle = asRecord(seen.middle);
+			const bottom = asRecord(seen.bottom);
+			return [
+				...expectEqual("native scroll progress", [top.progress, middle.progress, bottom.progress], [0, 50, 100]),
+				...expectEqual("bottom edge only at the top", [top.upward, top.transparentStops], [true, 1]),
+				...expectEqual("both edges in the middle", middle.transparentStops, 2),
+				...expectEqual("top edge only at the bottom", [bottom.upward, bottom.transparentStops], [false, 1]),
+				...expectEqual("same masks and progress at 390px", seen.narrow, [top, middle, bottom]),
+				...expectEqual("no mask when content fits", seen.fits, "none"),
+				...expectEqual("no mask with reduced transparency", seen.reduced, "none"),
+				...expectEqual("no mask in forced colours", seen.forced, "none"),
+			];
+		},
+	},
 ];
 
 const wanted = (slug: string) => !only || only.includes(slug);
@@ -6315,10 +6975,12 @@ const main = async () => {
 				// Mid-state element shots are named after the state tag the measure passes in.
 				const capture: Capture = async (state, selector) => {
 					const name = `check-${check.name}__${state}__${theme}.png`;
+					// Finishing a scroll timeline detaches its mask from the scroll position.
+					const animations = check.name === "scroll-fade" ? "allow" : "disabled";
 					await page
 						.locator(selector)
 						.first()
-						.screenshot({ path: join(outDir, name), animations: "disabled" });
+						.screenshot({ path: join(outDir, name), animations });
 					shots.push(name);
 				};
 				const outcome = await prepareAndMeasure(browser, check, theme, page, prefix, capture).then(

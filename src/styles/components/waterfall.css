@@ -1,0 +1,362 @@
+/* Waterfall: a span/timing treegrid (APG treegrid, flat rows). Bars are placed by the
+   inline --waterfall-start/--waterfall-size/--waterfall-end percents computed by
+   waterfall-model.ts from spanPercent, so there is no JS layout and the first paint is
+   correct. Look decision 7:A: an accent-tinted bar with a border, the duration label
+   after the bar, and Tree guides in the rowheader column. */
+
+.waterfall {
+	container-type: inline-size;
+	max-width: 100%;
+	/* A narrow page scrolls the table inside the component, never the page. */
+	overflow-x: auto;
+	/* Per-instance overrides, mirroring tree.css. */
+	--waterfall-label-width: 9.5rem;
+	--waterfall-indent: 16px;
+	--waterfall-toggle-size: 1.375rem;
+	/* Absolute percentages resolve against the padding box. Reserve the trailing
+	   border for duration text even when a zoomed bar ends at 100%. */
+	--waterfall-tail: 3rem;
+	/* The default (non-virtual) row height; virtual mode mirrors rowHeight into the same var. */
+	--waterfall-row-height: 1.625rem; /* 26px, the demo's row */
+}
+
+.waterfall-table {
+	width: 100%;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: var(--text-xs);
+	line-height: var(--text-xs-lh);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	overflow: hidden;
+}
+
+.waterfall-table th,
+.waterfall-table td {
+	padding: var(--space-2xs) var(--space-sm);
+	border-bottom: 1px solid var(--border);
+}
+
+/* Row heights: the tr height is the row's box (26px body, 22px header, as drawn); cells
+   expand if a taller column cell demands it. Virtual rows pin the EXACT px var instead. */
+.waterfall-table tbody tr {
+	height: var(--waterfall-row-height);
+}
+
+.waterfall-table thead tr {
+	height: 1.375rem;
+}
+
+.waterfall-table tbody tr:last-child :is(th, td) {
+	border-bottom: none;
+}
+
+/* The rowheader column keeps a fixed width so the lanes line up across rows. */
+.waterfall-rh {
+	width: var(--waterfall-label-width);
+	min-width: var(--waterfall-label-width);
+	font-weight: 400;
+	color: var(--fg-muted);
+}
+
+.waterfall-rh-head,
+.waterfall-col-head {
+	font-weight: 400;
+	color: var(--fg-faint);
+	background: var(--bg-alt);
+	white-space: nowrap;
+}
+
+/* Rowheader anatomy: guides · toggle · label. The th stays a real table cell; the flex
+   layout lives on an inner box so the guides can span the cell's full height. */
+.waterfall-rh {
+	white-space: nowrap;
+	overflow: hidden;
+	text-align: left;
+}
+
+.waterfall-table tbody .waterfall-rh {
+	padding-block: 0;
+	padding-inline: 6px;
+}
+
+.waterfall-rh-body {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	min-width: 0;
+	min-height: calc(var(--waterfall-row-height) - 1px);
+}
+
+.waterfall-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.waterfall-table .waterfall-toggle {
+	--btn-icon-size: var(--waterfall-toggle-size);
+	flex-shrink: 0;
+}
+
+.waterfall-toggle-spacer {
+	flex: 0 0 var(--waterfall-toggle-size);
+}
+
+/* Tree guides: flat single-line rows, so every elbow sits on the row's centre. */
+.waterfall-guides {
+	line-height: 0;
+	display: flex;
+	align-self: stretch;
+	flex: none;
+}
+
+.waterfall-guide {
+	width: var(--waterfall-indent);
+	position: relative;
+	flex-shrink: 0;
+}
+
+.waterfall-guide-line::before,
+.waterfall-guide-corner::before,
+.waterfall-guide-tee::before {
+	content: "";
+	position: absolute;
+	left: calc(var(--waterfall-indent) / 2 - 1px);
+	top: 0;
+	width: 1px;
+	height: 100%;
+	background: var(--border);
+}
+
+.waterfall-guide-corner::before {
+	height: 50%;
+}
+
+.waterfall-guide-corner::after,
+.waterfall-guide-tee::after {
+	content: "";
+	position: absolute;
+	left: calc(var(--waterfall-indent) / 2 - 1px);
+	top: 50%;
+	width: calc(var(--waterfall-indent) / 2);
+	height: 1px;
+	background: var(--border);
+}
+
+/* The bar lane: position context for the bar, its trailing duration and the marks. */
+.waterfall-lane {
+	position: relative;
+	border-left: 1px solid var(--border);
+	border-right: var(--waterfall-tail) solid transparent;
+	overflow: visible;
+	font-variant-numeric: tabular-nums;
+}
+
+.waterfall-bar {
+	position: absolute;
+	top: 5px;
+	bottom: 5px;
+	left: var(--waterfall-start);
+	width: var(--waterfall-size);
+	min-width: 2px;
+	border-radius: var(--radius-sm);
+	background: color-mix(in oklab, var(--accent) 22%, var(--bg));
+	border: 1px solid color-mix(in oklab, var(--accent) 50%, var(--bg));
+}
+
+.waterfall-bar[data-tone="success"] {
+	background: var(--success-bg);
+	border-color: var(--success-border);
+}
+
+.waterfall-bar[data-tone="error"] {
+	background: var(--error-bg);
+	border-color: var(--error-border);
+}
+
+.waterfall-bar[data-tone="warning"] {
+	background: var(--warning-bg);
+	border-color: var(--warning-border);
+}
+
+.waterfall-bar[data-tone="info"] {
+	background: var(--info-bg);
+	border-color: var(--info-border);
+}
+
+.waterfall-bar-void {
+	display: none;
+}
+
+.waterfall-dur {
+	position: absolute;
+	left: calc(var(--waterfall-end) + 4px);
+	top: 50%;
+	transform: translateY(-50%);
+	color: var(--fg-faint);
+	white-space: nowrap;
+}
+
+.waterfall-dur[data-tone="success"] {
+	color: var(--success-fg);
+}
+
+.waterfall-dur[data-tone="error"] {
+	color: var(--error-fg);
+}
+
+.waterfall-dur[data-tone="warning"] {
+	color: var(--warning-fg);
+}
+
+.waterfall-dur[data-tone="info"] {
+	color: var(--info-fg);
+}
+
+/* Marks: vertical reference lines through every lane; the label shows in the header only. */
+.waterfall-mark {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: var(--waterfall-mark);
+	width: 0;
+	border-left: 1px solid var(--border-card);
+}
+
+.waterfall-mark-head {
+	top: 2px;
+}
+
+.waterfall-mark-label {
+	position: absolute;
+	left: 4px;
+	top: 0;
+	font-family: var(--font-mono);
+	font-size: var(--text-2xs);
+	line-height: var(--text-2xs-lh);
+	color: var(--fg-faint);
+	white-space: nowrap;
+}
+
+/* The header's axis cell holds the mark labels above the shared TimeAxis strip. */
+.waterfall-table .waterfall-axis-cell {
+	position: relative;
+	min-width: calc(5.25rem + var(--waterfall-tail));
+	border-right: var(--waterfall-tail) solid transparent;
+	padding: var(--space-2xs) 0;
+	border-left: 1px solid var(--border);
+	background: var(--bg-alt);
+	font-weight: 400;
+	vertical-align: bottom;
+}
+
+.waterfall-marks + .time-axis {
+	margin-top: var(--text-2xs-lh);
+}
+
+.waterfall-marks {
+	position: absolute;
+	inset: 0;
+}
+
+/* Row states (the 1.0 recipe): hover = --bg-alt; selected = --primary-tint-active, which
+   wins over hover; keyboard focus = the inset --focus ring on the focused row or cell. */
+.waterfall-table tbody tr:hover :is(th, td) {
+	background: var(--bg-alt);
+}
+
+.waterfall-table tbody tr[aria-selected="true"] :is(th, td) {
+	background: var(--primary-tint-active);
+}
+
+.waterfall-row:focus-visible,
+.waterfall-row :is(th, td):focus-visible {
+	/* reset.css's global :focus-visible ring would wrap the row from the outside; the recipe
+	   wants the inset ring that survives the table's overflow: hidden edge. */
+	outline: 2px solid var(--focus);
+	outline-offset: -2px;
+}
+
+.waterfall-empty {
+	padding: var(--space-lg) var(--space-md);
+	text-align: center;
+	font-size: var(--text-sm);
+	color: var(--fg-faint);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+}
+
+/* Virtual mode: the scroller owns the border/radius and IS the scroll container, so the
+   sticky header sticks to the scroller (DataTable's recipe). Rows are EXACTLY rowHeight. */
+.waterfall-scroll {
+	overflow: auto;
+	overflow-anchor: none;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+}
+
+.waterfall-scroll .waterfall-table {
+	border: none;
+	border-radius: 0;
+	overflow: visible;
+}
+
+.waterfall-scroll .waterfall-table thead th {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+}
+
+.waterfall-scroll tbody tr[data-waterfall-index] {
+	height: var(--waterfall-row-height);
+}
+
+.waterfall-scroll tbody tr[data-waterfall-index] :is(th, td) {
+	box-sizing: border-box;
+	height: var(--waterfall-row-height);
+	overflow: hidden;
+	white-space: nowrap;
+	/* Collapsed borders would add to the row, so the separator is painted inside the cell. */
+	border-bottom: none;
+	box-shadow: inset 0 -1px 0 var(--border);
+}
+
+.waterfall-scroll tbody tr[data-waterfall-index]:last-child :is(th, td) {
+	box-shadow: none;
+}
+
+.waterfall-spacer :is(td, th) {
+	/* See log-viewer.css: the reduced-motion 0.01ms transition would stale the spacer height. */
+	transition-property: none;
+	padding: 0;
+	border-bottom: none;
+}
+
+/* Narrow lanes: middle axis labels hide (marks stay, labels turn transparent — the
+   TimeAxis hidden-label contract). 0.9–1.2s-scale labels need ~50px per tick gap, which a
+   lane narrower than ~230px (a container under 400px) cannot offer. */
+@container (max-width: 499px) {
+	.waterfall .time-axis-tick:not([data-edge]) .time-axis-label {
+		color: transparent;
+	}
+}
+
+@container (max-width: 349px) {
+	.waterfall-table {
+		--waterfall-label-width: 8.25rem;
+		--waterfall-indent: 12px;
+		--waterfall-toggle-size: 1rem;
+	}
+
+	.waterfall-table :is(.waterfall-col, .waterfall-col-head) {
+		padding-inline: 2px;
+	}
+}
+
+/* Touch (axis rule): waterfall rows are contiguous, so the toggle's coarse band must not
+   reach the rows above and below it. Scoped clamp — _base.css hosts the shared coarse block
+   and is not part of this component's file. */
+.waterfall .waterfall-toggle::after {
+	inset-block: 0;
+}

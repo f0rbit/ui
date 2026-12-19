@@ -145,6 +145,26 @@ Works with both `<ul>` and `<ol>`, with automatic nested styling.
 | `.hover-reveal` | Show on parent hover |
 | `.hide-mobile` | Hide on mobile (< 768px) |
 
+## Scroll fade
+
+Add `.scroll-fade` to a vertical scroller to show where more content is available.
+At the top only the bottom edge fades, in the middle both fade, and at the bottom
+only the top fades. You set the height and overflow; the scrollbar stays native.
+Override `--scroll-fade-size` to change the depth of each fade (default `1rem`).
+
+```html
+<div class="scroll-fade" style="max-height: 8rem; overflow-y: auto">
+  <!-- Scrollable content -->
+</div>
+```
+
+<div id="scroll-fade-demo" class="scroll-fade" role="region" aria-label="Release history" tabindex="0" style="max-height: 8rem; overflow-y: auto">
+  {["Published package", "Updated documentation", "Checked contrast", "Ran browser checks", "Verified hydration", "Rendered examples", "Ran unit tests", "Checked types", "Checked formatting", "Installed dependencies"].map(step => <div>{step}</div>)}
+</div>
+
+The mask is CSS-only. It stays off when the content fits, when scroll-driven
+animations are unsupported, in forced colours and with reduced transparency.
+
 ## Animation
 
 | Class | Description |

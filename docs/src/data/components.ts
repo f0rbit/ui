@@ -1802,6 +1802,130 @@ export const components: ComponentMeta[] = [
 			"Reading line.content for the level colour — pass level and let the component render the word",
 		],
 	},
+	{
+		name: "Waterfall",
+		description: "A span/timing treegrid: nested rows with Tree guides, accent-tinted CSS bars placed by --waterfall-start/size, the duration after each bar, marks, extra columns and an optional windowed mode.",
+		importStatement: 'import { Waterfall } from "@f0rbit/ui";',
+		props: [
+			{ name: "spans", type: "readonly WaterfallSpan[]", description: "{ id, label, start, duration, tone?, children?, data? } — start and duration share one unit (ms), absolute or trace-relative" },
+			{ name: "label", type: "string", description: "Accessible name of the treegrid" },
+			{ name: "range", type: "[number, number]", description: "Zoom/pan window in the spans' unit. Default: min start → max end over every span. Spans outside it draw no bar" },
+			{ name: "marks", type: "{ time: number; label: string }[]", description: "Vertical reference lines through every lane, labelled in the header only" },
+			{ name: "columns", type: "{ key: string; header: string; render: (span) => JSX.Element }[]", description: "Extra gridcells between the span name and the bar lane" },
+			{ name: "defaultExpanded", type: "boolean | string[]", default: "true", description: "Initial expansion (read once): true = every parent open, false = none, or the ids to open" },
+			{ name: "expanded", type: "string[]", description: "Controlled expanded ids" },
+			{ name: "onExpandedChange", type: "(expanded: string[]) => void", description: "Called with the next expanded ids" },
+			{ name: "selected", type: "string | null", description: "Controlled selected span id" },
+			{ name: "onSelectedChange", type: "(id: string | null) => void", description: "Called on row click, Enter or Space; selecting the selected row clears it" },
+			{ name: "formatTime", type: "(ms: number) => string", description: "Formats the duration label and the bar cell's accessible name (default formatDuration: 182 ms, 1.24 s)" },
+			{ name: "virtual", type: "{ height: number; rowHeight: number }", description: "Fixed-height windowed scrolling; rows are exactly rowHeight px and never wrap" },
+			{ name: "…div attrs", type: "JSX.HTMLAttributes<HTMLDivElement>", description: "class and other div attributes pass through" },
+		],
+		examples: [
+			{
+				title: "Basic",
+				code: '<Waterfall\n  label="run trace"\n  spans={[\n    { id: "root", label: "POST /runs", start: 0, duration: 920, children: [\n      { id: "vault", label: "vault.messages", start: 400, duration: 470, tone: "error" },\n    ] },\n  ]}\n/>',
+			},
+			{ title: "Zoomed with a mark", code: '<Waterfall spans={spans} label="run trace" range={[380, 900]} marks={[{ time: 500, label: "p95" }]} />' },
+		],
+		accessibilityNotes: [
+			"APG treegrid: flat role=row rows carry aria-level/aria-posinset/aria-setsize/aria-expanded/aria-selected, with no nested groups",
+			"Each row has a rowheader (the span name) and a bar gridcell named \"starts at 120 ms, lasts 340 ms\"",
+			"Rows first: Up/Down/Home/End/PageUp/PageDown move rows, Right expands then enters the cells, Left walks back out then collapses, Escape returns to the row, typing jumps to the next row starting with the letter",
+			"Selection is on the row (aria-selected); tone is also carried by the duration text colour and the accessible name, never colour alone",
+		],
+		compositionPatterns: [
+			"Trace detail pane: selected={id()} onSelectedChange={setId} and render the chosen span's data beside it",
+			"Zoom control: keep range in a signal and hand it to Waterfall; the axis ticks and every bar re-derive",
+		],
+		commonMistakes: [
+			"Mixing units — start, duration, range and marks must all be in the same unit as formatTime expects",
+			"Expecting bars for spans outside range — they draw no bar and the cell reads \"outside the visible range\"",
+			"Reading defaultExpanded after mount — it seeds once; control expansion with expanded",
+		],
+	},
+	{
+		name: "DiffView",
+		description: "A git-style diff on --code-bg: a unified patch or a before/after pair rendered through the Myers line diff, with a sr-only kind prefix on every changed line and unchanged runs collapsed behind a Show-N button.",
+		importStatement: 'import { DiffView, parseUnifiedDiff, diffLines, collapseContext } from "@f0rbit/ui";',
+		props: [
+			{ name: "patch", type: "string", description: "A unified diff to parse (exclusive with before/after)" },
+			{ name: "before", type: "string", description: "The old text; DiffView runs its Myers line diff against after (exclusive with patch)" },
+			{ name: "after", type: "string", description: "The new text (exclusive with patch)" },
+			{ name: "label", type: "string", description: "Accessible name of the diff (the sr-only table caption)" },
+			{ name: "fileName", type: "string", description: "File name shown in the header, next to the +/− counts" },
+			{ name: "mode", type: '"unified" | "split"', default: '"unified"', description: "unified shows one line per row; split pairs each removed line with the added line that replaces it and scrolls horizontally on narrow containers" },
+			{ name: "context", type: "number", default: "3", description: "Unchanged lines kept around each change; longer runs collapse behind a Show-N button" },
+			{ name: "copy", type: "boolean", default: "true", description: "Header copy button; copies the patch text (or the diff as a git-style body)" },
+			{ name: "clipboard", type: "ClipboardWriter", description: "Clipboard writer; defaults to navigator.clipboard.writeText, resolved on click" },
+			{ name: "copiedDuration", type: "number", default: "1500", description: "How long the copy button reads \"copied\", in ms" },
+			{ name: "…div attrs", type: "JSX.HTMLAttributes<HTMLDivElement>", description: "class and other div attributes pass through" },
+		],
+		examples: [
+			{
+				title: "From a patch",
+				code: '<DiffView\n  patch={patch}\n  label="pipeline.ts diff"\n  fileName="pipeline.ts"\n/>',
+			},
+			{
+				title: "From before/after",
+				code: '<DiffView before={oldConfig} after={newConfig} label="config diff" mode="split" />',
+			},
+		],
+		accessibilityNotes: [
+			"Every changed line starts with an sr-only \"added: \"/\"removed: \" prefix — colour and the +/− glyph are never the only signal",
+			"The header counts are aria-hidden and mirrored in an sr-only summary; the table is named by the sr-only caption",
+			"Fold rows are full-row buttons with aria-expanded; the button stays mounted across the toggle so focus is preserved",
+		],
+		compositionPatterns: [
+			'Run detail side panel: <DiffView patch={run.patch} label="config diff" fileName="pipeline.ts" />',
+			"Preview an edit: <DiffView before={draft} after={edited} label=\"edit preview\" />",
+			"The .diff-surface / .diff-line-added/removed/fold classes are shared — ImpactPreview-style recipes render them on their own elements",
+		],
+		commonMistakes: [
+			"Passing both patch and before/after — they are exclusive; pick one input per DiffView",
+			"Expecting word-level highlighting — the diff is line-level (Myers), never intra-line",
+			"Reusing the row tone colours in your own CSS — the tones live in diff-view.css and carry over to consumers",
+		],
+	},
+	{
+		name: "CalendarHeatmap",
+		description: "A GitHub-style activity grid on an --accent ramp: week columns aligned to an explicit week start, floor-method quantile level thresholds, APG roving-focus arrow keys and one readout line under the grid instead of 365 tooltips.",
+		importStatement: 'import { CalendarHeatmap } from "@f0rbit/ui";',
+		props: [
+			{ name: "values", type: "Readonly<Record<IsoDate, number>>", description: "Counts per ISO date; a missing date counts 0 (the empty level)" },
+			{ name: "start", type: "IsoDate", description: "First day of the range (inclusive); columns extend to the enclosing week's start" },
+			{ name: "end", type: "IsoDate", description: "Last day of the range (inclusive); columns extend to the enclosing week's end" },
+			{ name: "label", type: "string", description: "Accessible name of the grid AND the unit of the default value text (\"12 runs\")" },
+			{ name: "thresholds", type: "readonly number[]", description: "Ascending level thresholds; default: floor-method quantiles of the non-zero values, 4 levels" },
+			{ name: "weekStartsOn", type: "0 | 1", default: "1", description: "First day of the week: 0 = Sunday, 1 = Monday" },
+			{ name: "locale", type: "string", default: '"en-US"', description: "BCP 47 tag for weekday/month/date names (always formatted in UTC, so server and client agree)" },
+			{ name: "formatValue", type: "(value: number, date: IsoDate) => string", description: "The value text in the readout and each cell's aria-label; default \"N runs\" / \"No runs\"" },
+			{ name: "onSelect", type: "(date: IsoDate) => void", description: "Called with the ISO date when a cell is activated" },
+			{ name: "…div attrs", type: "JSX.HTMLAttributes<HTMLDivElement>", description: "class and other div attributes pass through" },
+		],
+		examples: [
+			{
+				title: "Basic",
+				code: '<CalendarHeatmap\n  label="runs"\n  start="2026-08-01"\n  end="2026-12-17"\n  values={runsByDate}\n/>',
+			},
+			{ title: "Explicit thresholds", code: '<CalendarHeatmap label="runs" start={start} end={end} values={values} thresholds={[1, 4, 8]} />' },
+		],
+		accessibilityNotes: [
+			"APG data grid: one row per weekday, a focusable <button> cell per day, roving focus (tabindex 0 on the focused cell, which starts on end)",
+			"Every cell's aria-label is the full sentence \"12 runs on Thursday, March 12, 2026\" — no colour-only levels and no 365 tooltips; one readout line mirrors the focused or hovered day",
+			"Keyboard: arrows move a day/week, Home/End the focused week's bounds, PageUp/PageDown four weeks; movement clamps to the range so voids are never focused",
+			"The top ramp level (--accent) is contrast-tested at 3:1 against --bg in both themes",
+		],
+		compositionPatterns: [
+			"Pipeline activity per day: feed values from your own date-keyed counts; the component never reads the clock",
+			"Custom wording: formatValue={(v) => (v === 0 ? \"quiet\" : `${v} builds`)} changes the readout and every cell label",
+		],
+		commonMistakes: [
+			"Reading the level out of the DOM — pass thresholds explicitly if you need the exact split elsewhere; the default quantiles depend on the data",
+			"Wide ranges page-overflow — the strip scrolls horizontally INSIDE the component; never wrap it in a second scroller",
+			"Changing weekStartsOn or locale between server and client — the grid is UTC arithmetic, so both sides must use the same values to hydrate unchanged",
+		],
+	},
 ];
 
 export const componentsByName = new Map(components.map(c => [c.name, c]));

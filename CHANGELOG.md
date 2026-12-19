@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.2.0
+
+Three new data views: **Waterfall** for span timings, **DiffView** for line changes and **CalendarHeatmap** for daily counts. The time-axis helpers are public, and `.scroll-fade` adds an optional cue to native scrollers. No breaking changes.
+
+### Added
+
+- **Time-axis helpers:** `axisPercent` and `spanPercent` position points and clip spans to a `TimeRange`. `durationTicks` and `clockTicks` return `AxisTick` lists. `formatDuration`, `formatClock`, `dayShift` and `zoneOffsetMinutes` handle elapsed time, clock labels, day boundaries and explicit time zones. `ClockStepMinutes` types the clock interval.
+- **`Waterfall`** renders nested `spans` as a keyboard-navigable treegrid. Set `range` to zoom, `marks` for reference lines, `columns` for extra cells and `formatTime` for labels. `expanded`/`onExpandedChange` and `selected`/`onSelectedChange` control expansion and selection. `virtual: { height, rowHeight }` windows fixed-height rows.
+- **`DiffView`** accepts a unified `patch` or `before` and `after` strings. `mode` defaults to `"unified"`; `"split"` pairs changes side by side. `context` controls folding, and `copy` and `clipboard` configure copying. `parseUnifiedDiff`, `diffLines` and `collapseContext` are public. Reuse `.diff-surface`, `.diff-line-added`, `.diff-line-removed` and `.diff-line-fold` for the same surface and line colours.
+- **`CalendarHeatmap`** maps `values` from `start` through `end` to a keyboard-navigable grid with a hover and focus readout. `weekStartsOn`, `thresholds`, `formatValue` and `onSelect` customise it. The model helpers are `heatmapWeeks`, `isOutsideRange`, `levelOf` and `quantileThresholds`. The top level (`--accent` on `--bg`) is checked at 3:1 in both themes.
+- **`.scroll-fade`** fades only the edges with more content above or below. Set `--scroll-fade-size` to override the default `1rem`. Browsers without scroll-driven animations, forced colours and reduced transparency all get the unmasked scroller.
+
+### Fixed
+
+- Waterfall keeps row headers as table cells with an inner flex layout, so labels and timing lanes align. A reserved end margin keeps durations visible even at the right edge of a zoomed range. Narrow layouts hide intermediate tick labels without losing their marks.
+- Waterfall keeps one tab stop in view after virtual scrolling, recognises an empty string as a parent ID and restores row focus after a disclosure click. Timing cells retain their `gridcell` role and expose the tone through `aria-description`. `axisPercent` returns exactly 0 and 100 at the ends of a non-empty range.
+- DiffView pairs removed and added lines by position within each change in split mode. The Myers algorithm saves only the active diagonal band at each step to reduce trace memory. A performance test checks that `diffLines` processes two 5,000-line files with scattered edits in under 100 ms.
+- DiffView keeps screen-reader prefixes inside its scroller so a split diff no longer widens the page at 390px. Added and removed line numbers use their tone foregrounds for contrast on dark washes. Expanding a fold keeps focus on its disclosure button.
+- CalendarHeatmap uses floor-based quantiles of non-zero counts so the lowest non-empty level remains reachable. The scroller leaves room for the focus ring at the grid edges.
+
+### Notes
+
+- Tree and Waterfall share the visible-row traversal extracted into `tree-flatten.ts`. Tree's API and behaviour are unchanged.
+
 ## 1.1.0
 
 The Tier 3 data-tooling release: DataTable gains **sorting, row selection and virtual rows**, and two new devtool components join the set — **JsonTree** (an interactive JSON viewer) and **LogViewer** (a virtualised log tail). Tree learns `label`/`itemLabel`, five `Icon*` glyphs are added, native scrollbars follow the theme, and the async Combobox takes an injectable `schedule`. Everything is additive — no breaking changes and no union members changed.

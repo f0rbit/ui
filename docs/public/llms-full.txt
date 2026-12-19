@@ -1,4 +1,4 @@
-# @f0rbit/ui v1.1.0 - Full Documentation
+# @f0rbit/ui v1.2.0 - Full Documentation
 
 > A packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps
 
@@ -3347,6 +3347,7 @@ import type { JSX } from "@solidjs/web";
 import { ariaBool } from "./aria";
 import { Chevron } from "./chevron";
 import { Button } from "./button";
+import { flattenVisible, type FlatVisibleRow } from "./tree-flatten";
 
 export type TreeNode<T = unknown> = {
 	id: string;
@@ -3391,16 +3392,8 @@ export type FlatTreeItem = {
 	[key: string]: unknown;
 };
 
-type VisibleItem = { id: string; parentId: string | null; hasChildren: boolean };
-
-/** The rows currently rendered, in order — what Up/Down walk. */
-const flattenVisible = <T,>(nodes: TreeNode<T>[], expanded: string[], parent_id: string | null): VisibleItem[] =>
-	nodes.flatMap((node) => {
-		const hasChildren = (node.children?.length ?? 0) > 0;
-		const self: VisibleItem = { id: node.id, parentId: parent_id, hasChildren };
-		if (!hasChildren || !expanded.includes(node.id)) return [self];
-		return [self, ...flattenVisible(node.children ?? [], expanded, node.id)];
-	});
+/** The flatten itself lives in tree-flatten.ts, shared with Waterfall's treegrid. */
+type VisibleItem = FlatVisibleRow;
 
 const collectAllIds = <T,>(nodes: TreeNode<T>[]): string[] =>
 	nodes.flatMap((n) => [n.id, ...(n.children ? collectAllIds(n.children) : [])]);
@@ -9847,6 +9840,186 @@ export function areaPath(points: readonly (readonly [number, number])[], baselin
 
 ---
 
+### time-axis.ts
+
+```tsx
+/**
+ * Pure time-axis maths shared by Waterfall (durations) and OverlapFinder (wall
+ * clock). No DOM access and no ambient clock reads — every formatter is
+ * arithmetic on numbers the caller passes, so a server and a client render
+ * identical labels (AD4). `zoneOffsetMinutes` is the only Intl call; resolve
+ * offsets once (loader or server) and pass numbers down.
+ */
+
+import { niceTicks } from "./mini-chart-scale";
+
+/** `ms` instants or trace-relative times: `readonly [start, end]`. */
+export type TimeRange = readonly [start: number, end: number];
+
+export type ClockStepMinutes = 60 | 120 | 180 | 240 | 360;
+
+export type AxisTick = {
+	/** Tick position in the input's own unit (ms for both tick builders). */
+	at: number;
+	/** Position within the range, clamped to 0–100. */
+	percent: number;
+	/** Locale-free label, already formatted. */
+	label: string;
+	/** Alignment hint for the label at the range's ends. */
+	edge: "start" | "end" | null;
+};
+
+const MS_PER_MINUTE = 60_000;
+const MS_PER_DAY = 86_400_000;
+
+const round2 = (value: number): number => Math.round(value * 100) / 100;
+
+const trimDecimals = (value: number, digits: number): string => {
+	const fixed = value.toFixed(digits);
+	return fixed.includes(".") ? fixed.replace(/\.?0+$/, "") : fixed;
+};
+
+const pad2 = (value: number): string => String(value).padStart(2, "0");
+
+/** Clamped 0–100 position of `t` within `range`, rounded to 4 decimals so inline CSS vars stay short. A flat range puts `t <= start` at 0 and anything above it at 100. */
+export function axisPercent(t: number, range: TimeRange): number {
+	const [start, end] = range;
+	if (t <= start) return 0;
+	if (t >= end) return 100;
+	return Number((((t - start) / (end - start)) * 100).toFixed(4));
+}
+
+/**
+ * A span's intersection with `range` as `start`/`size` percents, clipped at both
+ * edges. `null` = nothing to draw: the span is fully outside (or empty at the
+ * boundary), so a consumer skips the bar entirely.
+ */
+export function spanPercent(span: TimeRange, range: TimeRange): { start: number; size: number } | null {
+	const lo = Math.max(span[0], range[0]);
+	const hi = Math.min(span[1], range[1]);
+	if (hi <= lo) return null;
+	return { start: axisPercent(lo, range), size: Number((((hi - lo) / (range[1] - range[0])) * 100).toFixed(4)) };
+}
+
+/** Locale-free duration: "0 ms", "182 ms", "1.24 s", "2 m 5 s", "1 h 30 m". */
+export function formatDuration(ms: number): string {
+	const clamped = Math.max(0, Math.round(ms));
+	if (clamped < 1000) return `${String(clamped)} ms`;
+	const secondsTotal = round2(clamped / 1000);
+	if (secondsTotal < 60) return `${trimDecimals(secondsTotal, 2)} s`;
+	const seconds = Math.round(clamped / 1000);
+	const minutesTotal = Math.floor(seconds / 60);
+	if (minutesTotal < 60) {
+		const rest = seconds % 60;
+		return rest === 0 ? `${String(minutesTotal)} m` : `${String(minutesTotal)} m ${String(rest)} s`;
+	}
+	const hours = Math.floor(minutesTotal / 60);
+	const minutes = minutesTotal % 60;
+	return minutes === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(minutes)} m`;
+}
+
+/**
+ * Duration ticks on `niceTicks`, labelled with `formatDuration`. Ticks may sit
+ * outside the range (niceTicks overshoots both ends); their percents clamp to
+ * 0/100, so the first and last label sit on the axis edges.
+ */
+export function durationTicks(range: TimeRange, count = 5): AxisTick[] {
+	const values = niceTicks(range[0], range[1], count);
+	return values.map(
+		(at, i): AxisTick => ({
+			at,
+			percent: axisPercent(at, range),
+			label: formatDuration(at),
+			edge: i === 0 ? "start" : i === values.length - 1 ? "end" : null,
+		}),
+	);
+}
+
+/**
+ * Wall-clock ticks aligned in `offset_minutes` (a lane's UTC offset, resolved
+ * once via `zoneOffsetMinutes`). Ticks land on step-aligned local wall times,
+ * so labels are two-digit local hours; a tick on the range end at local 00:00
+ * is labelled "24" instead of "00". The first and last ticks get edges.
+ */
+export function clockTicks(range: TimeRange, step: ClockStepMinutes, offset_minutes = 0): AxisTick[] {
+	const shift = offset_minutes * MS_PER_MINUTE;
+	const stepMs = step * MS_PER_MINUTE;
+	const startLocal = range[0] + shift;
+	const endLocal = range[1] + shift;
+	let at_local = Math.ceil(startLocal / stepMs) * stepMs;
+	if (at_local < startLocal) at_local += stepMs;
+
+	const marks: { at: number; label: string }[] = [];
+	while (at_local <= endLocal) {
+		const at = at_local - shift;
+		const minuteOfDay = (((at_local % MS_PER_DAY) + MS_PER_DAY) % MS_PER_DAY) / MS_PER_MINUTE;
+		const atEnd = at === range[1];
+		marks.push({
+			at,
+			label: minuteOfDay === 0 && atEnd ? "24" : pad2(Math.floor(minuteOfDay / 60)),
+		});
+		at_local += stepMs;
+	}
+	return marks.map(
+		(mark, i): AxisTick => ({
+			at: mark.at,
+			percent: axisPercent(mark.at, range),
+			label: mark.label,
+			edge: i === 0 ? "start" : i === marks.length - 1 ? "end" : null,
+		}),
+	);
+}
+
+/** Wall-clock label "14:30" for an instant, shifted by `offset_minutes`. */
+export function formatClock(t: number, offset_minutes = 0): string {
+	const localMs = t + offset_minutes * MS_PER_MINUTE;
+	const minuteOfDay = Math.floor((((localMs % MS_PER_DAY) + MS_PER_DAY) % MS_PER_DAY) / MS_PER_MINUTE);
+	return `${pad2(Math.floor(minuteOfDay / 60))}:${pad2(minuteOfDay % 60)}`;
+}
+
+/**
+ * Calendar-day difference between two instants in `offset_minutes` local time:
+ * -1 | 0 | 1 around a midnight crossing, from a lane's own clock.
+ */
+export function dayShift(t: number, reference: number, offset_minutes: number): number {
+	const localDay = (ms: number): number => Math.floor((ms + offset_minutes * MS_PER_MINUTE) / MS_PER_DAY);
+	return localDay(t) - localDay(reference);
+}
+
+/**
+ * UTC offset of `time_zone` at `at`, in minutes (e.g. London in January → 0,
+ * Adelaide in July → 570). The module's only Intl call, with an explicit
+ * locale; an invalid `time_zone` throws RangeError (Intl's own contract).
+ */
+export function zoneOffsetMinutes(at: number, time_zone: string): number {
+	const parts = new Intl.DateTimeFormat("en-US", {
+		timeZone: time_zone,
+		hourCycle: "h23",
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+		hour: "2-digit",
+		minute: "2-digit",
+		second: "2-digit",
+	}).formatToParts(at);
+	const fields = new Map(
+		parts.filter((part) => part.type !== "literal").map((part) => [part.type, part.value] as const),
+	);
+	const asUTC = Date.UTC(
+		Number(fields.get("year") ?? "0"),
+		Number(fields.get("month") ?? "1") - 1,
+		Number(fields.get("day") ?? "1"),
+		Number(fields.get("hour") ?? "0"),
+		Number(fields.get("minute") ?? "0"),
+		Number(fields.get("second") ?? "0"),
+	);
+	return Math.round((asUTC - at) / MS_PER_MINUTE);
+}
+
+```
+
+---
+
 ### json-tree.tsx
 
 ```tsx
@@ -10316,6 +10489,1277 @@ export function LogViewer(props: LogViewerProps) {
 
 ---
 
+### waterfall.tsx
+
+```tsx
+import { For, Show, createMemo, createSignal, flush, omit, onSettled, untrack } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { ariaBool } from "./aria";
+import { Button } from "./button";
+import { Chevron } from "./chevron";
+import { TimeAxis } from "./time-axis-view";
+import { axisPercent, durationTicks, formatDuration, type TimeRange } from "./time-axis";
+import {
+	defaultRange,
+	spanGeometry,
+	spanIndex,
+	spanRows,
+	type SpanGeometry,
+	type SpanMeta,
+	type WaterfallRow,
+	type WaterfallSpan,
+} from "./waterfall-model";
+import { scrollTopToReveal, virtualWindow, type VirtualWindow } from "./virtual-window";
+
+export type { WaterfallSpan, WaterfallTone } from "./waterfall-model";
+
+export type WaterfallColumn<T = unknown> = {
+	key: string;
+	header: string;
+	render: (span: WaterfallSpan<T>) => JSX.Element;
+};
+
+export type WaterfallMark = { time: number; label: string };
+
+export type WaterfallProps<T = unknown> = {
+	spans: readonly WaterfallSpan<T>[];
+	/** Accessible name of the treegrid. */
+	label: string;
+	/** Zoom/pan window; default = min start → max end over every span. */
+	range?: TimeRange;
+	/** Vertical reference lines through every lane, labelled in the header only. */
+	marks?: readonly WaterfallMark[];
+	columns?: readonly WaterfallColumn<T>[];
+	defaultExpanded?: boolean | string[];
+	expanded?: string[];
+	onExpandedChange?: (expanded: string[]) => void;
+	selected?: string | null;
+	onSelectedChange?: (id: string | null) => void;
+	/** Formats the bar gridcell's label and the trailing duration (default locale-free formatDuration). */
+	formatTime?: (ms: number) => string;
+	/** Fixed-height windowed scrolling; heights in px, rows must not wrap. */
+	virtual?: { height: number; rowHeight: number };
+	/** ClassValue, not string: the prop is forwarded into this component's own class array. */
+	class?: JSX.ClassValue;
+} & JSX.HTMLAttributes<HTMLDivElement>;
+
+type Cursor = { row: string; cell: number };
+
+const INTERACTIVE = "a, button, input, textarea, select, [contenteditable]";
+const TYPEAHEAD_PAGE = 10;
+
+const px = (value: number): string => `${String(value)}px`;
+
+const clamp = (value: number, lo: number, hi: number): number => Math.max(lo, Math.min(value, hi));
+
+const attrSelector = (value: string): string =>
+	`[data-waterfall-id="${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"]`;
+
+/** Structural view of a row for the row renderers: the row plus its global index (virtual). */
+type RowEntry<T> = { row: WaterfallRow<T>; index: number };
+
+/** Is an interactive control inside the event's path — its keys and clicks are its own. */
+const fromInteractive = (target: Element | null): boolean => target?.closest(INTERACTIVE) !== null;
+
+const collectIds = <T,>(spans: readonly WaterfallSpan<T>[]): string[] =>
+	spans.flatMap((span) => [span.id, ...(span.children ? collectIds(span.children) : [])]);
+
+/** Tree-guide spec for one row: whether each ancestor (root-most first) has a following
+   sibling, and whether the row itself is its parent's last child. */
+const guidesFor = (index: Map<string, SpanMeta>, row: WaterfallRow): { ancestors: boolean[]; last: boolean } => {
+	const chain: SpanMeta[] = [];
+	let current = row.parentId !== null ? index.get(row.parentId) : undefined;
+	while (current) {
+		chain.unshift(current);
+		current = current.parentId !== null ? index.get(current.parentId) : undefined;
+	}
+	return {
+		ancestors: chain.slice(1).map((ancestor) => ancestor.posinset === ancestor.setsize),
+		last: row.posinset === row.setsize,
+	};
+};
+
+export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
+	const rest = omit(
+		props,
+		"spans",
+		"label",
+		"range",
+		"marks",
+		"columns",
+		"defaultExpanded",
+		"expanded",
+		"onExpandedChange",
+		"selected",
+		"onSelectedChange",
+		"formatTime",
+		"virtual",
+		"class",
+	);
+
+	const columns = (): readonly WaterfallColumn<T>[] => props.columns ?? [];
+	const formatTime = (): ((ms: number) => string) => props.formatTime ?? formatDuration;
+	const anyChildren = (): boolean => props.spans.some((span) => (span.children?.length ?? 0) > 0);
+
+	// `defaultExpanded` is read once by contract — the one-time seed, as Tree's.
+	const initExpanded = (): string[] => {
+		if (props.defaultExpanded === false) return [];
+		if (Array.isArray(props.defaultExpanded)) return props.defaultExpanded;
+		return collectIds(props.spans);
+	};
+
+	const [internalExpanded, setInternalExpanded] = createSignal<string[]>(untrack(initExpanded));
+	const isExpandedControlled = (): boolean => props.expanded !== undefined;
+	const expandedIds = (): string[] => (props.expanded !== undefined ? props.expanded : internalExpanded());
+
+	const toggle = (id: string) => {
+		const current = expandedIds();
+		const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+		if (!isExpandedControlled()) setInternalExpanded(next);
+		props.onExpandedChange?.(next);
+	};
+
+	const [internalSelected, setInternalSelected] = createSignal<string | null>(null);
+	const isSelectedControlled = (): boolean => props.selected !== undefined;
+	const selectedId = (): string | null => (props.selected !== undefined ? props.selected : internalSelected());
+
+	/** The roving tab stop: `{ row, cell: -1 }` = row focus, `cell >= 0` = a cell (0 = rowheader,
+	   1..n = columns, n+1 = the bar lane). */
+	const [cursor, setCursor] = createSignal<Cursor | null>(null);
+
+	const select = (id: string | null) => {
+		if (!isSelectedControlled()) setInternalSelected(id);
+		props.onSelectedChange?.(id);
+	};
+
+	const toggleSelection = (id: string) => {
+		select(selectedId() === id ? null : id);
+	};
+
+	const rows = createMemo(() => spanRows(props.spans, expandedIds()));
+	const meta = createMemo(() => spanIndex(props.spans));
+	const range = createMemo<TimeRange>(() => props.range ?? defaultRange(props.spans));
+	const geometries = createMemo(() => {
+		const map = new Map<string, SpanGeometry | null>();
+		for (const row of rows()) map.set(row.span.id, spanGeometry(row.span, range()));
+		return map;
+	});
+	const ticks = createMemo(() => durationTicks(range(), 5));
+	const marks = createMemo(() =>
+		(props.marks ?? []).map((mark) => ({ percent: axisPercent(mark.time, range()), label: mark.label })),
+	);
+
+	// --- virtual mode ---------------------------------------------------------
+
+	const [scrollTop, setScrollTop] = createSignal(0);
+	let prev_win: VirtualWindow | null = null;
+	const win = createMemo<VirtualWindow | null>(() => {
+		const v = props.virtual;
+		if (!v) return null;
+		const next = virtualWindow({
+			scrollTop: scrollTop(),
+			height: v.height,
+			rowHeight: v.rowHeight,
+			count: rows().length,
+		});
+		const p = prev_win;
+		if (
+			p &&
+			p.start === next.start &&
+			p.end === next.end &&
+			p.padTop === next.padTop &&
+			p.padBottom === next.padBottom
+		) {
+			return p;
+		}
+		prev_win = next;
+		return next;
+	});
+
+	const displayRows = createMemo<RowEntry<T>[]>(() => {
+		const list = rows();
+		const w = win();
+		if (!w) return list.map((row, index) => ({ row, index }));
+		return list.slice(w.start, w.end).map((row, offset) => ({ row, index: w.start + offset }));
+	});
+
+	let scroll_ref: HTMLDivElement | undefined;
+	let table_ref: HTMLTableElement | undefined;
+
+	onSettled(() => {
+		const el = scroll_ref;
+		if (el && el.scrollTop > 0) setScrollTop(el.scrollTop);
+	});
+
+	const onScroll = (event: { currentTarget: HTMLDivElement }) => {
+		setScrollTop(event.currentTarget.scrollTop);
+	};
+
+	const pageRows = (): number => {
+		const v = props.virtual;
+		if (!v) return TYPEAHEAD_PAGE;
+		return Math.max(1, Math.floor(v.height / v.rowHeight) - 1);
+	};
+
+	// --- keyboard (APG treegrid, rows first: Right moves into the cells) ------
+
+	/** The row that holds the single tab stop: the cursor's row while visible, else the first. */
+	const tabRow = createMemo(() => {
+		const list = displayRows();
+		const current = cursor()?.row;
+		return list.some(({ row }) => row.span.id === current) ? current : list.at(0)?.row.span.id;
+	});
+	const tabCell = () => Math.min(cursor()?.cell ?? -1, columns().length + 1);
+
+	const rowTabIndex = (id: string): number => (tabRow() === id && tabCell() === -1 ? 0 : -1);
+
+	const cellTabIndex = (id: string, cell: number): number => (tabRow() === id && tabCell() === cell ? 0 : -1);
+
+	const focusCursor = (target: Cursor) => {
+		const list = rows();
+		const index = list.findIndex((row) => row.span.id === target.row);
+		if (index === -1) return;
+		const v = props.virtual;
+		const top =
+			v && index !== -1
+				? scrollTopToReveal(index, {
+						scrollTop: scrollTop(),
+						height: v.height,
+						rowHeight: v.rowHeight,
+						count: list.length,
+					})
+				: 0;
+		setCursor(target);
+		if (v) setScrollTop(top);
+		// The sanctioned handler-side DOM scrollTop write (moveFocus pattern): commit the state
+		// writes first, then scroll, then focus — a window shift re-keys every row.
+		flush();
+		if (v && scroll_ref) scroll_ref.scrollTop = top;
+		const selector =
+			target.cell === -1
+				? attrSelector(target.row)
+				: `${attrSelector(target.row)} [data-waterfall-cell="${String(target.cell)}"]`;
+		table_ref?.querySelector<HTMLElement>(selector)?.focus();
+	};
+
+	const resolveKey = (event: KeyboardEvent, list: WaterfallRow<T>[], index: number, cell: number): Cursor | null => {
+		const entry = list.at(index);
+		if (!entry) return null;
+		const id = entry.span.id;
+		const lastCell = columns().length + 1;
+		const move = (next_index: number, next_cell = cell): Cursor | null => {
+			const target = list.at(clamp(next_index, 0, list.length - 1));
+			return target ? { row: target.span.id, cell: next_cell } : null;
+		};
+		if (cell === -1) {
+			switch (event.key) {
+				case "ArrowDown":
+					return move(index + 1);
+				case "ArrowUp":
+					return move(index - 1);
+				case "Home":
+					return move(0);
+				case "End":
+					return move(list.length - 1);
+				case "PageDown":
+					return move(index + pageRows());
+				case "PageUp":
+					return move(index - pageRows());
+				case "ArrowRight": {
+					if (entry.hasChildren && !expandedIds().includes(id)) {
+						toggle(id);
+						return { row: id, cell: -1 };
+					}
+					return { row: id, cell: 0 };
+				}
+				case "ArrowLeft": {
+					if (entry.hasChildren && expandedIds().includes(id)) {
+						toggle(id);
+						return { row: id, cell: -1 };
+					}
+					return entry.parentId !== null ? { row: entry.parentId, cell: -1 } : null;
+				}
+				case "Enter":
+				case " ":
+					toggleSelection(id);
+					return { row: id, cell: -1 };
+				default: {
+					if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey || event.key === " ")
+						return null;
+					const needle = event.key.toLowerCase();
+					const count = list.length;
+					for (let step = 1; step <= count; step++) {
+						const candidate = list.at((index + step) % count);
+						if (candidate && candidate.span.label.toLowerCase().startsWith(needle)) {
+							return { row: candidate.span.id, cell: -1 };
+						}
+					}
+					return null;
+				}
+			}
+		}
+		switch (event.key) {
+			case "ArrowRight":
+				return cell < lastCell ? { row: id, cell: cell + 1 } : null;
+			case "ArrowLeft": {
+				if (cell > 0) return { row: id, cell: cell - 1 };
+				if (entry.hasChildren && expandedIds().includes(id)) {
+					toggle(id);
+					return { row: id, cell: -1 };
+				}
+				return entry.parentId !== null ? { row: entry.parentId, cell: -1 } : null;
+			}
+			case "ArrowDown":
+				return move(index + 1, cell);
+			case "ArrowUp":
+				return move(index - 1, cell);
+			case "Home":
+				return event.ctrlKey ? move(0) : { row: id, cell: 0 };
+			case "End":
+				return event.ctrlKey ? move(list.length - 1) : { row: id, cell: lastCell };
+			case "PageDown":
+				return move(index + pageRows(), cell);
+			case "PageUp":
+				return move(index - pageRows(), cell);
+			case "Escape":
+				return { row: id, cell: -1 };
+			default:
+				return null;
+		}
+	};
+
+	const handleKeyDown = (event: KeyboardEvent) => {
+		const target = event.target instanceof Element ? event.target : null;
+		if (fromInteractive(target)) return;
+		const id = target?.closest<HTMLElement>("[data-waterfall-id]")?.dataset.waterfallId;
+		if (id === undefined) return;
+		const list = rows();
+		const index = list.findIndex((row) => row.span.id === id);
+		if (index === -1) return;
+		const cell = cursor()?.row === id ? tabCell() : -1;
+		const next = resolveKey(event, list, index, cell);
+		if (!next) return;
+		event.preventDefault();
+		focusCursor(next);
+	};
+
+	// Focus guards: keys from the toggle button (or any control inside a cell) belong to that
+	// control — a focusin that bubbles from a descendant must not move the tab stop. The cell
+	// index resolves inside the handler (handler expressions must not read reactive values).
+	const focusAt = (id: string, cell_of: () => number) => (event: FocusEvent & { currentTarget: HTMLElement }) => {
+		if (event.target !== event.currentTarget) return;
+		const cell = cell_of();
+		const current = cursor();
+		if (current?.row === id && current.cell === cell) return;
+		setCursor({ row: id, cell });
+	};
+
+	const activateRow = (event: MouseEvent & { currentTarget: HTMLElement }, id: string) => {
+		if (fromInteractive(event.target instanceof Element ? event.target : null)) return;
+		toggleSelection(id);
+	};
+
+	const scrollStyle = (): JSX.CSSProperties => {
+		const v = props.virtual;
+		return v ? { height: px(v.height), "--waterfall-row-height": px(v.rowHeight) } : {};
+	};
+
+	const colSpan = (): number => columns().length + 2;
+
+	const renderRow = (entry: RowEntry<T>) => {
+		const id = entry.row.span.id;
+		const geometry = (): SpanGeometry | null => geometries().get(id) ?? null;
+		const expanded = (): boolean => expandedIds().includes(id);
+		const selected = (): boolean => selectedId() === id;
+		const tone = (): string | undefined =>
+			entry.row.span.tone !== undefined && entry.row.span.tone !== "default" ? entry.row.span.tone : undefined;
+		const durationText = (): string => formatTime()(entry.row.span.duration);
+		const guides = (): { ancestors: boolean[]; last: boolean } => guidesFor(meta(), entry.row);
+		const laneCell = (): number => columns().length + 1;
+		const laneLabel = (): string => {
+			const geometryNow = geometry();
+			if (!geometryNow) return `${entry.row.span.label}: outside the visible range`;
+			return `starts at ${formatTime()(entry.row.span.start)}, lasts ${formatTime()(entry.row.span.duration)}`;
+		};
+
+		return (
+			<tr
+				role="row"
+				class={["waterfall-row", { "waterfall-row-selected": selected() }]}
+				data-waterfall-id={id}
+				data-waterfall-index={win() ? String(entry.index) : undefined}
+				aria-level={entry.row.level + 1}
+				aria-posinset={entry.row.posinset}
+				aria-setsize={entry.row.setsize}
+				aria-expanded={entry.row.hasChildren ? ariaBool(expanded()) : undefined}
+				aria-selected={selected() ? "true" : "false"}
+				aria-rowindex={win() ? entry.index + 2 : undefined}
+				tabindex={rowTabIndex(id)}
+				onFocus={focusAt(id, () => -1)}
+				onClick={(event: MouseEvent & { currentTarget: HTMLElement }) => {
+					activateRow(event, id);
+				}}
+			>
+				<th
+					scope="row"
+					role="rowheader"
+					class="waterfall-rh"
+					data-waterfall-cell="0"
+					tabindex={cellTabIndex(id, 0)}
+					onFocus={focusAt(id, () => 0)}
+				>
+					<div class="waterfall-rh-body">
+						<span class="waterfall-guides" aria-hidden="true">
+							<For each={guides().ancestors}>
+								{(was_last) => (
+									<span
+										class={was_last ? "waterfall-guide waterfall-guide-empty" : "waterfall-guide waterfall-guide-line"}
+									/>
+								)}
+							</For>
+							<Show when={entry.row.level > 0}>
+								<span class={["waterfall-guide", guides().last ? "waterfall-guide-corner" : "waterfall-guide-tee"]} />
+							</Show>
+						</span>
+						<Show when={entry.row.hasChildren}>
+							<Button
+								variant="ghost"
+								icon
+								size="sm"
+								tabindex={-1}
+								aria-label={expanded() ? "Collapse" : "Expand"}
+								class="waterfall-toggle"
+								onClick={() => {
+									toggle(id);
+									focusCursor({ row: id, cell: -1 });
+								}}
+							>
+								<Chevron expanded={expanded()} size="0.75em" />
+							</Button>
+						</Show>
+						<Show when={!entry.row.hasChildren && anyChildren()}>
+							<span class="waterfall-toggle-spacer" aria-hidden="true" />
+						</Show>
+						<span class="waterfall-label">{entry.row.span.label}</span>
+					</div>
+				</th>
+				<For each={columns()}>
+					{(column, i) => (
+						<td
+							class="waterfall-col"
+							role="gridcell"
+							data-waterfall-cell={String(i() + 1)}
+							tabindex={cellTabIndex(id, i() + 1)}
+							onFocus={focusAt(id, () => i() + 1)}
+						>
+							{column.render(entry.row.span)}
+						</td>
+					)}
+				</For>
+				<td
+					class="waterfall-lane"
+					role="gridcell"
+					data-waterfall-cell={String(laneCell())}
+					aria-label={laneLabel()}
+					aria-description={tone()}
+					tabindex={cellTabIndex(id, laneCell())}
+					onFocus={focusAt(id, () => laneCell())}
+				>
+					<For each={marks()}>
+						{(mark) => (
+							<span class="waterfall-mark" style={`--waterfall-mark: ${String(mark.percent)}%`} aria-hidden="true" />
+						)}
+					</For>
+					<Show when={geometry()} fallback={<span class="waterfall-bar-void" aria-hidden="true" />}>
+						{(geometry_now) => (
+							<>
+								<span
+									class="waterfall-bar"
+									data-tone={tone()}
+									style={`--waterfall-start: ${String(geometry_now().start)}%; --waterfall-size: ${String(geometry_now().size)}%`}
+									aria-hidden="true"
+								/>
+								<span
+									class="waterfall-dur"
+									data-tone={tone()}
+									style={`--waterfall-end: ${String(geometry_now().end)}%`}
+								>
+									{durationText()}
+								</span>
+							</>
+						)}
+					</Show>
+				</td>
+			</tr>
+		);
+	};
+
+	const table = (
+		<table
+			ref={(el) => (table_ref = el)}
+			class="waterfall-table"
+			role="treegrid"
+			aria-label={props.label}
+			aria-rowcount={win() ? rows().length + 1 : undefined}
+			onKeyDown={handleKeyDown}
+		>
+			<thead role="rowgroup">
+				<tr class="waterfall-row waterfall-head">
+					<th scope="col" role="columnheader" class="waterfall-rh waterfall-rh-head">
+						span
+					</th>
+					<For each={columns()}>
+						{(column) => (
+							<th scope="col" role="columnheader" class="waterfall-col-head">
+								{column.header}
+							</th>
+						)}
+					</For>
+					<th scope="col" role="columnheader" class="waterfall-axis-cell" aria-label="time">
+						<Show when={marks().length > 0}>
+							<div class="waterfall-marks" aria-hidden="true">
+								<For each={marks()}>
+									{(mark) => (
+										<span
+											class="waterfall-mark waterfall-mark-head"
+											style={`--waterfall-mark: ${String(mark.percent)}%`}
+										>
+											<span class="waterfall-mark-label">{mark.label}</span>
+										</span>
+									)}
+								</For>
+							</div>
+						</Show>
+						<TimeAxis ticks={ticks()} hide={(tick) => !tick.edge && (tick.percent < 18 || tick.percent > 82)} />
+					</th>
+				</tr>
+			</thead>
+			<tbody role="rowgroup">
+				<Show when={win()}>
+					<tr class="waterfall-spacer" aria-hidden="true">
+						<td colspan={colSpan()} style={{ height: px(win()?.padTop ?? 0) }} />
+					</tr>
+				</Show>
+				<For each={displayRows()}>{renderRow}</For>
+				<Show when={win()}>
+					<tr class="waterfall-spacer" aria-hidden="true">
+						<td colspan={colSpan()} style={{ height: px(win()?.padBottom ?? 0) }} />
+					</tr>
+				</Show>
+			</tbody>
+		</table>
+	);
+
+	return (
+		<div class={["waterfall", props.class]} data-virtual={props.virtual ? "true" : undefined} {...rest}>
+			<Show when={rows().length > 0} fallback={<div class="waterfall-empty">No spans</div>}>
+				<Show when={props.virtual} fallback={table}>
+					<div class="waterfall-scroll" ref={(el) => (scroll_ref = el)} style={scrollStyle()} onScroll={onScroll}>
+						{table}
+					</div>
+				</Show>
+			</Show>
+		</div>
+	);
+}
+
+```
+
+---
+
+### diff-view.tsx
+
+```tsx
+import { For, Show, createMemo, createSignal, omit, onSettled } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Button } from "./button";
+import { Chevron } from "./chevron";
+import { IconCheck, IconCopy } from "./icon";
+import type { ClipboardWriter } from "./code-block";
+import { collapseContext, diffLines, parseUnifiedDiff, type DiffEntry, type DiffLine } from "./diff-model";
+
+export { collapseContext, diffLines, parseUnifiedDiff };
+export type { DiffEntry, DiffFold, DiffLine } from "./diff-model";
+
+export type DiffViewProps = (
+	| { patch: string; before?: never; after?: never }
+	| { before: string; after: string; patch?: never }
+) & {
+	/** Accessible name of the diff (the sr-only table caption) */
+	label: string;
+	fileName?: string;
+	mode?: "unified" | "split";
+	/** Unchanged context lines kept around each change; longer runs collapse behind an expand button (default 3) */
+	context?: number;
+	/** Show the header copy button (default true) */
+	copy?: boolean;
+	/** Clipboard writer; defaults to `navigator.clipboard.writeText`, resolved on click */
+	clipboard?: ClipboardWriter;
+	/** How long the button reads "copied", in ms (default 1500) */
+	copiedDuration?: number;
+} & JSX.HTMLAttributes<HTMLDivElement>;
+
+type Fold = Extract<DiffEntry, { kind: "fold" }>;
+/** A rendered row: a diff line, or a collapsed-run disclosure (which keeps its identity across toggles). */
+type Row = DiffLine | Fold;
+
+type SplitHalf = { left: DiffLine | null; right: DiffLine | null };
+type SplitRow = { kind: "pair"; left: DiffLine | null; right: DiffLine | null } | Fold;
+
+const isFold = (row: Row | SplitRow): row is Fold => row.kind === "fold";
+
+const MARK: Record<DiffLine["kind"], string> = { context: " ", added: "+", removed: "−" };
+const TONE: Record<DiffLine["kind"], "added" | "removed" | undefined> = {
+	context: undefined,
+	added: "added",
+	removed: "removed",
+};
+
+const toneClass = (line: DiffLine): string | undefined => {
+	const tone = TONE[line.kind];
+	return tone ? `diff-line-${tone}` : undefined;
+};
+
+const markOf = (line: DiffLine): string => MARK[line.kind];
+
+/** Colour and the +/− glyph are never the only signal (WCAG 1.4.1). */
+const kindPrefix = (line: DiffLine): string =>
+	line.kind === "added" ? "added: " : line.kind === "removed" ? "removed: " : "";
+
+/** Copy text: the raw patch when one was given, otherwise the diff as a git-style body. */
+const diffCopyText = (lines: readonly DiffLine[]): string =>
+	lines
+		.map((line) =>
+			line.kind === "added" ? `+${line.text}` : line.kind === "removed" ? `-${line.text}` : ` ${line.text}`,
+		)
+		.join("\n");
+
+const defaultClipboard: ClipboardWriter = (text) => navigator.clipboard.writeText(text);
+
+/** Pair removed→added runs into side-by-side halves; unpaired lines get an empty half. */
+const splitHalves = (lines: readonly DiffLine[]): SplitHalf[] => {
+	const halves: SplitHalf[] = [];
+	for (let index = 0; index < lines.length; ) {
+		const line = lines[index];
+		if (line.kind === "removed") {
+			// A change region is every removed line then every added line: pair them by position.
+			const removed: DiffLine[] = [];
+			const added: DiffLine[] = [];
+			let cursor = index;
+			while (lines.at(cursor)?.kind === "removed") removed.push(lines[cursor++]);
+			while (lines.at(cursor)?.kind === "added") added.push(lines[cursor++]);
+			for (let pair = 0; pair < Math.max(removed.length, added.length); pair++) {
+				halves.push({ left: removed.at(pair) ?? null, right: added.at(pair) ?? null });
+			}
+			index = cursor;
+			continue;
+		}
+		if (line.kind === "added") {
+			halves.push({ left: null, right: line });
+			index += 1;
+			continue;
+		}
+		halves.push({ left: line, right: line });
+		index += 1;
+	}
+	return halves;
+};
+
+/** Fold rows split the pairing: the lines between two folds pair among themselves. */
+const splitLayout = (rows: readonly Row[]): SplitRow[] => {
+	const layout: SplitRow[] = [];
+	let run: DiffLine[] = [];
+	const flushRun = () => {
+		const pairs: SplitRow[] = splitHalves(run).map((half) => ({ kind: "pair", ...half }));
+		layout.push(...pairs);
+		run = [];
+	};
+	for (const row of rows) {
+		if (isFold(row)) {
+			flushRun();
+			layout.push(row);
+		} else {
+			run.push(row);
+		}
+	}
+	flushRun();
+	return layout;
+};
+
+/** A line's sr-only kind prefix span; context lines carry none. */
+const PrefixSpan = (props: { line: DiffLine }) => (
+	<Show when={kindPrefix(props.line)}>{(prefix) => <span class="sr-only">{prefix()}</span>}</Show>
+);
+
+const UnifiedRow = (props: { row: DiffLine }) => (
+	<tr class={toneClass(props.row)}>
+		<td class="diff-no">
+			<PrefixSpan line={props.row} />
+			{props.row.kind !== "added" ? String(props.row.oldNumber) : ""}
+		</td>
+		<td class="diff-no">{props.row.kind !== "removed" ? String(props.row.newNumber) : ""}</td>
+		<td class="diff-mark">
+			<span class="diff-mark-glyph" aria-hidden="true">
+				{markOf(props.row)}
+			</span>
+		</td>
+		<td class="diff-code">{props.row.text}</td>
+	</tr>
+);
+
+const SplitLeftHalf = (props: { line: DiffLine }) => (
+	<>
+		<td class={["diff-no", toneClass(props.line)]}>
+			<PrefixSpan line={props.line} />
+			{props.line.kind !== "added" ? String(props.line.oldNumber) : ""}
+		</td>
+		<td class={["diff-mark", toneClass(props.line)]}>
+			<span class="diff-mark-glyph" aria-hidden="true">
+				{markOf(props.line)}
+			</span>
+		</td>
+		<td class={["diff-code", toneClass(props.line)]}>{props.line.text}</td>
+	</>
+);
+
+const SplitPairRow = (props: { half: SplitHalf }) => {
+	const left = props.half.left;
+	const right = props.half.right;
+	return (
+		<tr>
+			<Show
+				when={left}
+				fallback={
+					<>
+						<td class="diff-no" />
+						<td class="diff-mark" />
+						<td class="diff-code" />
+					</>
+				}
+			>
+				{(shown) => <SplitLeftHalf line={shown()} />}
+			</Show>
+			<td class={["diff-no", "diff-side-start", right ? toneClass(right) : undefined]}>
+				<Show when={right}>{(shown) => <SplitRightNumber line={shown()} />}</Show>
+			</td>
+			<td class={["diff-mark", right ? toneClass(right) : undefined]}>
+				<span class="diff-mark-glyph" aria-hidden="true">
+					{right ? markOf(right) : ""}
+				</span>
+			</td>
+			<td class={["diff-code", right ? toneClass(right) : undefined]}>{right ? right.text : ""}</td>
+		</tr>
+	);
+};
+
+const SplitRightNumber = (props: { line: DiffLine }) => (
+	<>
+		<PrefixSpan line={props.line} />
+		{props.line.kind !== "removed" ? String(props.line.newNumber) : ""}
+	</>
+);
+
+const FoldRow = (props: { fold: Fold; span: 4 | 6; isExpanded: () => boolean; onToggle: (start: number) => void }) => (
+	<tr class="diff-line-fold">
+		<td colspan={String(props.span)}>
+			<button
+				type="button"
+				class="diff-fold-btn"
+				aria-expanded={props.isExpanded() ? "true" : "false"}
+				onClick={() => {
+					props.onToggle(props.fold.start);
+				}}
+			>
+				<Chevron facing="right" expanded={props.isExpanded()} />
+				<span class="diff-fold-label">
+					{props.isExpanded()
+						? `Hide ${String(props.fold.count)} unchanged lines`
+						: `Show ${String(props.fold.count)} unchanged lines`}
+				</span>
+			</button>
+		</td>
+	</tr>
+);
+
+export function DiffView(props: DiffViewProps) {
+	const rest = omit(
+		props,
+		"patch",
+		"before",
+		"after",
+		"label",
+		"fileName",
+		"mode",
+		"context",
+		"copy",
+		"clipboard",
+		"copiedDuration",
+		"class",
+	);
+
+	const lines = createMemo(() =>
+		props.patch !== undefined ? parseUnifiedDiff(props.patch) : diffLines(props.before, props.after),
+	);
+	const context = createMemo(() => props.context ?? 3);
+
+	const [expanded, setExpanded] = createSignal<ReadonlySet<number>>(new Set());
+	const toggleFold = (start: number) => {
+		setExpanded((prev) => {
+			const next = new Set(prev);
+			if (next.has(start)) next.delete(start);
+			else next.add(start);
+			return next;
+		});
+	};
+
+	const entries = createMemo(() => collapseContext(lines(), context()));
+	// An expanded fold keeps its marker row (stable object identity, so the disclosure button
+	// never unmounts and focus is preserved) and the hidden lines follow it.
+	const rows = createMemo<Row[]>(() =>
+		entries().flatMap((entry) =>
+			entry.kind === "fold" && expanded().has(entry.start)
+				? [entry, ...lines().slice(entry.start, entry.start + entry.count)]
+				: [entry],
+		),
+	);
+	const layout = createMemo<SplitRow[]>(() => splitLayout(rows()));
+	const counts = createMemo(() => {
+		let added = 0;
+		let removed = 0;
+		for (const line of lines()) {
+			if (line.kind === "added") added += 1;
+			if (line.kind === "removed") removed += 1;
+		}
+		return { added, removed };
+	});
+
+	const [copied, setCopied] = createSignal(false);
+	const [failed, setFailed] = createSignal(false);
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	onSettled(() => {
+		return () => {
+			clearTimeout(timer);
+		};
+	});
+
+	const flash = (setter: (v: boolean) => void) => {
+		clearTimeout(timer);
+		setCopied(false);
+		setFailed(false);
+		setter(true);
+		timer = setTimeout(() => {
+			setter(false);
+		}, props.copiedDuration ?? 1500);
+	};
+
+	const onCopy = () => {
+		const write = props.clipboard ?? defaultClipboard;
+		write(props.patch ?? diffCopyText(lines())).then(
+			() => {
+				flash(setCopied);
+			},
+			() => {
+				flash(setFailed);
+			},
+		);
+	};
+
+	const buttonText = () => {
+		if (copied()) return "copied";
+		if (failed()) return "copy failed";
+		return "copy";
+	};
+
+	return (
+		<div class={["diff-view diff-surface", props.class]} {...rest}>
+			<div class="diff-view-header">
+				<span class="diff-view-file">{props.fileName}</span>
+				<div class="diff-view-meta">
+					<span class="sr-only">{`${String(counts().added)} added, ${String(counts().removed)} removed`}</span>
+					<span class="diff-view-stat diff-view-stat-added" aria-hidden="true">
+						{`+${String(counts().added)}`}
+					</span>
+					<span class="diff-view-stat diff-view-stat-removed" aria-hidden="true">
+						{`−${String(counts().removed)}`}
+					</span>
+					<Show when={props.copy !== false}>
+						<Button variant="ghost" size="sm" class="diff-view-copy" onClick={onCopy}>
+							<Show when={copied()} fallback={<IconCopy size={14} />}>
+								<IconCheck size={14} />
+							</Show>
+							<span aria-live="polite">{buttonText()}</span>
+						</Button>
+					</Show>
+				</div>
+			</div>
+			<div class="diff-view-scroll">
+				<table class="diff-view-table" data-mode={props.mode ?? "unified"}>
+					<caption class="sr-only">{props.label}</caption>
+					<Show
+						when={props.mode === "split"}
+						fallback={
+							<tbody>
+								<For each={rows()}>
+									{(row) =>
+										isFold(row) ? (
+											<FoldRow fold={row} span={4} isExpanded={() => expanded().has(row.start)} onToggle={toggleFold} />
+										) : (
+											<UnifiedRow row={row} />
+										)
+									}
+								</For>
+							</tbody>
+						}
+					>
+						<tbody>
+							<For each={layout()}>
+								{(row) =>
+									isFold(row) ? (
+										<FoldRow fold={row} span={6} isExpanded={() => expanded().has(row.start)} onToggle={toggleFold} />
+									) : (
+										<SplitPairRow half={row} />
+									)
+								}
+							</For>
+						</tbody>
+					</Show>
+				</table>
+			</div>
+		</div>
+	);
+}
+
+```
+
+---
+
+### calendar-heatmap.tsx
+
+```tsx
+import { For, createMemo, createSignal, flush, omit, onSettled, untrack } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { addDays, compareIso, parseIsoDate, type IsoDate, weekdayOf } from "./calendar-date";
+import { heatmapWeeks, isOutsideRange, levelOf, quantileThresholds } from "./heatmap-model";
+
+export type CalendarHeatmapProps = {
+	/** Counts per date; a missing date counts 0 (the empty level). */
+	values: Readonly<Record<IsoDate, number>>;
+	/** First day of the range (inclusive); columns extend to the enclosing week's start. */
+	start: IsoDate;
+	/** Last day of the range (inclusive); columns extend to the enclosing week's end. */
+	end: IsoDate;
+	/** Accessible name of the grid AND the unit of the default value text ("12 runs"). */
+	label: string;
+	/** Ascending level thresholds; default: floor-method quantiles of the non-zero values, 4 levels. */
+	thresholds?: readonly number[];
+	/** First day of the week: 0 = Sunday, 1 = Monday (default 1). */
+	weekStartsOn?: 0 | 1;
+	/** BCP 47 tag for weekday/month/date names. Fixed default so SSR and hydration agree. */
+	locale?: string;
+	/** The value text in the readout and each cell's aria-label ("12 runs"). */
+	formatValue?: (value: number, date: IsoDate) => string;
+	onSelect?: (date: IsoDate) => void;
+} & Omit<JSX.HTMLAttributes<HTMLDivElement>, "onSelect" | "values" | "start" | "end" | "label">;
+
+type HeatCell = { date: IsoDate; level: number; outside: boolean; label: string };
+type HeatGrid = {
+	rows: readonly (readonly HeatCell[])[];
+	columns: number;
+	months: readonly { col: number; name: string }[];
+};
+
+/** 2026-12-13 is a Sunday; the array covers Sunday…Saturday in UTC (same trick as Calendar). */
+const WEEK_REFERENCE = Array.from({ length: 7 }, (_day, i) => Date.UTC(2026, 11, 13 + i));
+const LEGEND_LEVELS = [0, 1, 2, 3, 4] as const;
+
+export function CalendarHeatmap(props: CalendarHeatmapProps) {
+	const rest = omit(
+		props,
+		"values",
+		"start",
+		"end",
+		"label",
+		"thresholds",
+		"weekStartsOn",
+		"locale",
+		"formatValue",
+		"onSelect",
+		"class",
+	);
+
+	const weekStartsOn = () => props.weekStartsOn ?? 1;
+	const localeOf = () => props.locale ?? "en-US";
+
+	// The roving tab stop starts on the most recent day; hover drives the readout when present.
+	const [focus, setFocus] = createSignal(untrack(() => props.end));
+	const [hovered, setHovered] = createSignal<IsoDate | null>(null);
+	const cellRefs = new Map<IsoDate, HTMLButtonElement>();
+	onSettled(() => {
+		return () => {
+			cellRefs.clear();
+		};
+	});
+
+	const valueText = (value: number, iso: IsoDate): string =>
+		props.formatValue?.(value, iso) ?? (value === 0 ? `No ${props.label}` : `${String(value)} ${props.label}`);
+
+	const dateOf = (iso: IsoDate): string => {
+		const parsed = parseIsoDate(iso);
+		return parsed
+			? new Intl.DateTimeFormat(localeOf(), {
+					weekday: "long",
+					year: "numeric",
+					month: "long",
+					day: "numeric",
+					timeZone: "UTC",
+				}).format(Date.UTC(parsed.year, parsed.month - 1, parsed.day))
+			: iso;
+	};
+
+	// Everything the cells render is computed here, in one tracked memo, so the row callbacks
+	// only touch plain data (STRICT_READ_UNTRACKED) and server and client agree byte for byte.
+	const grid = createMemo<HeatGrid>(() => {
+		const thresholds = props.thresholds ?? quantileThresholds(props.values, 4);
+		const weekColumns = heatmapWeeks(props.start, props.end, weekStartsOn());
+		const makeCell = (date: IsoDate): HeatCell => {
+			const value = props.values[date] ?? 0;
+			const outside = isOutsideRange(date, props.start, props.end);
+			return {
+				date,
+				level: outside ? 0 : levelOf(value, thresholds),
+				outside,
+				label: `${valueText(value, date)} on ${dateOf(date)}`,
+			};
+		};
+		// APG data grid: rows are weekdays, cells are days — the week columns transpose into
+		// seven weekday rows, one cell per week.
+		const rows: HeatCell[][] = Array.from({ length: 7 }, () => []);
+		weekColumns.forEach((week) => {
+			week.forEach((date, day) => {
+				rows.at(day)?.push(makeCell(date));
+			});
+		});
+		return {
+			rows,
+			columns: weekColumns.length,
+			// One label per month, on the week column that contains its 1st.
+			months: weekColumns.flatMap((week, column) => {
+				const firstOfMonth = week.find((date) => parseIsoDate(date)?.day === 1);
+				const parsed = parseIsoDate(firstOfMonth ?? "");
+				if (!parsed) return [];
+				const name = new Intl.DateTimeFormat(localeOf(), { month: "short", timeZone: "UTC" }).format(
+					Date.UTC(parsed.year, parsed.month - 1, parsed.day),
+				);
+				return [{ col: column, name }];
+			}),
+		};
+	});
+
+	const weekdayLabels = createMemo(() => {
+		const short = new Intl.DateTimeFormat(localeOf(), { weekday: "short", timeZone: "UTC" });
+		const long = new Intl.DateTimeFormat(localeOf(), { weekday: "long", timeZone: "UTC" });
+		return Array.from({ length: 7 }, (_day, column) => {
+			const index = (weekStartsOn() + column) % 7;
+			return { short: short.format(WEEK_REFERENCE.at(index) ?? 0), long: long.format(WEEK_REFERENCE.at(index) ?? 0) };
+		});
+	});
+
+	const readout = createMemo(() => {
+		const iso = hovered() ?? focus();
+		const value = props.values[iso] ?? 0;
+		return { value: valueText(value, iso), date: dateOf(iso) };
+	});
+
+	const clamp = (iso: IsoDate): IsoDate =>
+		compareIso(iso, props.start) < 0 ? props.start : compareIso(iso, props.end) > 0 ? props.end : iso;
+
+	const firstOfWeek = (iso: IsoDate): IsoDate => addDays(iso, -((weekdayOf(iso) - weekStartsOn() + 7) % 7));
+
+	const goTo = (target: IsoDate) => {
+		const clamped = clamp(target);
+		if (clamped === focus()) return;
+		setFocus(clamped);
+		// One explicit sync point, as in Calendar: the flush commits the tab stop write so the
+		// target cell exists, then it takes focus and the scroller reveals it.
+		flush();
+		const targetCell = cellRefs.get(clamped);
+		if (targetCell) {
+			targetCell.focus();
+			targetCell.scrollIntoView({ block: "nearest", inline: "nearest" });
+		}
+	};
+
+	const handleKeyDown = (event: KeyboardEvent) => {
+		const from = focus();
+		let target: IsoDate | null = null;
+		if (event.key === "ArrowLeft") target = addDays(from, -1);
+		else if (event.key === "ArrowRight") target = addDays(from, 1);
+		else if (event.key === "ArrowUp") target = addDays(from, -7);
+		else if (event.key === "ArrowDown") target = addDays(from, 7);
+		else if (event.key === "PageUp") target = addDays(from, -28);
+		else if (event.key === "PageDown") target = addDays(from, 28);
+		else if (event.key === "Home") target = firstOfWeek(from);
+		else if (event.key === "End") target = addDays(firstOfWeek(from), 6);
+		if (target === null) return;
+		event.preventDefault();
+		goTo(target);
+	};
+
+	const select = (iso: IsoDate) => {
+		setFocus(iso);
+		props.onSelect?.(iso);
+	};
+
+	const renderCell = (cell: HeatCell) =>
+		cell.outside ? (
+			<div role="gridcell" class={["calendar-heatmap-day", "calendar-heatmap-void"]} data-date={cell.date} />
+		) : (
+			<button
+				type="button"
+				role="gridcell"
+				class={["calendar-heatmap-day", `calendar-heatmap-l${String(cell.level)}`]}
+				tabindex={cell.date === focus() ? 0 : -1}
+				data-roving={cell.date === focus() ? "true" : undefined}
+				data-date={cell.date}
+				aria-label={cell.label}
+				onClick={() => {
+					select(cell.date);
+				}}
+				onMouseEnter={() => {
+					setHovered(cell.date);
+				}}
+				onMouseLeave={() => {
+					setHovered((current) => (current === cell.date ? null : current));
+				}}
+				ref={(el) => cellRefs.set(cell.date, el)}
+			/>
+		);
+
+	return (
+		<div {...rest} class={["calendar-heatmap", props.class]}>
+			<div class="calendar-heatmap-body">
+				<div class="calendar-heatmap-weekdays" aria-hidden="true">
+					<For each={weekdayLabels()}>{(day) => <span class="calendar-heatmap-weekday">{day.short}</span>}</For>
+				</div>
+				<div class="calendar-heatmap-scroll">
+					<div class="calendar-heatmap-months" aria-hidden="true">
+						<For each={grid().months}>
+							{(month) => (
+								<span class="calendar-heatmap-month" style={{ "--heatmap-col": String(month.col) }}>
+									{month.name}
+								</span>
+							)}
+						</For>
+					</div>
+					<div
+						class="calendar-heatmap-weeks"
+						role="grid"
+						aria-label={props.label}
+						style={{ "--heatmap-cols": String(grid().columns) }}
+						onKeyDown={handleKeyDown}
+					>
+						<For each={grid().rows}>
+							{(week) => (
+								<div class="calendar-heatmap-week" role="row">
+									<For each={week}>{(entry) => renderCell(entry)}</For>
+								</div>
+							)}
+						</For>
+					</div>
+				</div>
+			</div>
+			<div class="calendar-heatmap-foot">
+				<span class="calendar-heatmap-readout">
+					<b>{readout().value}</b> on {readout().date}
+				</span>
+				<span class="calendar-heatmap-legend" aria-hidden="true">
+					less
+					<span class="calendar-heatmap-legend-swatches">
+						{LEGEND_LEVELS.map((level) => (
+							<i class={["calendar-heatmap-day", `calendar-heatmap-l${String(level)}`]} />
+						))}
+					</span>
+					more
+				</span>
+			</div>
+		</div>
+	);
+}
+
+```
+
+---
+
+### heatmap-model.ts
+
+```tsx
+/**
+ * Pure maths for CalendarHeatmap: week columns aligned to an explicit week start, quantile
+ * level thresholds and level assignment. No DOM and no ambient clock reads — everything
+ * decodes through UTC day numbers, so a DST boundary in any timezone cannot shift a cell and
+ * server and client compute the identical grid.
+ */
+import { compareIso, parseIsoDate, weekdayOf, type IsoDate } from "./calendar-date";
+
+const MS_PER_DAY = 86_400_000;
+
+const dayNumberOf = (iso: IsoDate): number => {
+	const parsed = parseIsoDate(iso);
+	return parsed ? Date.UTC(parsed.year, parsed.month - 1, parsed.day) / MS_PER_DAY : Number.NaN;
+};
+
+const isoOf = (days: number): IsoDate => new Date(days * MS_PER_DAY).toISOString().slice(0, 10);
+
+/**
+ * The heatmap's week columns: 7-day columns from the week containing `start` through the week
+ * containing `end`, aligned to `week_starts_on` (0 = Sunday … 6 = Saturday). Leading and
+ * trailing cells outside [start, end] are real dates and stay in the grid — the component
+ * renders them as voids. An end before the start yields no columns.
+ */
+export function heatmapWeeks(start: IsoDate, end: IsoDate, week_starts_on: number): readonly (readonly IsoDate[])[] {
+	const first = dayNumberOf(start) - ((weekdayOf(start) - week_starts_on + 7) % 7);
+	const last = dayNumberOf(end) - ((weekdayOf(end) - week_starts_on + 7) % 7) + 6;
+	const columnCount = Math.round((last - first + 1) / 7);
+	return Array.from({ length: columnCount }, (_week, column) =>
+		Array.from({ length: 7 }, (_day, day) => isoOf(first + column * 7 + day)),
+	);
+}
+
+/**
+ * Default level thresholds: quantiles of the NON-ZERO values, `levels - 1` of them, ascending
+ * (floor method: `sorted[floor(k · n / levels)]`). Zeros and missing dates are excluded — zero
+ * means "no activity", which always maps to level 0 and must not drag the quantiles down.
+ */
+export function quantileThresholds(values: Readonly<Record<IsoDate, number>>, levels = 4): number[] {
+	const levelCount = Math.max(1, Math.floor(levels));
+	const sorted = Object.values(values)
+		.filter((value) => Number.isFinite(value) && value > 0)
+		.toSorted((a, b) => a - b);
+	const count = sorted.length;
+	if (count === 0) return [];
+	return Array.from({ length: levelCount - 1 }, (_threshold, step) => {
+		const index = Math.min(Math.floor(((step + 1) * count) / levelCount), count - 1);
+		return sorted.at(index) ?? 0;
+	});
+}
+
+/** Level 0 is "no activity"; a positive value sits above every threshold ≤ its value. */
+export function levelOf(value: number, thresholds: readonly number[]): number {
+	if (!Number.isFinite(value) || value <= 0) return 0;
+	let level = 1;
+	for (const threshold of thresholds) if (threshold <= value) level += 1;
+	return level;
+}
+
+/** True when `iso` lies outside the closed [start, end] range (a void cell). */
+export function isOutsideRange(iso: IsoDate, start: IsoDate, end: IsoDate): boolean {
+	return compareIso(iso, start) < 0 || compareIso(iso, end) > 0;
+}
+
+```
+
+---
+
 ## Styles
 
 ### tokens.css
@@ -10627,6 +12071,44 @@ export function LogViewer(props: LogViewerProps) {
 
 ```css
 @layer utilities {
+	@supports (animation-timeline: scroll(self)) and (animation-range-end: 200%) {
+		@media not (prefers-reduced-transparency: reduce) {
+			@media not (forced-colors: active) {
+				.scroll-fade {
+					/* Keep longhands: the docs minifier folds a shorthand and timeline
+					   into an animation declaration that Chromium discards. */
+					animation-name: ui-scroll-fade;
+					animation-timing-function: linear;
+					animation-fill-mode: both;
+					animation-timeline: scroll(self);
+					/* Bottom = 50%. A finished timeline in Chromium retains its last
+					   mask if a resize removes the overflow while scrolled to the end. */
+					animation-range-end: 200%;
+				}
+			}
+		}
+
+		/* mask-image switches discretely. Keep the one-sided masks at the scroll limits. */
+		@keyframes ui-scroll-fade {
+			from {
+				mask-image: linear-gradient(to top, transparent, black var(--scroll-fade-size, 1rem));
+			}
+			0.005%,
+			49.995% {
+				mask-image: linear-gradient(
+					transparent,
+					black var(--scroll-fade-size, 1rem),
+					black calc(100% - var(--scroll-fade-size, 1rem)),
+					transparent
+				);
+			}
+			50%,
+			to {
+				mask-image: linear-gradient(transparent, black var(--scroll-fade-size, 1rem));
+			}
+		}
+	}
+
 	.stack {
 		display: flex;
 		flex-direction: column;
@@ -11687,6 +13169,161 @@ export function LogViewer(props: LogViewerProps) {
 	.btn[aria-pressed="true"]:hover:not(:disabled) {
 		background: color-mix(in oklch, var(--btn-tone, var(--accent)) 18%, transparent);
 		color: var(--btn-tone, var(--accent));
+	}
+
+	/* calendar-heatmap */
+	/* CalendarHeatmap — look decision 9:A: an --accent ramp mixed into --bg-alt in oklab, four
+	   levels plus the empty l0. Fixed 10px cells on a 2px gap (the drawn metrics); a year is wider
+	   than its container and scrolls horizontally INSIDE .calendar-heatmap-scroll, never the page.
+	   The foot readout replaces 365 tooltips. */
+
+	.calendar-heatmap {
+		--heatmap-cell: 10px;
+		--heatmap-gap: 2px;
+		--heatmap-months: 12px;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-sm);
+		min-width: 0;
+		font-size: var(--text-2xs);
+		line-height: var(--text-2xs-lh);
+		color: var(--fg-faint);
+	}
+
+	/* Weekday captions stay pinned left while the weeks scroll right. Their padding top aligns
+	   them with the data rows, which start under the months strip. */
+	.calendar-heatmap-body {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: var(--space-xs) var(--space-sm);
+		min-width: 0;
+	}
+
+	.calendar-heatmap-weekdays {
+		display: grid;
+		grid-template-rows: repeat(7, var(--heatmap-cell));
+		gap: var(--heatmap-gap);
+		padding-top: calc(var(--heatmap-months) + var(--space-2xs));
+		user-select: none;
+	}
+
+	.calendar-heatmap-scroll {
+		overflow-x: auto;
+		min-width: 0;
+		/* Leave room for the 2px focus outline and its 1px offset at either
+		   scroll limit and below the last weekday. Keep the captions aligned. */
+		padding: 0 3px 3px;
+		scroll-padding-inline: 3px;
+	}
+
+	.calendar-heatmap-months {
+		position: relative;
+		height: var(--heatmap-months);
+		margin-bottom: var(--space-2xs);
+		min-width: max-content;
+	}
+
+	/* Column stride = cell + gap: label sits over the week that contains the month's 1st. */
+	.calendar-heatmap-month {
+		position: absolute;
+		left: calc(var(--heatmap-col, 0) * (var(--heatmap-cell) + var(--heatmap-gap)));
+		white-space: nowrap;
+	}
+
+	.calendar-heatmap-weeks {
+		display: flex;
+		flex-direction: column;
+		gap: var(--heatmap-gap);
+		width: max-content;
+	}
+
+	/* One weekday row per APG row: N day cells, one per week column. */
+	.calendar-heatmap-week {
+		display: grid;
+		grid-template-columns: repeat(var(--heatmap-cols, 1), var(--heatmap-cell));
+		gap: var(--heatmap-gap);
+	}
+
+	/* Touch: the dense grid opts OUT of the 44px ::after extension (the class is not in _base.css's
+	   host list) — a 44px band on a 10px cell would cover ~16 neighbours; the cell is the target and
+	   the readout gives the feedback. */
+	.calendar-heatmap-day {
+		box-sizing: border-box;
+		display: inline-block;
+		width: var(--heatmap-cell);
+		height: var(--heatmap-cell);
+		border: 0;
+		padding: 0;
+		appearance: none;
+		border-radius: var(--radius-sm);
+		box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--fg) 7%, transparent);
+	}
+
+	button.calendar-heatmap-day {
+		cursor: pointer;
+	}
+
+	.calendar-heatmap-l0 {
+		background: var(--bg-alt);
+	}
+
+	/* The ramp: --accent mixed into --bg-alt in oklab at the drawn steps; the top level is the
+	   accent itself (contrast-tested ≥ 3:1 against --bg in both themes). */
+	.calendar-heatmap-l1 {
+		background: color-mix(in oklab, var(--accent) 28%, var(--bg-alt));
+	}
+
+	.calendar-heatmap-l2 {
+		background: color-mix(in oklab, var(--accent) 52%, var(--bg-alt));
+	}
+
+	.calendar-heatmap-l3 {
+		background: color-mix(in oklab, var(--accent) 76%, var(--bg-alt));
+	}
+
+	.calendar-heatmap-l4 {
+		background: var(--accent);
+	}
+
+	/* Cells outside [start, end]: no fill, no hairline, not focusable. */
+	.calendar-heatmap-void {
+		box-shadow: none;
+	}
+
+	.calendar-heatmap-day:focus-visible {
+		outline: 2px solid var(--focus);
+		outline-offset: 1px;
+	}
+
+	.calendar-heatmap-foot {
+		display: flex;
+		gap: var(--space-md);
+		align-items: center;
+		font-size: var(--text-xs);
+		color: var(--fg-subtle);
+	}
+
+	.calendar-heatmap-readout b {
+		color: var(--fg);
+		font-weight: var(--font-semibold);
+	}
+
+	.calendar-heatmap-legend {
+		display: inline-flex;
+		gap: var(--space-2xs);
+		align-items: center;
+		margin-left: auto;
+		color: var(--fg-faint);
+	}
+
+	.calendar-heatmap-legend-swatches {
+		display: inline-flex;
+		gap: var(--space-2xs);
+	}
+
+	/* Legend swatches reuse .calendar-heatmap-day (same fills); they are not focusable. */
+	.calendar-heatmap-legend .calendar-heatmap-day {
+		cursor: default;
 	}
 
 	/* calendar */
@@ -12924,6 +14561,162 @@ export function LogViewer(props: LogViewerProps) {
 
 	.date-picker-panel[data-anchor-hidden] {
 		visibility: hidden;
+	}
+
+	/* diff-view */
+	/* DiffView — git-style diff on --code-bg (look 8:A: unified default, -bg line wash + -fg +/− gutter).
+
+	   SHARED LINE CLASSES — the box (.diff-surface) and the line tones (.diff-line-added,
+	   .diff-line-removed, .diff-line-fold) are shared with ImpactPreview (1.3.0), which renders
+	   them on its own elements (an <li> there, a <tr> here) the way .tooltip-surface serves
+	   MiniChart. They are deliberately element-agnostic: every table-specific rule below lives on
+	   a .diff-view selector, so the tones never depend on table layout. ImpactPreview must never
+	   re-declare these colours. The +/− gutter glyph takes its tone colour through the
+	   .diff-mark-glyph hook (a descendant of the toned element in both layouts). */
+
+	.diff-surface {
+		background: var(--code-bg);
+		border: 1px solid var(--code-border);
+		border-radius: var(--radius-lg);
+		overflow: hidden;
+		font-family: var(--font-mono);
+		min-width: 0;
+	}
+
+	.diff-line-added {
+		background: var(--success-bg);
+		color: var(--code-fg);
+	}
+
+	.diff-line-removed {
+		background: var(--error-bg);
+		color: var(--code-fg);
+	}
+
+	.diff-line-fold {
+		background: color-mix(in oklab, var(--fg) 3%, transparent);
+		color: var(--fg-faint);
+	}
+
+	.diff-line-added .diff-mark-glyph {
+		color: var(--success-fg);
+	}
+
+	.diff-line-removed .diff-mark-glyph {
+		color: var(--error-fg);
+	}
+
+	/* Line numbers on toned rows take the row's tone colour: --fg-faint would fail 4.5:1 on the
+	   dark washes. The plain rows keep --fg-faint on --code-bg. */
+	.diff-view .diff-no.diff-line-added,
+	.diff-view .diff-line-added .diff-no {
+		color: var(--success-fg);
+	}
+
+	.diff-view .diff-no.diff-line-removed,
+	.diff-view .diff-line-removed .diff-no {
+		color: var(--error-fg);
+	}
+
+	.diff-view-header {
+		display: flex;
+		align-items: center;
+		gap: var(--space-ms);
+		justify-content: space-between;
+		padding: var(--space-xs) var(--space-ms);
+		background: var(--bg-alt);
+		border-bottom: 1px solid var(--code-border);
+		font-family: var(--font);
+		font-size: var(--text-xs);
+		color: var(--fg-subtle);
+	}
+
+	.diff-view-file {
+		overflow: hidden;
+		font-family: var(--font-mono);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.diff-view-meta {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: var(--space-sm);
+	}
+
+	.diff-view-stat {
+		font-variant-numeric: tabular-nums;
+	}
+
+	.diff-view-stat-added {
+		color: var(--success-fg);
+	}
+
+	.diff-view-stat-removed {
+		color: var(--error-fg);
+	}
+
+	/* position: relative makes the scroller the containing block of the absolute .sr-only prefixes
+	   and caption; otherwise they escape its clip and widen the page (split mode, 390px). */
+	.diff-view-scroll {
+		position: relative;
+		overflow-x: auto;
+	}
+
+	.diff-view-table {
+		border-collapse: collapse;
+		min-width: 100%;
+		font-size: var(--text-xs);
+		line-height: var(--text-sm-lh);
+		color: var(--code-fg);
+	}
+
+	.diff-view-table td {
+		padding: 0 var(--space-2xs);
+		white-space: pre;
+	}
+
+	.diff-view-table td.diff-no {
+		width: 1%;
+		color: var(--fg-faint);
+		font-variant-numeric: tabular-nums;
+		text-align: right;
+		user-select: none;
+	}
+
+	.diff-view-table td.diff-mark {
+		width: 1%;
+		padding: 0 2px;
+		text-align: center;
+		user-select: none;
+	}
+
+	.diff-view-table[data-mode="split"] td.diff-side-start {
+		border-inline-start: 1px solid var(--code-border);
+	}
+
+	.diff-fold-btn {
+		display: flex;
+		align-items: center;
+		gap: var(--space-xs);
+		width: 100%;
+		padding: 2px var(--space-2xs);
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+
+	.diff-fold-btn:focus-visible {
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
+	}
+
+	.diff-fold-label {
+		font-family: var(--font);
 	}
 
 	/* dropdown */
@@ -15844,6 +17637,59 @@ export function LogViewer(props: LogViewerProps) {
 		--tab-fade-end: transparent;
 	}
 
+	/* time-axis */
+	/* Decorative, aria-hidden tick strip under a chart or lane stack (Waterfall's
+	   header axis, OverlapFinder's axis). Ticks are positioned with the inline
+	   --time-axis-at custom property; edge alignment keeps the first and last
+	   labels inside the box. A hidden tick keeps its mark, its label only turns
+	   transparent, so the layout doesn't shift. */
+
+	.time-axis {
+		position: relative;
+		height: 1.4375rem; /* 5px mark + 2px gap + one --text-2xs line */
+		font-family: var(--font-mono);
+	}
+
+	.time-axis-tick {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: var(--time-axis-at);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 2px;
+		transform: translateX(-50%);
+	}
+
+	.time-axis-tick[data-edge="start"] {
+		transform: none;
+		align-items: flex-start;
+	}
+
+	.time-axis-tick[data-edge="end"] {
+		transform: translateX(-100%);
+		align-items: flex-end;
+	}
+
+	.time-axis-mark {
+		flex: none;
+		width: 1px;
+		height: 5px;
+		background: var(--border-card);
+	}
+
+	.time-axis-label {
+		font-size: var(--text-2xs);
+		line-height: var(--text-2xs-lh);
+		color: var(--fg-faint);
+		white-space: nowrap;
+	}
+
+	.time-axis-tick[data-hidden] .time-axis-label {
+		color: transparent;
+	}
+
 	/* timeline */
 	/* Timeline: each tone sets the item's -bg/-fg/-border triplet; dot and icon ring read it. */
 	.timeline {
@@ -16422,6 +18268,370 @@ export function LogViewer(props: LogViewerProps) {
 
 	.tree-empty {
 		color: var(--fg-faint);
+	}
+
+	/* waterfall */
+	/* Waterfall: a span/timing treegrid (APG treegrid, flat rows). Bars are placed by the
+	   inline --waterfall-start/--waterfall-size/--waterfall-end percents computed by
+	   waterfall-model.ts from spanPercent, so there is no JS layout and the first paint is
+	   correct. Look decision 7:A: an accent-tinted bar with a border, the duration label
+	   after the bar, and Tree guides in the rowheader column. */
+
+	.waterfall {
+		container-type: inline-size;
+		max-width: 100%;
+		/* A narrow page scrolls the table inside the component, never the page. */
+		overflow-x: auto;
+		/* Per-instance overrides, mirroring tree.css. */
+		--waterfall-label-width: 9.5rem;
+		--waterfall-indent: 16px;
+		--waterfall-toggle-size: 1.375rem;
+		/* Absolute percentages resolve against the padding box. Reserve the trailing
+		   border for duration text even when a zoomed bar ends at 100%. */
+		--waterfall-tail: 3rem;
+		/* The default (non-virtual) row height; virtual mode mirrors rowHeight into the same var. */
+		--waterfall-row-height: 1.625rem; /* 26px, the demo's row */
+	}
+
+	.waterfall-table {
+		width: 100%;
+		border-collapse: separate;
+		border-spacing: 0;
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+		overflow: hidden;
+	}
+
+	.waterfall-table th,
+	.waterfall-table td {
+		padding: var(--space-2xs) var(--space-sm);
+		border-bottom: 1px solid var(--border);
+	}
+
+	/* Row heights: the tr height is the row's box (26px body, 22px header, as drawn); cells
+	   expand if a taller column cell demands it. Virtual rows pin the EXACT px var instead. */
+	.waterfall-table tbody tr {
+		height: var(--waterfall-row-height);
+	}
+
+	.waterfall-table thead tr {
+		height: 1.375rem;
+	}
+
+	.waterfall-table tbody tr:last-child :is(th, td) {
+		border-bottom: none;
+	}
+
+	/* The rowheader column keeps a fixed width so the lanes line up across rows. */
+	.waterfall-rh {
+		width: var(--waterfall-label-width);
+		min-width: var(--waterfall-label-width);
+		font-weight: 400;
+		color: var(--fg-muted);
+	}
+
+	.waterfall-rh-head,
+	.waterfall-col-head {
+		font-weight: 400;
+		color: var(--fg-faint);
+		background: var(--bg-alt);
+		white-space: nowrap;
+	}
+
+	/* Rowheader anatomy: guides · toggle · label. The th stays a real table cell; the flex
+	   layout lives on an inner box so the guides can span the cell's full height. */
+	.waterfall-rh {
+		white-space: nowrap;
+		overflow: hidden;
+		text-align: left;
+	}
+
+	.waterfall-table tbody .waterfall-rh {
+		padding-block: 0;
+		padding-inline: 6px;
+	}
+
+	.waterfall-rh-body {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		min-width: 0;
+		min-height: calc(var(--waterfall-row-height) - 1px);
+	}
+
+	.waterfall-label {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.waterfall-table .waterfall-toggle {
+		--btn-icon-size: var(--waterfall-toggle-size);
+		flex-shrink: 0;
+	}
+
+	.waterfall-toggle-spacer {
+		flex: 0 0 var(--waterfall-toggle-size);
+	}
+
+	/* Tree guides: flat single-line rows, so every elbow sits on the row's centre. */
+	.waterfall-guides {
+		line-height: 0;
+		display: flex;
+		align-self: stretch;
+		flex: none;
+	}
+
+	.waterfall-guide {
+		width: var(--waterfall-indent);
+		position: relative;
+		flex-shrink: 0;
+	}
+
+	.waterfall-guide-line::before,
+	.waterfall-guide-corner::before,
+	.waterfall-guide-tee::before {
+		content: "";
+		position: absolute;
+		left: calc(var(--waterfall-indent) / 2 - 1px);
+		top: 0;
+		width: 1px;
+		height: 100%;
+		background: var(--border);
+	}
+
+	.waterfall-guide-corner::before {
+		height: 50%;
+	}
+
+	.waterfall-guide-corner::after,
+	.waterfall-guide-tee::after {
+		content: "";
+		position: absolute;
+		left: calc(var(--waterfall-indent) / 2 - 1px);
+		top: 50%;
+		width: calc(var(--waterfall-indent) / 2);
+		height: 1px;
+		background: var(--border);
+	}
+
+	/* The bar lane: position context for the bar, its trailing duration and the marks. */
+	.waterfall-lane {
+		position: relative;
+		border-left: 1px solid var(--border);
+		border-right: var(--waterfall-tail) solid transparent;
+		overflow: visible;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.waterfall-bar {
+		position: absolute;
+		top: 5px;
+		bottom: 5px;
+		left: var(--waterfall-start);
+		width: var(--waterfall-size);
+		min-width: 2px;
+		border-radius: var(--radius-sm);
+		background: color-mix(in oklab, var(--accent) 22%, var(--bg));
+		border: 1px solid color-mix(in oklab, var(--accent) 50%, var(--bg));
+	}
+
+	.waterfall-bar[data-tone="success"] {
+		background: var(--success-bg);
+		border-color: var(--success-border);
+	}
+
+	.waterfall-bar[data-tone="error"] {
+		background: var(--error-bg);
+		border-color: var(--error-border);
+	}
+
+	.waterfall-bar[data-tone="warning"] {
+		background: var(--warning-bg);
+		border-color: var(--warning-border);
+	}
+
+	.waterfall-bar[data-tone="info"] {
+		background: var(--info-bg);
+		border-color: var(--info-border);
+	}
+
+	.waterfall-bar-void {
+		display: none;
+	}
+
+	.waterfall-dur {
+		position: absolute;
+		left: calc(var(--waterfall-end) + 4px);
+		top: 50%;
+		transform: translateY(-50%);
+		color: var(--fg-faint);
+		white-space: nowrap;
+	}
+
+	.waterfall-dur[data-tone="success"] {
+		color: var(--success-fg);
+	}
+
+	.waterfall-dur[data-tone="error"] {
+		color: var(--error-fg);
+	}
+
+	.waterfall-dur[data-tone="warning"] {
+		color: var(--warning-fg);
+	}
+
+	.waterfall-dur[data-tone="info"] {
+		color: var(--info-fg);
+	}
+
+	/* Marks: vertical reference lines through every lane; the label shows in the header only. */
+	.waterfall-mark {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: var(--waterfall-mark);
+		width: 0;
+		border-left: 1px solid var(--border-card);
+	}
+
+	.waterfall-mark-head {
+		top: 2px;
+	}
+
+	.waterfall-mark-label {
+		position: absolute;
+		left: 4px;
+		top: 0;
+		font-family: var(--font-mono);
+		font-size: var(--text-2xs);
+		line-height: var(--text-2xs-lh);
+		color: var(--fg-faint);
+		white-space: nowrap;
+	}
+
+	/* The header's axis cell holds the mark labels above the shared TimeAxis strip. */
+	.waterfall-table .waterfall-axis-cell {
+		position: relative;
+		min-width: calc(5.25rem + var(--waterfall-tail));
+		border-right: var(--waterfall-tail) solid transparent;
+		padding: var(--space-2xs) 0;
+		border-left: 1px solid var(--border);
+		background: var(--bg-alt);
+		font-weight: 400;
+		vertical-align: bottom;
+	}
+
+	.waterfall-marks + .time-axis {
+		margin-top: var(--text-2xs-lh);
+	}
+
+	.waterfall-marks {
+		position: absolute;
+		inset: 0;
+	}
+
+	/* Row states (the 1.0 recipe): hover = --bg-alt; selected = --primary-tint-active, which
+	   wins over hover; keyboard focus = the inset --focus ring on the focused row or cell. */
+	.waterfall-table tbody tr:hover :is(th, td) {
+		background: var(--bg-alt);
+	}
+
+	.waterfall-table tbody tr[aria-selected="true"] :is(th, td) {
+		background: var(--primary-tint-active);
+	}
+
+	.waterfall-row:focus-visible,
+	.waterfall-row :is(th, td):focus-visible {
+		/* reset.css's global :focus-visible ring would wrap the row from the outside; the recipe
+		   wants the inset ring that survives the table's overflow: hidden edge. */
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
+	}
+
+	.waterfall-empty {
+		padding: var(--space-lg) var(--space-md);
+		text-align: center;
+		font-size: var(--text-sm);
+		color: var(--fg-faint);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+	}
+
+	/* Virtual mode: the scroller owns the border/radius and IS the scroll container, so the
+	   sticky header sticks to the scroller (DataTable's recipe). Rows are EXACTLY rowHeight. */
+	.waterfall-scroll {
+		overflow: auto;
+		overflow-anchor: none;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+	}
+
+	.waterfall-scroll .waterfall-table {
+		border: none;
+		border-radius: 0;
+		overflow: visible;
+	}
+
+	.waterfall-scroll .waterfall-table thead th {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+	}
+
+	.waterfall-scroll tbody tr[data-waterfall-index] {
+		height: var(--waterfall-row-height);
+	}
+
+	.waterfall-scroll tbody tr[data-waterfall-index] :is(th, td) {
+		box-sizing: border-box;
+		height: var(--waterfall-row-height);
+		overflow: hidden;
+		white-space: nowrap;
+		/* Collapsed borders would add to the row, so the separator is painted inside the cell. */
+		border-bottom: none;
+		box-shadow: inset 0 -1px 0 var(--border);
+	}
+
+	.waterfall-scroll tbody tr[data-waterfall-index]:last-child :is(th, td) {
+		box-shadow: none;
+	}
+
+	.waterfall-spacer :is(td, th) {
+		/* See log-viewer.css: the reduced-motion 0.01ms transition would stale the spacer height. */
+		transition-property: none;
+		padding: 0;
+		border-bottom: none;
+	}
+
+	/* Narrow lanes: middle axis labels hide (marks stay, labels turn transparent — the
+	   TimeAxis hidden-label contract). 0.9–1.2s-scale labels need ~50px per tick gap, which a
+	   lane narrower than ~230px (a container under 400px) cannot offer. */
+	@container (max-width: 499px) {
+		.waterfall .time-axis-tick:not([data-edge]) .time-axis-label {
+			color: transparent;
+		}
+	}
+
+	@container (max-width: 349px) {
+		.waterfall-table {
+			--waterfall-label-width: 8.25rem;
+			--waterfall-indent: 12px;
+			--waterfall-toggle-size: 1rem;
+		}
+
+		.waterfall-table :is(.waterfall-col, .waterfall-col-head) {
+			padding-inline: 2px;
+		}
+	}
+
+	/* Touch (axis rule): waterfall rows are contiguous, so the toggle's coarse band must not
+	   reach the rows above and below it. Scoped clamp — _base.css hosts the shared coarse block
+	   and is not part of this component's file. */
+	.waterfall .waterfall-toggle::after {
+		inset-block: 0;
 	}
 }
 

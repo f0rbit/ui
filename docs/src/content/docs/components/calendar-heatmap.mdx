@@ -1,0 +1,78 @@
+---
+title: CalendarHeatmap
+description: A GitHub-style activity grid on an --accent ramp — week columns, quantile level thresholds, roving-focus arrow keys and one readout line instead of 365 tooltips.
+---
+
+import { CalendarHeatmapDemo } from '../../../components/demos/CalendarHeatmapDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<CalendarHeatmapDemo client:load />
+
+## Usage
+
+```tsx
+import { CalendarHeatmap } from "@f0rbit/ui";
+
+<CalendarHeatmap
+  label="runs"
+  start="2026-08-01"
+  end="2026-12-17"
+  values={runsByDate}
+/>
+```
+
+`values` maps ISO dates (`2026-12-17`) to counts; a missing date counts 0. `start` and `end` bound the range (inclusive) — the week columns extend to the enclosing week's start and end, and the padded cells render as voids. `label` is both the grid's accessible name and the unit of the default value text (`12 runs`).
+
+## Levels
+
+With no `thresholds`, the four levels come from floor-method quantiles of the NON-ZERO values, so a long tail of quiet days does not flatten the busy ones. Zero is always the empty level. Pass explicit ascending thresholds to control the split yourself:
+
+```tsx
+<CalendarHeatmap label="runs" start={start} end={end} values={values} thresholds={[1, 4, 8]} />
+```
+
+The ramp mixes `--accent` into `--bg-alt` in oklab at 28 / 52 / 76%, and the top level is the accent itself — contrast-tested at 3:1 against `--bg` in both themes.
+
+## Reading a day
+
+There are no 365 tooltips. One readout line under the grid shows the focused or hovered day — `12 runs on Thursday, March 12, 2026` — and every cell's `aria-label` carries the same sentence, so screen readers get it straight from the cell. `formatValue` replaces the value text (it receives the count and the date):
+
+```tsx
+<CalendarHeatmap
+  label="runs"
+  start={start}
+  end={end}
+  values={values}
+  formatValue={(value) => (value === 0 ? "quiet" : `${value} builds`)}
+/>
+```
+
+Activating a day calls `onSelect` with its ISO date.
+
+## Keyboard
+
+The grid follows the APG data-grid pattern with roving focus (one cell has `tabindex={0}`):
+
+- Arrow keys move one day; up/down move one week.
+- `Home` / `End` jump to the start/end of the focused week.
+- `PageUp` / `PageDown` jump four weeks.
+
+Movement clamps to `[start, end]` — the void padding is never focused. When the range is wider than the container, keyboard movement scrolls the strip inside the component, never the page.
+
+## Sizing and overflow
+
+Cells are fixed 10px squares on a 2px gap; the strip is `width: max-content` inside an `overflow-x: auto` scroller, so a year (≈53 columns) scrolls horizontally inside the component. The weekday captions stay pinned to the left edge and the month labels scroll with their columns.
+
+## Accessibility
+
+- `role="grid"` with one row per weekday and a cell per day; the roving tab stop starts on `end`.
+- Every focusable cell is a `<button>` labelled `value on full date` — no colour-only levels.
+- Cells outside the range render as void `gridcell`s that are not focusable.
+- The ramp and the legend are `aria-hidden`; meaning lives in the labels and the readout.
+
+## Common mistakes
+
+- Passing a huge `values` object with sparse keys — that is fine, missing dates count 0 — but remember `end` must be a real ISO date, or the grid is empty.
+- Reading the level out of the DOM — pass `thresholds` explicitly if you need the exact split elsewhere; the default quantiles depend on the data.
+- Setting `weekStartsOn` per render from the locale — keep it fixed (or explicitly user-chosen) so server and client render the same columns.

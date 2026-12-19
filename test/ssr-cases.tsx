@@ -16,6 +16,7 @@ import {
 	Breadcrumb,
 	Button,
 	Calendar,
+	CalendarHeatmap,
 	Card,
 	CardContent,
 	CardDescription,
@@ -33,6 +34,7 @@ import {
 	ContextMenu,
 	DataTable,
 	DatePicker,
+	DiffView,
 	Dropdown,
 	DropdownDivider,
 	DropdownItem,
@@ -108,10 +110,25 @@ import {
 	ToolbarSeparator,
 	Tooltip,
 	Tree,
+	Waterfall,
+	type WaterfallSpan,
 } from "../src/index";
 
 const noop = () => undefined;
 const DAY = 86_400_000;
+
+const waterfallSpans = (): WaterfallSpan[] => [
+	{
+		id: "root",
+		label: "POST /runs",
+		start: 0,
+		duration: 920,
+		children: [
+			{ id: "grants", label: "grants.check", start: 12, duration: 64 },
+			{ id: "vault", label: "vault.messages", start: 400, duration: 470, tone: "error" },
+		],
+	},
+];
 
 /** The plan's run fixture: a staged pipeline rollout, as plain data. */
 const RUN = {
@@ -136,6 +153,15 @@ const logLines = (count: number) =>
 		level: i % 5 === 4 ? ("error" as const) : ("info" as const),
 		time: "12:00",
 	}));
+
+/** A unified patch with a fold-worthy unchanged run between the two change regions. */
+const diffPatch = [
+	"@@ -1,14 +1,14 @@",
+	...Array.from({ length: 8 }, (_, i) => ` stage staging: step ${String(i + 1)} ok`),
+	'-  { name: "onebox", traffic: 1, bake: "30m" },',
+	'+  { name: "onebox", traffic: 1, bake: "1h" },',
+	...Array.from({ length: 4 }, (_, i) => ` stage wave1: step ${String(i + 1)} ok`),
+].join("\n");
 
 export const cases: Partial<Record<string, () => JSX.Element>> = {
 	Accordion: () => (
@@ -181,6 +207,9 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 		</>
 	),
 	Calendar: () => <Calendar value="2026-12-18" today="2026-12-14" />,
+	CalendarHeatmap: () => (
+		<CalendarHeatmap label="runs" start="2026-12-01" end="2026-12-31" values={{ "2026-12-03": 12, "2026-12-17": 2 }} />
+	),
 	Card: () => <Card>body</Card>,
 	CardContent: () => <CardContent>content</CardContent>,
 	CardDescription: () => <CardDescription>description</CardDescription>,
@@ -302,6 +331,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 		</ListRowGroup>
 	),
 	LogViewer: () => <LogViewer lines={logLines(20)} label="run log" height={120} rowHeight={20} />,
+	DiffView: () => <DiffView patch={diffPatch} label="pipeline.ts diff" fileName="pipeline.ts" />,
 	Meter: () => <Meter value={84} min={0} max={100} low={50} high={80} optimum={80} label="score" />,
 	MiniChart: () => (
 		<MiniChart
@@ -521,4 +551,5 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			renderBody={(node) => <p>body for {node.data}</p>}
 		/>
 	),
+	Waterfall: () => <Waterfall spans={waterfallSpans()} label="run trace" />,
 };
