@@ -2941,6 +2941,11 @@ import { MiniChart } from "@f0rbit/ui";
 
 ---
 
+### time-axis
+**Exports:** axisPercent, spanPercent, durationTicks, clockTicks, formatDuration, formatClock, dayShift, zoneOffsetMinutes
+
+---
+
 ### json-tree
 A collapsible JSON viewer on Tree semantics with RFC 6901 pointer ids, devtools-style inline previews, copy value/path actions and chunked arrays.
 

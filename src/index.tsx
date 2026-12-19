@@ -261,6 +261,19 @@ export {
 	formatNumber,
 	formatDay,
 } from "./components/mini-chart-scale";
+export {
+	axisPercent,
+	spanPercent,
+	durationTicks,
+	clockTicks,
+	formatDuration,
+	formatClock,
+	dayShift,
+	zoneOffsetMinutes,
+	type TimeRange,
+	type ClockStepMinutes,
+	type AxisTick,
+} from "./components/time-axis";
 export { JsonTree, type JsonTreeProps, type JsonValue } from "./components/json-tree";
 export { LogViewer, type LogViewerProps, type LogLine, type LogLevel } from "./components/log-viewer";
 
