@@ -2085,6 +2085,42 @@ export const components: ComponentMeta[] = [
 			"Expecting a controlled parent to veto characters — the field sanitises first, then reports the cleaned code",
 		],
 	},
+	{
+		name: "HoverCard",
+		description: "A one-line description card for a link, opened by hover after a delay, immediately on keyboard focus, and by a first tap on touch. The card is role=tooltip, linked with aria-describedby.",
+		importStatement: 'import { HoverCard } from "@f0rbit/ui";',
+		props: [
+			{ name: "content", type: "JSX.Element", description: "The card's content: one non-interactive line (it is the trigger's description). Style it with .hover-card-strong, .hover-card-sep and .hover-card-mono" },
+			{ name: "children", type: "JSX.Element", description: "The trigger, usually a link; its first element gets aria-describedby. HoverCard styles nothing on it" },
+			{ name: "side", type: '"top" | "bottom"', default: '"bottom"', description: "Preferred side; the card flips to the other side when it doesn't fit" },
+			{ name: "align", type: '"start" | "center" | "end"', default: '"start"', description: "Which trigger edge the card lines up with" },
+			{ name: "openDelay", type: "number", default: "500", description: "ms of pointer hover before the card opens. Keyboard focus opens it immediately" },
+			{ name: "closeDelay", type: "number", default: "300", description: "ms after the pointer has left both the trigger and the card before it closes" },
+			{ name: "schedule", type: "(fn: () => void, ms: number) => () => void", description: "Injected timers (tests drive them manually); returns the cancel function" },
+			{ name: "…span attrs", type: "JSX.HTMLAttributes<HTMLSpanElement>", description: "class and other attributes pass through to the root" },
+		],
+		examples: [
+			{
+				title: "A mention",
+				code: '<HoverCard content={<><b class="hover-card-strong">Priya Raman</b><span>Platform lead</span></>}>\n  <a href="/people/priya">@priya</a>\n</HoverCard>',
+			},
+		],
+		accessibilityNotes: [
+			"The card is role=\"tooltip\" and always in the DOM (hidden while closed); the trigger's first element gets aria-describedby, so a screen reader reads the card as the link's description",
+			"The trigger never gets aria-expanded or aria-haspopup: it stays a link",
+			"Keyboard focus opens the card immediately; blur and Escape close it, and Escape inside a Modal closes the card first",
+			"Touch: the first finger tap opens the card and the second follows the link; keyboard, mouse, pen and screen-reader activations are never held back",
+		],
+		compositionPatterns: [
+			"Mentions in a feed: a link as the trigger and Avatar + name + role + local time in content",
+			"Style the open trigger from .hover-card[data-open]; data-opened-by is hover, focus or tap",
+		],
+		commonMistakes: [
+			"Putting a link or button inside content — the card is a description, so anything clickable belongs in a Popover",
+			"Using it to label an icon button — use a Tooltip (instant, centred, short text)",
+			"Expecting the trigger to be styled — HoverCard ships only the card surface",
+		],
+	},
 ];
 
 export const componentsByName = new Map(components.map(c => [c.name, c]));

@@ -44,6 +44,7 @@ import {
 	Fieldset,
 	FileDrop,
 	FormField,
+	HoverCard,
 	IconArrowDown,
 	IconArrowUp,
 	IconBookmark,
@@ -598,5 +599,10 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			<OtpInput label="Verification code" hideLabel value="123456" error aria-describedby="otp-error" />
 			<OtpInput label="PIN" groups={[4]} charset="alphanumeric" defaultValue="a1b2" />
 		</>
+	),
+	HoverCard: () => (
+		<HoverCard content="Priya Raman · Platform lead">
+			<a href="#priya">@priya</a>
+		</HoverCard>
 	),
 };

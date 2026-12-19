@@ -2536,6 +2536,305 @@ const otpChecks: Check[] = [
 	},
 ];
 
+// --- HoverCard checks (component lab, task 6.5) ---------------------------------
+// Triage: a failure in every check = the demo or build (no #hover-card-demo); a failure only in the
+// touch checks = the tap-twice interception; hover/keyboard only = the shared hover-panel core.
+
+const HC_ROUTE = `${BASE}/components/hover-card/`;
+const HC_DEMO = "#hover-card-demo";
+const hcLink = (page: Page, who: string) => page.locator(`#hc-${who} a`);
+const hcPanel = (page: Page, who: string) => page.locator(`#hc-${who} .hover-card-panel`);
+const hcHash = (page: Page) => page.evaluate(() => window.location.hash);
+const hcIsOpen = (page: Page, who: string) => hcPanel(page, who).isVisible();
+
+/** Press Shift (a keydown, so the next focus counts as the keyboard's), then focus the link. */
+const hcFocusFromKeyboard = async (page: Page, who: string) => {
+	await hcLink(page, who).evaluate((el) => {
+		el.blur();
+	});
+	await page.keyboard.press("Shift");
+	await hcLink(page, who).focus();
+	await settle(page);
+};
+
+const hcTouchCheck = (
+	name: string,
+	measure: Check["measure"],
+	failures: (seen: Record<string, unknown>) => string[],
+): Check => ({ name, route: HC_ROUTE, viewport: MOBILE, touch: true, measure, failures });
+
+const hoverCardChecks: Check[] = [
+	{
+		name: "hover-card-hover",
+		route: HC_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const panel = hcPanel(page, "priya");
+			await hcLink(page, "priya").scrollIntoViewIfNeeded();
+			await hcLink(page, "priya").hover();
+			await page.waitForTimeout(200);
+			const visibleAt200 = await panel.isVisible();
+			await page.waitForTimeout(400);
+			const visibleAt600 = await panel.isVisible();
+			const box = await panel.boundingBox();
+			if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+			await page.waitForTimeout(500);
+			const staysWhileOverCard = await panel.isVisible();
+			await capture("open", HC_DEMO);
+			await page.mouse.move(2, 2);
+			await page.waitForTimeout(450);
+			const visibleAfterLeave = await panel.isVisible();
+			return { visibleAt200, visibleAt600, hadBox: box !== null, staysWhileOverCard, visibleAfterLeave };
+		},
+		failures: (seen) => [
+			...expectEqual("hidden at 200ms (openDelay is 500)", seen.visibleAt200, false),
+			...expectEqual("visible after 600ms", seen.visibleAt600, true),
+			...expectEqual("the card has a box to move into", seen.hadBox, true),
+			...expectEqual("the card stays while the pointer is over it (hoverable)", seen.staysWhileOverCard, true),
+			...expectEqual("gone 450ms after leaving trigger and card", seen.visibleAfterLeave, false),
+		],
+	},
+	{
+		name: "hover-card-keyboard",
+		route: HC_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await hcLink(page, "priya").focus();
+			await page.keyboard.press("Shift+Tab");
+			await settle(page);
+			const closedAfterBlur = !(await hcIsOpen(page, "priya"));
+			await page.keyboard.press("Tab");
+			await settle(page);
+			const openedWithoutDelay = await hcIsOpen(page, "priya");
+			const openedBy = await page.locator("#hc-priya").getAttribute("data-opened-by");
+			await page.keyboard.press("Escape");
+			await settle(page);
+			return { closedAfterBlur, openedWithoutDelay, openedBy, closedAfterEscape: !(await hcIsOpen(page, "priya")) };
+		},
+		failures: (seen) => [
+			...expectEqual("blur closed the card", seen.closedAfterBlur, true),
+			...expectEqual("Tab opened it with no delay (settled within ~32ms)", seen.openedWithoutDelay, true),
+			...expectEqual("data-opened-by", seen.openedBy, "focus"),
+			...expectEqual("Escape closed it", seen.closedAfterEscape, true),
+		],
+	},
+	{
+		name: "hover-card-in-modal",
+		route: HC_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await page.locator("#hover-card-modal-demo").getByRole("button", { name: "open mention modal" }).click();
+			await page.locator("dialog[open]").waitFor({ state: "visible" });
+			await hcFocusFromKeyboard(page, "modal");
+			const openBefore = await hcIsOpen(page, "modal");
+			await page.keyboard.press("Escape");
+			await settle(page);
+			const cardAfterFirst = await hcIsOpen(page, "modal");
+			const dialogAfterFirst = (await page.locator("dialog[open]").count()) > 0;
+			await page.keyboard.press("Escape");
+			await settle(page);
+			return {
+				openBefore,
+				cardAfterFirst,
+				dialogAfterFirst,
+				dialogAfterSecond: (await page.locator("dialog[open]").count()) > 0,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual("keyboard focus opened the card inside the modal", seen.openBefore, true),
+			...expectEqual("the first Escape closed the card", seen.cardAfterFirst, false),
+			...expectEqual("the first Escape kept the modal open", seen.dialogAfterFirst, true),
+			...expectEqual("the second Escape closed the modal", seen.dialogAfterSecond, false),
+		],
+	},
+	{
+		// The card is a top-layer popover: a transformed, overflow-hidden ancestor must not clip or offset it.
+		name: "hover-card-transform",
+		route: HC_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await page.locator("#hover-card-transform-demo").scrollIntoViewIfNeeded();
+			await hcFocusFromKeyboard(page, "transform");
+			await hcPanel(page, "transform").waitFor({ state: "visible" });
+			await settle(page);
+			return page.evaluate(() => {
+				const panel = document.querySelector<HTMLElement>("#hc-transform .hover-card-panel");
+				const wrapper = document.querySelector<HTMLElement>("#hc-transform");
+				const box = document.querySelector<HTMLElement>("#hover-card-transform-demo > div");
+				if (!panel || !wrapper || !box) return { found: false };
+				const card = panel.getBoundingClientRect();
+				const anchor = wrapper.getBoundingClientRect();
+				const hit = document.elementFromPoint(card.left + card.width / 2, card.top + card.height / 2);
+				return {
+					found: true,
+					topLayer: panel.matches(":popover-open"),
+					startAligned: Math.abs(card.left - anchor.left) <= 1,
+					below: card.top >= anchor.bottom,
+					hitsItself: hit !== null && panel.contains(hit),
+					escapesBox: card.bottom > box.getBoundingClientRect().bottom,
+				};
+			});
+		},
+		failures: (seen) => [
+			...expectEqual("the card is open", seen.found, true),
+			...expectEqual("the card is in the top layer (:popover-open)", seen.topLayer, true),
+			...expectEqual("the card's start edge sits on the trigger's start edge", seen.startAligned, true),
+			...expectEqual("the card sits below the trigger", seen.below, true),
+			...expectEqual("the card's centre hit-tests to itself (not clipped)", seen.hitsItself, true),
+			...expectEqual("the card extends past the overflow-hidden ancestor", seen.escapesBox, true),
+		],
+	},
+	hcTouchCheck(
+		"hover-card-touch-first-tap",
+		async (page, capture) => {
+			await hcLink(page, "priya").tap();
+			await hcPanel(page, "priya").waitFor({ state: "visible" });
+			await capture("tapped", HC_DEMO);
+			return {
+				hash: await hcHash(page),
+				openedBy: await page.locator("#hc-priya").getAttribute("data-opened-by"),
+			};
+		},
+		(seen) => [
+			...expectEqual("the first tap did not navigate", seen.hash, ""),
+			...expectEqual("data-opened-by", seen.openedBy, "tap"),
+		],
+	),
+	hcTouchCheck(
+		"hover-card-touch-second-tap",
+		async (page) => {
+			await hcLink(page, "priya").tap();
+			await hcPanel(page, "priya").waitFor({ state: "visible" });
+			await hcLink(page, "priya").tap();
+			await settle(page);
+			return { hash: await hcHash(page), open: await hcIsOpen(page, "priya") };
+		},
+		(seen) => [
+			...expectEqual("the second tap followed the link", seen.hash, "#hc-target-priya"),
+			...expectEqual("the card closed", seen.open, false),
+		],
+	),
+	hcTouchCheck(
+		"hover-card-touch-outside",
+		async (page) => {
+			await hcLink(page, "priya").tap();
+			await hcPanel(page, "priya").waitFor({ state: "visible" });
+			await page.locator(`${HC_DEMO} h4`).tap();
+			await settle(page);
+			return { hash: await hcHash(page), open: await hcIsOpen(page, "priya") };
+		},
+		(seen) => [
+			...expectEqual("an outside tap closed the card", seen.open, false),
+			...expectEqual("an outside tap did not navigate", seen.hash, ""),
+		],
+	),
+	hcTouchCheck(
+		"hover-card-touch-on-card",
+		async (page) => {
+			await hcLink(page, "priya").tap();
+			await hcPanel(page, "priya").waitFor({ state: "visible" });
+			await hcPanel(page, "priya").tap();
+			await settle(page);
+			return { hash: await hcHash(page), open: await hcIsOpen(page, "priya") };
+		},
+		(seen) => [
+			...expectEqual("a tap on the card kept it open", seen.open, true),
+			...expectEqual("a tap on the card did not navigate", seen.hash, ""),
+		],
+	),
+	hcTouchCheck(
+		"hover-card-touch-switch",
+		async (page, capture) => {
+			await hcLink(page, "priya").tap();
+			await hcPanel(page, "priya").waitFor({ state: "visible" });
+			await hcLink(page, "jonas").tap();
+			await hcPanel(page, "jonas").waitFor({ state: "visible" });
+			await settle(page);
+			await capture("switched", HC_DEMO);
+			return {
+				hash: await hcHash(page),
+				priyaOpen: await hcIsOpen(page, "priya"),
+				jonasOpen: await hcIsOpen(page, "jonas"),
+			};
+		},
+		(seen) => [
+			...expectEqual("tapping another mention closed the first card", seen.priyaOpen, false),
+			...expectEqual("the second mention's card is open", seen.jonasOpen, true),
+			...expectEqual("neither tap navigated", seen.hash, ""),
+		],
+	),
+	hcTouchCheck(
+		"hover-card-touch-aria",
+		async (page) => {
+			await hcLink(page, "priya").tap();
+			await hcPanel(page, "priya").waitFor({ state: "visible" });
+			return page.evaluate(() => {
+				const link = document.querySelector("#hc-priya a");
+				const panel = document.querySelector("#hc-priya .hover-card-panel");
+				return {
+					expanded: link?.getAttribute("aria-expanded") ?? null,
+					haspopup: link?.getAttribute("aria-haspopup") ?? null,
+					describedByPanel:
+						panel !== null && (link?.getAttribute("aria-describedby") ?? "").split(" ").includes(panel.id),
+					role: panel?.getAttribute("role") ?? null,
+				};
+			});
+		},
+		(seen) => [
+			...expectEqual("no aria-expanded on the trigger", seen.expanded, null),
+			...expectEqual("no aria-haspopup on the trigger", seen.haspopup, null),
+			...expectEqual("aria-describedby names the panel", seen.describedByPanel, true),
+			...expectEqual("the panel is role=tooltip", seen.role, "tooltip"),
+		],
+	),
+	{
+		// Tooltip keeps its 1.0 touch behaviour (the browser's emulated hover opens it); only HoverCard taps twice.
+		name: "tooltip-touch-unchanged",
+		route: `${BASE}/components/tooltip/`,
+		viewport: MOBILE,
+		touch: true,
+		measure: async (page) => {
+			await page.getByRole("button", { name: "top", exact: true }).tap();
+			const tooltip = page.getByRole("tooltip", { name: "Copies the run id" });
+			await tooltip.waitFor({ state: "visible", timeout: 3000 });
+			return { open: await tooltip.isVisible() };
+		},
+		failures: (seen) => expectEqual("a tap opened the tooltip", seen.open, true),
+	},
+	{
+		// Guard: with a mouse, one click follows the link; nothing is intercepted.
+		name: "hover-card-mouse-click",
+		route: HC_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await hcLink(page, "priya").click();
+			await settle(page);
+			return { hash: await hcHash(page) };
+		},
+		failures: (seen) => expectEqual("one click navigated at once", seen.hash, "#hc-target-priya"),
+	},
+	{
+		// Guard: Tab opens the card, and Enter on the focused link navigates on the first press.
+		name: "hover-card-keyboard-enter",
+		route: HC_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await hcLink(page, "priya").focus();
+			await page.keyboard.press("Shift+Tab");
+			await page.keyboard.press("Tab");
+			await settle(page);
+			const openBefore = await hcIsOpen(page, "priya");
+			await page.keyboard.press("Enter");
+			await settle(page);
+			return { openBefore, hash: await hcHash(page) };
+		},
+		failures: (seen) => [
+			...expectEqual("Tab opened the card", seen.openBefore, true),
+			...expectEqual("the first Enter navigated", seen.hash, "#hc-target-priya"),
+		],
+	},
+];
+
 const CHECKS: Check[] = [
 	{
 		// Starlight's chrome relies on its own reset winning over the library reset (critic pass 2 regression).
@@ -7400,6 +7699,7 @@ const CHECKS: Check[] = [
 		},
 	},
 	...otpChecks,
+	...hoverCardChecks,
 ];
 
 // --- OverlapFinder checks (1.3.0, task 6.1) ------------------------------------

@@ -28,6 +28,12 @@ import { Tooltip, Button } from "@f0rbit/ui";
 - Opens on hover and keyboard focus, closes on blur, mouse leave and Escape.
 - Never put interactive content in a tooltip; use a `Popover` instead.
 
+## Tooltip, HoverCard or Popover?
+
+- **Tooltip** labels a control: instant, centred, short text.
+- **HoverCard** previews what a link leads to: delayed, start-aligned, one line, and the pointer can travel into it.
+- **Popover** is for anything you click or that contains controls.
+
 ## Behaviour
 
 - While open, the bubble renders in the top layer (`popover="manual"`, set imperatively on open) and is pinned to the trigger by the same anchor logic as `Popover`: `placement` is the preferred side, and the bubble flips to the other side when it doesn't fit and shifts inward at the viewport edges, so a tooltip on a control at the top of the screen opens below it instead of off-screen.

@@ -327,5 +327,8 @@ export type {
 // OtpInput (1.3.0)
 export { OtpInput, type OtpInputProps, type OtpCharset } from "./components/otp-input";
 
+// HoverCard (1.3.0)
+export { HoverCard, type HoverCardProps } from "./components/hover-card";
+
 // Design tokens
 export { tokens, type TokenName, type TokenMap, type Theme } from "./styles/tokens";

@@ -23,6 +23,7 @@ import {
 	Empty,
 	ErrorState,
 	FileDrop,
+	HoverCard,
 	Checkbox,
 	ChipInput,
 	Combobox,
@@ -66,6 +67,7 @@ import {
 	Toggle,
 	Toolbar,
 	ToolbarSeparator,
+	Tooltip,
 	Tree,
 	Waterfall,
 	type WaterfallSpan,
@@ -766,6 +768,26 @@ export const cases: Record<string, () => JSX.Element> = {
 			<OtpInput label="Backup code" hideLabel value="123456" error aria-describedby="otp-error" />
 			<Textarea data-demo="after-otp" value="static" />
 		</div>
+	),
+	// JSX in both slots, with siblings before and after: the trigger resolves once and the content
+	// is read once, so later siblings' hydration keys stay aligned.
+	"HoverCard mention": () => (
+		<>
+			<Badge>before</Badge>
+			<HoverCard content={<span>Priya Raman · Platform lead</span>}>
+				<a href="#priya">@priya</a>
+			</HoverCard>
+			<Badge>after</Badge>
+		</>
+	),
+	Tooltip: () => (
+		<>
+			<Badge>before</Badge>
+			<Tooltip content={<b>Copies the run id</b>}>
+				<button type="button">copy</button>
+			</Tooltip>
+			<Badge>after</Badge>
+		</>
 	),
 };
 
