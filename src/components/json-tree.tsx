@@ -2,7 +2,7 @@ import { Show, createMemo, createSignal, omit, onSettled, untrack } from "solid-
 import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
 import { Tree } from "./tree";
-import { IconCheck, IconCopy } from "./icon";
+import { IconCheck, IconCopy, IconLink } from "./icon";
 import type { ClipboardWriter } from "./code-block";
 import { idsToDepth, jsonToNodes, type JsonNodeData, type JsonTreeNode, type JsonValue } from "./json-tree-model";
 
@@ -37,6 +37,18 @@ const primitiveText = (data: JsonNodeData): string => {
 	if (typeof value === "number" || typeof value === "boolean") return String(value);
 	// Unreachable for primitive rows, but stringify rather than String() a container.
 	return JSON.stringify(value);
+};
+
+/** The row's data by RFC 6901 pointer id ("" is the root, never falsy-tested). */
+const findData = (nodes: JsonTreeNode[], id: string): JsonNodeData | undefined => {
+	const stack = [...nodes];
+	while (stack.length > 0) {
+		const node = stack.pop();
+		if (node === undefined) return undefined;
+		if (node.id === id) return node.data;
+		stack.push(...(node.children ?? []));
+	}
+	return undefined;
 };
 
 const renderNode = (node: JsonTreeNode): JSX.Element => {
@@ -140,12 +152,32 @@ export function JsonTree(props: JsonTreeProps) {
 						writeClipboard(node.id, "path", node.id);
 					}}
 				>
-					<Show when={kind("path")} fallback={<IconCopy size={14} />}>
+					<Show when={kind("path")} fallback={<IconLink size={14} />}>
 						<IconCheck size={14} class="json-tree-copied" />
 					</Show>
 				</Button>
 			</>
 		);
+	};
+
+	/** Keyboard copy on a focused row: `c` copies the value, Shift+C the path (the row's
+	   RFC 6901 pointer). Tree calls this only when the event target is the row itself, so
+	   keys from the copy buttons and other controls stay theirs. */
+	const onRowKey = (id: string, e: KeyboardEvent): boolean => {
+		if (props.copy === false) return false;
+		const data = findData(nodes(), id);
+		if (data === undefined || data.kind === "range") return false;
+		if (e.key === "c" && !e.shiftKey) {
+			e.preventDefault();
+			writeClipboard(id, "value", JSON.stringify(data.value));
+			return true;
+		}
+		if (e.key === "C" && e.shiftKey) {
+			e.preventDefault();
+			writeClipboard(id, "path", id);
+			return true;
+		}
+		return false;
 	};
 
 	return (
@@ -160,6 +192,7 @@ export function JsonTree(props: JsonTreeProps) {
 			onExpandedChange={props.onExpandedChange}
 			renderNode={renderNode}
 			renderActions={props.copy === false ? undefined : renderActions}
+			onRowKey={onRowKey}
 		/>
 	);
 }

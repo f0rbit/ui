@@ -23,6 +23,10 @@ export type TreeProps<T = unknown> = {
 	renderNode?: (node: TreeNode<T>, depth: number, state: TreeNodeState) => JSX.Element;
 	renderBody?: (node: TreeNode<T>, depth: number, state: TreeNodeState) => JSX.Element;
 	renderActions?: (node: TreeNode<T>, depth: number) => JSX.Element;
+	/** Row keyboard hook, called after the interactive-descendant guard (keys from a
+	   link/button/input inside the row never reach it) with the row's `data-tree-id`.
+	   Return true to consume the key; the tree then skips its own navigation. */
+	onRowKey?: (rowId: string, event: KeyboardEvent) => boolean;
 	/** Accessible name of the tree root. */
 	label?: string;
 	/** Concise name per row; a parent's name then excludes its nested group's text. */
@@ -89,6 +93,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 		"renderNode",
 		"renderBody",
 		"renderActions",
+		"onRowKey",
 		"label",
 		"itemLabel",
 		"showGuides",
@@ -172,6 +177,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 		if (target?.closest(interactiveSelector)) return;
 		const id = target?.closest<HTMLElement>("[data-tree-id]")?.dataset.treeId;
 		if (id === undefined) return;
+		if (props.onRowKey?.(id, e)) return;
 		const rows = visible();
 		const index = rows.findIndex((row) => row.id === id);
 		if (index === -1) return;

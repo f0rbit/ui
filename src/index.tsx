@@ -32,6 +32,7 @@ export {
 	IconArrowUp,
 	IconArrowDown,
 	IconCopy,
+	IconLink,
 	IconCheck,
 	type IconProps,
 } from "./components/icon";

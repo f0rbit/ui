@@ -11,6 +11,7 @@ import {
 	IconClose,
 	IconCopy,
 	IconExternal,
+	IconLink,
 	IconMinus,
 	IconMore,
 	IconPlus,
@@ -33,6 +34,7 @@ const icons = {
 	IconArrowUp,
 	IconArrowDown,
 	IconCopy,
+	IconLink,
 	IconCheck,
 };
 

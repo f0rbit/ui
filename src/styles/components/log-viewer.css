@@ -21,6 +21,13 @@
 	color: var(--code-fg);
 }
 
+.log-viewer-viewport:focus-visible {
+	/* Inset, like the DataTable/JsonTree row rings: the viewport is a rounded scroll box, so an
+	   outside ring would clip against the page and an inset one tracks the border. */
+	outline: 2px solid var(--focus);
+	outline-offset: -2px;
+}
+
 .log-viewer-lines {
 	/* reset.css's reduced-motion rule gives EVERY element a 0.01ms transition (the default
 	   transition-property is `all`), which delays the spacer padding by a frame: a follow-to-bottom

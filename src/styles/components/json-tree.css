@@ -20,9 +20,9 @@
 }
 
 .json-tree-key {
-	/* A key keeps its full width up to half the row; the preview/value ellipsize first. */
+	/* A key keeps its full width up to 70% of the row; the preview/value ellipsize first. */
 	flex: 0 0 auto;
-	max-width: 50%;
+	max-width: 70%;
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -73,9 +73,10 @@
 	color: var(--fg);
 }
 
-/* Row states: hover --bg-alt; keyboard focus also gets the inset ring (the tree's
-   box-shadow ring is replaced here because the row spans the panel edge-to-edge). */
-.json-tree .tree-node:hover > .tree-main {
+/* Row states: hover --bg-alt keyed on the row itself — the old descendant-keyed
+   selector tinted every ancestor row too; keyboard focus also gets the inset ring (the
+   tree's box-shadow ring is replaced here because the row spans the panel edge-to-edge). */
+.json-tree .tree-main:hover {
 	background: var(--bg-alt);
 }
 
@@ -87,7 +88,20 @@
 	outline-offset: -2px;
 }
 
+/* Copy actions hang out of the row's end over an opaque backing, so at rest they
+   reserve NO width (the in-flow buttons used to truncate keys on narrow panels) and a
+   revealed pair covers the preview that runs underneath. The backing matches the
+   row's --bg-alt on hover and keyboard focus — the two reveal states. */
+.json-tree .tree-line {
+	position: relative;
+}
+
 .json-tree .tree-actions {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-end: 0;
 	display: inline-flex;
+	align-items: center;
 	gap: 0.125rem;
+	background: var(--bg-alt);
 }

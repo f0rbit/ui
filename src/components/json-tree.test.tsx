@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { createSignal, flush } from "solid-js";
 import { cleanup, fireEvent, render } from "../../test/solid";
 import { JsonTree } from "./json-tree";
 import { jsonToNodes, type JsonTreeNode, type JsonValue } from "./json-tree-model";
+
+const treeCss = () => readFileSync(new URL("../styles/components/tree.css", import.meta.url), "utf8");
+const jsonTreeCss = () => readFileSync(new URL("../styles/components/json-tree.css", import.meta.url), "utf8");
 
 afterEach(cleanup);
 
@@ -177,9 +181,107 @@ describe("JsonTree copy actions", () => {
 		expect(copyPath?.querySelector(".json-tree-copied")).not.toBeNull();
 	});
 
-	test("copy={false} removes the actions", () => {
-		const screen = render(() => <JsonTree value={RUN} label="run" copy={false} />);
+	test("copy path carries its own link glyph, not IconCopy", () => {
+		const screen = render(() => <JsonTree value={RUN} label="run" />);
+		const copyValue = row(screen, "/id")?.querySelector('button[aria-label="Copy value"] svg');
+		const copyPath = row(screen, "/id")?.querySelector('button[aria-label="Copy path"] svg');
+		expect(copyValue?.innerHTML).toContain("<rect");
+		// The link glyph's two chain halves; IconCopy's rect must not be reused.
+		expect(copyPath?.innerHTML).toContain("M10 13a5 5 0 0 0 7.54.54");
+		expect(copyPath?.innerHTML).not.toContain("<rect");
+	});
+
+	test("only the hovered row reveals its actions: the CSS keys on the row itself, not descendants", () => {
+		// happy-dom has no hover, so the reveal contract is asserted at the CSS-text level.
+		expect(treeCss()).not.toMatch(/\.tree-node:hover\s+\.tree-actions/);
+		expect(treeCss()).toContain(".tree-main:hover .tree-actions");
+		expect(treeCss()).toContain(".tree-node:focus-visible > .tree-main .tree-actions");
+		// The row tint is keyed on .tree-main:hover too, so ancestors never tint.
+		expect(jsonTreeCss()).toContain(".json-tree .tree-main:hover");
+		expect(jsonTreeCss()).not.toContain(".tree-node:hover");
+	});
+
+	test("the actions hang out of flow at the row's end, over a --bg-alt backing", () => {
+		const block = jsonTreeCss().match(/\.json-tree \.tree-actions \{[^}]*\}/)?.[0] ?? "";
+		expect(block).toContain("position: absolute;");
+		expect(block).toContain("inset-inline-end: 0;");
+		expect(block).toContain("background: var(--bg-alt);");
+	});
+
+	test("c copies the value and Shift+C copies the path from a focused row, with the same flash", async () => {
+		const writes: string[] = [];
+		const clipboard = (text: string) => {
+			writes.push(text);
+			return Promise.resolve();
+		};
+		const screen = render(() => <JsonTree value={RUN} label="run" clipboard={clipboard} />);
+		const idRow = row(screen, "/id") as HTMLElement;
+		idRow.focus();
+
+		fireEvent.keyDown(idRow, { key: "c" });
+		expect(writes).toEqual(['"r_9f2c"']);
+		await Promise.resolve();
+		flush();
+		expect(idRow.querySelector('button[aria-label="Copy value"] .json-tree-copied')).not.toBeNull();
+
+		fireEvent.keyDown(row(screen, "/id") as HTMLElement, { key: "C", shiftKey: true });
+		expect(writes).toEqual(['"r_9f2c"', "/id"]);
+		await Promise.resolve();
+		flush();
+		expect(idRow.querySelector('button[aria-label="Copy path"] .json-tree-copied')).not.toBeNull();
+	});
+
+	test("copy keys from an interactive descendant (the copy button) are ignored", () => {
+		const writes: string[] = [];
+		const clipboard = (text: string) => {
+			writes.push(text);
+			return Promise.resolve();
+		};
+		const screen = render(() => <JsonTree value={RUN} label="run" clipboard={clipboard} />);
+		const copyValue = row(screen, "/id")?.querySelector('button[aria-label="Copy value"]') as HTMLElement;
+		fireEvent.keyDown(copyValue, { key: "c" });
+		fireEvent.keyDown(copyValue, { key: "C", shiftKey: true });
+		expect(writes).toEqual([]);
+	});
+
+	test("a plain letter key on a container row copies nothing; range rows are skipped", () => {
+		const writes: string[] = [];
+		const clipboard = (text: string) => {
+			writes.push(text);
+			return Promise.resolve();
+		};
+		const screen = render(() => (
+			<JsonTree
+				value={{ items: Array.from({ length: 250 }, (_, i) => i) }}
+				label="big"
+				defaultExpandDepth={2}
+				clipboard={clipboard}
+			/>
+		));
+		const rangeRow = row(screen, "/items#0-99") as HTMLElement;
+		fireEvent.keyDown(rangeRow, { key: "c" });
+		fireEvent.keyDown(rangeRow, { key: "C", shiftKey: true });
+		expect(writes).toEqual([]);
+		// The keys were released to the tree, not consumed: arrows still work.
+		fireEvent.keyDown(rangeRow, { key: "ArrowRight" });
+		expect(row(screen, "/items#0-99")?.getAttribute("aria-expanded")).toBe("true");
+		fireEvent.keyDown(row(screen, "/items#0-99") as HTMLElement, { key: "ArrowDown" });
+		expect(document.activeElement?.getAttribute("data-tree-id")).toBe("/items/0");
+	});
+
+	test("copy={false} removes the actions and ignores the copy keys", () => {
+		const writes: string[] = [];
+		const clipboard = (text: string) => {
+			writes.push(text);
+			return Promise.resolve();
+		};
+		const screen = render(() => <JsonTree value={RUN} label="run" copy={false} clipboard={clipboard} />);
 		expect(screen.container.querySelector('button[aria-label="Copy value"]')).toBeNull();
 		expect(screen.container.querySelector('button[aria-label="Copy path"]')).toBeNull();
+		const idRow = row(screen, "/id") as HTMLElement;
+		idRow.focus();
+		fireEvent.keyDown(idRow, { key: "c" });
+		fireEvent.keyDown(idRow, { key: "C", shiftKey: true });
+		expect(writes).toEqual([]);
 	});
 });

@@ -94,7 +94,11 @@
 	opacity: 0;
 }
 
-.tree-node:hover .tree-actions {
+/* Reveal keys on the ROW itself: the old `.tree-node:hover` descendant selector matched
+   every ancestor row of the hovered one, tinting its actions too. Focus on the row is a
+   reveal path as well, so keyboard users see the actions they trigger. */
+.tree-main:hover .tree-actions,
+.tree-node:focus-visible > .tree-main .tree-actions {
 	opacity: 1;
 }
 
