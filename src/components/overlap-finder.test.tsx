@@ -174,13 +174,15 @@ describe("OverlapFinder geometry", () => {
 		);
 	});
 
-	test("in-bar local labels use the lane's clock, drop :00 and skip ticks near the proposal", () => {
+	test("in-bar local labels use the lane's clock, drop :00 and skip ticks near the proposal or on busy time", () => {
 		const screen = render(() => finder());
 		const labels = (id: string) => [...lane(screen, id).querySelectorAll(".overlap-local")].map((el) => text(el));
 		// Interior ticks: 09 12 15 18 21. The proposal's midpoint is 14:52, so only 15 is within
 		// an hour of it and drops out; the rest are read on each lane's own clock.
 		expect(labels("priya")).toEqual(["09", "12", "18", "21"]);
-		expect(labels("jonas")).toEqual(["10", "13", "19", "22"]);
+		// Jonas's lunch (12:00–13:00 UTC) sits on the 12 tick, so that lane's "13" is omitted rather
+		// than printed over the hatch.
+		expect(labels("jonas")).toEqual(["10", "19", "22"]);
 		expect(labels("noah")).toEqual(["19:30", "22:30", "04:30", "07:30"]);
 	});
 

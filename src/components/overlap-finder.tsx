@@ -114,6 +114,8 @@ const NEAR_WIDE = 1.6;
 const NEAR_NARROW = 3.5;
 /** In-bar local-hour labels this close (in hours) to the midpoint are omitted. */
 const NEAR_LOCAL = 1;
+/** A local-hour label is omitted when its centre is within this many hours of a busy span (about half its width). */
+const BUSY_CLEARANCE = 0.25;
 
 type Seg = { style: string; title?: string };
 
@@ -292,10 +294,22 @@ export function OverlapFinder(props: OverlapFinderProps) {
 				state: reading.state,
 				working: segsOf(working, range),
 				busy: busySegs(busy, range),
-				labels: labelTicks.map((tick) => ({
-					style: `--time-axis-at: ${String(tick.percent)}%`,
-					text: formatClock(tick.at, lane.offsetMinutes).replace(/:00$/, ""),
-				})),
+				labels: labelTicks
+					.filter(
+						(tick) =>
+							!busy.some((item) => {
+								const seg = spanPercent([item.start, item.end], range);
+								return (
+									seg !== null &&
+									tick.percent >= seg.start - BUSY_CLEARANCE * hour &&
+									tick.percent <= seg.start + seg.size + BUSY_CLEARANCE * hour
+								);
+							}),
+					)
+					.map((tick) => ({
+						style: `--time-axis-at: ${String(tick.percent)}%`,
+						text: formatClock(tick.at, lane.offsetMinutes).replace(/:00$/, ""),
+					})),
 				marker:
 					proposalSeg === null || reading.state === "free"
 						? null
