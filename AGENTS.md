@@ -130,6 +130,18 @@ is a full-height inner `.btn` with `border-inline-start: 1px solid var(--border)
 - **Draft signal:** edits write `draft` and the committed value in the same flush, and an effect on the committed value clears the draft, so a parent that transforms or clears the code wins. A controlled parent that ignores an edit is detected right after the commit (`flush()` in the handler, then compare) and the input snaps back to the parent's value.
 - Caption follows the 1.0 label rule (a `.field-caption` span + `aria-label`, never a `<label>`), not the plan's `<label for>`. `onFocus`/`onBlur` are plain `(event) => void` props; the other input handlers belong to the component and are omitted from the props type.
 
+- **Paste is handled by the component**, because `maxlength` truncates "123 456" before it can be sanitised. A collapsed caret is rewritten to a 1-character selection so typing overwrites. In happy-dom, drive the selection with `selectionStart/End` plus a `select` event, never `selectionchange`.
+
+## HoverCard and AlertDialog patterns (1.3.0)
+
+- **`hover-panel.ts` is the one hover/focus/Escape core** for Tooltip and HoverCard. Tooltip's flags (`openDelay: 0`, `touch: "emulated-hover"`, `pointerFocusOpens: true`, not hoverable) are its frozen 1.0 behaviour; don't "fix" them, that would be a major change. HoverCard ignores emulated touch hover and pointer-caused focus, and opens instantly on keyboard focus.
+- **HoverCard tap-twice (owner Q2, 2026-12-19).** The first finger tap opens the card and the second follows the link. The decision is per gesture, from `pointerType === "touch"` on a capture-phase wrapper `pointerdown`, never from `(hover: none)`/`(pointer: coarse)`, which misfire on touchscreen laptops. Only a `detail >= 1` click within 10px of that press, while the card is closed, is swallowed (`preventDefault` + `stopPropagation`). Keyboard, AT (`detail === 0`), mouse and pen clicks, and any click while the card is open are never intercepted, so the link stays reachable. Dismiss on an outside `pointerdown`, Escape or a second tap, never on blur. The trigger never gets `aria-expanded`/`aria-haspopup`. Swallowing the click is safe only because every outside-dismiss listener in the library is `pointerdown`; keep it that way.
+- **HoverCard content is a description** (`role="tooltip"` + `aria-describedby`), so it must be non-interactive. Anything clickable is a Popover.
+- **SettingTrace's `layers` is a tuple whose first entry is set**, so an effective value exists at compile time. Statuses are derived: the last set layer is the source.
+- **AlertDialog hooks:** `retryFocus` swaps only the target of the failed-attempt refocus; the `onFlush` wait-until-enabled loop is kept. Enter in a body text input confirms only when `children` is passed, and goes through `handleConfirm`'s guards (pending, `confirmDisabled`).
+- **The "Confirm with a code" recipe** (Modal Patterns, `ConfirmWithCodeDemo.tsx`) injects its verifier (`createFakeVerifier(accepted, schedule)`), never a `fetch`. The OtpInput's `aria-describedby` points at the id the demo's `errorMessage` renders, so it is set only while `failed()`. `retryFocus` calls `select()` before returning the field, so the wrong code is retyped in place. Its docs-shots check is `confirm-with-code`.
+- **docs-shots `page.evaluate` callbacks can't close over module constants:** they run in the browser. Pass selectors in as the argument (`CODE_SCOPE`).
+
 ## Scripts
 
 ```bash

@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.3.0
+
+Five new components: **OverlapFinder** for shared working time across time zones, **ImpactPreview** for who gains and loses access, **SettingTrace** for where a setting's value comes from, **OtpInput** for one-time codes and **HoverCard** for rich link previews. AlertDialog gains a body and focus hooks, and Modal Patterns gains a "Confirm with a code" recipe built from three of them. No breaking changes.
+
+### Added
+
+- **`OverlapFinder`** (+ `OverlapFinderProps`, `OverlapFinderText`, `OverlapLane`, `OverlapBusy`) draws one shared rail for `lanes` over a `range` and sizes the default proposal from `duration`. `proposal` and `defaultProposal` set the slot (`null` = none, otherwise the first shared window that fits). `tickStep`, `axisOffsetMinutes`, `axisLabel` and `locale` shape the axis, `text` overrides the strings and `actions` fills the footer. Its screen-reader text reads a range ending at local midnight as `24:00` (matching the axis' "24" tick), and in-bar local-hour labels skip busy time. It is display-only and built on the time-axis helpers.
+- **`IconMoon`** joins the `Icon*` set.
+- **`ImpactPreview`** (+ `ImpactPreviewProps`, `ImpactPreviewText`, `ImpactMember`, `ImpactSummary`) lists `removed` members first, then the first `addedVisible` (default 4) of `added`, and folds the rest and `unchanged` (named by `unchangedSummary`) into disclosure rows. It reuses DiffView's `.diff-surface` and `.diff-line-*` classes, so the tones match.
+- **`SettingTrace`** (+ `SettingTraceProps`, `SettingTraceText`) shows `layers`, most general first, as a quiet table: the source layer is tinted, earlier values are struck through and the effective value closes the table. `settingKey`, `format` and `text` customise it. `traceOf` and `templateParts` are public, with the `SettingLayer`, `SettingLayerSet`, `SettingLayerInherit`, `SettingLayers`, `SettingStatus`, `Trace`, `TraceRow` and `TemplatePart` types. `layers` is a tuple whose first entry must be set.
+- **`OtpInput`** (+ `OtpInputProps`, `OtpCharset`) is a code field drawn as joined slot groups over one real input. `groups` (default `[3, 3]`) sets layout and length, `value`/`defaultValue`/`onValueChange` control it and `onComplete` fires each time an edit reaches full length. `charset` is `"numeric"` (default) or `"alphanumeric"`, `label` is the accessible name and a visible caption unless `hideLabel`, and `error` sets `aria-invalid`. Paste is sanitised by the component, and a controlled value always wins: if the parent ignores an edit, the input snaps back to the parent's value.
+- **`HoverCard`** (+ `HoverCardProps`) describes its trigger with a one-line, non-interactive `content` card pinned to the trigger (`side`, `align`). It opens after `openDelay` (default 500 ms) and closes after `closeDelay` (default 300 ms), opens at once on keyboard focus and closes on Escape. `schedule` injects the timers. On touch, the first tap opens the card and the second follows the link.
+- **AlertDialog body and focus hooks:** `children` renders between the description and the error region, `confirmDisabled` disables Confirm, `initialFocus` chooses where focus lands on open (default: Cancel) and `retryFocus` chooses the focus target after a failed attempt (default: Confirm). While `children` is passed, Enter in a single-line text input inside it runs the Confirm path, honouring pending and `confirmDisabled`.
+- **Recipe:** [Confirm with a code](https://f0rbit.github.io/ui/patterns/modals/#confirm-with-a-code) on the Modal Patterns page composes ImpactPreview, an AlertDialog with an OtpInput in `children` and an apply step. Focus starts in the code field, Verify waits for a full code and a wrong code returns focus to the field with its error text linked by `aria-describedby`. The AlertDialog page links to it from "When confirm fails".
+
+### Notes
+
+- **Tooltip and HoverCard share one hover/focus/Escape core** (`hover-panel.ts`, internal). Tooltip's behaviour is unchanged: it keeps its 1.0 flags and its tests.
+- **OtpInput's error edge is decorative** (owner decision Q6, 2026-12-19): every slot edge uses `--error-border` at about 1.5:1, unlike the `--error-fg` edge of Input and NumberInput. The error is `aria-invalid` plus visible message text linked by `aria-describedby` (or a `role="alert"` region), so always pair `error` with message text. No contrast pair is documented for the edge and no threshold is lowered.
+- **HoverCard touch is tap-twice** (owner decisions Q2 and Q9, 2026-12-19): the first finger tap opens the card and is not a navigation, and the second tap follows the link. Two activations are accepted. Keyboard, assistive-technology, mouse and pen clicks are never intercepted.
+- **Pending manual check:** HoverCard's touch behaviour and OtpInput's iOS paste and SMS autofill still need a manual VoiceOver/TalkBack run on a real phone; headless checks cannot cover them.
+
 ## 1.2.0
 
 Three new data views: **Waterfall** for span timings, **DiffView** for line changes and **CalendarHeatmap** for daily counts. The time-axis helpers are public, and `.scroll-fade` adds an optional cue to native scrollers. No breaking changes.
