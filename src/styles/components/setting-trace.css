@@ -1,0 +1,132 @@
+/* SettingTrace (look 3:C, layer table): a quiet report. Only the source row is tinted, an
+   overridden value is struck through and faint, and the Effective total stands out. The cells
+   stay real table cells (no display:flex on th/td); the narrow query hides Set by instead. */
+
+.setting-trace {
+	container-type: inline-size;
+	/* The caption is .sr-only (absolute), so the component must be its containing block. */
+	position: relative;
+	max-width: 100%;
+}
+
+.setting-trace-head {
+	margin-bottom: var(--space-md);
+}
+
+.setting-trace-label {
+	font-size: var(--text-sm);
+	font-weight: 600;
+	color: var(--fg);
+}
+
+.setting-trace-key {
+	font-family: var(--font-mono);
+	font-size: var(--text-2xs);
+	line-height: 1.4;
+	color: var(--fg-faint);
+}
+
+.setting-trace-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: var(--text-xs);
+	text-align: start;
+}
+
+.setting-trace-table thead th {
+	padding: 0 var(--space-ms) var(--space-ms);
+	border-bottom: 1px solid var(--border);
+	font: 500 var(--text-2xs) / 1 var(--font-mono);
+	letter-spacing: 0.04em;
+	text-align: start;
+	text-transform: uppercase;
+	white-space: nowrap;
+	color: var(--fg-faint);
+}
+
+.setting-trace-table :is(tbody, tfoot) :is(th, td) {
+	padding: var(--space-ms);
+	border-bottom: 1px solid var(--border);
+	vertical-align: middle;
+	white-space: nowrap;
+	text-align: start;
+}
+
+.setting-trace-table :is(tbody, tfoot) tr > :first-child,
+.setting-trace-table thead th:first-child {
+	padding-inline-start: var(--space-xs);
+}
+
+.setting-trace-table tbody th {
+	font-weight: 400;
+	color: var(--fg);
+}
+
+.setting-trace-scope {
+	margin-inline-end: 6px;
+	font-family: var(--font-mono);
+	font-size: var(--text-2xs);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--fg-faint);
+}
+
+.setting-trace-value {
+	font: 600 var(--text-sm) / 1.4 var(--font-mono);
+	font-variant-numeric: tabular-nums;
+	color: var(--fg);
+}
+
+.setting-trace-setby {
+	color: var(--fg-subtle);
+}
+
+.setting-trace-overridden {
+	font-size: var(--text-xs);
+	color: var(--fg-faint);
+}
+
+.setting-trace-row-overridden .setting-trace-value {
+	font-weight: 400;
+	color: var(--fg-faint);
+	text-decoration: line-through;
+}
+
+.setting-trace-row-inherits .setting-trace-value {
+	font-weight: 400;
+	color: var(--fg-faint);
+}
+
+/* The one tinted row: the row-state "current" recipe, no accent bar. */
+.setting-trace-row-source > :is(th, td) {
+	background: var(--primary-tint-active);
+}
+
+.setting-trace-table tfoot :is(th, td) {
+	border-bottom: none;
+	font-weight: 600;
+}
+
+.setting-trace-table tfoot th {
+	color: var(--fg);
+}
+
+.setting-trace-table tfoot .setting-trace-value {
+	font-size: var(--text-lg);
+	line-height: 1.2;
+}
+
+.setting-trace-table tfoot .setting-trace-setby {
+	font-weight: 400;
+}
+
+.setting-trace-from-scope {
+	text-transform: capitalize;
+}
+
+/* A narrow container keeps Status and drops Set by (the footer's "from" cell included). */
+@container (max-width: 470px) {
+	.setting-trace-setby {
+		display: none;
+	}
+}

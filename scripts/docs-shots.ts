@@ -77,8 +77,12 @@ const MOBILE_PAGES = new Set([
 	"waterfall",
 	"diff-view",
 	"calendar-heatmap",
+	"overlap-finder",
+	"impact-preview",
+	"setting-trace",
 	"installation",
 	"upgrading-to-1",
+	"otp-input",
 ]);
 
 const args = process.argv.slice(2);
@@ -2100,6 +2104,736 @@ const pressHeatKey = async (page: Page, scope: string, key: string) => {
 	await page.keyboard.press(key);
 	await settle(page);
 };
+
+// --- ImpactPreview checks (1.3.0) [anchor: impact-preview] -----------------------
+// The demo's main fixture (#impact-preview-demo): 1 removed, 9 added (4 shown), 6 unchanged, so the
+// closed list is 7 lines (removed + 4 added + 2 folds) and the added fold opens onto 5 more.
+// Each failure message says which layer broke: "demo fixture" = the demo, "check" = this probe,
+// anything else = the component.
+
+const IMPACT = "#impact-preview-demo";
+
+type ImpactState = {
+	lineCount: number;
+	foldCount: number;
+	expanded: (string | null)[];
+	roles: (string | null)[];
+	afterFold: string[];
+	focusOnFirstFold: boolean;
+	summary: string | null;
+	stats: string | null;
+	pageOverflow: number;
+};
+
+/** One read of the ImpactPreview under `scope` (runs in the page). */
+const readImpactState = (scope: string): ImpactState => {
+	const root = document.querySelector(`${scope} .impact-preview`);
+	const items = [...(root?.querySelectorAll<HTMLElement>(".impact-preview-lines > li") ?? [])];
+	const buttons = [...(root?.querySelectorAll<HTMLButtonElement>(".impact-preview-fold-btn") ?? [])];
+	const foldAt = items.findIndex((item) => item.classList.contains("impact-preview-fold"));
+	return {
+		lineCount: items.length,
+		foldCount: buttons.length,
+		expanded: buttons.map((button) => button.getAttribute("aria-expanded")),
+		roles: buttons.map((button) => button.querySelector(".impact-preview-role")?.textContent ?? null),
+		afterFold: items
+			.slice(foldAt + 1, foldAt + 6)
+			.map((item) => item.querySelector(".sr-only")?.textContent ?? item.className),
+		focusOnFirstFold: buttons.length > 0 && document.activeElement === buttons.at(0),
+		summary: root?.querySelector(".impact-preview-header .sr-only")?.textContent ?? null,
+		stats: root?.querySelector(".impact-preview-stats")?.textContent ?? null,
+		pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+	};
+};
+
+type ImpactTones = {
+	removed: string | null;
+	added: string | null;
+	fold: string | null;
+	probeRemoved: string;
+	probeAdded: string;
+	probeFold: string;
+	roleOpacity: string | null;
+	roleColor: string | null;
+	lineColor: string | null;
+};
+
+/** Computed tone backgrounds of the demo's lines next to bare DiffView-class probes (runs in the page). */
+const readImpactTones = (scope: string): ImpactTones => {
+	const root = document.querySelector(`${scope} .impact-preview`);
+	const lines = [
+		".impact-preview-line.diff-line-removed",
+		".impact-preview-line.diff-line-added",
+		".impact-preview-fold",
+	].map((selector) => {
+		const el = root?.querySelector(selector);
+		return el ? getComputedStyle(el).backgroundColor : null;
+	});
+	const probes = ["diff-line-removed", "diff-line-added", "diff-line-fold"].map((name) => {
+		const el = document.createElement("div");
+		el.className = name;
+		document.body.append(el);
+		const color = getComputedStyle(el).backgroundColor;
+		el.remove();
+		return color;
+	});
+	const removedLine = root?.querySelector(".impact-preview-line.diff-line-removed") ?? null;
+	const role = removedLine?.querySelector(".impact-preview-role") ?? null;
+	return {
+		removed: lines.at(0) ?? null,
+		added: lines.at(1) ?? null,
+		fold: lines.at(2) ?? null,
+		probeRemoved: probes.at(0) ?? "",
+		probeAdded: probes.at(1) ?? "",
+		probeFold: probes.at(2) ?? "",
+		roleOpacity: role ? getComputedStyle(role).opacity : null,
+		roleColor: role ? getComputedStyle(role).color : null,
+		lineColor: removedLine ? getComputedStyle(removedLine).color : null,
+	};
+};
+
+type ImpactNarrow = {
+	textClipped: boolean;
+	textOverflow: string | null;
+	roleInside: boolean;
+	rootWidth: number;
+	viewport: number;
+	pageOverflow: number;
+};
+
+/** The removed line's clip state and whether its role column stayed inside the box (runs in the page). */
+const readImpactNarrow = (scope: string): ImpactNarrow => {
+	const root = document.querySelector(`${scope} .impact-preview`);
+	const text = root?.querySelector<HTMLElement>(".impact-preview-line.diff-line-removed .impact-preview-text") ?? null;
+	const role = root?.querySelector(".impact-preview-line.diff-line-removed .impact-preview-role") ?? null;
+	const box = root?.getBoundingClientRect();
+	const roleBox = role?.getBoundingClientRect();
+	return {
+		textClipped: text ? text.scrollWidth > text.clientWidth : false,
+		textOverflow: text ? getComputedStyle(text).textOverflow : null,
+		roleInside: box && roleBox ? roleBox.right <= box.right + 0.5 && roleBox.left >= box.left : false,
+		rootWidth: box?.width ?? 0,
+		viewport: window.innerWidth,
+		pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+	};
+};
+
+const impactPreviewChecks: Check[] = [
+	{
+		// Clicking the added fold: 5 hidden people appear AFTER the same button, which stays focused and
+		// reads collapse; clicking again restores the closed list. Also pins the demo fixture's counts.
+		name: "impact-preview-fold",
+		route: `${BASE}/components/impact-preview/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(IMPACT).scrollIntoViewIfNeeded();
+			const closed = await page.evaluate(readImpactState, IMPACT);
+			await capture("closed", IMPACT);
+			await page.locator(`${IMPACT} .impact-preview-fold-btn`).first().click();
+			await settle(page);
+			const open = await page.evaluate(readImpactState, IMPACT);
+			await capture("expanded", IMPACT);
+			await page.locator(`${IMPACT} .impact-preview-fold-btn`).first().click();
+			await settle(page);
+			const reclosed = await page.evaluate(readImpactState, IMPACT);
+			return { closed, open, reclosed };
+		},
+		failures: (seen) => {
+			const closed = asRecord(seen.closed);
+			const open = asRecord(seen.open);
+			const reclosed = asRecord(seen.reclosed);
+			return [
+				...expectEqual(
+					"demo fixture: closed, the list is removed + 4 added + 2 folds",
+					[closed.lineCount, closed.foldCount, closed.expanded],
+					[7, 2, ["false", "false"]],
+				),
+				...expectEqual(
+					"demo fixture: header summary and counts",
+					[closed.summary, closed.stats],
+					["1 loses access, 9 gain access, 6 unchanged", "−1+96 unchanged"],
+				),
+				...expectEqual(
+					"opening the added fold flips aria-expanded and the label",
+					[open.expanded, open.roles],
+					[
+						["true", "false"],
+						["collapse", "expand"],
+					],
+				),
+				...expectEqual("the 5 hidden people appear after the fold button", open.lineCount, 12),
+				...expectEqual(
+					"every revealed line carries its sr-only prefix",
+					open.afterFold,
+					Array.from({ length: 5 }, () => "gains access: "),
+				),
+				...expectEqual("the fold button keeps focus after opening", open.focusOnFirstFold, true),
+				...expectEqual(
+					"closing it again restores the list",
+					[reclosed.lineCount, reclosed.expanded, reclosed.roles],
+					[7, ["false", "false"], ["expand", "expand"]],
+				),
+			];
+		},
+	},
+	{
+		// The tones are DiffView's: a removed/added/fold line computes the same background as a bare
+		// element carrying the shared class (so ImpactPreview never re-declared them), and the dim
+		// role text is a colour mix, not opacity.
+		name: "impact-preview-tones",
+		route: `${BASE}/components/impact-preview/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(IMPACT).scrollIntoViewIfNeeded();
+			const tones = await page.evaluate(readImpactTones, IMPACT);
+			await capture("tones", IMPACT);
+			return { ...tones };
+		},
+		failures: (seen) => [
+			...expectEqual("removed line background equals DiffView's .diff-line-removed", seen.removed, seen.probeRemoved),
+			...expectEqual("added line background equals DiffView's .diff-line-added", seen.added, seen.probeAdded),
+			...expectEqual("fold row background equals DiffView's .diff-line-fold", seen.fold, seen.probeFold),
+			...(seen.probeRemoved !== seen.probeAdded
+				? []
+				: ["check: the removed and added probes computed the same colour, so the comparison proves nothing"]),
+			...expectEqual("the role column is dimmed without opacity", seen.roleOpacity, "1"),
+			...(seen.roleColor !== seen.lineColor ? [] : ["the role column is not dimmed (same colour as the line text)"]),
+		],
+	},
+	{
+		// 390px: nothing overflows the page, the long removed line ellipsises its text and the
+		// role column stays inside the box (nothing is hidden).
+		name: "impact-preview-390",
+		route: `${BASE}/components/impact-preview/`,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await page.locator(IMPACT).scrollIntoViewIfNeeded();
+			const narrow = await page.evaluate(readImpactNarrow, IMPACT);
+			await capture("narrow", IMPACT);
+			return { ...narrow };
+		},
+		failures: (seen) => [
+			...expectEqual("the page does not scroll horizontally", Number(seen.pageOverflow) <= 0, true),
+			...expectEqual("the box fits the viewport", Number(seen.rootWidth) <= Number(seen.viewport), true),
+			...expectEqual("the removed line's text is clipped", seen.textClipped, true),
+			...expectEqual("the clipped text ellipsises", seen.textOverflow, "ellipsis"),
+			...expectEqual("the role column stays inside the box", seen.roleInside, true),
+		],
+	},
+];
+
+// OtpInput (1.3.0). Every check runs on the OtpInput docs page; the demo sections own the inputs:
+// #otp-type (typing, empty), #otp-paste (paste + onComplete counter), #otp-error-input (wrong code).
+const OTP_PAGE = `${BASE}/components/otp-input/`;
+
+type OtpRead = {
+	value: string | null;
+	digits: string[];
+	active: number[];
+	caretSlot: number;
+	color: string | null;
+	opacity: string | null;
+	caretAnimation: string | null;
+	invalid: string | null;
+	slotBorder: string | null;
+	slotColor: string | null;
+	describedText: string | null;
+	describedVisible: boolean;
+	boxWidth: number;
+	boxRight: number;
+	pageOverflow: number;
+};
+
+/** One OtpInput's state: the input, the drawn slots and the message aria-describedby points at (runs in the page). */
+const readOtp = (selector: string): OtpRead => {
+	const input = document.querySelector<HTMLInputElement>(selector);
+	const box = input?.closest<HTMLElement>(".otp-input-box") ?? null;
+	const slots = [...(box?.querySelectorAll<HTMLElement>(".otp-input-slot") ?? [])];
+	const style = input ? getComputedStyle(input) : null;
+	const caret = box?.querySelector<HTMLElement>(".otp-input-caret") ?? null;
+	const describedId = input?.getAttribute("aria-describedby") ?? null;
+	const described = describedId === null ? null : document.getElementById(describedId);
+	const describedRect = described?.getBoundingClientRect();
+	const first = slots.at(0);
+	const boxRect = box?.getBoundingClientRect();
+	return {
+		value: input?.value ?? null,
+		digits: slots.map((slot) => slot.textContent),
+		active: slots.flatMap((slot, index) => (slot.hasAttribute("data-active") ? [index] : [])),
+		caretSlot: slots.findIndex((slot) => slot.contains(caret)),
+		color: style?.color ?? null,
+		opacity: style?.opacity ?? null,
+		caretAnimation: caret ? getComputedStyle(caret).animationName : null,
+		invalid: input?.getAttribute("aria-invalid") ?? null,
+		slotBorder: first ? getComputedStyle(first).borderTopColor : null,
+		slotColor: first ? getComputedStyle(first).color : null,
+		describedText: described?.textContent.trim() ?? null,
+		describedVisible:
+			describedRect !== undefined &&
+			describedRect.width > 0 &&
+			describedRect.height > 0 &&
+			getComputedStyle(described ?? document.body).visibility === "visible",
+		boxWidth: boxRect?.width ?? 0,
+		boxRight: boxRect?.right ?? 0,
+		pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+	};
+};
+
+/** Whether elementFromPoint at each slot's centre is the input itself (runs in the page). */
+const readOtpHits = (selector: string): boolean[] => {
+	const input = document.querySelector<HTMLInputElement>(selector);
+	const slots = [...(input?.closest(".otp-input-box")?.querySelectorAll(".otp-input-slot") ?? [])];
+	return slots.map((slot) => {
+		const rect = slot.getBoundingClientRect();
+		return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === input;
+	});
+};
+
+const otpChecks: Check[] = [
+	{
+		// 4:A: typing fills slots left to right, the next empty slot is active with the fake caret, and the
+		// real input stays opacity 1 with transparent text (iOS won't paste into an opacity: 0 input).
+		name: "otp-input-type",
+		route: OTP_PAGE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const section = page.locator('.demo-section[data-demo="typing"]');
+			await section.scrollIntoViewIfNeeded();
+			await page.locator("#otp-type").focus();
+			await page.keyboard.type("4829");
+			await settle(page);
+			await capture("typing", '.demo-section[data-demo="typing"]');
+			const typed = await page.evaluate(readOtp, "#otp-type");
+			await page.keyboard.type("x");
+			await settle(page);
+			const afterLetter = await page.evaluate(readOtp, "#otp-type");
+			return { typed, afterLetter };
+		},
+		failures: (seen) => {
+			const typed = asRecord(seen.typed);
+			return [
+				...expectEqual("the input holds the typed digits", typed.value, "4829"),
+				...expectEqual("the slots show the digits and two empty slots", typed.digits, ["4", "8", "2", "9", "", ""]),
+				...expectEqual("slot 5 is the active slot", typed.active, [4]),
+				...expectEqual("the fake caret sits in slot 5", typed.caretSlot, 4),
+				...expectEqual("the input text is transparent", typed.color, "rgba(0, 0, 0, 0)"),
+				...expectEqual("the input stays opacity 1", typed.opacity, "1"),
+				...expectEqual("the caret does not blink under reduced motion", typed.caretAnimation, "none"),
+				...expectEqual("a letter is ignored", asRecord(seen.afterLetter).value, "4829"),
+			];
+		},
+	},
+	{
+		// Paste goes through the component (maxlength would cut "123 456" before sanitising): the spaces
+		// are dropped, the code fills in one step and onComplete fires exactly once.
+		name: "otp-input-paste",
+		route: OTP_PAGE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await page
+				.context()
+				.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(page.url()).origin });
+			await page.locator('.demo-section[data-demo="paste"]').scrollIntoViewIfNeeded();
+			const before = await page.locator("#otp-paste-count").textContent();
+			await page.locator("#otp-paste").focus();
+			await page.evaluate(() => navigator.clipboard.writeText("123 456"));
+			await page.keyboard.press("ControlOrMeta+V");
+			await settle(page);
+			return {
+				before,
+				pasted: await page.evaluate(readOtp, "#otp-paste"),
+				count: await page.locator("#otp-paste-count").textContent(),
+				readout: await page.locator("#otp-paste-value").textContent(),
+			};
+		},
+		failures: (seen) => {
+			const pasted = asRecord(seen.pasted);
+			return [
+				...expectEqual("onComplete starts at 0 (fixture sanity)", seen.before, "0"),
+				...expectEqual("the pasted code is sanitised into the input", pasted.value, "123456"),
+				...expectEqual("every slot is filled", pasted.digits, ["1", "2", "3", "4", "5", "6"]),
+				...expectEqual("the demo's value readout follows", seen.readout, "123456"),
+				...expectEqual("onComplete fired exactly once", seen.count, "1"),
+			];
+		},
+	},
+	{
+		// Owner decision Q6: the error edge is --error-border (about 1.5:1, decorative), never --error-fg.
+		// The error itself is aria-invalid + visible message text reached through aria-describedby.
+		name: "otp-input-error",
+		route: OTP_PAGE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const section = page.locator('.demo-section[data-demo="error"]');
+			await section.scrollIntoViewIfNeeded();
+			await settle(page);
+			await capture("error", '.demo-section[data-demo="error"]');
+			return {
+				error: await page.evaluate(readOtp, "#otp-error-input"),
+				errorBorder: await probeColor(page, "var(--error-border)"),
+				errorFg: await probeColor(page, "var(--error-fg)"),
+			};
+		},
+		failures: (seen) => {
+			const error = asRecord(seen.error);
+			return [
+				...expectEqual("the fixture is a full wrong code", error.digits, ["4", "8", "2", "9", "1", "6"]),
+				...expectEqual("the slot edge is --error-border", error.slotBorder, seen.errorBorder),
+				...(error.slotBorder === seen.errorFg
+					? ["the slot edge was changed to --error-fg (owner Q6 keeps the soft edge)"]
+					: []),
+				...expectEqual("the digits are --error-fg", error.slotColor, seen.errorFg),
+				...expectEqual("the input has aria-invalid", error.invalid, "true"),
+				...(typeof error.describedText === "string" && error.describedText !== ""
+					? []
+					: ["aria-describedby does not resolve to non-empty error text"]),
+				...expectEqual("the error text is visible", error.describedVisible, true),
+			];
+		},
+	},
+	{
+		// The input covers every slot, so a hit test at any slot centre lands on it (and slots never steal focus).
+		name: "otp-input-hit",
+		route: OTP_PAGE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await page.locator('.demo-section[data-demo="typing"]').scrollIntoViewIfNeeded();
+			return {
+				typing: await page.evaluate(readOtpHits, "#otp-type"),
+				error: await page.evaluate(readOtpHits, "#otp-error-input"),
+			};
+		},
+		failures: (seen) => [
+			...expectEqual(
+				"elementFromPoint at each of the 6 slot centres is the input",
+				seen.typing,
+				Array<boolean>(6).fill(true),
+			),
+			...expectEqual("the same in the error state", seen.error, Array<boolean>(6).fill(true)),
+		],
+	},
+	{
+		// 390px: the 3·3 box is about 16.6rem wide, inside 17rem, and the page never overflows.
+		name: "otp-input-390",
+		route: OTP_PAGE,
+		viewport: MOBILE,
+		measure: async (page) => {
+			await page.locator('.demo-section[data-demo="typing"]').scrollIntoViewIfNeeded();
+			return { typing: await page.evaluate(readOtp, "#otp-type"), viewport: page.viewportSize()?.width ?? 0 };
+		},
+		failures: (seen) => {
+			const typing = asRecord(seen.typing);
+			return [
+				...(Number(typing.boxWidth) <= 272 && Number(typing.boxWidth) > 0
+					? []
+					: [`the box is ${String(typing.boxWidth)}px wide, expected 0 < width ≤ 17rem (272px)`]),
+				...(Number(typing.boxRight) <= Number(seen.viewport) ? [] : ["the box runs past the viewport edge"]),
+				...(Number(typing.pageOverflow) <= 1
+					? []
+					: [`the PAGE overflows horizontally by ${String(typing.pageOverflow)}px`]),
+			];
+		},
+	},
+];
+
+// --- HoverCard checks (component lab, task 6.5) ---------------------------------
+// Triage: a failure in every check = the demo or build (no #hover-card-demo); a failure only in the
+// touch checks = the tap-twice interception; hover/keyboard only = the shared hover-panel core.
+
+const HC_ROUTE = `${BASE}/components/hover-card/`;
+const HC_DEMO = "#hover-card-demo";
+const hcLink = (page: Page, who: string) => page.locator(`#hc-${who} a`);
+const hcPanel = (page: Page, who: string) => page.locator(`#hc-${who} .hover-card-panel`);
+const hcHash = (page: Page) => page.evaluate(() => window.location.hash);
+const hcIsOpen = (page: Page, who: string) => hcPanel(page, who).isVisible();
+
+/** Press Shift (a keydown, so the next focus counts as the keyboard's), then focus the link. */
+const hcFocusFromKeyboard = async (page: Page, who: string) => {
+	await hcLink(page, who).evaluate((el) => {
+		el.blur();
+	});
+	await page.keyboard.press("Shift");
+	await hcLink(page, who).focus();
+	await settle(page);
+};
+
+const hcTouchCheck = (
+	name: string,
+	measure: Check["measure"],
+	failures: (seen: Record<string, unknown>) => string[],
+): Check => ({ name, route: HC_ROUTE, viewport: MOBILE, touch: true, measure, failures });
+
+const hoverCardChecks: Check[] = [
+	{
+		name: "hover-card-hover",
+		route: HC_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const panel = hcPanel(page, "priya");
+			await hcLink(page, "priya").scrollIntoViewIfNeeded();
+			await hcLink(page, "priya").hover();
+			await page.waitForTimeout(200);
+			const visibleAt200 = await panel.isVisible();
+			await page.waitForTimeout(400);
+			const visibleAt600 = await panel.isVisible();
+			const box = await panel.boundingBox();
+			if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+			await page.waitForTimeout(500);
+			const staysWhileOverCard = await panel.isVisible();
+			await capture("open", HC_DEMO);
+			await page.mouse.move(2, 2);
+			await page.waitForTimeout(450);
+			const visibleAfterLeave = await panel.isVisible();
+			return { visibleAt200, visibleAt600, hadBox: box !== null, staysWhileOverCard, visibleAfterLeave };
+		},
+		failures: (seen) => [
+			...expectEqual("hidden at 200ms (openDelay is 500)", seen.visibleAt200, false),
+			...expectEqual("visible after 600ms", seen.visibleAt600, true),
+			...expectEqual("the card has a box to move into", seen.hadBox, true),
+			...expectEqual("the card stays while the pointer is over it (hoverable)", seen.staysWhileOverCard, true),
+			...expectEqual("gone 450ms after leaving trigger and card", seen.visibleAfterLeave, false),
+		],
+	},
+	{
+		name: "hover-card-keyboard",
+		route: HC_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await hcLink(page, "priya").focus();
+			await page.keyboard.press("Shift+Tab");
+			await settle(page);
+			const closedAfterBlur = !(await hcIsOpen(page, "priya"));
+			await page.keyboard.press("Tab");
+			await settle(page);
+			const openedWithoutDelay = await hcIsOpen(page, "priya");
+			const openedBy = await page.locator("#hc-priya").getAttribute("data-opened-by");
+			await page.keyboard.press("Escape");
+			await settle(page);
+			return { closedAfterBlur, openedWithoutDelay, openedBy, closedAfterEscape: !(await hcIsOpen(page, "priya")) };
+		},
+		failures: (seen) => [
+			...expectEqual("blur closed the card", seen.closedAfterBlur, true),
+			...expectEqual("Tab opened it with no delay (settled within ~32ms)", seen.openedWithoutDelay, true),
+			...expectEqual("data-opened-by", seen.openedBy, "focus"),
+			...expectEqual("Escape closed it", seen.closedAfterEscape, true),
+		],
+	},
+	{
+		name: "hover-card-in-modal",
+		route: HC_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await page.locator("#hover-card-modal-demo").getByRole("button", { name: "open mention modal" }).click();
+			await page.locator("dialog[open]").waitFor({ state: "visible" });
+			await hcFocusFromKeyboard(page, "modal");
+			const openBefore = await hcIsOpen(page, "modal");
+			await page.keyboard.press("Escape");
+			await settle(page);
+			const cardAfterFirst = await hcIsOpen(page, "modal");
+			const dialogAfterFirst = (await page.locator("dialog[open]").count()) > 0;
+			await page.keyboard.press("Escape");
+			await settle(page);
+			return {
+				openBefore,
+				cardAfterFirst,
+				dialogAfterFirst,
+				dialogAfterSecond: (await page.locator("dialog[open]").count()) > 0,
+			};
+		},
+		failures: (seen) => [
+			...expectEqual("keyboard focus opened the card inside the modal", seen.openBefore, true),
+			...expectEqual("the first Escape closed the card", seen.cardAfterFirst, false),
+			...expectEqual("the first Escape kept the modal open", seen.dialogAfterFirst, true),
+			...expectEqual("the second Escape closed the modal", seen.dialogAfterSecond, false),
+		],
+	},
+	{
+		// The card is a top-layer popover: a transformed, overflow-hidden ancestor must not clip or offset it.
+		name: "hover-card-transform",
+		route: HC_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await page.locator("#hover-card-transform-demo").scrollIntoViewIfNeeded();
+			await hcFocusFromKeyboard(page, "transform");
+			await hcPanel(page, "transform").waitFor({ state: "visible" });
+			await settle(page);
+			return page.evaluate(() => {
+				const panel = document.querySelector<HTMLElement>("#hc-transform .hover-card-panel");
+				const wrapper = document.querySelector<HTMLElement>("#hc-transform");
+				const box = document.querySelector<HTMLElement>("#hover-card-transform-demo > div");
+				if (!panel || !wrapper || !box) return { found: false };
+				const card = panel.getBoundingClientRect();
+				const anchor = wrapper.getBoundingClientRect();
+				const hit = document.elementFromPoint(card.left + card.width / 2, card.top + card.height / 2);
+				return {
+					found: true,
+					topLayer: panel.matches(":popover-open"),
+					startAligned: Math.abs(card.left - anchor.left) <= 1,
+					below: card.top >= anchor.bottom,
+					hitsItself: hit !== null && panel.contains(hit),
+					escapesBox: card.bottom > box.getBoundingClientRect().bottom,
+				};
+			});
+		},
+		failures: (seen) => [
+			...expectEqual("the card is open", seen.found, true),
+			...expectEqual("the card is in the top layer (:popover-open)", seen.topLayer, true),
+			...expectEqual("the card's start edge sits on the trigger's start edge", seen.startAligned, true),
+			...expectEqual("the card sits below the trigger", seen.below, true),
+			...expectEqual("the card's centre hit-tests to itself (not clipped)", seen.hitsItself, true),
+			...expectEqual("the card extends past the overflow-hidden ancestor", seen.escapesBox, true),
+		],
+	},
+	hcTouchCheck(
+		"hover-card-touch-first-tap",
+		async (page, capture) => {
+			await hcLink(page, "priya").tap();
+			await hcPanel(page, "priya").waitFor({ state: "visible" });
+			await capture("tapped", HC_DEMO);
+			return {
+				hash: await hcHash(page),
+				openedBy: await page.locator("#hc-priya").getAttribute("data-opened-by"),
+			};
+		},
+		(seen) => [
+			...expectEqual("the first tap did not navigate", seen.hash, ""),
+			...expectEqual("data-opened-by", seen.openedBy, "tap"),
+		],
+	),
+	hcTouchCheck(
+		"hover-card-touch-second-tap",
+		async (page) => {
+			await hcLink(page, "priya").tap();
+			await hcPanel(page, "priya").waitFor({ state: "visible" });
+			await hcLink(page, "priya").tap();
+			await settle(page);
+			return { hash: await hcHash(page), open: await hcIsOpen(page, "priya") };
+		},
+		(seen) => [
+			...expectEqual("the second tap followed the link", seen.hash, "#hc-target-priya"),
+			...expectEqual("the card closed", seen.open, false),
+		],
+	),
+	hcTouchCheck(
+		"hover-card-touch-outside",
+		async (page) => {
+			await hcLink(page, "priya").tap();
+			await hcPanel(page, "priya").waitFor({ state: "visible" });
+			await page.locator(`${HC_DEMO} h4`).tap();
+			await settle(page);
+			return { hash: await hcHash(page), open: await hcIsOpen(page, "priya") };
+		},
+		(seen) => [
+			...expectEqual("an outside tap closed the card", seen.open, false),
+			...expectEqual("an outside tap did not navigate", seen.hash, ""),
+		],
+	),
+	hcTouchCheck(
+		"hover-card-touch-on-card",
+		async (page) => {
+			await hcLink(page, "priya").tap();
+			await hcPanel(page, "priya").waitFor({ state: "visible" });
+			await hcPanel(page, "priya").tap();
+			await settle(page);
+			return { hash: await hcHash(page), open: await hcIsOpen(page, "priya") };
+		},
+		(seen) => [
+			...expectEqual("a tap on the card kept it open", seen.open, true),
+			...expectEqual("a tap on the card did not navigate", seen.hash, ""),
+		],
+	),
+	hcTouchCheck(
+		"hover-card-touch-switch",
+		async (page, capture) => {
+			await hcLink(page, "priya").tap();
+			await hcPanel(page, "priya").waitFor({ state: "visible" });
+			await hcLink(page, "jonas").tap();
+			await hcPanel(page, "jonas").waitFor({ state: "visible" });
+			await settle(page);
+			await capture("switched", HC_DEMO);
+			return {
+				hash: await hcHash(page),
+				priyaOpen: await hcIsOpen(page, "priya"),
+				jonasOpen: await hcIsOpen(page, "jonas"),
+			};
+		},
+		(seen) => [
+			...expectEqual("tapping another mention closed the first card", seen.priyaOpen, false),
+			...expectEqual("the second mention's card is open", seen.jonasOpen, true),
+			...expectEqual("neither tap navigated", seen.hash, ""),
+		],
+	),
+	hcTouchCheck(
+		"hover-card-touch-aria",
+		async (page) => {
+			await hcLink(page, "priya").tap();
+			await hcPanel(page, "priya").waitFor({ state: "visible" });
+			return page.evaluate(() => {
+				const link = document.querySelector("#hc-priya a");
+				const panel = document.querySelector("#hc-priya .hover-card-panel");
+				return {
+					expanded: link?.getAttribute("aria-expanded") ?? null,
+					haspopup: link?.getAttribute("aria-haspopup") ?? null,
+					describedByPanel:
+						panel !== null && (link?.getAttribute("aria-describedby") ?? "").split(" ").includes(panel.id),
+					role: panel?.getAttribute("role") ?? null,
+				};
+			});
+		},
+		(seen) => [
+			...expectEqual("no aria-expanded on the trigger", seen.expanded, null),
+			...expectEqual("no aria-haspopup on the trigger", seen.haspopup, null),
+			...expectEqual("aria-describedby names the panel", seen.describedByPanel, true),
+			...expectEqual("the panel is role=tooltip", seen.role, "tooltip"),
+		],
+	),
+	{
+		// Tooltip keeps its 1.0 touch behaviour (the browser's emulated hover opens it); only HoverCard taps twice.
+		name: "tooltip-touch-unchanged",
+		route: `${BASE}/components/tooltip/`,
+		viewport: MOBILE,
+		touch: true,
+		measure: async (page) => {
+			await page.getByRole("button", { name: "top", exact: true }).tap();
+			const tooltip = page.getByRole("tooltip", { name: "Copies the run id" });
+			await tooltip.waitFor({ state: "visible", timeout: 3000 });
+			return { open: await tooltip.isVisible() };
+		},
+		failures: (seen) => expectEqual("a tap opened the tooltip", seen.open, true),
+	},
+	{
+		// Guard: with a mouse, one click follows the link; nothing is intercepted.
+		name: "hover-card-mouse-click",
+		route: HC_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await hcLink(page, "priya").click();
+			await settle(page);
+			return { hash: await hcHash(page) };
+		},
+		failures: (seen) => expectEqual("one click navigated at once", seen.hash, "#hc-target-priya"),
+	},
+	{
+		// Guard: Tab opens the card, and Enter on the focused link navigates on the first press.
+		name: "hover-card-keyboard-enter",
+		route: HC_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await hcLink(page, "priya").focus();
+			await page.keyboard.press("Shift+Tab");
+			await page.keyboard.press("Tab");
+			await settle(page);
+			const openBefore = await hcIsOpen(page, "priya");
+			await page.keyboard.press("Enter");
+			await settle(page);
+			return { openBefore, hash: await hcHash(page) };
+		},
+		failures: (seen) => [
+			...expectEqual("Tab opened the card", seen.openBefore, true),
+			...expectEqual("the first Enter navigated", seen.hash, "#hc-target-priya"),
+		],
+	},
+];
 
 const CHECKS: Check[] = [
 	{
@@ -6886,7 +7620,491 @@ const CHECKS: Check[] = [
 			];
 		},
 	},
+	// [anchor: impact-preview]
+	...impactPreviewChecks,
+	// SettingTrace (1.3.0). Failure triage: a "demo:" line means the fixture no longer shows what
+	// it is meant to; a "component:" line means the rendered table is wrong for that fixture.
+	{
+		name: "setting-trace-source",
+		route: `${BASE}/components/setting-trace/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(SETTING_TRACE).scrollIntoViewIfNeeded();
+			const wide = await page.evaluate(readSettingTrace, SETTING_TRACE);
+			const narrow = await page.evaluate(readSettingTrace, SETTING_TRACE_NARROW);
+			await capture("table", `${SETTING_TRACE} .setting-trace-table`);
+			return { wide, narrow };
+		},
+		failures: (seen) => {
+			const wide = asRecord(seen.wide);
+			const narrow = asRecord(seen.narrow);
+			const rows = Array.isArray(wide.rows) ? wide.rows.map(asRecord) : [];
+			const [overridden, , source, inherits] = rows;
+			const tinted = rows.filter((row) => row.tinted === true).map((row) => row.scope);
+			return [
+				...expectEqual(
+					"demo: the fixture is default/org/team/project in that order",
+					rows.map((row) => row.scope),
+					["default", "org", "team", "project"],
+				),
+				...expectEqual(
+					"demo: the fixture's statuses are overridden, overridden, source, inherits",
+					rows.map((row) => row.status),
+					["overridden", "overridden", "source", "inherits"],
+				),
+				...expectEqual("component: only the source row is tinted", tinted, ["team"]),
+				...expectEqual("component: the tint is --primary-tint-active", source.tint, wide.probeTint),
+				...expectEqual("component: an overridden value is struck through", overridden.lineThrough, true),
+				...expectEqual("component: the source value is not struck through", source.lineThrough, false),
+				...expectEqual("component: an inheriting row shows a dash", inherits.value, "—"),
+				...expectEqual("component: the footer total is the source value", wide.total, "3"),
+				...expectEqual("component: the wide container shows Set by", wide.setByShown, true),
+				...expectEqual("demo: the second fixture sits under the 470px query", Number(narrow.width) < 470, true),
+				...expectEqual("component: a container under 470px hides Set by", narrow.setByShown, false),
+				...expectEqual("component: Status stays in the narrow container", narrow.statusShown, true),
+			];
+		},
+	},
+	{
+		name: "setting-trace-390",
+		route: `${BASE}/components/setting-trace/`,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await page.locator(SETTING_TRACE).scrollIntoViewIfNeeded();
+			const first = await page.evaluate(readSettingTrace, SETTING_TRACE);
+			const second = await page.evaluate(readSettingTrace, SETTING_TRACE_NARROW);
+			const pageOverflow = await page.evaluate(
+				() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+			);
+			await capture("table", `${SETTING_TRACE} .setting-trace-table`);
+			return { first, second, pageOverflow };
+		},
+		failures: (seen) => {
+			const first = asRecord(seen.first);
+			const second = asRecord(seen.second);
+			return [
+				...[first, second].flatMap((trace, index) => [
+					...expectEqual(`component: demo ${String(index + 1)} hides Set by at 390`, trace.setByShown, false),
+					...expectEqual(`component: demo ${String(index + 1)} keeps Status at 390`, trace.statusShown, true),
+					...(Number(trace.scrollWidth) <= Number(trace.clientWidth)
+						? []
+						: [
+								`component: demo ${String(index + 1)} overflows its box (scrollWidth ${String(trace.scrollWidth)} > clientWidth ${String(trace.clientWidth)})`,
+							]),
+				]),
+				...(Number(seen.pageOverflow) <= 1
+					? []
+					: [`component: the PAGE overflows horizontally by ${String(seen.pageOverflow)}px`]),
+			];
+		},
+	},
+	...otpChecks,
+	...hoverCardChecks,
 ];
+
+// --- OverlapFinder checks (1.3.0, task 6.1) ------------------------------------
+// Failure prefixes say whose fault it is: [demo] = the fixture no longer shows what the check pins
+// (see test/overlap-demo.test.ts), [component] = geometry or visibility the CSS/markup got wrong,
+// [check] = this measurement itself.
+
+const OVERLAP = "#overlap-finder-demo";
+const OVERLAP_NONE = "#overlap-finder-none-demo";
+
+type OverlapBoxRead = { cssStart: number; cssSize: number; dLeft: number; dWidth: number };
+
+type OverlapRead = {
+	bands: OverlapBoxRead[];
+	proposal: (OverlapBoxRead & { insideBand: boolean; pill: string; pillHitsLabel: string[] }) | null;
+	badge: string;
+	badgeClass: string;
+};
+
+/** Every band and the proposal box against the lane column and their own css vars (runs in the page). */
+const readOverlap = (scope: string): OverlapRead => {
+	const root = document.querySelector(scope);
+	const column = root?.querySelector(".overlap-axis-cell")?.getBoundingClientRect();
+	const read = (el: HTMLElement): OverlapBoxRead => {
+		const cssStart = Number.parseFloat(el.style.getPropertyValue("--time-axis-at"));
+		const cssSize = Number.parseFloat(el.style.getPropertyValue("--overlap-size"));
+		const box = el.getBoundingClientRect();
+		return {
+			cssStart,
+			cssSize,
+			dLeft: box.left - ((column?.left ?? Number.NaN) + (cssStart / 100) * (column?.width ?? Number.NaN)),
+			dWidth: box.width - (cssSize / 100) * (column?.width ?? Number.NaN),
+		};
+	};
+	const bandEls = [...(root?.querySelectorAll<HTMLElement>(".overlap-band") ?? [])];
+	const proposalEl = root?.querySelector<HTMLElement>(".overlap-proposal") ?? null;
+	const pillEl = root?.querySelector<HTMLElement>(".overlap-proposal-label") ?? null;
+	const badge = root?.querySelector(".badge");
+	const proposalBox = proposalEl?.getBoundingClientRect();
+	const pillBox = pillEl?.getBoundingClientRect();
+	const labelHits = [...(root?.querySelectorAll<HTMLElement>(".overlap-axis-wide .time-axis-tick") ?? [])].flatMap(
+		(tick) => {
+			const label = tick.querySelector<HTMLElement>(".time-axis-label");
+			if (!label || !pillBox) return [];
+			const colour = getComputedStyle(label).color;
+			if (colour === "rgba(0, 0, 0, 0)" || colour === "transparent") return [];
+			const box = label.getBoundingClientRect();
+			const overlaps =
+				box.left < pillBox.right && box.right > pillBox.left && box.top < pillBox.bottom && box.bottom > pillBox.top;
+			return overlaps ? [label.textContent] : [];
+		},
+	);
+	return {
+		bands: bandEls.map(read),
+		proposal:
+			proposalEl && proposalBox
+				? {
+						...read(proposalEl),
+						insideBand: bandEls.some((band) => {
+							const box = band.getBoundingClientRect();
+							return (
+								proposalBox.left >= box.left - 0.5 &&
+								proposalBox.right <= box.right + 0.5 &&
+								proposalBox.top >= box.top - 0.5 &&
+								proposalBox.bottom <= box.bottom + 0.5
+							);
+						}),
+						pill: pillEl?.textContent ?? "",
+						pillHitsLabel: labelHits,
+					}
+				: null,
+		badge: badge?.textContent ?? "",
+		badgeClass: badge?.className ?? "",
+	};
+};
+
+type OverlapNarrowRead = {
+	pageOverflow: number;
+	wideAxis: string;
+	narrowAxis: string;
+	localLabelsShown: number;
+	lastNamesShown: number;
+	placesShown: number;
+	visibleAxisLabels: string[];
+};
+
+/** What the narrow container hides, by computed display / colour (runs in the page). */
+const readOverlapNarrow = (scope: string): OverlapNarrowRead => {
+	const root = document.querySelector(scope);
+	const shown = (selector: string): number =>
+		[...(root?.querySelectorAll<HTMLElement>(selector) ?? [])].filter((el) => getComputedStyle(el).display !== "none")
+			.length;
+	const axis = (name: string): string => {
+		const el = root?.querySelector(name);
+		return el ? getComputedStyle(el).display : "missing";
+	};
+	const visibleAxisLabels = [
+		...(root?.querySelectorAll<HTMLElement>(".overlap-axis-narrow .time-axis-tick") ?? []),
+	].flatMap((tick) => {
+		const label = tick.querySelector<HTMLElement>(".time-axis-label");
+		if (!label || getComputedStyle(label).color === "rgba(0, 0, 0, 0)") return [];
+		return [label.textContent];
+	});
+	return {
+		pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+		wideAxis: axis(".overlap-axis-wide"),
+		narrowAxis: axis(".overlap-axis-narrow"),
+		localLabelsShown: shown(".overlap-local"),
+		lastNamesShown: shown(".overlap-last"),
+		placesShown: shown(".overlap-place"),
+		visibleAxisLabels,
+	};
+};
+
+type OverlapNoneRead = {
+	badge: string;
+	badgeClass: string;
+	bands: number;
+	proposals: number;
+	lanes: number;
+	summary: string;
+};
+
+const readOverlapNone = (scope: string): OverlapNoneRead => {
+	const root = document.querySelector(scope);
+	const badge = root?.querySelector(".badge");
+	return {
+		badge: badge?.textContent ?? "",
+		badgeClass: badge?.className ?? "",
+		bands: root?.querySelectorAll(".overlap-band").length ?? -1,
+		proposals: root?.querySelectorAll(".overlap-proposal").length ?? -1,
+		lanes: root?.querySelectorAll("ul.overlap-lanes > li").length ?? -1,
+		summary: root?.querySelector("p.sr-only")?.textContent ?? "",
+	};
+};
+
+const overlapBoxFailures = (label: string, box: OverlapBoxRead): string[] =>
+	Math.abs(box.dLeft) <= 1 && Math.abs(box.dWidth) <= 1
+		? []
+		: [
+				`[component] ${label} is off its css vars by ${String(box.dLeft)} / ${String(box.dWidth)}px (start ${String(box.cssStart)}%, size ${String(box.cssSize)}%)`,
+			];
+
+const overlapFinderChecks: Check[] = [
+	{
+		// Each band's box matches spanPercent of the shared windows (13:30–14:00 and 14:30–16:00 of
+		// 06–24 UTC) within 1px, and the proposal box (14:30–15:15, inside the second window) lies
+		// inside a band. The pill must not sit on top of a visible axis label.
+		name: "overlap-finder-bands",
+		route: `${BASE}/components/overlap-finder/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(OVERLAP).scrollIntoViewIfNeeded();
+			await settle(page);
+			const seen = await page.evaluate(readOverlap, OVERLAP);
+			await capture("proposal", OVERLAP);
+			return { seen };
+		},
+		failures: (result) => {
+			const seen = result.seen as OverlapRead;
+			return [
+				...expectEqual(
+					"[demo] shared windows as band vars (start, size)",
+					seen.bands.map((band) => [band.cssStart, band.cssSize]),
+					[
+						[41.6667, 2.7778],
+						[47.2222, 8.3333],
+					],
+				),
+				...seen.bands.flatMap((band, i) => overlapBoxFailures(`band ${String(i)}`, band)),
+				...(seen.proposal === null
+					? ["[component] no proposal box drawn (the demo's first slot is 14:30–15:15)"]
+					: [
+							...expectEqual(
+								"[demo] proposal vars (start, size)",
+								[seen.proposal.cssStart, seen.proposal.cssSize],
+								[47.2222, 4.1667],
+							),
+							...overlapBoxFailures("proposal", seen.proposal),
+							...(seen.proposal.insideBand ? [] : ["[component] the proposal box is not inside a band"]),
+							...expectEqual("[demo] pill text", seen.proposal.pill, "14:30–15:15"),
+							...expectEqual("[component] axis labels under the pill", seen.proposal.pillHitsLabel, []),
+						]),
+				...expectEqual("[demo] badge", seen.badge, "2h shared"),
+			];
+		},
+	},
+	{
+		// 390px: the narrow container swaps to the 3.5 h axis, hides the in-bar local labels, the
+		// last names and the places, and the page itself never overflows.
+		name: "overlap-finder-390",
+		route: `${BASE}/components/overlap-finder/`,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await page.locator(OVERLAP).scrollIntoViewIfNeeded();
+			await settle(page);
+			const seen = await page.evaluate(readOverlapNarrow, OVERLAP);
+			await capture("narrow", OVERLAP);
+			return { seen };
+		},
+		failures: (result) => {
+			const seen = result.seen as OverlapNarrowRead;
+			return [
+				...(seen.pageOverflow <= 1
+					? []
+					: [`[component] the PAGE overflows horizontally by ${String(seen.pageOverflow)}px at 390`]),
+				...expectEqual("[component] wide axis hidden (narrow container query did not match?)", seen.wideAxis, "none"),
+				...expectEqual("[component] narrow axis shown", seen.narrowAxis === "none", false),
+				...expectEqual("[component] in-bar local labels hidden", seen.localLabelsShown, 0),
+				...expectEqual("[component] last names hidden", seen.lastNamesShown, 0),
+				...expectEqual("[component] places hidden", seen.placesShown, 0),
+				...expectEqual(
+					"[component] labels within 3.5 h of the proposal turn transparent (12, 15, 18)",
+					seen.visibleAxisLabels,
+					["06", "09", "21", "24"],
+				),
+			];
+		},
+	},
+	{
+		// The fixture whose required lanes never meet: the warning badge, no band, no proposal.
+		name: "overlap-finder-none",
+		route: `${BASE}/components/overlap-finder/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(OVERLAP_NONE).scrollIntoViewIfNeeded();
+			await settle(page);
+			const seen = await page.evaluate(readOverlapNone, OVERLAP_NONE);
+			await capture("none", OVERLAP_NONE);
+			return { seen };
+		},
+		failures: (result) => {
+			const seen = result.seen as OverlapNoneRead;
+			return [
+				...expectEqual("[component] badge text", seen.badge, "No shared time"),
+				...expectEqual("[component] warning badge", seen.badgeClass.includes("badge-warning"), true),
+				...expectEqual("[component] bands drawn", seen.bands, 0),
+				...expectEqual("[component] proposals drawn", seen.proposals, 0),
+				...expectEqual("[demo] lanes in the fixture", seen.lanes, 3),
+				...expectEqual("[component] summary", seen.summary, "No time is shared by everyone required."),
+			];
+		},
+	},
+];
+CHECKS.push(...overlapFinderChecks);
+
+const SETTING_TRACE = "#setting-trace-demo";
+const SETTING_TRACE_NARROW = "#setting-trace-narrow-demo";
+
+/** One SettingTrace demo section: per-row status, tint, strikethrough, plus the container-query state. */
+function readSettingTrace(scope: string): Record<string, unknown> {
+	const root = document.querySelector(`${scope} .setting-trace`);
+	if (!root) return { missing: true };
+	const probe = document.createElement("span");
+	probe.style.background = "var(--primary-tint-active)";
+	root.append(probe);
+	const probeTint = getComputedStyle(probe).backgroundColor;
+	probe.remove();
+	const shown = (selector: string): boolean => {
+		const el = root.querySelector(selector);
+		return el !== null && getComputedStyle(el).display !== "none";
+	};
+	const rows = [...root.querySelectorAll("tbody tr")].map((row) => {
+		const value = row.querySelector(".setting-trace-value");
+		const tint = getComputedStyle(row.querySelector("th") ?? row).backgroundColor;
+		return {
+			scope: row.querySelector(".setting-trace-scope")?.textContent ?? null,
+			status: row.getAttribute("data-status"),
+			value: value?.textContent ?? null,
+			tint,
+			tinted: tint === probeTint,
+			lineThrough: value ? getComputedStyle(value).textDecorationLine.includes("line-through") : false,
+		};
+	});
+	return {
+		rows,
+		probeTint,
+		total: root.querySelector("tfoot .setting-trace-value")?.textContent ?? null,
+		setByShown: shown("thead .setting-trace-setby") && shown("tbody .setting-trace-setby"),
+		statusShown: shown("thead th:last-child") && shown("tbody .setting-trace-status"),
+		width: root.getBoundingClientRect().width,
+		scrollWidth: root.scrollWidth,
+		clientWidth: root.clientWidth,
+	};
+}
+
+// --- Confirm-with-a-code recipe (1.3.0, task 7.1) -----------------------------------
+// Native state only: document.activeElement, the input's selection, the Verify button's `disabled`
+// property and the aria-describedby target. The demo's fake verifier accepts 482916.
+
+const CODE_ROUTE = `${BASE}/patterns/modals/`;
+const CODE_DEMO = "#confirm-with-code-demo";
+const CODE_DIALOG = "dialog[open][role='alertdialog']";
+const CODE_SCOPE = { dialog: CODE_DIALOG, demo: CODE_DEMO };
+
+type CodeDialogRead = {
+	open: boolean;
+	focusId: string | null;
+	focusIsVerify: boolean;
+	value: string | null;
+	selection: [number, number];
+	verifyDisabled: boolean | null;
+	invalid: string | null;
+	describedText: string | null;
+	describedVisible: boolean;
+	alertText: string | null;
+	removedLines: number;
+	applyDisabled: boolean;
+};
+
+/** The recipe's dialog and page state (runs in the page). */
+const readCodeDialog = (scope: { dialog: string; demo: string }): CodeDialogRead => {
+	const dialog = document.querySelector(scope.dialog);
+	const input = dialog?.querySelector<HTMLInputElement>("#confirm-code-input") ?? null;
+	const verify = dialog?.querySelector<HTMLButtonElement>(".btn-primary") ?? null;
+	const describedId = input?.getAttribute("aria-describedby") ?? null;
+	const described = describedId === null ? null : document.getElementById(describedId);
+	const rect = described?.getBoundingClientRect();
+	const active = document.activeElement;
+	const apply = [...document.querySelectorAll<HTMLButtonElement>(`${scope.demo} .btn`)].find(
+		(button) => button.textContent.trim() === "Apply change",
+	);
+	return {
+		open: dialog !== null,
+		focusId: active?.id ?? null,
+		focusIsVerify: verify !== null && active === verify,
+		value: input?.value ?? null,
+		selection: [input?.selectionStart ?? -1, input?.selectionEnd ?? -1],
+		verifyDisabled: verify?.disabled ?? null,
+		invalid: input?.getAttribute("aria-invalid") ?? null,
+		describedText: described?.textContent.trim() ?? null,
+		describedVisible: rect !== undefined && rect.width > 0 && rect.height > 0,
+		alertText: dialog?.querySelector("[role='alert']")?.textContent.trim() ?? null,
+		removedLines: document.querySelectorAll(`${scope.demo} .diff-line-removed`).length,
+		applyDisabled: apply?.disabled ?? false,
+	};
+};
+
+const confirmWithCodeChecks: Check[] = [
+	{
+		name: "confirm-with-code",
+		route: CODE_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(CODE_DEMO).scrollIntoViewIfNeeded();
+			await page.locator(CODE_DEMO).getByRole("button", { name: "Apply change" }).click();
+			await page.locator(CODE_DIALOG).waitFor({ state: "visible" });
+			await settle(page);
+			const opened = await page.evaluate(readCodeDialog, CODE_SCOPE);
+			await capture("open", CODE_DIALOG);
+
+			await page.keyboard.type("11111");
+			await settle(page);
+			const partial = await page.evaluate(readCodeDialog, CODE_SCOPE);
+			await page.keyboard.type("1");
+			await settle(page);
+			const full = await page.evaluate(readCodeDialog, CODE_SCOPE);
+
+			await page.keyboard.press("Enter");
+			await page.locator(`${CODE_DIALOG} [role='alert']`).waitFor({ state: "visible" });
+			await settle(page);
+			const wrong = await page.evaluate(readCodeDialog, CODE_SCOPE);
+			await capture("wrong", CODE_DIALOG);
+
+			await page.keyboard.type("482916");
+			await settle(page);
+			await page.keyboard.press("Enter");
+			await page.locator(CODE_DIALOG).waitFor({ state: "hidden" });
+			await page.locator(".toast", { hasText: "Access updated" }).waitFor({ state: "visible" });
+			await settle(page);
+			const applied = await page.evaluate(readCodeDialog, CODE_SCOPE);
+			await capture("applied", CODE_DEMO);
+			return { opened, partial, full, wrong, applied };
+		},
+		failures: (seen) => {
+			const opened = seen.opened as CodeDialogRead;
+			const partial = seen.partial as CodeDialogRead;
+			const full = seen.full as CodeDialogRead;
+			const wrong = seen.wrong as CodeDialogRead;
+			const applied = seen.applied as CodeDialogRead;
+			return [
+				...expectEqual("opened: the dialog is open", opened.open, true),
+				...expectEqual("opened: focus starts in the code field", opened.focusId, "confirm-code-input"),
+				...expectEqual("opened: Verify is disabled with no code", opened.verifyDisabled, true),
+				...expectEqual("partial: five digits typed", partial.value, "11111"),
+				...expectEqual("partial: Verify stays disabled", partial.verifyDisabled, true),
+				...expectEqual("full: six digits typed", full.value, "111111"),
+				...expectEqual("full: Verify is enabled", full.verifyDisabled, false),
+				...expectEqual("wrong: focus is back in the code field", wrong.focusId, "confirm-code-input"),
+				...expectEqual("wrong: focus is not on Verify", wrong.focusIsVerify, false),
+				...expectEqual("wrong: the code is selected for retyping", wrong.selection, [0, 6]),
+				...expectEqual("wrong: the field is aria-invalid", wrong.invalid, "true"),
+				...(wrong.alertText !== null && wrong.alertText.includes("didn't match")
+					? []
+					: [`wrong: the alert region says ${JSON.stringify(wrong.alertText)}, expected the mismatch message`]),
+				...expectEqual("wrong: aria-describedby resolves to the alert text", wrong.describedText, wrong.alertText),
+				...expectEqual("wrong: the linked error text is visible", wrong.describedVisible, true),
+				...expectEqual("applied: the dialog is closed", applied.open, false),
+				...expectEqual("applied: the preview has no one losing access", applied.removedLines, 0),
+				...expectEqual("applied: Apply change is disabled", applied.applyDisabled, true),
+			];
+		},
+	},
+];
+CHECKS.push(...confirmWithCodeChecks);
 
 const wanted = (slug: string) => !only || only.includes(slug);
 // --only doubles as a check filter: a name in the list runs that check alone (page slugs are

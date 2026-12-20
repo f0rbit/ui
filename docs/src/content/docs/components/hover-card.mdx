@@ -1,0 +1,59 @@
+---
+description: A one-line description card for a link, opened by hover or focus and by a first tap on touch
+title: HoverCard
+---
+
+import { HoverCardDemo } from '../../../components/demos/HoverCardDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<HoverCardDemo client:load />
+
+## Usage
+
+```tsx
+import { HoverCard, Avatar } from "@f0rbit/ui";
+
+<HoverCard
+  content={
+    <>
+      <Avatar name="Priya Raman" size="sm" />
+      <b class="hover-card-strong">Priya Raman</b>
+      <span>Platform lead</span>
+      <span class="hover-card-sep" aria-hidden="true">·</span>
+      <span class="hover-card-mono">14:12</span>
+      <span>London</span>
+    </>
+  }
+>
+  <a href="/people/priya">@priya</a>
+</HoverCard>
+```
+
+HoverCard ships only the card surface. The content and the look of the trigger (the dotted underline, the open state keyed on `.hover-card[data-open]`) are yours, as in the demo above. Three helper classes style the usual line: `.hover-card-strong` (the name), `.hover-card-sep` (a muted separator) and `.hover-card-mono` (a tabular time).
+
+## Tooltip, HoverCard or Popover?
+
+- **Tooltip** labels a control: instant, centred, short text.
+- **HoverCard** previews what a link leads to: delayed, start-aligned, one line, and the pointer can travel into it.
+- **Popover** is for anything you click or that contains controls.
+
+## Props
+
+<PropsTable props={getComponent("HoverCard").props} client:load />
+
+## Accessibility
+
+- The card is `role="tooltip"` and always in the DOM (`hidden` while closed). The trigger's first element gets `aria-describedby`, so a screen reader reads the card as the link's description without opening anything.
+- The trigger never gets `aria-expanded` or `aria-haspopup`: it stays a link. Because the card is a description, its content must be non-interactive. A link or button inside belongs in a Popover.
+- Keyboard focus opens the card immediately; blur and Escape close it. Focus never moves into the card. Escape closes only the card when it is inside a Modal.
+- `data-open` marks the open root, and `data-opened-by` is `"hover"`, `"focus"` or `"tap"`.
+
+## Touch: tap twice
+
+On a finger tap the first tap opens the card and nothing else; a second tap on the same mention follows the link. Only a real touch tap is ever held back, decided per gesture and never from media queries, so a mouse, a pen, the keyboard (Enter) and screen-reader activations follow the link at once. A tap-opened card closes on a tap outside it, on another mention, on Escape or on the second tap.
+
+## Behaviour
+
+- Pointer hover opens the card after `openDelay` (500 ms) and the card closes `closeDelay` (300 ms) after the pointer has left both the trigger and the card.
+- While open, the card renders in the top layer like Tooltip and Popover, pinned under the start of the trigger, flipping and shifting to stay inside the viewport. Without the Popover API it keeps a CSS-placed fallback.

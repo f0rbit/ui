@@ -7,6 +7,7 @@ import { For, Show, type JSX } from "@solidjs/web";
 import {
 	Accordion,
 	AccordionItem,
+	AlertDialog,
 	Badge,
 	Banner,
 	Button,
@@ -23,11 +24,13 @@ import {
 	Empty,
 	ErrorState,
 	FileDrop,
+	HoverCard,
 	Checkbox,
 	ChipInput,
 	Combobox,
 	Fieldset,
 	IconBookmark,
+	ImpactPreview,
 	Input,
 	JsonTree,
 	Kbd,
@@ -40,6 +43,8 @@ import {
 	NavItem,
 	NavList,
 	NumberInput,
+	OverlapFinder,
+	OtpInput,
 	PageHeader,
 	Popover,
 	Progress,
@@ -63,10 +68,13 @@ import {
 	Toggle,
 	Toolbar,
 	ToolbarSeparator,
+	Tooltip,
 	Tree,
 	Waterfall,
 	type WaterfallSpan,
+	SettingTrace,
 } from "../src/index";
+import { haldenDuration, haldenLanes, haldenRange, haldenSlots } from "../docs/src/components/demos/overlap-fixture";
 
 const noop = () => undefined;
 
@@ -681,6 +689,118 @@ export const cases: Record<string, () => JSX.Element> = {
 			columns={[{ key: "kind", header: "kind", render: (span) => <b>{span.tone ?? "ok"}</b> }]}
 		/>
 	),
+	// OverlapFinder (1.3.0): the Halden fixture with its derived first-fit proposal and day shift.
+	"OverlapFinder day": () => (
+		<OverlapFinder
+			label="Billing API access review"
+			description="45 min · Tue 12 Jan 2027"
+			lanes={haldenLanes}
+			range={haldenRange}
+			duration={haldenDuration}
+		/>
+	),
+	// A filled actions slot (JSX read through slot()) beside a controlled proposal.
+	"OverlapFinder actions": () => (
+		<OverlapFinder
+			label="Billing API access review"
+			lanes={haldenLanes}
+			range={haldenRange}
+			duration={haldenDuration}
+			proposal={haldenSlots[1]}
+			actions={
+				<>
+					<Button variant="ghost" size="sm">
+						Other slots
+					</Button>
+					<Button variant="primary" size="sm">
+						Propose 15:15 UTC
+					</Button>
+				</>
+			}
+		/>
+	),
+	// [anchor: impact-preview] both folds, a detail and a role on the removed line
+	"ImpactPreview folded": () => (
+		<ImpactPreview
+			label="access · billing-api"
+			removed={[{ id: "kai", name: "Kai Brennan", detail: "2 open reviews", role: "guest" }]}
+			added={["Aiko", "Ben", "Chloé", "Dev", "Elif", "Felix"].map((name) => ({
+				id: name,
+				name,
+				role: "developer",
+			}))}
+			unchanged={[
+				{ id: "priya", name: "Priya Raman" },
+				{ id: "jonas", name: "Jonas Weber" },
+			]}
+			unchangedSummary="Platform team"
+			addedVisible={4}
+		/>
+	),
+	// [anchor: impact-preview] nothing to fold
+	"ImpactPreview unfolded": () => (
+		<ImpactPreview
+			label="access · docs"
+			removed={[]}
+			added={[{ id: "aiko", name: "Aiko", role: "viewer" }]}
+			unchanged={[]}
+		/>
+	),
+	// SettingTrace (1.3.0): a source Badge, an inherits Badge, a plain overridden caption, the footer's split "from" parts.
+	"SettingTrace layers": () => (
+		<SettingTrace
+			label="Required approvals"
+			settingKey="deploy.approvals.required"
+			layers={[
+				{ kind: "set", scope: "default", name: "Built-in", value: 1, setBy: "system" },
+				{ kind: "set", scope: "org", name: "Halden", value: 2, setBy: "dana" },
+				{ kind: "set", scope: "team", name: "Platform", value: 3, setBy: "priya" },
+				{ kind: "inherit", scope: "project", name: "billing-api" },
+			]}
+		/>
+	),
+	// OtpInput (1.3.0): slots rendered from the value, the input bound as a property (no server-only child).
+	"OtpInput partial": () => <OtpInput label="Verification code" defaultValue="4829" />,
+	// Siblings before and after: a hydration-id drift in the slots would show up on the later components.
+	"OtpInput after NumberInput": () => (
+		<div>
+			<NumberInput label="replicas" min={0} max={12} value={4} onChange={noop} />
+			<OtpInput label="Verification code" defaultValue="4829" />
+			<OtpInput label="Backup code" hideLabel value="123456" error aria-describedby="otp-error" />
+			<Textarea data-demo="after-otp" value="static" />
+		</div>
+	),
+	// JSX in both slots, with siblings before and after: the trigger resolves once and the content
+	// is read once, so later siblings' hydration keys stay aligned.
+	"HoverCard mention": () => (
+		<>
+			<Badge>before</Badge>
+			<HoverCard content={<span>Priya Raman · Platform lead</span>}>
+				<a href="#priya">@priya</a>
+			</HoverCard>
+			<Badge>after</Badge>
+		</>
+	),
+	Tooltip: () => (
+		<>
+			<Badge>before</Badge>
+			<Tooltip content={<b>Copies the run id</b>}>
+				<button type="button">copy</button>
+			</Tooltip>
+			<Badge>after</Badge>
+		</>
+	),
+	// Modal renders nothing on the server (the dialog opens client-side), so the case needs siblings
+	// to have markup at all: a JSX body, retryFocus and confirmDisabled must not shift their keys.
+	"AlertDialog body": () => (
+		<div>
+			<p>before</p>
+			<AlertDialog open title="Verify" description="Enter the code." confirmDisabled retryFocus={() => undefined}>
+				<input aria-label="code" />
+			</AlertDialog>
+			<p>after</p>
+		</div>
+	),
 };
 
 const field = (root: Element, selector: string) => {
@@ -734,6 +854,25 @@ const captionIs =
 		const caption = root.querySelector(".field-caption");
 		if (expected === null) return caption === null ? [] : ["caption rendered under hideLabel"];
 		return caption?.textContent === expected ? [] : [`caption shows ${JSON.stringify(caption?.textContent)}`];
+	};
+
+/**
+ * The nth OtpInput's first paint: the input's value, the digit in every slot (comma-joined, empty
+ * slots as ""), and no active slot or caret before anything is focused.
+ */
+const otpFirstPaint =
+	(index: number, value: string, digits: string) =>
+	(root: Element): string[] => {
+		const box = root.querySelectorAll(".otp-input-box").item(index);
+		const slots = [...box.querySelectorAll(".otp-input-slot")].map((slot) => slot.textContent).join(",");
+		return [
+			box.querySelector<HTMLInputElement>(".otp-input-field")?.value === value
+				? ""
+				: `otp ${String(index)} lost its value`,
+			slots === digits ? "" : `otp ${String(index)} slots show ${slots}`,
+			box.querySelectorAll(".otp-input-sep").length === 1 ? "" : `otp ${String(index)} separator count`,
+			box.querySelector("[data-active], .otp-input-caret") === null ? "" : `otp ${String(index)} active before focus`,
+		].filter(Boolean);
 	};
 
 /** Assertions on the parsed server markup and on the hydrated DOM (`test/hydration.ts`). */
@@ -1053,4 +1192,103 @@ export const checks: Partial<Record<string, (root: Element, phase: "server" | "h
 			root.querySelectorAll(".waterfall-axis-cell .time-axis-tick").length > 2 ? "" : "axis ticks missing",
 		].filter(Boolean);
 	},
+	// Two bands at 41.6667% / 47.2222%, the first-fit proposal at 14:30 and each person's local
+	// time (Noah rolls into Wednesday); no actions slot, so no footer actions at all.
+	"OverlapFinder day": (root) => {
+		const bands = [...root.querySelectorAll(".overlap-band")].map((band) =>
+			(band.getAttribute("style") ?? "").replace(/\s+/g, ""),
+		);
+		return overlapProblems(root, [
+			bands.length === 2 &&
+			bands[0]?.includes("--time-axis-at:41.6667%") &&
+			bands[1]?.includes("--time-axis-at:47.2222%")
+				? ""
+				: `band positions drifted: ${bands.join(" | ")}`,
+			overlapMeta(root, "priya") === "London · 14:30" ? "" : `priya meta: ${overlapMeta(root, "priya")}`,
+			overlapMeta(root, "jonas") === "Berlin · 15:30" ? "" : `jonas meta: ${overlapMeta(root, "jonas")}`,
+			overlapMeta(root, "noah") === "Adelaide · 01:00Wed" ? "" : `noah meta: ${overlapMeta(root, "noah")}`,
+			root.querySelector(".overlap-proposal-label")?.textContent === "14:30–15:15" ? "" : "proposal pill drifted",
+			root.querySelector(".overlap-actions") === null ? "" : "an empty actions slot rendered a footer",
+		]);
+	},
+	// The controlled 15:15 proposal moves every local time; both footer buttons survive as JSX.
+	"OverlapFinder actions": (root) => {
+		const buttons = [...root.querySelectorAll(".overlap-actions button")].map((button) => button.textContent);
+		return overlapProblems(root, [
+			overlapMeta(root, "priya") === "London · 15:15" ? "" : `priya meta: ${overlapMeta(root, "priya")}`,
+			root.querySelector(".overlap-caption")?.textContent === "UTC · local at 15:15" ? "" : "axis caption drifted",
+			buttons.join("|") === "Other slots|Propose 15:15 UTC" ? "" : `actions slot lost its JSX: ${buttons.join("|")}`,
+		]);
+	},
+	// [anchor: impact-preview]
+	"ImpactPreview folded": (root) => {
+		const lineItems = [...root.querySelectorAll(".impact-preview-lines > li")];
+		const buttons = [...root.querySelectorAll(".impact-preview-fold-btn")];
+		return [
+			lineItems.length === 7 ? "" : `expected 7 lines (1 removed, 4 added, 2 folds), found ${String(lineItems.length)}`,
+			buttons.map((button) => button.getAttribute("aria-expanded")).join() === "false,false"
+				? ""
+				: "a fold lost aria-expanded=false",
+			buttons.map((button) => button.getAttribute("aria-controls")).every((id) => id === root.querySelector("ul")?.id)
+				? ""
+				: "a fold's aria-controls no longer names the list",
+			root.querySelector(".impact-preview-header .sr-only")?.textContent ===
+			"1 loses access, 6 gain access, 2 unchanged"
+				? ""
+				: "the sr-only summary drifted",
+			root.querySelector(".impact-preview-stats")?.textContent === "−1+62 unchanged" ? "" : "the header counts drifted",
+			root.querySelector(".impact-preview-line .sr-only")?.textContent === "loses access: "
+				? ""
+				: "the removed line lost its sr-only prefix",
+			buttons.at(1)?.textContent === "2 unchanged · Platform teamexpand" ? "" : "the unchanged fold text drifted",
+		].filter(Boolean);
+	},
+	// [anchor: impact-preview]
+	"ImpactPreview unfolded": (root) =>
+		[
+			root.querySelectorAll(".impact-preview-lines > li").length === 1 ? "" : "expected a single line",
+			root.querySelector(".impact-preview-fold-btn") === null ? "" : "a fold rendered with nothing to fold",
+			root.querySelector(".impact-preview-stat-removed") === null ? "" : "the header kept an empty removed count",
+		].filter(Boolean),
+	// Statuses derive from the layers (the last set layer is the source) and the footer names it.
+	"SettingTrace layers": (root) => {
+		const statuses = [...root.querySelectorAll("tbody tr")].map((row) => row.getAttribute("data-status"));
+		const badges = [...root.querySelectorAll("tbody .badge")].map((badge) => badge.textContent);
+		return [
+			statuses.join(",") === "overridden,overridden,source,inherits" ? "" : `statuses drifted: ${statuses.join(",")}`,
+			badges.join(",") === "source,inherits" ? "" : `status badges drifted: ${badges.join(",")}`,
+			root.querySelector("tfoot .setting-trace-setby")?.textContent === "from team · Platform"
+				? ""
+				: "the footer lost its source layer",
+			root.querySelector("tfoot .setting-trace-from-scope")?.textContent === "team"
+				? ""
+				: "the footer scope span is missing",
+			root.querySelector("caption")?.textContent === "Required approvals" ? "" : "the caption lost the label",
+		].filter(Boolean);
+	},
+	// "4829" + two empty slots, one separator, nothing active on first paint (no focus yet).
+	"OtpInput partial": otpFirstPaint(0, "4829", "4,8,2,9,,"),
+	"OtpInput after NumberInput": (root, phase) => {
+		const fields = [...root.querySelectorAll(".otp-input-field")];
+		return [
+			...otpFirstPaint(0, "4829", "4,8,2,9,,")(root),
+			...otpFirstPaint(1, "123456", "1,2,3,4,5,6")(root),
+			fields.at(1)?.getAttribute("aria-invalid") === "true" ? "" : "error lost aria-invalid",
+			fields.at(0)?.hasAttribute("aria-invalid") ? "aria-invalid on the wrong box" : "",
+			fields.at(1)?.getAttribute("aria-describedby") === "otp-error" ? "" : "aria-describedby lost",
+			root.querySelectorAll(".otp-input-error").length === 1 ? "" : "error class on the wrong boxes",
+			valueIs('textarea[data-demo="after-otp"]', "static")(root, phase).join(""),
+			valueIs(".number-input-field", "4")(root, phase).join(""),
+		].filter(Boolean);
+	},
 };
+
+const overlapMeta = (root: Element, id: string): string =>
+	root.querySelector(`[data-lane="${id}"] .overlap-meta`)?.textContent ?? "";
+
+const overlapProblems = (root: Element, problems: string[]): string[] =>
+	[
+		...problems.filter(Boolean),
+		root.querySelectorAll("ul.overlap-lanes > li").length === 4 ? "" : "lane rows lost",
+		root.querySelector("p.sr-only")?.textContent.includes("14:30–16:00 UTC") === true ? "" : "summary text lost",
+	].filter(Boolean);

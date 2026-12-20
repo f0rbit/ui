@@ -1,4 +1,4 @@
-# @f0rbit/ui v1.2.0 - Full Documentation
+# @f0rbit/ui v1.3.0 - Full Documentation
 
 > A packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps
 
@@ -995,6 +995,14 @@ export function IconCheck(props: IconProps) {
 	return (
 		<Svg {...props}>
 			<path d="M20 6 9 17l-5-5" />
+		</Svg>
+	);
+}
+
+export function IconMoon(props: IconProps) {
+	return (
+		<Svg {...props}>
+			<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
 		</Svg>
 	);
 }
@@ -5865,7 +5873,8 @@ import {
 } from "solid-js";
 import { isServer, type JSX } from "@solidjs/web";
 import { Button } from "./button";
-import { Modal, ModalBody, ModalFooter, ModalTitle } from "./modal";
+import { Modal, ModalBody, ModalFooter, ModalTitle, type ModalInitialFocus } from "./modal";
+import { slot } from "./slot";
 
 export type AlertDialogTone = "default" | "destructive";
 
@@ -5886,6 +5895,18 @@ export type AlertDialogProps = {
 	onCancel?: () => void;
 	/** Renders the inline error shown when `onConfirm` rejects. Default: "That didn't work. Try again.". */
 	errorMessage?: (error: unknown) => JSX.Element;
+	/**
+	 * Body content, after the description and before the error region. While it is passed,
+	 * Enter in a single-line text input inside it runs the Confirm path (ignored while an
+	 * attempt is pending or `confirmDisabled` is set).
+	 */
+	children?: JSX.Element;
+	/** Where focus lands on open. Default: the Cancel button. */
+	initialFocus?: ModalInitialFocus;
+	/** The focus target after a failed attempt, resolved once the controls are re-enabled. Default: the Confirm button. */
+	retryFocus?: () => HTMLElement | undefined;
+	/** Disables Confirm; the click and Enter paths both honour it. */
+	confirmDisabled?: boolean;
 	// `onClose` is omitted: it collides with the native <dialog> close event, and the
 	// dialog's close is the cancel path, which stays internal.
 } & Omit<JSX.DialogHtmlAttributes<HTMLDialogElement>, "onClose">;
@@ -5899,6 +5920,7 @@ export type ConfirmDialogOptions = Omit<AlertDialogProps, "open" | "onConfirm" |
 const DEFAULT_CONFIRM_LABEL = "Confirm";
 const DEFAULT_CANCEL_LABEL = "Cancel";
 const DEFAULT_ERROR_MESSAGE = "That didn't work. Try again.";
+const TEXT_INPUT_TYPES = new Set(["text", "search", "email", "url", "tel", "password", "number"]);
 
 /**
  * A modal confirmation dialog: `role="alertdialog"`, labelled by its title, described
@@ -5923,8 +5945,13 @@ export function AlertDialog(props: AlertDialogProps) {
 		"onConfirm",
 		"onCancel",
 		"errorMessage",
+		"children",
+		"initialFocus",
+		"retryFocus",
+		"confirmDisabled",
 		"class",
 	);
+	const body = slot(() => props.children);
 	const [attempt, setAttempt] = createSignal(0);
 	// The confirm attempt lives in the graph: the memo returns `onConfirm`'s promise,
 	// so a rejection is caught here and surfaces through the <Errored> region — never
@@ -5965,9 +5992,9 @@ export function AlertDialog(props: AlertDialogProps) {
 	 * so a still-busy target waits for the next flush to commit.
 	 */
 	const refocusConfirm = () => {
-		const target = confirm_ref;
+		const target = props.retryFocus?.() ?? confirm_ref;
 		if (!target?.isConnected) return;
-		if (target.disabled) onFlush(refocusConfirm);
+		if (target.matches(":disabled")) onFlush(refocusConfirm);
 		else target.focus();
 	};
 
@@ -5977,12 +6004,23 @@ export function AlertDialog(props: AlertDialogProps) {
 	};
 
 	const handleConfirm = () => {
-		if (isPending(() => outcome())) return;
+		if (props.confirmDisabled || isPending(() => outcome())) return;
 		// Disabling the busy Confirm on commit would drop its focus to <body>: park it
 		// on Cancel (which stays enabled) so focus never leaves the dialog while the
 		// attempt is in flight. The failed-attempt settle path moves it back.
 		if (document.activeElement === confirm_ref) cancel_ref?.focus();
 		setAttempt(attempt() + 1);
+	};
+
+	// Native, not delegated: Modal's Escape lives on `document`, and a delegated handler
+	// would run there too. Only single-line text inputs submit; the slot gates it so a
+	// dialog without a body is unchanged.
+	const handleBodyKey = (event: KeyboardEvent) => {
+		if (event.key !== "Enter" || event.isComposing) return;
+		if (!(event.target instanceof HTMLInputElement) || !TEXT_INPUT_TYPES.has(event.target.type)) return;
+		if (!body.filled()) return;
+		event.preventDefault();
+		handleConfirm();
 	};
 
 	return (
@@ -5993,7 +6031,7 @@ export function AlertDialog(props: AlertDialogProps) {
 			{...rest}
 			role="alertdialog"
 			aria-describedby={props.description !== undefined ? descriptionId : undefined}
-			initialFocus={() => cancel_ref}
+			initialFocus={props.initialFocus ?? (() => cancel_ref)}
 			class={["alert-dialog", props.class]}
 		>
 			{/* The boundary owns every read of the attempt's outcome: at mount attempt 0 has
@@ -6003,12 +6041,17 @@ export function AlertDialog(props: AlertDialogProps) {
 				<div class="modal-header">
 					<ModalTitle>{props.title}</ModalTitle>
 				</div>
-				<ModalBody>
+				<ModalBody
+					ref={(el) => {
+						el.addEventListener("keydown", handleBodyKey);
+					}}
+				>
 					<Show when={props.description !== undefined}>
 						<p class="alert-dialog-description" id={descriptionId}>
 							{props.description}
 						</p>
 					</Show>
+					<Show when={body.filled()}>{body()}</Show>
 					<Errored
 						fallback={(err) => (
 							<div class="alert-dialog-error" role="alert">
@@ -6030,6 +6073,7 @@ export function AlertDialog(props: AlertDialogProps) {
 						tone={destructive() ? "error" : undefined}
 						type="button"
 						ref={(el) => (confirm_ref = el)}
+						disabled={props.confirmDisabled}
 						loading={isPending(() => outcome())}
 						onClick={handleConfirm}
 					>
@@ -6113,9 +6157,9 @@ export function AlertDialogHost() {
 ### tooltip.tsx
 
 ```tsx
-import { children, createEffect, createSignal, createUniqueId, omit } from "solid-js";
-import { isServer, type JSX } from "@solidjs/web";
-import { anchorPanel } from "./anchor";
+import { omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { useHoverPanel } from "./hover-panel";
 
 export type TooltipPlacement = "top" | "bottom";
 
@@ -6134,73 +6178,38 @@ export type TooltipProps = {
  */
 export function Tooltip(props: TooltipProps) {
 	const rest = omit(props, "content", "children", "placement", "class");
-	const id = createUniqueId();
-	const tooltipId = `tooltip-${id}`;
-	const [open, setOpen] = createSignal(false);
-	const trigger = children(() => props.children);
-	let wrapper_ref: HTMLSpanElement | undefined;
-	let bubble_ref: HTMLSpanElement | undefined;
-
-	// The trigger's first element points at the tooltip. The compute tracks the resolved children;
-	// the apply does the DOM write (with the isServer guard kept for SSR). The predicate is
-	// SSR-safe: 2.0 effects run their compute during SSR, where the `Element` global doesn't exist.
-	createEffect(
-		() => trigger.toArray().find((node): node is Element => typeof Element === "function" && node instanceof Element),
-		(first) => {
-			if (isServer || !first) return;
-			const existing = first.getAttribute("aria-describedby");
-			const ids = new Set((existing ?? "").split(" ").filter(Boolean));
-			ids.add(tooltipId);
-			first.setAttribute("aria-describedby", [...ids].join(" "));
-		},
-	);
-
-	// Anchoring takes over while open; the apply's returned cleanup unpins when open flips (or the
-	// placement changes). Without the Popover API (happy-dom) stop is undefined and the `hidden`
-	// attribute drives visibility. The refs are read in the APPLY (the phase-0 Popover bug: the
-	// compute runs before the open bubble's DOM commit, so a ref read there is undefined).
-	createEffect(
-		() => ({ open: open(), side: props.placement ?? "top" }),
-		(state) => {
-			if (isServer || !state.open) return;
-			const wrapper = wrapper_ref;
-			const bubble = bubble_ref;
-			if (!wrapper || !bubble) return;
-			const stop = anchorPanel(wrapper, bubble, {
-				side: state.side,
-				align: "center",
-				avoidCollisions: true,
-			});
-			return () => stop?.();
-		},
-	);
+	const hover = useHoverPanel({
+		idPrefix: "tooltip",
+		trigger: () => props.children,
+		side: () => props.placement ?? "top",
+		align: () => "center",
+		openDelay: () => 0,
+		closeDelay: () => 0,
+		hoverable: false,
+		touch: "emulated-hover",
+		pointerFocusOpens: true,
+	});
 
 	const classes = () => ["tooltip", `tooltip-${props.placement ?? "top"}`, props.class];
 
 	return (
 		<span
-			ref={(el) => (wrapper_ref = el)}
+			ref={hover.wrapperRef}
 			class={classes()}
-			data-open={open() ? "" : undefined}
-			onMouseEnter={() => setOpen(true)}
-			onMouseLeave={() => setOpen(false)}
-			onFocusIn={() => setOpen(true)}
-			onFocusOut={() => setOpen(false)}
-			onKeyDown={(e) => {
-				if (e.key === "Escape" && open()) {
-					e.stopPropagation();
-					setOpen(false);
-				}
-			}}
+			data-open={hover.open() ? "" : undefined}
+			onMouseEnter={hover.on.enter}
+			onMouseLeave={hover.on.leave}
+			onFocusIn={hover.on.focusIn}
+			onFocusOut={hover.on.focusOut}
 			{...rest}
 		>
-			{trigger()}
+			{hover.trigger()}
 			<span
-				id={tooltipId}
+				id={hover.id}
 				role="tooltip"
 				class="tooltip-bubble tooltip-surface"
-				ref={(el) => (bubble_ref = el)}
-				hidden={!open()}
+				ref={hover.panelRef}
+				hidden={!hover.open()}
 			>
 				{props.content}
 			</span>
@@ -11760,6 +11769,1218 @@ export function isOutsideRange(iso: IsoDate, start: IsoDate, end: IsoDate): bool
 
 ---
 
+### overlap-finder.tsx
+
+```tsx
+import { For, Show, createMemo, createUniqueId, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Avatar } from "./avatar";
+import { Badge } from "./badge";
+import { IconMoon } from "./icon";
+import {
+	fillTemplate,
+	firstFit,
+	formatHours,
+	joinList,
+	laneAt,
+	sharedWindows,
+	totalDuration,
+	workingHours,
+	type OverlapBusy,
+	type OverlapLane,
+} from "./overlap-model";
+import { slot } from "./slot";
+import {
+	axisPercent,
+	clockTicks,
+	formatClock,
+	spanPercent,
+	type AxisTick,
+	type ClockStepMinutes,
+	type TimeRange,
+} from "./time-axis";
+import { TimeAxis } from "./time-axis-view";
+
+export type { OverlapBusy, OverlapLane } from "./overlap-model";
+
+export type OverlapFinderText = {
+	/** Legend labels. */
+	working: string;
+	busy: string;
+	free: string;
+	/** The eyebrow above the optional lanes. */
+	optional: string;
+	/** The badge: "{d} shared" ("2h shared"). */
+	shared: string;
+	none: string;
+	/** Left axis cell: "{axis} · local at {time}", and its form with no proposal. */
+	axisCaption: string;
+	axisCaptionNone: string;
+	/** Screen-reader summary sentences. */
+	summaryShared: string;
+	summaryNone: string;
+	summaryProposal: string;
+	/** Per-lane screen-reader sentences. */
+	laneOptional: string;
+	laneWorking: string;
+	laneNotWorking: string;
+	laneBusy: string;
+	laneBusyUnlabeled: string;
+	stateFree: string;
+	stateBusy: string;
+	stateOff: string;
+};
+
+export type OverlapFinderProps = {
+	/** Title and accessible name of the group. */
+	label: string;
+	/** Sub line under the title ("45 min · Tue 12 Jan 2027 · 3 required, 1 optional"). */
+	description?: string;
+	lanes: readonly OverlapLane[];
+	/** The visible window, e.g. 06:00–24:00 UTC. Everything is clipped to it. */
+	range: TimeRange;
+	/** Meeting length in ms; sizes the default proposal. */
+	duration: number;
+	/** The proposed slot. `null` = none; `undefined` = use `defaultProposal`. Display-only: nothing edits it. */
+	proposal?: TimeRange | null;
+	/** Used while `proposal` is undefined; `undefined` = the first shared window that fits `duration`. */
+	defaultProposal?: TimeRange | null;
+	/** Hours between axis ticks (default 180). */
+	tickStep?: ClockStepMinutes;
+	/** UTC offset of the axis clock in minutes, and its name (default 0 / "UTC"). */
+	axisOffsetMinutes?: number;
+	axisLabel?: string;
+	/** BCP 47 tag for the weekday names of day shifts. Always formatted in UTC so SSR and hydration agree. */
+	locale?: string;
+	text?: Partial<OverlapFinderText>;
+	/** Footer, right side ("Other slots", "Propose 14:30 UTC"). */
+	actions?: JSX.Element;
+	/** ClassValue, not string: the prop is forwarded into this component's own class array. */
+	class?: JSX.ClassValue;
+} & Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">;
+
+const DEFAULT_TEXT: OverlapFinderText = {
+	working: "working",
+	busy: "busy",
+	free: "everyone free",
+	optional: "optional",
+	shared: "{d} shared",
+	none: "No shared time",
+	axisCaption: "{axis} · local at {time}",
+	axisCaptionNone: "{axis}",
+	summaryShared: "Everyone required is free {windows}.",
+	summaryNone: "No time is shared by everyone required.",
+	summaryProposal: "Proposed {range}.",
+	laneOptional: "Optional.",
+	laneWorking: "Working {ranges}.",
+	laneNotWorking: "Not working in this window.",
+	laneBusy: "Busy {range}: {label}.",
+	laneBusyUnlabeled: "Busy {range}.",
+	stateFree: "Free at the proposed time.",
+	stateBusy: "Busy at the proposed time.",
+	stateOff: "Outside working hours at the proposed time.",
+};
+
+const MS_PER_MINUTE = 60_000;
+const MS_PER_HOUR = 3_600_000;
+/** Axis labels this close (in hours) to the proposal's midpoint hide, wide and narrow. */
+const NEAR_WIDE = 1.6;
+const NEAR_NARROW = 3.5;
+/** In-bar local-hour labels this close (in hours) to the midpoint are omitted. */
+const NEAR_LOCAL = 1;
+/** A local-hour label is omitted when its centre is within this many hours of a busy span (about half its width). */
+const BUSY_CLEARANCE = 0.25;
+
+type Seg = { style: string; title?: string };
+
+type LaneView = {
+	id: string;
+	first: string;
+	last: string;
+	name: string;
+	src: string | undefined;
+	place: string;
+	local: string;
+	day: string;
+	state: string;
+	working: Seg[];
+	busy: Seg[];
+	labels: { style: string; text: string }[];
+	marker: { style: string; off: boolean } | null;
+	sr: string;
+};
+
+type View = {
+	required: LaneView[];
+	optional: LaneView[];
+	text: OverlapFinderText;
+	ticks: AxisTick[];
+	bands: Seg[];
+	proposal: { style: string; pill: string } | null;
+	/** Proposal midpoint on the axis, in percent; `null` without a proposal. */
+	mid: number | null;
+	/** One hour as a percent of the range. */
+	hour: number;
+	badge: { text: string; none: boolean };
+	caption: string;
+	summary: string;
+};
+
+const segStyle = (seg: { start: number; size: number }): string =>
+	`--time-axis-at: ${String(seg.start)}%; --overlap-size: ${String(seg.size)}%`;
+
+const segsOf = (ranges: readonly TimeRange[], range: TimeRange): Seg[] =>
+	ranges.flatMap((item) => {
+		const seg = spanPercent(item, range);
+		return seg === null ? [] : [{ style: segStyle(seg) }];
+	});
+
+const busySegs = (busy: readonly OverlapBusy[], range: TimeRange): Seg[] =>
+	busy.flatMap((item) => {
+		const seg = spanPercent([item.start, item.end], range);
+		return seg === null ? [] : [{ style: segStyle(seg), title: item.label }];
+	});
+
+/** The name splits on its last space; a single word is never cut. */
+const splitName = (name: string): { first: string; last: string } => {
+	const at = name.lastIndexOf(" ");
+	return at === -1 ? { first: name, last: "" } : { first: name.slice(0, at), last: name.slice(at + 1) };
+};
+
+/** One lane row from plain, already-derived data: the person cell, the bar and the hidden reading. */
+const renderLane = (lane: LaneView) => (
+	<li class="overlap-lane" data-lane={lane.id} data-state={lane.state}>
+		<div class="overlap-person">
+			<Avatar name={lane.name} src={lane.src} aria-hidden="true" />
+			<span class="overlap-who">
+				<span class="overlap-name">
+					<span class="overlap-first">{lane.first}</span>
+					<Show when={lane.last !== ""}>
+						<span class="overlap-last">{` ${lane.last}`}</span>
+					</Show>
+				</span>
+				<span class="overlap-meta">
+					<Show when={lane.place !== ""}>
+						<span class="overlap-place">{`${lane.place} · `}</span>
+					</Show>
+					<b>{lane.local}</b>
+					<Show when={lane.day !== ""}>
+						<span class="overlap-day">{lane.day}</span>
+					</Show>
+				</span>
+			</span>
+		</div>
+		<div class="overlap-cell" aria-hidden="true">
+			<div class="overlap-bar">
+				<For each={lane.working}>{(seg) => <i class="overlap-seg overlap-work" style={seg.style} />}</For>
+				<For each={lane.busy}>
+					{(seg) => <i class="overlap-seg overlap-busy" style={seg.style} title={seg.title} />}
+				</For>
+				<For each={lane.labels}>
+					{(label) => (
+						<span class="overlap-local" style={label.style}>
+							{label.text}
+						</span>
+					)}
+				</For>
+			</div>
+			<Show when={lane.marker !== null}>
+				<span class="overlap-marker" style={lane.marker?.style}>
+					<Show when={lane.marker?.off === true}>
+						<IconMoon size={12} />
+					</Show>
+				</span>
+			</Show>
+		</div>
+		<span class="sr-only">{lane.sr}</span>
+	</li>
+);
+
+export function OverlapFinder(props: OverlapFinderProps) {
+	const rest = omit(
+		props,
+		"label",
+		"description",
+		"lanes",
+		"range",
+		"duration",
+		"proposal",
+		"defaultProposal",
+		"tickStep",
+		"axisOffsetMinutes",
+		"axisLabel",
+		"locale",
+		"text",
+		"actions",
+		"class",
+	);
+	const titleId = createUniqueId();
+	const actions = slot(() => props.actions);
+
+	// Everything the rows render is computed here, in one tracked memo, so the row callbacks only
+	// touch plain data (STRICT_READ_UNTRACKED) and server and client agree byte for byte.
+	const view = createMemo<View>(() => {
+		const range = props.range;
+		const axisOffset = props.axisOffsetMinutes ?? 0;
+		const axisLabel = props.axisLabel ?? "UTC";
+		const text: OverlapFinderText = { ...DEFAULT_TEXT, ...props.text };
+		// A range ending at local midnight reads 24:00, matching the axis' "24" tick (never "09:00–00:00").
+		const clockEnd = (at: number): string => {
+			const endClock = formatClock(at, axisOffset);
+			return endClock === "00:00" ? "24:00" : endClock;
+		};
+		const clock = (slot_range: TimeRange): string =>
+			`${formatClock(slot_range[0], axisOffset)}–${clockEnd(slot_range[1])}`;
+
+		const shared = sharedWindows(props.lanes, range);
+		const chosen = props.proposal !== undefined ? props.proposal : props.defaultProposal;
+		const proposal = chosen !== undefined ? chosen : firstFit(shared, props.duration);
+		const reference: TimeRange = proposal ?? [range[0], range[0]];
+		const hour = (MS_PER_HOUR / (range[1] - range[0])) * 100;
+		const mid = proposal === null ? null : axisPercent((proposal[0] + proposal[1]) / 2, range);
+		const ticks = clockTicks(range, props.tickStep ?? 180, axisOffset);
+		const weekday = new Intl.DateTimeFormat(props.locale ?? "en-US", { weekday: "short", timeZone: "UTC" });
+		const proposalSeg = proposal === null ? null : spanPercent(proposal, range);
+
+		const labelTicks = ticks.filter(
+			(tick) => tick.edge === null && (mid === null || Math.abs(tick.percent - mid) >= NEAR_LOCAL * hour),
+		);
+
+		const laneView = (lane: OverlapLane): LaneView => {
+			const reading = laneAt(lane, reference, axisOffset);
+			const name = splitName(lane.name);
+			const working = workingHours(lane, range);
+			const busy = lane.busy ?? [];
+			const state = {
+				free: text.stateFree,
+				busy: text.stateBusy,
+				off: text.stateOff,
+			}[reading.state];
+			return {
+				id: lane.id,
+				first: name.first,
+				last: name.last,
+				name: lane.name,
+				src: lane.avatarSrc,
+				place: lane.place ?? "",
+				local: reading.local,
+				day: reading.shift === 0 ? "" : weekday.format(reference[0] + lane.offsetMinutes * MS_PER_MINUTE),
+				state: reading.state,
+				working: segsOf(working, range),
+				busy: busySegs(busy, range),
+				labels: labelTicks
+					.filter(
+						(tick) =>
+							!busy.some((item) => {
+								const seg = spanPercent([item.start, item.end], range);
+								return (
+									seg !== null &&
+									tick.percent >= seg.start - BUSY_CLEARANCE * hour &&
+									tick.percent <= seg.start + seg.size + BUSY_CLEARANCE * hour
+								);
+							}),
+					)
+					.map((tick) => ({
+						style: `--time-axis-at: ${String(tick.percent)}%`,
+						text: formatClock(tick.at, lane.offsetMinutes).replace(/:00$/, ""),
+					})),
+				marker:
+					proposalSeg === null || reading.state === "free"
+						? null
+						: { style: segStyle(proposalSeg), off: reading.state === "off" },
+				sr: [
+					lane.optional === true ? text.laneOptional : "",
+					working.length === 0
+						? text.laneNotWorking
+						: fillTemplate(text.laneWorking, { ranges: `${joinList(working.map(clock))} ${axisLabel}` }),
+					...busy.map((item) =>
+						fillTemplate(item.label === undefined ? text.laneBusyUnlabeled : text.laneBusy, {
+							range: clock([item.start, item.end]),
+							label: item.label ?? "",
+						}),
+					),
+					proposal === null ? "" : state,
+				]
+					.filter(Boolean)
+					.join(" "),
+			};
+		};
+
+		const views = props.lanes.map((lane) => ({ lane, view: laneView(lane) }));
+		const total = totalDuration(shared);
+		return {
+			required: views.filter((item) => item.lane.optional !== true).map((item) => item.view),
+			optional: views.filter((item) => item.lane.optional === true).map((item) => item.view),
+			text,
+			ticks,
+			bands: segsOf(shared, range),
+			proposal:
+				proposal === null || proposalSeg === null ? null : { style: segStyle(proposalSeg), pill: clock(proposal) },
+			mid,
+			hour,
+			badge:
+				total > 0
+					? { text: fillTemplate(text.shared, { d: formatHours(total) }), none: false }
+					: { text: text.none, none: true },
+			caption:
+				proposal === null
+					? fillTemplate(text.axisCaptionNone, { axis: axisLabel })
+					: fillTemplate(text.axisCaption, { axis: axisLabel, time: formatClock(proposal[0], axisOffset) }),
+			summary: [
+				shared.length === 0
+					? text.summaryNone
+					: fillTemplate(text.summaryShared, { windows: `${joinList(shared.map(clock))} ${axisLabel}` }),
+				proposal === null ? "" : fillTemplate(text.summaryProposal, { range: `${clock(proposal)} ${axisLabel}` }),
+			]
+				.filter(Boolean)
+				.join(" "),
+		};
+	});
+
+	const nearMid = (tick: AxisTick, hours: number): boolean => {
+		const current = view();
+		return current.mid !== null && Math.abs(tick.percent - current.mid) < hours * current.hour;
+	};
+
+	return (
+		<div {...rest} class={["overlap-finder", props.class]} role="group" aria-labelledby={titleId}>
+			<div class="overlap-head">
+				<div class="overlap-heading">
+					<div class="overlap-title" id={titleId}>
+						{props.label}
+					</div>
+					<Show when={props.description !== undefined}>
+						<div class="overlap-sub">{props.description}</div>
+					</Show>
+				</div>
+				<Badge variant={view().badge.none ? "warning" : "success"} dot={!view().badge.none}>
+					{view().badge.text}
+				</Badge>
+			</div>
+			<p class="sr-only">{view().summary}</p>
+			<div class="overlap-body" style={`--overlap-required: ${String(view().required.length)}`}>
+				<div class="overlap-axis-row">
+					<div class="overlap-caption">{view().caption}</div>
+					<div class="overlap-axis-cell" aria-hidden="true">
+						<div class="overlap-axis overlap-axis-wide">
+							<TimeAxis ticks={view().ticks} hide={(tick) => nearMid(tick, NEAR_WIDE)} />
+						</div>
+						<div class="overlap-axis overlap-axis-narrow">
+							<TimeAxis ticks={view().ticks} hide={(tick) => nearMid(tick, NEAR_NARROW)} />
+						</div>
+					</div>
+				</div>
+				<ul class="overlap-lanes">
+					<For each={view().required}>{(lane) => renderLane(lane)}</For>
+				</ul>
+				<Show when={view().optional.length > 0}>
+					<div class="overlap-divider" aria-hidden="true">
+						<span class="overlap-divider-label">{view().text.optional}</span>
+						<span class="overlap-divider-line" />
+					</div>
+					<ul class="overlap-lanes">
+						<For each={view().optional}>{(lane) => renderLane(lane)}</For>
+					</ul>
+				</Show>
+				<div class="overlap-overlay" aria-hidden="true">
+					<For each={view().bands}>{(seg) => <i class="overlap-band" style={seg.style} />}</For>
+					<Show when={view().proposal !== null}>
+						<div class="overlap-proposal" style={view().proposal?.style}>
+							<span class="overlap-proposal-label">{view().proposal?.pill}</span>
+						</div>
+					</Show>
+				</div>
+			</div>
+			<div class="overlap-foot">
+				<div class="overlap-legend" aria-hidden="true">
+					<span>
+						<i class="overlap-key overlap-key-work" />
+						{view().text.working}
+					</span>
+					<span>
+						<i class="overlap-key overlap-key-busy" />
+						{view().text.busy}
+					</span>
+					<span>
+						<i class="overlap-key overlap-key-shared" />
+						{view().text.free}
+					</span>
+				</div>
+				<Show when={actions.filled()}>
+					<div class="overlap-actions">{actions()}</div>
+				</Show>
+			</div>
+		</div>
+	);
+}
+
+```
+
+---
+
+### impact-preview.tsx
+
+```tsx
+import { For, Show, createMemo, createSignal, createUniqueId, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import {
+	impactRows,
+	impactSummary,
+	type ImpactExpanded,
+	type ImpactFoldRow,
+	type ImpactMember,
+	type ImpactMemberRow,
+	type ImpactRow,
+	type ImpactSummary,
+} from "./impact-model";
+
+export { impactRows, impactSummary };
+export type {
+	ImpactExpanded,
+	ImpactFoldRow,
+	ImpactGroup,
+	ImpactMember,
+	ImpactMemberRow,
+	ImpactRow,
+	ImpactSummary,
+} from "./impact-model";
+
+export type ImpactPreviewText = {
+	/** sr-only line prefixes, read as "loses access: Kai Brennan" */
+	removed: string;
+	added: string;
+	unchanged: string;
+	/** The sr-only summary, e.g. "1 loses access, 9 gain access, 6 unchanged" */
+	summary: (counts: ImpactSummary) => string;
+	/** The added fold's text; `preview` is the first hidden names */
+	foldAdded: (count: number, preview: string) => string;
+	foldUnchanged: (count: number, preview: string) => string;
+	expand: string;
+	collapse: string;
+};
+
+export type ImpactPreviewProps = {
+	/** Header left, and the accessible name of the region, e.g. "access · billing-api" */
+	label: string;
+	/** Always shown, listed first */
+	removed: readonly ImpactMember[];
+	/** The first `addedVisible` are shown; the rest fold */
+	added: readonly ImpactMember[];
+	/** Folded by default */
+	unchanged: readonly ImpactMember[];
+	/** Added people listed before the fold (default 4) */
+	addedVisible?: number;
+	/** The unchanged fold's text, e.g. "Platform team"; default: the first 3 names and an ellipsis */
+	unchangedSummary?: string;
+	text?: Partial<ImpactPreviewText>;
+} & JSX.HTMLAttributes<HTMLElement>;
+
+const withPreview = (head: string, preview: string): string => (preview === "" ? head : `${head} · ${preview}`);
+
+const plural = (count: number, one: string, many: string): string => `${String(count)} ${count === 1 ? one : many}`;
+
+const DEFAULT_IMPACT_TEXT: ImpactPreviewText = {
+	removed: "loses access",
+	added: "gains access",
+	unchanged: "unchanged",
+	summary: (counts) =>
+		[
+			counts.removed > 0 ? plural(counts.removed, "loses access", "lose access") : "",
+			counts.added > 0 ? plural(counts.added, "gains access", "gain access") : "",
+			counts.unchanged > 0 ? `${String(counts.unchanged)} unchanged` : "",
+		]
+			.filter(Boolean)
+			.join(", "),
+	foldAdded: (count, preview) => withPreview(`${String(count)} more gaining access`, preview),
+	foldUnchanged: (count, preview) => withPreview(`${String(count)} unchanged`, preview),
+	expand: "expand",
+	collapse: "collapse",
+};
+
+const GLYPH: Record<ImpactMemberRow["kind"], string> = { removed: "−", added: "+", unchanged: "" };
+const TONE: Record<ImpactMemberRow["kind"], string | undefined> = {
+	removed: "diff-line-removed",
+	added: "diff-line-added",
+	unchanged: undefined,
+};
+
+const isFold = (row: ImpactRow): row is ImpactFoldRow => row.kind === "fold";
+
+const MemberLine = (props: { row: ImpactMemberRow; text: () => ImpactPreviewText }) => (
+	<li class={["impact-preview-line", TONE[props.row.kind]]}>
+		<span class="impact-preview-gutter diff-mark-glyph" aria-hidden="true">
+			{GLYPH[props.row.kind]}
+		</span>
+		<span class="impact-preview-text">
+			<span class="sr-only">{`${props.text()[props.row.kind]}: `}</span>
+			{props.row.member.name}
+			<Show when={props.row.member.detail}>
+				{(detail) => <span class="impact-preview-dim">{` · ${detail()}`}</span>}
+			</Show>
+		</span>
+		<span class="impact-preview-role impact-preview-dim">{props.row.member.role}</span>
+	</li>
+);
+
+const FoldLine = (props: {
+	row: ImpactFoldRow;
+	text: () => ImpactPreviewText;
+	open: () => boolean;
+	controls: string;
+	onToggle: (group: ImpactFoldRow["group"]) => void;
+}) => (
+	<li class="impact-preview-fold diff-line-fold">
+		<button
+			type="button"
+			class="impact-preview-fold-btn"
+			aria-expanded={props.open() ? "true" : "false"}
+			aria-controls={props.controls}
+			onClick={() => {
+				props.onToggle(props.row.group);
+			}}
+		>
+			<span class="impact-preview-gutter" aria-hidden="true">
+				{props.row.group === "added" ? "⋯" : ""}
+			</span>
+			<span class="impact-preview-text">
+				{props.row.group === "added"
+					? props.text().foldAdded(props.row.count, props.row.preview)
+					: props.text().foldUnchanged(props.row.count, props.row.preview)}
+			</span>
+			<span class="impact-preview-role">{props.open() ? props.text().collapse : props.text().expand}</span>
+		</button>
+	</li>
+);
+
+export function ImpactPreview(props: ImpactPreviewProps) {
+	const rest = omit(
+		props,
+		"label",
+		"removed",
+		"added",
+		"unchanged",
+		"addedVisible",
+		"unchangedSummary",
+		"text",
+		"class",
+	);
+	const listId = createUniqueId();
+	const text = createMemo<ImpactPreviewText>(() => ({ ...DEFAULT_IMPACT_TEXT, ...props.text }));
+	const input = () => ({
+		removed: props.removed,
+		added: props.added,
+		unchanged: props.unchanged,
+		addedVisible: props.addedVisible,
+		unchangedSummary: props.unchangedSummary,
+	});
+	const [expanded, setExpanded] = createSignal<ImpactExpanded>({ added: false, unchanged: false });
+	const toggle = (group: ImpactFoldRow["group"]) => {
+		setExpanded((prev) => ({ ...prev, [group]: !prev[group] }));
+	};
+
+	// A fold keeps its object across toggles, so <For> never unmounts the button and focus stays on it.
+	const folds = new Map<ImpactFoldRow["group"], ImpactFoldRow>();
+	const stable = (row: ImpactRow): ImpactRow => {
+		if (!isFold(row)) return row;
+		const prev = folds.get(row.group);
+		if (prev?.count === row.count && prev.preview === row.preview) return prev;
+		folds.set(row.group, row);
+		return row;
+	};
+	const rows = createMemo(() => impactRows(input(), expanded()).map(stable));
+	const counts = createMemo(() => impactSummary(input()));
+
+	return (
+		<section class={["impact-preview diff-surface", props.class]} aria-label={props.label} {...rest}>
+			<div class="impact-preview-header">
+				<span class="impact-preview-label">{props.label}</span>
+				<span class="sr-only">{text().summary(counts())}</span>
+				<span class="impact-preview-stats" aria-hidden="true">
+					<Show when={counts().removed > 0}>
+						<span class="impact-preview-stat-removed">{`−${String(counts().removed)}`}</span>
+					</Show>
+					<Show when={counts().added > 0}>
+						<span class="impact-preview-stat-added">{`+${String(counts().added)}`}</span>
+					</Show>
+					<Show when={counts().unchanged > 0}>
+						<span>{`${String(counts().unchanged)} ${text().unchanged}`}</span>
+					</Show>
+				</span>
+			</div>
+			<ul class="impact-preview-lines" id={listId}>
+				<For each={rows()}>
+					{(row) =>
+						isFold(row) ? (
+							<FoldLine row={row} text={text} open={() => expanded()[row.group]} controls={listId} onToggle={toggle} />
+						) : (
+							<MemberLine row={row} text={text} />
+						)
+					}
+				</For>
+			</ul>
+		</section>
+	);
+}
+
+```
+
+---
+
+### setting-trace.tsx
+
+```tsx
+import { For, Show, createMemo, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Badge } from "./badge";
+import { templateParts, traceOf, type SettingLayers, type SettingStatus } from "./setting-trace-model";
+
+export type SettingTraceText = {
+	scope: string;
+	value: string;
+	setBy: string;
+	status: string;
+	source: string;
+	inherits: string;
+	overridden: string;
+	effective: string;
+	/** Footer template; `{scope}` and `{name}` are replaced by the source layer's. */
+	from: string;
+};
+
+export type SettingTraceProps<T> = {
+	/** Title, and the table's accessible name. */
+	label: string;
+	/** Mono sub line, e.g. "deploy.approvals.required". */
+	settingKey?: string;
+	/** Most general layer first. The base layer MUST be set, so an effective value always exists. */
+	layers: SettingLayers<T>;
+	/** Value text; default String(value). */
+	format?: (value: T) => string;
+	text?: Partial<SettingTraceText>;
+} & Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">;
+
+const DEFAULT_TEXT: SettingTraceText = {
+	scope: "Scope",
+	value: "Value",
+	setBy: "Set by",
+	status: "Status",
+	source: "source",
+	inherits: "inherits",
+	overridden: "overridden",
+	effective: "Effective",
+	from: "from {scope} · {name}",
+};
+
+type TraceRowView = {
+	scope: string;
+	name: string;
+	setBy: string;
+	value: string;
+	status: SettingStatus;
+};
+
+export function SettingTrace<T>(props: SettingTraceProps<T>) {
+	const rest = omit(props, "label", "settingKey", "layers", "format", "text", "class");
+	const words = createMemo<SettingTraceText>(() => ({ ...DEFAULT_TEXT, ...props.text }));
+
+	// Everything the rows render is computed here, in one tracked memo, so the row callbacks
+	// only touch plain data (STRICT_READ_UNTRACKED) and server and client agree byte for byte.
+	const view = createMemo(() => {
+		const trace = traceOf(props.layers);
+		const show = (value: T): string => props.format?.(value) ?? String(value);
+		const rows: readonly TraceRowView[] = trace.rows.map(({ layer, status }) => ({
+			scope: layer.scope,
+			name: layer.name,
+			setBy: layer.setBy ?? "",
+			value: layer.kind === "set" ? show(layer.value) : "",
+			status,
+		}));
+		return {
+			rows,
+			effective: show(trace.effective),
+			from: templateParts(words().from, { scope: trace.source.scope, name: trace.source.name }),
+		};
+	});
+
+	const statusCell = (status: SettingStatus) =>
+		status === "source" ? (
+			<Badge variant="accent" size="sm">
+				{words().source}
+			</Badge>
+		) : status === "inherits" ? (
+			<Badge size="sm">{words().inherits}</Badge>
+		) : (
+			<span class="setting-trace-overridden">{words().overridden}</span>
+		);
+
+	return (
+		<div {...rest} class={["setting-trace", props.class]}>
+			<div class="setting-trace-head">
+				<div class="setting-trace-label">{props.label}</div>
+				<Show when={props.settingKey}>
+					<div class="setting-trace-key">{props.settingKey}</div>
+				</Show>
+			</div>
+			<table class="setting-trace-table">
+				<caption class="sr-only">{props.label}</caption>
+				<thead>
+					<tr>
+						<th scope="col">{words().scope}</th>
+						<th scope="col">{words().value}</th>
+						<th scope="col" class="setting-trace-setby">
+							{words().setBy}
+						</th>
+						<th scope="col">{words().status}</th>
+					</tr>
+				</thead>
+				<tbody>
+					<For each={view().rows}>
+						{(row) => (
+							<tr class={["setting-trace-row", `setting-trace-row-${row.status}`]} data-status={row.status}>
+								<th scope="row">
+									<span class="setting-trace-scope">{row.scope}</span>
+									{row.name}
+								</th>
+								<td class="setting-trace-value">
+									{row.status === "inherits" ? <span aria-hidden="true">—</span> : row.value}
+								</td>
+								<td class="setting-trace-setby">{row.setBy}</td>
+								<td class="setting-trace-status">{statusCell(row.status)}</td>
+							</tr>
+						)}
+					</For>
+				</tbody>
+				<tfoot>
+					<tr class="setting-trace-total">
+						<th scope="row">{words().effective}</th>
+						<td class="setting-trace-value">{view().effective}</td>
+						<td class="setting-trace-setby">
+							<For each={view().from}>
+								{(part) => (
+									<span class={part.token === "scope" ? "setting-trace-from-scope" : undefined}>{part.text}</span>
+								)}
+							</For>
+						</td>
+						<td />
+					</tr>
+				</tfoot>
+			</table>
+		</div>
+	);
+}
+
+```
+
+---
+
+### setting-trace-model.ts
+
+```tsx
+type LayerBase = { scope: string; name: string; setBy?: string };
+
+export type SettingLayerSet<T> = LayerBase & { kind: "set"; value: T };
+export type SettingLayerInherit = LayerBase & { kind: "inherit" };
+export type SettingLayer<T> = SettingLayerSet<T> | SettingLayerInherit;
+
+/** Most general layer first; the base layer must be set so an effective value always exists. */
+export type SettingLayers<T> = readonly [SettingLayerSet<T>, ...SettingLayer<T>[]];
+
+export type SettingStatus = "source" | "overridden" | "inherits";
+
+export type TraceRow<T> = { layer: SettingLayer<T>; status: SettingStatus };
+
+export type Trace<T> = {
+	effective: T;
+	sourceIndex: number;
+	source: SettingLayerSet<T>;
+	rows: readonly TraceRow<T>[];
+};
+
+/** The source is the LAST set layer; an earlier set layer is overridden; an inherit layer inherits. */
+export function traceOf<T>(layers: SettingLayers<T>): Trace<T> {
+	const base: { index: number; layer: SettingLayerSet<T> } = { index: 0, layer: layers[0] };
+	const source = layers.reduce<{ index: number; layer: SettingLayerSet<T> }>(
+		(found, layer, index) => (layer.kind === "set" ? { index, layer } : found),
+		base,
+	);
+	const statusOf = (layer: SettingLayer<T>, index: number): SettingStatus =>
+		index === source.index ? "source" : layer.kind === "inherit" ? "inherits" : "overridden";
+	return {
+		effective: source.layer.value,
+		sourceIndex: source.index,
+		source: source.layer,
+		rows: layers.map((layer, index) => ({ layer, status: statusOf(layer, index) })),
+	};
+}
+
+export type TemplatePart = { text: string; token: string | null };
+
+/** Splits "from {scope} · {name}" into literal and token parts, so a token can be styled on its own. */
+export function templateParts(template: string, values: Readonly<Record<string, string>>): TemplatePart[] {
+	return template
+		.split(/(\{\w+\})/)
+		.filter((piece) => piece !== "")
+		.map((piece) => {
+			const token = /^\{(\w+)\}$/.exec(piece)?.at(1);
+			return token === undefined ? { text: piece, token: null } : { text: values[token] ?? piece, token };
+		});
+}
+
+```
+
+---
+
+### otp-input.tsx
+
+```tsx
+import type { JSX } from "@solidjs/web";
+import { For, Show, createEffect, createMemo, createSignal, flush, omit, untrack } from "solid-js";
+import {
+	activeRange,
+	caretSelection,
+	insertAt,
+	layoutOf,
+	lengthOf,
+	sanitize,
+	showsCaret,
+	type OtpCharset,
+	type OtpSelection,
+} from "./otp-model";
+
+export type { OtpCharset } from "./otp-model";
+
+export type OtpInputProps = {
+	/** Accessible name for the input, shown as a visible caption unless hideLabel is set. */
+	label: string;
+	/** Hide the visible caption; `label` stays the accessible name. */
+	hideLabel?: boolean;
+	/** Slot count per group; the code length is their sum. Default [3, 3]. */
+	groups?: readonly number[];
+	/** Controlled code. Omit to use defaultValue. */
+	value?: string;
+	defaultValue?: string;
+	onValueChange?: (value: string) => void;
+	/** Fires each time an edit takes the code to full length; never on mount. */
+	onComplete?: (code: string) => void;
+	/** Default "numeric"; "alphanumeric" accepts letters and uppercases them. */
+	charset?: OtpCharset;
+	/** Sets aria-invalid and the error styling. Always pair it with visible message text (aria-describedby). */
+	error?: boolean;
+	onFocus?: (event: FocusEvent) => void;
+	onBlur?: (event: FocusEvent) => void;
+} & Omit<
+	JSX.InputHTMLAttributes<HTMLInputElement>,
+	| "value"
+	| "defaultValue"
+	| "maxlength"
+	| "pattern"
+	| "inputmode"
+	| "autocomplete"
+	| "type"
+	| "onInput"
+	| "onPaste"
+	| "onKeyDown"
+	| "onKeyUp"
+	| "onClick"
+	| "onSelect"
+	| "onFocus"
+	| "onBlur"
+>;
+
+const defaultGroups: readonly number[] = [3, 3];
+
+/** Where a navigation key puts the caret: `size` is the code length typed so far. */
+const moves = new Map<string, (selection: OtpSelection, size: number) => number>([
+	["ArrowLeft", (selection) => selection.start - 1],
+	["ArrowRight", (selection) => (selection.end > selection.start ? selection.end : selection.start + 1)],
+	["Home", () => 0],
+	["End", (_selection, size) => size],
+]);
+
+/** Index of the slot under `x`, or undefined when the point is between or outside the slots. */
+const slotAt = (input: HTMLInputElement, x: number): number | undefined => {
+	const slots = [...(input.parentElement?.querySelectorAll(".otp-input-slot") ?? [])];
+	const index = slots.findIndex((slot) => {
+		const rect = slot.getBoundingClientRect();
+		return x >= rect.left && x < rect.right;
+	});
+	return index === -1 ? undefined : index;
+};
+
+export function OtpInput(props: OtpInputProps) {
+	const rest = omit(
+		props,
+		"label",
+		"hideLabel",
+		"groups",
+		"value",
+		"defaultValue",
+		"onValueChange",
+		"onComplete",
+		"charset",
+		"error",
+		"disabled",
+		"class",
+		"onFocus",
+		"onBlur",
+	);
+	const charset = () => props.charset ?? "numeric";
+	const layout = createMemo(() => layoutOf(props.groups ?? defaultGroups));
+	const length = createMemo(() => lengthOf(props.groups ?? defaultGroups));
+	const clean = (text: string) => sanitize(text, charset()).slice(0, length());
+
+	const [internal, setInternal] = createSignal(untrack(() => clean(props.defaultValue ?? "")));
+	const committed = () => (props.value === undefined ? internal() : clean(props.value));
+
+	// null while the user is editing; an edit shows through it before the parent has answered.
+	const [draft, setDraft] = createSignal<string | null>(null);
+	const display = () => draft() ?? committed();
+
+	const [selection, setSelection] = createSignal<OtpSelection>({ start: 0, end: 0 });
+	const [focused, setFocused] = createSignal(false);
+	const range = () => activeRange(display(), selection(), length(), focused());
+	const isActive = (index: number) => {
+		const current = range();
+		return current !== null && index >= current.start && index < current.end;
+	};
+	const hasCaret = (index: number) => isActive(index) && showsCaret(display(), range());
+
+	// The last code this component emitted or was handed; onComplete compares against it.
+	let last_value = untrack(committed);
+	createEffect(committed, (value) => {
+		last_value = value;
+		setDraft(null);
+	});
+
+	const commit = (next: string) => {
+		const previous = last_value;
+		last_value = next;
+		if (props.value === undefined) setInternal(next);
+		if (next === previous) return;
+		props.onValueChange?.(next);
+		if (next.length === length() && previous.length !== length()) props.onComplete?.(next);
+	};
+
+	const select = (input: HTMLInputElement, target: OtpSelection) => {
+		input.setSelectionRange(target.start, target.end);
+		setSelection(target);
+	};
+
+	// A collapsed caret before the append position becomes a 1-character selection, so typing replaces that slot.
+	const syncSelection = (input: HTMLInputElement) => {
+		const start = input.selectionStart ?? 0;
+		const end = input.selectionEnd ?? start;
+		const target = start === end ? caretSelection(input.value.length, start) : { start, end };
+		if (target.start !== start || target.end !== end) input.setSelectionRange(target.start, target.end);
+		setSelection(target);
+	};
+
+	const write = (input: HTMLInputElement, next: string, caret: number) => {
+		setDraft(next);
+		input.value = next;
+		select(input, caretSelection(next.length, caret));
+		commit(next);
+		// A controlled parent that ignored the edit never re-runs the committed effect: settle the
+		// parent's answer now and snap back to it, instead of showing the rejected text until blur.
+		if (props.value !== undefined) {
+			flush();
+			const answer = untrack(committed);
+			if (answer !== next) {
+				last_value = answer;
+				setDraft(null);
+				input.value = answer;
+				select(input, caretSelection(answer.length, Math.min(caret, answer.length)));
+			}
+		}
+	};
+
+	const handleInput: JSX.EventHandler<HTMLInputElement, InputEvent> = (event) => {
+		const input = event.currentTarget;
+		const caret = input.selectionStart ?? input.value.length;
+		write(input, clean(input.value), clean(input.value.slice(0, caret)).length);
+	};
+
+	// maxlength would truncate "123 456" before it could be sanitised, so paste never reaches the native path.
+	const handlePaste: JSX.EventHandler<HTMLInputElement, ClipboardEvent> = (event) => {
+		event.preventDefault();
+		const input = event.currentTarget;
+		if (input.readOnly) return;
+		const text = sanitize(event.clipboardData?.getData("text") ?? "", charset());
+		const at = { start: input.selectionStart ?? input.value.length, end: input.selectionEnd ?? input.value.length };
+		const next = insertAt(input.value, at, text, length());
+		write(input, next.value, next.caret);
+	};
+
+	const handleKeyDown: JSX.EventHandler<HTMLInputElement, KeyboardEvent> = (event) => {
+		if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+		const input = event.currentTarget;
+		const start = input.selectionStart ?? 0;
+		const move = moves.get(event.key);
+		if (move === undefined) return;
+		event.preventDefault();
+		const at = move({ start, end: input.selectionEnd ?? start }, input.value.length);
+		select(input, caretSelection(input.value.length, at));
+	};
+
+	const handleClick: JSX.EventHandler<HTMLInputElement, MouseEvent> = (event) => {
+		const input = event.currentTarget;
+		const index = input.selectionStart === input.selectionEnd ? slotAt(input, event.clientX) : undefined;
+		if (index === undefined) {
+			syncSelection(input);
+			return;
+		}
+		select(input, caretSelection(input.value.length, index));
+	};
+
+	const handleFocus: JSX.EventHandler<HTMLInputElement, FocusEvent> = (event) => {
+		const input = event.currentTarget;
+		setFocused(true);
+		if (input.selectionStart === input.selectionEnd) input.setSelectionRange(input.value.length, input.value.length);
+		syncSelection(input);
+		props.onFocus?.(event);
+	};
+
+	const handleBlur: JSX.EventHandler<HTMLInputElement, FocusEvent> = (event) => {
+		setFocused(false);
+		setDraft(null);
+		props.onBlur?.(event);
+	};
+
+	return (
+		<span class={["otp-input", props.class]}>
+			<Show when={!props.hideLabel}>
+				<span class="field-caption">{props.label}</span>
+			</Show>
+			<span class={["otp-input-box", { "otp-input-error": props.error === true }]}>
+				<span class="otp-input-slots" aria-hidden="true">
+					<For each={layout()}>
+						{(group) => (
+							<>
+								<Show when={group.offset > 0}>
+									<span class="otp-input-sep" />
+								</Show>
+								<span class="otp-input-group">
+									<For each={group.indexes}>
+										{(index) => (
+											<span class="otp-input-slot" data-active={isActive(index) ? "" : undefined}>
+												{display().charAt(index)}
+												<Show when={hasCaret(index)}>
+													<span class="otp-input-caret" />
+												</Show>
+											</span>
+										)}
+									</For>
+								</span>
+							</>
+						)}
+					</For>
+				</span>
+				<input
+					type="text"
+					class="otp-input-field"
+					autocomplete="one-time-code"
+					inputmode={charset() === "numeric" ? "numeric" : "text"}
+					pattern={charset() === "numeric" ? "[0-9]*" : "[A-Za-z0-9]*"}
+					maxlength={length()}
+					spellcheck="false"
+					autocapitalize="off"
+					autocorrect="off"
+					aria-label={props.label}
+					aria-invalid={props.error ? "true" : undefined}
+					disabled={props.disabled}
+					{...rest}
+					value={display()}
+					onInput={handleInput}
+					onPaste={handlePaste}
+					onKeyDown={handleKeyDown}
+					onKeyUp={(event) => {
+						syncSelection(event.currentTarget);
+					}}
+					onSelect={(event) => {
+						syncSelection(event.currentTarget);
+					}}
+					onClick={handleClick}
+					onFocus={handleFocus}
+					onBlur={handleBlur}
+				/>
+			</span>
+		</span>
+	);
+}
+
+```
+
+---
+
+### hover-card.tsx
+
+```tsx
+import { omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import type { AnchorAlign, AnchorSide } from "./anchor";
+import { type HoverSchedule, useHoverPanel } from "./hover-panel";
+
+export type HoverCardProps = {
+	/** The card's content: one non-interactive line. It is the trigger's description, so no links or buttons inside. */
+	content: JSX.Element;
+	/** The trigger, usually a link. Its first element gets `aria-describedby` pointing at the card. */
+	children: JSX.Element;
+	/** The preferred side. The card flips to the other side when it doesn't fit. Default "bottom". */
+	side?: AnchorSide;
+	/** Which trigger edge the card lines up with. Default "start". */
+	align?: AnchorAlign;
+	/** ms of pointer hover before the card opens. Default 500. */
+	openDelay?: number;
+	/** ms after the pointer leaves the trigger and the card before it closes. Default 300. */
+	closeDelay?: number;
+	/** Injected timers (tests drive them manually); returns the cancel function. */
+	schedule?: HoverSchedule;
+} & Omit<JSX.HTMLAttributes<HTMLSpanElement>, "content">;
+
+/**
+ * A description card for a link: opens after a hover delay, immediately on keyboard focus, and on
+ * touch the first tap opens it and the second follows the link. The card is `role="tooltip"` linked
+ * with `aria-describedby`, so it is non-interactive; anything clickable belongs in a Popover.
+ */
+export function HoverCard(props: HoverCardProps) {
+	const rest = omit(props, "content", "children", "side", "align", "openDelay", "closeDelay", "schedule", "class");
+	const hover = useHoverPanel({
+		idPrefix: "hover-card",
+		trigger: () => props.children,
+		side: () => props.side ?? "bottom",
+		align: () => props.align ?? "start",
+		openDelay: () => props.openDelay ?? 500,
+		closeDelay: () => props.closeDelay ?? 300,
+		hoverable: true,
+		touch: "tap-twice",
+		pointerFocusOpens: false,
+		schedule: props.schedule,
+	});
+
+	return (
+		<span
+			ref={hover.wrapperRef}
+			class={["hover-card", props.class]}
+			data-open={hover.open() ? "" : undefined}
+			data-opened-by={hover.openedBy()}
+			onPointerEnter={hover.on.enter}
+			onPointerLeave={hover.on.leave}
+			onFocusIn={hover.on.focusIn}
+			onFocusOut={hover.on.focusOut}
+			{...rest}
+		>
+			{hover.trigger()}
+			<span id={hover.id} role="tooltip" class="hover-card-panel" ref={hover.panelRef} hidden={!hover.open()}>
+				{props.content}
+			</span>
+		</span>
+	);
+}
+
+```
+
+---
+
 ## Styles
 
 ### tokens.css
@@ -15091,6 +16312,167 @@ export function isOutsideRange(iso: IsoDate, start: IsoDate, end: IsoDate): bool
 		color: var(--error-fg);
 	}
 
+	/* hover-card */
+	.hover-card {
+		position: relative;
+		display: inline;
+	}
+
+	/* The card surface: one line, start-aligned under the trigger. The consumer supplies the content
+	   and the trigger's own look (HoverCard styles nothing on the trigger). */
+	.hover-card-panel {
+		position: absolute;
+		top: calc(100% + var(--space-xs));
+		left: 0;
+		z-index: var(--z-tooltip);
+		display: flex;
+		align-items: center;
+		gap: var(--space-ms);
+		width: max-content;
+		max-width: calc(100vw - 2 * var(--space-xs));
+		overflow: hidden;
+		padding: var(--space-ms) var(--space-md) var(--space-ms) var(--space-ms);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+		background: var(--bg);
+		box-shadow: var(--shadow-lg);
+		color: var(--fg-subtle);
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+		white-space: nowrap;
+		pointer-events: auto;
+	}
+
+	.hover-card-panel[hidden] {
+		display: none;
+	}
+
+	/* Top layer: the open card is pinned by anchor.ts with viewport coordinates. The UA [popover]
+	   sheet sets position: fixed; inset: 0; margin: auto, so those three are reset here; padding,
+	   border, colour and overflow are already declared above and beat the UA sheet. */
+	.hover-card-panel:popover-open {
+		position: fixed;
+		inset: auto;
+		margin: 0;
+	}
+
+	/* The trigger scrolled entirely out of the viewport: hide instead of closing. */
+	.hover-card-panel[data-anchor-hidden] {
+		visibility: hidden;
+	}
+
+	.hover-card-strong {
+		color: var(--fg);
+		font-size: var(--text-sm);
+		font-weight: 600;
+	}
+
+	.hover-card-sep {
+		color: var(--border-card);
+	}
+
+	.hover-card-mono {
+		color: var(--fg-muted);
+		font-family: var(--font-mono);
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* impact-preview */
+	/* ImpactPreview — an access diff (look 2:C). The box (.diff-surface) and the line tones
+	   (.diff-line-added/removed/fold) belong to diff-view.css; this file only lays out, so a wash
+	   change there carries over. Never declare a background or a tone colour for those classes here. */
+
+	/* position: relative makes the root the containing block of the absolute .sr-only prefixes, so
+	   they cannot escape the clip and widen the page. */
+	.impact-preview {
+		position: relative;
+		font-size: var(--text-xs);
+		line-height: 1.85;
+	}
+
+	.impact-preview-header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-ms);
+		padding: var(--space-sm) var(--space-md);
+		border-bottom: 1px solid var(--code-border);
+		font-family: var(--font);
+		color: var(--fg-subtle);
+	}
+
+	.impact-preview-stats {
+		display: flex;
+		gap: var(--space-ms);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.impact-preview-stat-removed {
+		color: var(--error-fg);
+	}
+
+	.impact-preview-stat-added {
+		color: var(--success-fg);
+	}
+
+	.impact-preview-lines {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.impact-preview-line,
+	.impact-preview-fold-btn {
+		display: grid;
+		grid-template-columns: 2rem minmax(0, 1fr) auto;
+		column-gap: var(--space-md);
+		padding-inline-end: var(--space-md);
+	}
+
+	.impact-preview-line {
+		position: relative;
+		color: var(--code-fg);
+	}
+
+	.impact-preview-gutter {
+		color: var(--fg-faint);
+		text-align: center;
+		user-select: none;
+	}
+
+	.impact-preview-text {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.impact-preview-role {
+		white-space: nowrap;
+	}
+
+	/* Dimmed with a colour, never opacity: the mix is a contrast-tested pair per tone. */
+	.impact-preview-dim {
+		color: color-mix(in oklab, currentColor 75%, transparent);
+	}
+
+	.impact-preview-fold-btn {
+		width: 100%;
+		margin: 0;
+		padding-block: 0;
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+
+	.impact-preview-fold-btn:focus-visible {
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
+	}
+
 	/* input */
 	.input,
 	.textarea,
@@ -16380,6 +17762,526 @@ export function isOutsideRange(iso: IsoDate, start: IsoDate, end: IsoDate): bool
 		border-inline-start: 1px solid var(--border);
 	}
 
+	/* otp-input */
+	/* OtpInput — look 4:A: joined 3·3 slot groups drawn over ONE real input.
+	   The input covers the whole box (so every tap, paste, autofill and screen reader lands on it) and
+	   stays opacity 1: iOS won't paste into an opacity: 0 input. Its text, caret and selection are
+	   transparent; the slots paint the digits. The box owns the focus look through the active slot. */
+	.otp-input {
+		display: block;
+	}
+
+	.otp-input-box {
+		position: relative;
+		isolation: isolate;
+		display: inline-flex;
+		align-items: center;
+		max-width: 100%;
+	}
+
+	.otp-input-box:has(.otp-input-field:disabled) {
+		opacity: var(--opacity-disabled);
+	}
+
+	.otp-input-slots {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-ms);
+		pointer-events: none;
+	}
+
+	.otp-input-group {
+		display: inline-flex;
+	}
+
+	.otp-input-slot {
+		position: relative;
+		box-sizing: border-box;
+		display: grid;
+		place-items: center;
+		width: 2.5rem;
+		height: 2.75rem;
+		font: 500 var(--text-lg) / 1 var(--font);
+		font-variant-numeric: tabular-nums;
+		color: var(--fg);
+		background: var(--field-bg);
+		border: 1px solid var(--field-border);
+		border-inline-start-width: 0;
+		transition: border-color var(--transition);
+	}
+
+	.otp-input-slot:first-child {
+		border-inline-start-width: 1px;
+		border-start-start-radius: var(--radius);
+		border-end-start-radius: var(--radius);
+	}
+
+	.otp-input-slot:last-child {
+		border-start-end-radius: var(--radius);
+		border-end-end-radius: var(--radius);
+	}
+
+	.otp-input-sep {
+		width: 10px;
+		height: 2px;
+		background: var(--fg-faint);
+		border-radius: 1px;
+	}
+
+	/* Hover darkens the edges (light only); the box has no per-slot hover. */
+	.otp-input-box:hover:not(:focus-within, .otp-input-error, .form-field-has-error *) .otp-input-slot {
+		border-color: var(--field-border-hover);
+	}
+
+	.otp-input-slot[data-active] {
+		z-index: 1;
+		outline: 1px solid var(--accent);
+		outline-offset: -1px;
+		box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus) 30%, transparent);
+	}
+
+	.otp-input-caret {
+		width: 1.5px;
+		height: 1.15rem;
+		background: var(--fg);
+		animation: otp-input-blink 1.1s steps(1) infinite;
+	}
+
+	@keyframes otp-input-blink {
+		50% {
+			opacity: 0;
+		}
+	}
+
+	/* Error: the edge is --error-border, decorative by owner decision (about 1.5:1, deliberately below 3:1).
+	   The error is carried by aria-invalid on the input and visible message text the consumer links with
+	   aria-describedby, plus the --error-fg digits. Never "fix" the edge to 3:1 and never use it alone. */
+	.otp-input-error .otp-input-slot {
+		color: var(--error-fg);
+		border-color: var(--error-border);
+	}
+
+	.otp-input-error .otp-input-slots {
+		animation: otp-input-nudge 300ms ease 1;
+	}
+
+	@keyframes otp-input-nudge {
+		25% {
+			transform: translateX(-2px);
+		}
+
+		75% {
+			transform: translateX(2px);
+		}
+	}
+
+	/* reset.css gives every element a 0.01ms transition under reduced motion; animations need their own opt-out. */
+	@media (prefers-reduced-motion: reduce) {
+		.otp-input-caret,
+		.otp-input-error .otp-input-slots {
+			animation: none;
+		}
+	}
+
+	.otp-input-field {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		box-sizing: border-box;
+		width: 100%;
+		height: 100%;
+		margin: 0;
+		padding: 0;
+		font: inherit;
+		font-size: 1rem;
+		color: transparent;
+		caret-color: transparent;
+		background: transparent;
+		border: 0;
+		outline: none;
+		opacity: 1;
+		cursor: text;
+	}
+
+	.otp-input-field::selection {
+		color: transparent;
+		background: transparent;
+	}
+
+	.otp-input-field:disabled {
+		cursor: not-allowed;
+	}
+
+	.otp-input-field:-webkit-autofill,
+	.otp-input-field:autofill {
+		-webkit-text-fill-color: transparent;
+		transition: background-color 600000s 0s;
+	}
+
+	@media (max-width: 380px) {
+		.otp-input-slot {
+			width: 2.2rem;
+		}
+	}
+
+	/* Without scripts nothing mirrors the input into slots, so show the plain input. */
+	@media (scripting: none) {
+		.otp-input-slots {
+			display: none;
+		}
+
+		.otp-input-field {
+			position: static;
+			width: auto;
+			height: 2.75rem;
+			padding: 0 var(--space-sm);
+			font-variant-numeric: tabular-nums;
+			letter-spacing: 1.6rem;
+			color: var(--fg);
+			caret-color: auto;
+			background: var(--field-bg);
+			border: 1px solid var(--field-border);
+			border-radius: var(--radius);
+		}
+	}
+
+	/* overlap-finder */
+	/* OverlapFinder (1:A, aligned strips). One shared axis, one lane per person, a green band over
+	   the required lanes only and an accent-outlined proposal inside it. Every segment positions
+	   itself from the inline --time-axis-at / --overlap-size vars the server renders, so the CSS owns
+	   no axis maths. The component root is a size container: "narrow" is a container query, never a
+	   viewport one. */
+
+	.overlap-finder {
+		position: relative;
+		container-type: inline-size;
+	}
+
+	.overlap-head {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: var(--space-md);
+		margin-bottom: var(--space-md);
+	}
+
+	.overlap-title {
+		font-size: var(--text-sm);
+		font-weight: 600;
+		color: var(--fg);
+	}
+
+	.overlap-sub {
+		font-size: var(--text-xs);
+		color: var(--fg-faint);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.overlap-body {
+		--overlap-people: 9.5rem;
+		--overlap-axis-h: 26px;
+		--overlap-lane-h: 38px;
+		position: relative;
+	}
+
+	.overlap-axis-row,
+	.overlap-lane,
+	.overlap-divider {
+		display: grid;
+		grid-template-columns: var(--overlap-people) minmax(0, 1fr);
+		column-gap: var(--space-md);
+	}
+
+	.overlap-axis-row {
+		height: var(--overlap-axis-h);
+	}
+
+	.overlap-caption {
+		padding-top: 2px;
+		font-size: var(--text-xs);
+		color: var(--fg-faint);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.overlap-axis-cell {
+		position: relative;
+		padding-top: 3px;
+	}
+
+	.overlap-axis-narrow {
+		display: none;
+	}
+
+	.overlap-lanes {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.overlap-lane {
+		position: relative;
+		height: var(--overlap-lane-h);
+	}
+
+	.overlap-person {
+		display: flex;
+		align-items: center;
+		gap: var(--space-ms);
+		min-width: 0;
+	}
+
+	.overlap-person .avatar {
+		flex: none;
+	}
+
+	.overlap-who {
+		display: block;
+		min-width: 0;
+	}
+
+	.overlap-name {
+		display: block;
+		font-size: var(--text-sm);
+		font-weight: 500;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.overlap-meta {
+		display: block;
+		font-size: var(--text-2xs);
+		line-height: var(--text-2xs-lh);
+		color: var(--fg-faint);
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.overlap-meta b {
+		font-weight: 600;
+		color: var(--fg-muted);
+	}
+
+	.overlap-day {
+		margin-inline-start: 0.25em;
+	}
+
+	.overlap-cell {
+		position: relative;
+		min-width: 0;
+	}
+
+	/* Outside working hours the bar shows its hatch; working and busy segments paint over it. */
+	.overlap-bar {
+		position: absolute;
+		inset-inline: 0;
+		top: 8px;
+		height: 22px;
+		border-radius: var(--radius);
+		background: repeating-linear-gradient(
+			135deg,
+			transparent 0 4px,
+			color-mix(in oklab, var(--fg) 6%, transparent) 4px 5px
+		);
+	}
+
+	.overlap-seg {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: var(--time-axis-at);
+		width: var(--overlap-size);
+		box-sizing: border-box;
+	}
+
+	.overlap-work {
+		background: var(--bg-alt);
+		border: 1px solid var(--border-card);
+		border-radius: var(--radius);
+	}
+
+	.overlap-busy {
+		background: repeating-linear-gradient(
+			135deg,
+			color-mix(in oklab, var(--fg-faint) 30%, var(--bg-alt)) 0 3px,
+			var(--bg-alt) 3px 6px
+		);
+		border-block: 1px solid var(--border-card);
+	}
+
+	.overlap-local {
+		position: absolute;
+		top: 3px;
+		left: var(--time-axis-at);
+		transform: translateX(-50%);
+		font: 0.625rem/14px var(--font-mono);
+		color: var(--fg-faint);
+		font-variant-numeric: tabular-nums;
+		pointer-events: none;
+	}
+
+	/* A lane that is not free for the whole proposal: dashed, in the proposal's span. */
+	.overlap-marker {
+		position: absolute;
+		top: 8px;
+		height: 22px;
+		left: var(--time-axis-at);
+		width: var(--overlap-size);
+		box-sizing: border-box;
+		display: grid;
+		place-items: center;
+		border: 1.5px dashed var(--fg-faint);
+		border-radius: var(--radius);
+		color: var(--fg-faint);
+	}
+
+	.overlap-divider {
+		height: 22px;
+	}
+
+	.overlap-divider-label {
+		align-self: end;
+		padding-bottom: 3px;
+		font: 500 var(--text-2xs) / var(--text-2xs-lh) var(--font-mono);
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		color: var(--fg-faint);
+	}
+
+	.overlap-divider-line {
+		align-self: end;
+		margin-bottom: 7px;
+		border-top: 1px dashed var(--border-card);
+	}
+
+	/* Bands and the proposal span the required lanes only: the optional ones sit below them. */
+	.overlap-overlay {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: calc(var(--overlap-people) + var(--space-md));
+		inset-inline-end: 0;
+		pointer-events: none;
+	}
+
+	.overlap-band {
+		position: absolute;
+		top: var(--overlap-axis-h);
+		left: var(--time-axis-at);
+		width: var(--overlap-size);
+		height: calc(var(--overlap-lane-h) * var(--overlap-required));
+		box-sizing: border-box;
+		background: color-mix(in oklab, var(--success-bg) 80%, transparent);
+		border-inline: 1px dashed var(--success-border);
+	}
+
+	.overlap-proposal {
+		position: absolute;
+		top: calc(var(--overlap-axis-h) + 3px);
+		left: var(--time-axis-at);
+		width: var(--overlap-size);
+		height: max(0px, calc(var(--overlap-lane-h) * var(--overlap-required) - 6px));
+		box-sizing: border-box;
+		border: 1.5px solid var(--accent);
+		border-radius: var(--radius);
+		box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 12%, transparent);
+	}
+
+	.overlap-proposal-label {
+		position: absolute;
+		bottom: calc(100% + 3px);
+		left: 50%;
+		transform: translateX(-50%);
+		padding: 3px 5px;
+		border-radius: var(--radius-sm);
+		background: var(--accent);
+		color: var(--accent-fg);
+		font: 600 var(--text-2xs) / 1 var(--font-mono);
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.overlap-foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-ms) var(--space-md);
+		margin-top: var(--space-md);
+		padding-top: var(--space-md);
+		border-top: 1px solid var(--border);
+	}
+
+	.overlap-legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-md);
+		font-size: var(--text-2xs);
+		color: var(--fg-faint);
+	}
+
+	.overlap-legend > span {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+	}
+
+	.overlap-key {
+		display: inline-block;
+		width: 14px;
+		height: 9px;
+		border-radius: 2px;
+	}
+
+	.overlap-key-work {
+		background: var(--bg-alt);
+		border: 1px solid var(--border-card);
+	}
+
+	.overlap-key-busy {
+		background: repeating-linear-gradient(
+			135deg,
+			color-mix(in oklab, var(--fg-faint) 40%, var(--bg-alt)) 0 2px,
+			var(--bg-alt) 2px 4px
+		);
+		border: 1px solid var(--border-card);
+	}
+
+	.overlap-key-shared {
+		background: var(--success-bg);
+		border: 1px dashed var(--success-border);
+	}
+
+	.overlap-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
+	}
+
+	/* Narrow: a tighter people column, and the extras go. The axis swaps to the copy that also hides
+	   labels within 3.5 h of the proposal. */
+	@container (max-width: 470px) {
+		.overlap-body {
+			--overlap-people: 6.75rem;
+		}
+
+		.overlap-local,
+		.overlap-place,
+		.overlap-last {
+			display: none;
+		}
+
+		.overlap-axis-wide {
+			display: none;
+		}
+
+		.overlap-axis-narrow {
+			display: block;
+		}
+	}
+
 	/* page-header */
 	.page-header {
 		display: flex;
@@ -17016,6 +18918,140 @@ export function isOutsideRange(iso: IsoDate, start: IsoDate, end: IsoDate): bool
 		width: 1px;
 		align-self: stretch;
 		background: var(--border);
+	}
+
+	/* setting-trace */
+	/* SettingTrace (look 3:C, layer table): a quiet report. Only the source row is tinted, an
+	   overridden value is struck through and faint, and the Effective total stands out. The cells
+	   stay real table cells (no display:flex on th/td); the narrow query hides Set by instead. */
+
+	.setting-trace {
+		container-type: inline-size;
+		/* The caption is .sr-only (absolute), so the component must be its containing block. */
+		position: relative;
+		max-width: 100%;
+	}
+
+	.setting-trace-head {
+		margin-bottom: var(--space-md);
+	}
+
+	.setting-trace-label {
+		font-size: var(--text-sm);
+		font-weight: 600;
+		color: var(--fg);
+	}
+
+	.setting-trace-key {
+		font-family: var(--font-mono);
+		font-size: var(--text-2xs);
+		line-height: 1.4;
+		color: var(--fg-faint);
+	}
+
+	.setting-trace-table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: var(--text-xs);
+		text-align: start;
+	}
+
+	.setting-trace-table thead th {
+		padding: 0 var(--space-ms) var(--space-ms);
+		border-bottom: 1px solid var(--border);
+		font: 500 var(--text-2xs) / 1 var(--font-mono);
+		letter-spacing: 0.04em;
+		text-align: start;
+		text-transform: uppercase;
+		white-space: nowrap;
+		color: var(--fg-faint);
+	}
+
+	.setting-trace-table :is(tbody, tfoot) :is(th, td) {
+		padding: var(--space-ms);
+		border-bottom: 1px solid var(--border);
+		vertical-align: middle;
+		white-space: nowrap;
+		text-align: start;
+	}
+
+	.setting-trace-table :is(tbody, tfoot) tr > :first-child,
+	.setting-trace-table thead th:first-child {
+		padding-inline-start: var(--space-xs);
+	}
+
+	.setting-trace-table tbody th {
+		font-weight: 400;
+		color: var(--fg);
+	}
+
+	.setting-trace-scope {
+		margin-inline-end: 6px;
+		font-family: var(--font-mono);
+		font-size: var(--text-2xs);
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--fg-faint);
+	}
+
+	.setting-trace-value {
+		font: 600 var(--text-sm) / 1.4 var(--font-mono);
+		font-variant-numeric: tabular-nums;
+		color: var(--fg);
+	}
+
+	.setting-trace-setby {
+		color: var(--fg-subtle);
+	}
+
+	.setting-trace-overridden {
+		font-size: var(--text-xs);
+		color: var(--fg-faint);
+	}
+
+	.setting-trace-row-overridden .setting-trace-value {
+		font-weight: 400;
+		color: var(--fg-faint);
+		text-decoration: line-through;
+	}
+
+	.setting-trace-row-inherits .setting-trace-value {
+		font-weight: 400;
+		color: var(--fg-faint);
+	}
+
+	/* The one tinted row: the row-state "current" recipe, no accent bar. */
+	.setting-trace-row-source > :is(th, td) {
+		background: var(--primary-tint-active);
+	}
+
+	.setting-trace-table tfoot :is(th, td) {
+		border-bottom: none;
+		font-weight: 600;
+	}
+
+	.setting-trace-table tfoot th {
+		color: var(--fg);
+	}
+
+	.setting-trace-table tfoot .setting-trace-value {
+		font-size: var(--text-lg);
+		line-height: 1.2;
+	}
+
+	.setting-trace-table tfoot .setting-trace-setby {
+		font-weight: 400;
+	}
+
+	.setting-trace-from-scope {
+		text-transform: capitalize;
+	}
+
+	/* A narrow container keeps Status and drops Set by (the footer's "from" cell included). */
+	@container (max-width: 470px) {
+		.setting-trace-setby {
+			display: none;
+		}
 	}
 
 	/* skeleton */

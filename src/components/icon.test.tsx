@@ -13,6 +13,7 @@ import {
 	IconExternal,
 	IconLink,
 	IconMinus,
+	IconMoon,
 	IconMore,
 	IconPlus,
 	IconSearch,
@@ -36,6 +37,7 @@ const icons = {
 	IconCopy,
 	IconLink,
 	IconCheck,
+	IconMoon,
 };
 
 type Screen = { container: HTMLElement };

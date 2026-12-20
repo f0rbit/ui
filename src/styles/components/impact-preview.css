@@ -1,0 +1,94 @@
+/* ImpactPreview — an access diff (look 2:C). The box (.diff-surface) and the line tones
+   (.diff-line-added/removed/fold) belong to diff-view.css; this file only lays out, so a wash
+   change there carries over. Never declare a background or a tone colour for those classes here. */
+
+/* position: relative makes the root the containing block of the absolute .sr-only prefixes, so
+   they cannot escape the clip and widen the page. */
+.impact-preview {
+	position: relative;
+	font-size: var(--text-xs);
+	line-height: 1.85;
+}
+
+.impact-preview-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--space-ms);
+	padding: var(--space-sm) var(--space-md);
+	border-bottom: 1px solid var(--code-border);
+	font-family: var(--font);
+	color: var(--fg-subtle);
+}
+
+.impact-preview-stats {
+	display: flex;
+	gap: var(--space-ms);
+	font-variant-numeric: tabular-nums;
+}
+
+.impact-preview-stat-removed {
+	color: var(--error-fg);
+}
+
+.impact-preview-stat-added {
+	color: var(--success-fg);
+}
+
+.impact-preview-lines {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.impact-preview-line,
+.impact-preview-fold-btn {
+	display: grid;
+	grid-template-columns: 2rem minmax(0, 1fr) auto;
+	column-gap: var(--space-md);
+	padding-inline-end: var(--space-md);
+}
+
+.impact-preview-line {
+	position: relative;
+	color: var(--code-fg);
+}
+
+.impact-preview-gutter {
+	color: var(--fg-faint);
+	text-align: center;
+	user-select: none;
+}
+
+.impact-preview-text {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.impact-preview-role {
+	white-space: nowrap;
+}
+
+/* Dimmed with a colour, never opacity: the mix is a contrast-tested pair per tone. */
+.impact-preview-dim {
+	color: color-mix(in oklab, currentColor 75%, transparent);
+}
+
+.impact-preview-fold-btn {
+	width: 100%;
+	margin: 0;
+	padding-block: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.impact-preview-fold-btn:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: -2px;
+}

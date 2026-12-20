@@ -476,3 +476,187 @@ describe("confirmDialog", () => {
 		await expectNoRejections(recorded);
 	});
 });
+
+const pressEnter = (el: Element) => fireEvent.keyDown(el, { key: "Enter" });
+
+describe("AlertDialog body hooks", () => {
+	test("without the new props the body is exactly the description and the error region", () => {
+		const { screen } = renderAlert(() => <AlertDialog open title="Delete?" description="Gone for good." />);
+		const body = screen.getByRole("alertdialog").querySelector(".modal-body");
+		expect(body?.children.length).toBe(1);
+		expect(body?.firstElementChild?.className).toBe("alert-dialog-description");
+		const confirm = screen.getByRole("button", { name: "Confirm" });
+		expect(confirm.hasAttribute("disabled")).toBe(false);
+		expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" }));
+	});
+
+	test("children render between the description and the error region", () => {
+		const { screen } = renderAlert(() => (
+			<AlertDialog open title="Delete?" description="Gone for good.">
+				<input aria-label="reason" />
+			</AlertDialog>
+		));
+		const body = screen.getByRole("alertdialog").querySelector(".modal-body");
+		const tags = [...(body?.children ?? [])].map((el) => el.tagName);
+		expect(tags).toEqual(["P", "INPUT"]);
+	});
+
+	test("Enter in a text input confirms; other targets, keys and absent children do nothing", () => {
+		let confirmed = 0;
+		const onConfirm = () => {
+			confirmed += 1;
+		};
+		const { screen } = renderAlert(() => (
+			<AlertDialog open title="Delete?" onConfirm={onConfirm}>
+				<input aria-label="reason" />
+				<input aria-label="agree" type="checkbox" />
+			</AlertDialog>
+		));
+		fireEvent.keyDown(screen.getByLabelText("reason"), { key: "a" });
+		expect(confirmed).toBe(0);
+		pressEnter(screen.getByLabelText("agree"));
+		expect(confirmed).toBe(0);
+		pressEnter(screen.getByLabelText("reason"));
+		expect(confirmed).toBe(1);
+
+		const bare = renderAlert(() => <AlertDialog open title="Bare?" onConfirm={onConfirm} />);
+		pressEnter(bare.screen.getAllByRole("button", { name: "Cancel" }).at(-1) as HTMLElement);
+		expect(confirmed).toBe(1);
+	});
+
+	test("Enter cancels its default and is ignored while an attempt is pending", async () => {
+		const resolvers: Array<() => void> = [];
+		let calls = 0;
+		const { screen } = renderAlert(() => (
+			<AlertDialog
+				open
+				title="Delete?"
+				onConfirm={() =>
+					new Promise<void>((resolve) => {
+						calls += 1;
+						resolvers.push(resolve);
+					})
+				}
+			>
+				<input aria-label="reason" />
+			</AlertDialog>
+		));
+		const input = screen.getByLabelText("reason");
+		expect(pressEnter(input)).toBe(false);
+		await waitFor(() => {
+			expect(screen.getByRole("button", { name: "Confirm" }).getAttribute("aria-busy")).toBe("true");
+		});
+		pressEnter(input);
+		expect(calls).toBe(1);
+		resolvers.at(0)?.();
+		await sleep(0);
+	});
+
+	test("confirmDisabled disables the button and blocks the click and Enter", () => {
+		let confirmed = 0;
+		const [disabled, setDisabled] = createSignal(true);
+		const { screen } = renderAlert(() => (
+			<AlertDialog
+				open
+				title="Delete?"
+				confirmDisabled={disabled()}
+				onConfirm={() => {
+					confirmed += 1;
+				}}
+			>
+				<input aria-label="reason" />
+			</AlertDialog>
+		));
+		const confirm = screen.getByRole("button", { name: "Confirm" });
+		expect(confirm.hasAttribute("disabled")).toBe(true);
+		fireEvent.click(confirm);
+		pressEnter(screen.getByLabelText("reason"));
+		expect(confirmed).toBe(0);
+
+		setDisabled(false);
+		flush();
+		expect(confirm.hasAttribute("disabled")).toBe(false);
+		pressEnter(screen.getByLabelText("reason"));
+		expect(confirmed).toBe(1);
+	});
+
+	test("initialFocus overrides the Cancel default", () => {
+		const { screen } = renderAlert(() => (
+			<AlertDialog open title="Delete?" initialFocus={() => document.getElementById("code")}>
+				<input id="code" aria-label="code" />
+			</AlertDialog>
+		));
+		expect(document.activeElement).toBe(screen.getByLabelText("code"));
+	});
+
+	test("retryFocus takes focus after a failed attempt, once the controls are re-enabled", async () => {
+		const recorded = recordRejections();
+		const rejects: Array<(reason?: unknown) => void> = [];
+		const fields: Array<HTMLInputElement> = [];
+		const { screen } = renderAlert(() => (
+			<AlertDialog
+				open
+				title="Delete?"
+				retryFocus={() => fields.at(0)}
+				onConfirm={() =>
+					new Promise<void>((_resolve, reject) => {
+						rejects.push(reject);
+					})
+				}
+			>
+				<input aria-label="code" ref={(el) => fields.push(el)} />
+			</AlertDialog>
+		));
+		fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+		rejects.at(0)?.(new Error("denied"));
+		await waitFor(() => {
+			expect(screen.getByRole("alert").textContent).toBe("That didn't work. Try again.");
+		});
+		expect(document.activeElement === fields.at(0)).toBe(true);
+		await expectNoRejections(recorded);
+	});
+
+	test("a disabled retryFocus target waits for the flush that enables it", async () => {
+		const recorded = recordRejections();
+		const rejects: Array<(reason?: unknown) => void> = [];
+		const [locked, setLocked] = createSignal(true);
+		const fields: Array<HTMLInputElement> = [];
+		const { screen } = renderAlert(() => (
+			<AlertDialog
+				open
+				title="Delete?"
+				retryFocus={() => fields.at(0)}
+				onConfirm={() =>
+					new Promise<void>((_resolve, reject) => {
+						rejects.push(reject);
+					})
+				}
+			>
+				<input aria-label="code" disabled={locked()} ref={(el) => fields.push(el)} />
+			</AlertDialog>
+		));
+		fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+		rejects.at(0)?.(new Error("denied"));
+		await waitFor(() => {
+			expect(screen.queryByRole("alert")).not.toBeNull();
+		});
+		expect(document.activeElement === fields.at(0)).toBe(false);
+		setLocked(false);
+		flush();
+		await waitFor(() => {
+			expect(document.activeElement === fields.at(0)).toBe(true);
+		});
+		await expectNoRejections(recorded);
+	});
+});
+
+describe("AlertDialog markup without the new props", () => {
+	test("is byte-identical to the markup before the body hooks", () => {
+		const screen = render(() => <AlertDialog open title="T" description="D" onConfirm={() => {}} />);
+		const normalised = screen.baseElement.innerHTML.replace(/(\w+)-\d+/g, "$1-N");
+		// Captured from 042d0fc, before children/initialFocus/retryFocus/confirmDisabled existed.
+		expect(normalised).toBe(
+			'<div></div><div class="overlay" role="presentation" data-placement="center"><dialog class="modal alert-dialog" open="" aria-modal="true" role="alertdialog" aria-describedby="cl-N" tabindex="-1" aria-labelledby="cl-N"><div class="modal-header"><h2 id="cl-N" class="modal-title">T</h2></div><div class="modal-body"><p class="alert-dialog-description" id="cl-N">D</p></div><div class="modal-footer"><button class="btn btn-secondary" type="button"><span class="btn-label">Cancel</span></button><button class="btn btn-primary" type="button"><span class="btn-label">Confirm</span></button></div></dialog></div>',
+		);
+	});
+});

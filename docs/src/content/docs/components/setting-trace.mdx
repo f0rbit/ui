@@ -1,0 +1,75 @@
+---
+title: SettingTrace
+description: A layer table that traces a setting from its built-in default through org, team and project, with the source row tinted and the effective value derived.
+---
+
+import { SettingTraceDemo } from '../../../components/demos/SettingTraceDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<SettingTraceDemo client:load />
+
+## Usage
+
+```tsx
+import { SettingTrace } from "@f0rbit/ui";
+
+<SettingTrace
+  label="Required approvals · production deploys"
+  settingKey="deploy.approvals.required"
+  layers={[
+    { kind: "set", scope: "default", name: "Built-in", value: 1 },
+    { kind: "set", scope: "team", name: "Platform", value: 3, setBy: "priya" },
+    { kind: "inherit", scope: "project", name: "billing-api" },
+  ]}
+/>
+```
+
+`layers` runs from the most general layer to the most specific. A layer either **sets** a value or **inherits** the one above it.
+
+## How statuses are derived
+
+There are no status props, so a status can never contradict the values:
+
+- The **source** is the last layer that sets a value. Its row is tinted and its Status is a `source` badge.
+- An earlier layer that sets a value is **overridden**: the value is struck through and faint, and the Status says `overridden`.
+- A layer that inherits shows a dash and an `inherits` badge.
+
+The Effective footer shows the source's value and "from" its scope and name. `traceOf(layers)` is exported if you need the same derivation elsewhere.
+
+## The base layer must be set
+
+`layers` is a tuple whose first entry is a set layer, so an effective value always exists and the compiler checks it. If you hold an API array, narrow it once:
+
+```tsx
+const [base, ...rest] = layers;
+if (base?.kind === "set") <SettingTrace label="…" layers={[base, ...rest]} />;
+```
+
+## Narrow containers
+
+In a container under 470px wide the Set by column and the footer's "from" cell are hidden by a container query (not a viewport query), so a trace in a side panel narrows on its own. Status stays.
+
+## Wording
+
+`format` turns a value into text. `text` replaces the column headers, the status words, "Effective" and the footer template, where `{scope}` and `{name}` stand for the source layer's:
+
+```tsx
+<SettingTrace label="Timeout" layers={layers} format={(s) => `${s}s`} text={{ effective: "Total", from: "set by {name}" }} />
+```
+
+## Accessibility
+
+- A native table: the caption is the `label`, every row header is the scope plus the name, and the total is a `<tfoot>` row.
+- A strikethrough is not announced, so the Status column's words carry the meaning.
+- It is read-only. There is no sorting and no focusable control.
+
+## Common mistakes
+
+- Passing an API array that may start with an inherit layer. Narrow it first.
+- Computing statuses yourself. Reorder the layers instead.
+- Expecting an "Override" button or a header badge. The layer table draws neither; compose them beside it.
+
+## Props
+
+<PropsTable props={getComponent("SettingTrace").props} client:load />

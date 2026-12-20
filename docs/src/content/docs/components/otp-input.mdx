@@ -1,0 +1,92 @@
+---
+title: OtpInput
+description: A one-time-code field drawn as joined slot groups over one real input, so paste, SMS autofill and screen readers behave like a normal field.
+---
+
+import { OtpInputDemo } from '../../../components/demos/OtpInputDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<OtpInputDemo client:load />
+
+## Usage
+
+```tsx
+import { OtpInput } from "@f0rbit/ui";
+
+const [code, setCode] = createSignal("");
+
+<OtpInput label="Verification code" value={code()} onValueChange={setCode} onComplete={verify} />
+```
+
+The default is two groups of three. `groups` is the only size prop: the code length is the sum of the
+groups, so `groups={[4]}` is one group of four with no separator and nothing can disagree with it.
+`value` is controlled and `defaultValue` starts an uncontrolled field. `onValueChange` receives the
+cleaned code after every edit, and `onComplete` fires each time an edit takes it to full length: once
+on reaching full, again after an edit away and back, never on mount with a full `defaultValue`.
+
+`label` is the accessible name and renders as a visible caption above the field; pass `hideLabel` to
+drop the caption (inside a dialog or a FormField that already names it) and the name stays.
+
+## One real input
+
+The slots are an `aria-hidden` drawing. Underneath them is a single `<input>` stretched over the
+whole box, with `autocomplete="one-time-code"`, a numeric `inputmode` and a `maxlength`, so a phone
+offers the SMS code, the keypad is right, undo works and a screen reader reads one control with one
+value such as "4829". A row of six inputs breaks all of that.
+
+- **Typing** is filtered by `charset`: `numeric` (the default) keeps digits, `alphanumeric` keeps
+  letters and digits and uppercases the letters.
+- **Paste** is handled by the component, because `maxlength` would cut "123 456" short before the
+  spaces could be dropped. The text is sanitised, inserted at the selection and clipped to the length.
+- **Overwrite in place:** a caret inside the code becomes a one-character selection, so typing
+  replaces that slot. The arrow keys, Home and End move one slot at a time.
+- The input text and caret are transparent but never `opacity: 0`, `display: none` or `visibility: hidden`:
+  iOS will not paste into a hidden input. The slots never take focus.
+
+## Errors
+
+```tsx
+<OtpInput label="Verification code" error aria-describedby="otp-error" />
+<p id="otp-error">That code didn't match. 2 attempts left.</p>
+```
+
+`error` sets `aria-invalid="true"`, turns the digits `--error-fg` and draws every slot edge in
+`--error-border`. That edge is soft on purpose (about 1.5:1) and **decorative**, unlike the
+`--error-fg` edge of Input and NumberInput. So `error` must always be paired with visible message
+text: link it with `aria-describedby`, or render it in a `role="alert"` region such as FormField's
+`error` or an AlertDialog's error line. The soft edge alone is never the error.
+
+## In a FormField
+
+Give the OtpInput an `id` and the FormField the same `id`, and pass `hideLabel` so the name isn't
+shown twice. FormField's `error` text is a `role="alert"` region, which satisfies the visible-message
+rule.
+
+```tsx
+<FormField label="Recovery code" id="recovery" error={message()}>
+  <OtpInput id="recovery" label="Recovery code" hideLabel groups={[4]} charset="alphanumeric" error={!!message()} />
+</FormField>
+```
+
+## In a confirmation dialog
+
+An OtpInput can be the code a person types to confirm a change. See the
+[Modal patterns](/ui/patterns/modals/) page for confirmation dialogs; the same rule applies there, so a
+wrong code shows its message as visible text.
+
+## Touch
+
+The box is 2.75rem tall and the input covers it, so every tap lands on the input and no tap extension
+is needed. Touch and desktop render identically. Below 380px the slots narrow to 2.2rem.
+
+## What a headless test can't cover
+
+iOS paste into the input and SMS autofill ("From Messages") need a real phone. The component is built
+for them (an input the browser never sees as hidden, `autocomplete="one-time-code"`, a manual paste path), but the docs
+checks only prove the desktop behaviour: typing, clipboard paste, and that every slot centre hits the
+input.
+
+## Props
+
+<PropsTable props={getComponent("OtpInput").props} client:load />

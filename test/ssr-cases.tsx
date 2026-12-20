@@ -44,6 +44,7 @@ import {
 	Fieldset,
 	FileDrop,
 	FormField,
+	HoverCard,
 	IconArrowDown,
 	IconArrowUp,
 	IconBookmark,
@@ -56,9 +57,11 @@ import {
 	IconExternal,
 	IconLink,
 	IconMinus,
+	IconMoon,
 	IconMore,
 	IconPlus,
 	IconSearch,
+	ImpactPreview,
 	Input,
 	JsonTree,
 	Kbd,
@@ -79,6 +82,8 @@ import {
 	NavItem,
 	NavList,
 	NumberInput,
+	OverlapFinder,
+	OtpInput,
 	PageHeader,
 	Pagination,
 	Popover,
@@ -112,7 +117,9 @@ import {
 	Tree,
 	Waterfall,
 	type WaterfallSpan,
+	SettingTrace,
 } from "../src/index";
+import { haldenDuration, haldenLanes, haldenRange } from "../docs/src/components/demos/overlap-fixture";
 
 const noop = () => undefined;
 const DAY = 86_400_000;
@@ -552,4 +559,50 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 		/>
 	),
 	Waterfall: () => <Waterfall spans={waterfallSpans()} label="run trace" />,
+	// OverlapFinder (1.3.0)
+	IconMoon: () => <IconMoon />,
+	OverlapFinder: () => (
+		<OverlapFinder
+			label="Billing API access review"
+			lanes={haldenLanes}
+			range={haldenRange}
+			duration={haldenDuration}
+			actions={<button type="button">Propose</button>}
+		/>
+	),
+	// [anchor: impact-preview]
+	ImpactPreview: () => (
+		<ImpactPreview
+			label="access · billing-api"
+			removed={[{ id: "kai", name: "Kai Brennan", role: "guest" }]}
+			added={["Aiko", "Ben", "Chloé", "Dev", "Elif"].map((name) => ({ id: name, name, role: "developer" }))}
+			unchanged={[{ id: "priya", name: "Priya Raman" }]}
+			addedVisible={3}
+		/>
+	),
+	// SettingTrace (1.3.0)
+	SettingTrace: () => (
+		<SettingTrace
+			label="Required approvals"
+			settingKey="deploy.approvals.required"
+			layers={[
+				{ kind: "set", scope: "default", name: "Built-in", value: 1 },
+				{ kind: "set", scope: "team", name: "Platform", value: 3, setBy: "priya" },
+				{ kind: "inherit", scope: "project", name: "billing-api" },
+			]}
+		/>
+	),
+	// OtpInput (1.3.0)
+	OtpInput: () => (
+		<>
+			<OtpInput label="Verification code" defaultValue="4829" />
+			<OtpInput label="Verification code" hideLabel value="123456" error aria-describedby="otp-error" />
+			<OtpInput label="PIN" groups={[4]} charset="alphanumeric" defaultValue="a1b2" />
+		</>
+	),
+	HoverCard: () => (
+		<HoverCard content="Priya Raman · Platform lead">
+			<a href="#priya">@priya</a>
+		</HoverCard>
+	),
 };

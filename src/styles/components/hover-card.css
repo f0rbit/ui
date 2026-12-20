@@ -1,0 +1,63 @@
+.hover-card {
+	position: relative;
+	display: inline;
+}
+
+/* The card surface: one line, start-aligned under the trigger. The consumer supplies the content
+   and the trigger's own look (HoverCard styles nothing on the trigger). */
+.hover-card-panel {
+	position: absolute;
+	top: calc(100% + var(--space-xs));
+	left: 0;
+	z-index: var(--z-tooltip);
+	display: flex;
+	align-items: center;
+	gap: var(--space-ms);
+	width: max-content;
+	max-width: calc(100vw - 2 * var(--space-xs));
+	overflow: hidden;
+	padding: var(--space-ms) var(--space-md) var(--space-ms) var(--space-ms);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	background: var(--bg);
+	box-shadow: var(--shadow-lg);
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+	line-height: var(--text-xs-lh);
+	white-space: nowrap;
+	pointer-events: auto;
+}
+
+.hover-card-panel[hidden] {
+	display: none;
+}
+
+/* Top layer: the open card is pinned by anchor.ts with viewport coordinates. The UA [popover]
+   sheet sets position: fixed; inset: 0; margin: auto, so those three are reset here; padding,
+   border, colour and overflow are already declared above and beat the UA sheet. */
+.hover-card-panel:popover-open {
+	position: fixed;
+	inset: auto;
+	margin: 0;
+}
+
+/* The trigger scrolled entirely out of the viewport: hide instead of closing. */
+.hover-card-panel[data-anchor-hidden] {
+	visibility: hidden;
+}
+
+.hover-card-strong {
+	color: var(--fg);
+	font-size: var(--text-sm);
+	font-weight: 600;
+}
+
+.hover-card-sep {
+	color: var(--border-card);
+}
+
+.hover-card-mono {
+	color: var(--fg-muted);
+	font-family: var(--font-mono);
+	font-variant-numeric: tabular-nums;
+}

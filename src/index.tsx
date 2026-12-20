@@ -34,6 +34,7 @@ export {
 	IconCopy,
 	IconLink,
 	IconCheck,
+	IconMoon,
 	type IconProps,
 } from "./components/icon";
 export { Empty, type EmptyProps } from "./components/empty";
@@ -290,6 +291,44 @@ export type { DiffEntry, DiffFold, DiffLine } from "./components/diff-model";
 // CalendarHeatmap (1.2.0)
 export { CalendarHeatmap, type CalendarHeatmapProps } from "./components/calendar-heatmap";
 export { heatmapWeeks, isOutsideRange, levelOf, quantileThresholds } from "./components/heatmap-model";
+
+// OverlapFinder (1.3.0)
+export {
+	OverlapFinder,
+	type OverlapFinderProps,
+	type OverlapFinderText,
+	type OverlapLane,
+	type OverlapBusy,
+} from "./components/overlap-finder";
+
+// ImpactPreview (1.3.0) [anchor: impact-preview]
+export {
+	ImpactPreview,
+	type ImpactPreviewProps,
+	type ImpactPreviewText,
+	type ImpactMember,
+	type ImpactSummary,
+} from "./components/impact-preview";
+
+// SettingTrace (1.3.0)
+export { SettingTrace, type SettingTraceProps, type SettingTraceText } from "./components/setting-trace";
+export { traceOf, templateParts } from "./components/setting-trace-model";
+export type {
+	SettingLayer,
+	SettingLayerSet,
+	SettingLayerInherit,
+	SettingLayers,
+	SettingStatus,
+	Trace,
+	TraceRow,
+	TemplatePart,
+} from "./components/setting-trace-model";
+
+// OtpInput (1.3.0)
+export { OtpInput, type OtpInputProps, type OtpCharset } from "./components/otp-input";
+
+// HoverCard (1.3.0)
+export { HoverCard, type HoverCardProps } from "./components/hover-card";
 
 // Design tokens
 export { tokens, type TokenName, type TokenMap, type Theme } from "./styles/tokens";

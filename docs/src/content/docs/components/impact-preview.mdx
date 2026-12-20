@@ -1,0 +1,60 @@
+---
+title: ImpactPreview
+description: A git-style access diff for a change that adds and removes people — losses always listed, the first few gains shown, the rest and the unchanged group folded.
+---
+
+import { ImpactPreviewDemo } from '../../../components/demos/ImpactPreviewDemo';
+import { PropsTable } from '../../../components/shared/PropsTable';
+import { getComponent } from '../../../data/components';
+
+<ImpactPreviewDemo client:load />
+
+## Usage
+
+```tsx
+import { ImpactPreview } from "@f0rbit/ui";
+
+<ImpactPreview
+  label="access · billing-api"
+  removed={[{ id: "kai", name: "Kai Brennan", detail: "2 open reviews", role: "guest" }]}
+  added={gaining}
+  unchanged={keeping}
+  unchangedSummary="Platform team"
+/>
+```
+
+Pass the three groups of a change as plain lists. Everything else is derived from them: the header counts, the order, the folds and the screen-reader summary. There is no prop that could contradict the data.
+
+## What is shown
+
+- **Removed** people come first and are always listed. Someone losing access is never hidden behind a fold.
+- **Added** people follow. The first `addedVisible` (4) are listed and the rest fold into one row reading `5 more gaining access · …` with the first three hidden names.
+- **Unchanged** people fold into one row reading `6 unchanged · Platform team`. `unchangedSummary` sets that text; by default it is the first three names and an ellipsis.
+- A group with nobody is left out of the header and the rows.
+
+Expanding a fold inserts the hidden people directly after its button. The button stays where it is and keeps focus, and reads `collapse` while open.
+
+## Composition
+
+The "from → to" pills and the Cancel and Apply buttons in the demo are the page's own composition, not parts of the component. Put them around it, or put the preview inside an `AlertDialog`.
+
+## Shared classes
+
+The box and the line tones come from DiffView: `.diff-surface`, `.diff-line-added`, `.diff-line-removed` and `.diff-line-fold` are owned by `diff-view.css`. ImpactPreview's own stylesheet only lays out, so a change to DiffView's wash carries over. The detail and role text is dimmed with a colour mix rather than opacity, and each mix is a contrast-tested pair.
+
+## Text
+
+`text` overrides the words: the three line prefixes (`removed`, `added`, `unchanged`), the `summary` for screen readers, the two fold templates (`foldAdded`, `foldUnchanged`) and `expand` / `collapse`.
+
+## Accessibility
+
+- The root is a `<section>` named by `label`.
+- Every person's line starts with a visually hidden `loses access:`, `gains access:` or `unchanged:`. Colour and the gutter glyph are never the only signal.
+- The visible header counts are `aria-hidden` and mirrored by a visually hidden summary such as `1 loses access, 9 gain access, 6 unchanged`.
+- Each fold is a full-row `<button>` with `aria-expanded` and `aria-controls`; its name is the row text plus `expand` or `collapse`.
+
+## Common mistakes
+
+- Re-declaring the tone colours in your own CSS. They live in `diff-view.css`.
+- Expecting the pills or the Apply button to come with it. They are yours.
+- Giving two people the same `id` in one group. The id is the member's identity.

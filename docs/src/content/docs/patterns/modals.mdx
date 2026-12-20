@@ -3,6 +3,8 @@ title: Modal Patterns
 description: Common patterns for dialogs, confirmations, and modal forms
 ---
 
+import { ConfirmWithCodeDemo } from '../../../components/demos/ConfirmWithCodeDemo';
+
 Modals interrupt the user's workflow to capture attention for important interactions. Use them sparingly and follow these patterns for consistency.
 
 ## Confirmation Dialog
@@ -74,6 +76,76 @@ when the action rejects, and a promise that always settles (`false` on Cancel or
 const confirmed = await confirmDialog({ title: "Deploy to production?", onConfirm: () => deploy() });
 if (!confirmed) return;
 ```
+
+## Confirm with a code
+
+Some changes are worth a second factor: access-widening, irreversible or billing-affecting ones. Show what will change first, then ask for a code, then apply.
+
+<ConfirmWithCodeDemo client:load />
+
+The page composes three pieces:
+
+1. **[`ImpactPreview`](/ui/components/impact-preview/)** is inline and comes _before_ the code. The person reads who gains and loses access while it is still free to back out; a code asked first would be typed blind.
+2. **[`AlertDialog`](/ui/components/alert-dialog/)** with an [`OtpInput`](/ui/components/otp-input/) as its `children`. It keeps its pending state, inline error and focus parking, so you don't rebuild them on a raw `Modal`.
+3. **Apply** runs once the code verifies: close the dialog, update the page and raise a toast.
+
+```tsx
+type CodeVerifier = { verify(code: string): Promise<void> };
+
+<AlertDialog
+  open={open()}
+  title="Enter the code we sent"
+  description="To priya@halden.dev, to let 9 people into billing-api and remove 1."
+  confirmLabel="Verify"
+  confirmDisabled={code().length < 6}
+  initialFocus={codeField}
+  retryFocus={() => {
+    const field = codeField();
+    field?.select();
+    return field;
+  }}
+  errorMessage={(error) => <span id="code-error">{(error as Error).message}</span>}
+  onConfirm={() =>
+    verifier.verify(code()).then(
+      () => {
+        apply();
+        setOpen(false);
+        toast({ tone: "success", title: "Access updated" });
+      },
+      (error) => {
+        setFailed(true);
+        throw error;
+      },
+    )
+  }
+  onCancel={() => setOpen(false)}
+>
+  <OtpInput
+    id="code-input"
+    label="Verification code"
+    hideLabel
+    value={code()}
+    onValueChange={setCode}
+    error={failed()}
+    aria-describedby={failed() ? "code-error" : undefined}
+  />
+</AlertDialog>
+```
+
+The demo's verifier is an in-memory fake that accepts one code and records every attempt, with the settle timing injected so tests can drive it. In production, swap in a call to your verification service behind the same `verify(code)` shape: resolve on success, reject with an `Error` whose message is safe to show.
+
+### The focus contract
+
+- **Initial focus is the code field**, via `initialFocus`. The default would be Cancel, which is the wrong first stop when typing is the point.
+- **Verify stays disabled until the code is full** (`confirmDisabled`), and **Enter in the field confirms** through the same guarded path as the button.
+- **A wrong code puts focus back in the code field** with its content selected (`retryFocus`), so the person can retype at once. Focus never lands on Verify after a failure.
+- **Cancel, Escape and success** all wire back into `open`.
+
+### Errors need text
+
+A wrong code sets `error` on the OtpInput, but the soft edge it draws is decorative. The error is the visible message AlertDialog renders in its `role="alert"` region, linked to the field with `aria-describedby`, plus `aria-invalid`. Always pair `error` with message text.
+
+See [When confirm fails](/ui/components/alert-dialog/#when-confirm-fails) on the AlertDialog page for the retry behaviour.
 
 ## Form Modal
 
