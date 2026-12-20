@@ -72,7 +72,7 @@ The default message is "That didn't work. Try again." Remove any hand-rolled err
 timeouts you wrapped around `confirmDialog()` in 0.5.x — 0.5 left the dialog open with no feedback
 and the promise never resolved; 1.0 handles it.
 
-To move focus somewhere other than Confirm after a failure, pass `retryFocus` (see [Body content and focus hooks](#body-content-and-focus-hooks)).
+To move focus somewhere other than Confirm after a failure, pass `retryFocus` (see [Body content and focus hooks](#body-content-and-focus-hooks)). The [Confirm with a code](/ui/patterns/modals/#confirm-with-a-code) recipe uses it to put focus back in an OtpInput, with the error text linked through `aria-describedby`.
 
 ## Body content and focus hooks
 

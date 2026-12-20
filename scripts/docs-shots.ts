@@ -7986,6 +7986,126 @@ function readSettingTrace(scope: string): Record<string, unknown> {
 	};
 }
 
+// --- Confirm-with-a-code recipe (1.3.0, task 7.1) -----------------------------------
+// Native state only: document.activeElement, the input's selection, the Verify button's `disabled`
+// property and the aria-describedby target. The demo's fake verifier accepts 482916.
+
+const CODE_ROUTE = `${BASE}/patterns/modals/`;
+const CODE_DEMO = "#confirm-with-code-demo";
+const CODE_DIALOG = "dialog[open][role='alertdialog']";
+const CODE_SCOPE = { dialog: CODE_DIALOG, demo: CODE_DEMO };
+
+type CodeDialogRead = {
+	open: boolean;
+	focusId: string | null;
+	focusIsVerify: boolean;
+	value: string | null;
+	selection: [number, number];
+	verifyDisabled: boolean | null;
+	invalid: string | null;
+	describedText: string | null;
+	describedVisible: boolean;
+	alertText: string | null;
+	removedLines: number;
+	applyDisabled: boolean;
+};
+
+/** The recipe's dialog and page state (runs in the page). */
+const readCodeDialog = (scope: { dialog: string; demo: string }): CodeDialogRead => {
+	const dialog = document.querySelector(scope.dialog);
+	const input = dialog?.querySelector<HTMLInputElement>("#confirm-code-input") ?? null;
+	const verify = dialog?.querySelector<HTMLButtonElement>(".btn-primary") ?? null;
+	const describedId = input?.getAttribute("aria-describedby") ?? null;
+	const described = describedId === null ? null : document.getElementById(describedId);
+	const rect = described?.getBoundingClientRect();
+	const active = document.activeElement;
+	const apply = [...document.querySelectorAll<HTMLButtonElement>(`${scope.demo} .btn`)].find(
+		(button) => button.textContent.trim() === "Apply change",
+	);
+	return {
+		open: dialog !== null,
+		focusId: active?.id ?? null,
+		focusIsVerify: verify !== null && active === verify,
+		value: input?.value ?? null,
+		selection: [input?.selectionStart ?? -1, input?.selectionEnd ?? -1],
+		verifyDisabled: verify?.disabled ?? null,
+		invalid: input?.getAttribute("aria-invalid") ?? null,
+		describedText: described?.textContent.trim() ?? null,
+		describedVisible: rect !== undefined && rect.width > 0 && rect.height > 0,
+		alertText: dialog?.querySelector("[role='alert']")?.textContent.trim() ?? null,
+		removedLines: document.querySelectorAll(`${scope.demo} .diff-line-removed`).length,
+		applyDisabled: apply?.disabled ?? false,
+	};
+};
+
+const confirmWithCodeChecks: Check[] = [
+	{
+		name: "confirm-with-code",
+		route: CODE_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(CODE_DEMO).scrollIntoViewIfNeeded();
+			await page.locator(CODE_DEMO).getByRole("button", { name: "Apply change" }).click();
+			await page.locator(CODE_DIALOG).waitFor({ state: "visible" });
+			await settle(page);
+			const opened = await page.evaluate(readCodeDialog, CODE_SCOPE);
+			await capture("open", CODE_DIALOG);
+
+			await page.keyboard.type("11111");
+			await settle(page);
+			const partial = await page.evaluate(readCodeDialog, CODE_SCOPE);
+			await page.keyboard.type("1");
+			await settle(page);
+			const full = await page.evaluate(readCodeDialog, CODE_SCOPE);
+
+			await page.keyboard.press("Enter");
+			await page.locator(`${CODE_DIALOG} [role='alert']`).waitFor({ state: "visible" });
+			await settle(page);
+			const wrong = await page.evaluate(readCodeDialog, CODE_SCOPE);
+			await capture("wrong", CODE_DIALOG);
+
+			await page.keyboard.type("482916");
+			await settle(page);
+			await page.keyboard.press("Enter");
+			await page.locator(CODE_DIALOG).waitFor({ state: "hidden" });
+			await page.locator(".toast", { hasText: "Access updated" }).waitFor({ state: "visible" });
+			await settle(page);
+			const applied = await page.evaluate(readCodeDialog, CODE_SCOPE);
+			await capture("applied", CODE_DEMO);
+			return { opened, partial, full, wrong, applied };
+		},
+		failures: (seen) => {
+			const opened = seen.opened as CodeDialogRead;
+			const partial = seen.partial as CodeDialogRead;
+			const full = seen.full as CodeDialogRead;
+			const wrong = seen.wrong as CodeDialogRead;
+			const applied = seen.applied as CodeDialogRead;
+			return [
+				...expectEqual("opened: the dialog is open", opened.open, true),
+				...expectEqual("opened: focus starts in the code field", opened.focusId, "confirm-code-input"),
+				...expectEqual("opened: Verify is disabled with no code", opened.verifyDisabled, true),
+				...expectEqual("partial: five digits typed", partial.value, "11111"),
+				...expectEqual("partial: Verify stays disabled", partial.verifyDisabled, true),
+				...expectEqual("full: six digits typed", full.value, "111111"),
+				...expectEqual("full: Verify is enabled", full.verifyDisabled, false),
+				...expectEqual("wrong: focus is back in the code field", wrong.focusId, "confirm-code-input"),
+				...expectEqual("wrong: focus is not on Verify", wrong.focusIsVerify, false),
+				...expectEqual("wrong: the code is selected for retyping", wrong.selection, [0, 6]),
+				...expectEqual("wrong: the field is aria-invalid", wrong.invalid, "true"),
+				...(wrong.alertText !== null && wrong.alertText.includes("didn't match")
+					? []
+					: [`wrong: the alert region says ${JSON.stringify(wrong.alertText)}, expected the mismatch message`]),
+				...expectEqual("wrong: aria-describedby resolves to the alert text", wrong.describedText, wrong.alertText),
+				...expectEqual("wrong: the linked error text is visible", wrong.describedVisible, true),
+				...expectEqual("applied: the dialog is closed", applied.open, false),
+				...expectEqual("applied: the preview has no one losing access", applied.removedLines, 0),
+				...expectEqual("applied: Apply change is disabled", applied.applyDisabled, true),
+			];
+		},
+	},
+];
+CHECKS.push(...confirmWithCodeChecks);
+
 const wanted = (slug: string) => !only || only.includes(slug);
 // --only doubles as a check filter: a name in the list runs that check alone (page slugs are
 // unaffected), so a single failing check can be rerun without a full docs build sweep.

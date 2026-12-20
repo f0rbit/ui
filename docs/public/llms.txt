@@ -1,4 +1,4 @@
-# @f0rbit/ui v1.2.0
+# @f0rbit/ui v1.3.0
 
 > A packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps
 
