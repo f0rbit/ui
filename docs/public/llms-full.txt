@@ -12981,6 +12981,860 @@ export function HoverCard(props: HoverCardProps) {
 
 ---
 
+### comment-thread.tsx
+
+```tsx
+import {
+	For,
+	Show,
+	createMemo,
+	createSignal,
+	createUniqueId,
+	flush,
+	omit,
+	onCleanup,
+	onFlush,
+	onSettled,
+	untrack,
+} from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { AlertDialog } from "./alert-dialog";
+import { ariaBool } from "./aria";
+import { Badge } from "./badge";
+import { Button } from "./button";
+import { Chevron } from "./chevron";
+import {
+	buildLayout,
+	closeDraft,
+	composerGuides,
+	countReplies,
+	draftFor,
+	editDraft,
+	guidesFor,
+	isBlank,
+	markFailed,
+	markSending,
+	openDraft,
+	type CommentAction,
+	type CommentDraft,
+	type CommentItem,
+	type CommentRowLayout,
+	type GuideSpan,
+	type LiveComment,
+} from "./comment-model";
+import { Dropdown, DropdownDivider, DropdownItem, DropdownMenu } from "./dropdown";
+import { Empty } from "./empty";
+import { FormField } from "./form-field";
+import { IconMore } from "./icon";
+import { Textarea } from "./input";
+
+export { buildComments } from "./comment-model";
+export type {
+	CommentAction,
+	CommentItem,
+	CommentRole,
+	CommentRow,
+	CommentTime,
+	DeletedComment,
+	LiveComment,
+} from "./comment-model";
+
+export type CommentThreadText = {
+	reply: string;
+	replyTo: (author: string) => string;
+	moreFor: (author: string) => string;
+	replyingTo: (author: string) => string;
+	replyingToDeleted: string;
+	articleTop: (author: string) => string;
+	articleReply: (author: string, parent: string) => string;
+	articleReplyDeleted: (author: string) => string;
+	showReplies: (count: number) => string;
+	hideReplies: string;
+	continueThread: (count: number) => string;
+	/** Screen-reader ending of the replies toggles: "Hide replies" + "to Maya Chen". */
+	repliesTo: (author: string) => string;
+	backToThread: string;
+	addComment: string;
+	newComment: string;
+	postComment: string;
+	sendReply: string;
+	cancel: string;
+	retry: string;
+	sending: string;
+	notSent: string;
+	replySent: string;
+	commentPosted: string;
+	commentDeleted: string;
+	deleteItem: string;
+	deleteTitle: string;
+	deleteConfirm: string;
+	repliesStay: string;
+	emptyTitle: string;
+	/** No default: render nothing when absent. */
+	emptyDescription?: string;
+};
+
+const replies = (count: number) => `${String(count)} ${count === 1 ? "reply" : "replies"}`;
+
+const DEFAULT_TEXT: CommentThreadText = {
+	reply: "Reply",
+	replyTo: (author) => `Reply to ${author}`,
+	moreFor: (author) => `More actions for ${author}`,
+	replyingTo: (author) => `Replying to ${author}`,
+	replyingToDeleted: "Replying to a deleted comment",
+	articleTop: (author) => `Comment by ${author}`,
+	articleReply: (author, parent) => `Reply by ${author} to ${parent}`,
+	articleReplyDeleted: (author) => `Reply by ${author} to a deleted comment`,
+	showReplies: (count) => `Show ${replies(count)}`,
+	hideReplies: "Hide replies",
+	continueThread: (count) => `Continue thread · ${replies(count)}`,
+	repliesTo: (author) => `to ${author}`,
+	backToThread: "Back to thread",
+	addComment: "Add comment",
+	newComment: "New comment",
+	postComment: "Post comment",
+	sendReply: "Send reply",
+	cancel: "Cancel",
+	retry: "Retry",
+	sending: "Sending…",
+	notSent: "Not sent. Your draft is still here.",
+	replySent: "Reply sent.",
+	commentPosted: "Comment posted.",
+	commentDeleted: "Comment deleted",
+	deleteItem: "Delete comment…",
+	deleteTitle: "Delete comment?",
+	deleteConfirm: "Delete",
+	repliesStay: "Replies stay in place.",
+	emptyTitle: "No comments yet",
+};
+
+export type CommentThreadProps<T> = {
+	/** Accessible name of the region. */
+	label: string;
+	items: readonly CommentItem<T>[];
+	renderBody: (body: T, id: string) => JSX.Element;
+	/** Omitting a handler removes its control; no handlers give a read-only thread. */
+	onComment?: (text: string) => void | Promise<void>;
+	onReply?: (parent: LiveComment<T>, text: string) => void | Promise<void>;
+	onDelete?: (comment: LiveComment<T>) => void | Promise<void>;
+	/** The More menu lists these, a divider, then "Delete comment…" when the comment allows it. */
+	actions?: (comment: LiveComment<T>) => readonly CommentAction[];
+	/** Controlled closed-branch ids; the list holds closed ids, so new replies appear open. */
+	collapsed?: readonly string[];
+	defaultCollapsed?: readonly string[];
+	onCollapsedChange?: (ids: string[]) => void;
+	/** Failed sends only; the default is the `notSent` string. */
+	errorMessage?: (error: unknown) => string;
+	text?: Partial<CommentThreadText>;
+} & Omit<JSX.HTMLAttributes<HTMLElement>, "children">;
+
+/** null = the new top-level comment box. */
+type Target = string | null;
+type Opener = "reply" | "more";
+
+/** What the rows and reply boxes share with the thread that owns the state. */
+type Thread<T> = {
+	props: CommentThreadProps<T>;
+	text: () => CommentThreadText;
+	domId: (kind: string, target: Target) => string;
+	layout: () => Map<string, CommentRowLayout>;
+	collapsed: () => readonly string[];
+	continued: () => readonly string[];
+	drafts: () => readonly CommentDraft[];
+	rows: Map<string, HTMLElement>;
+	boxes: Map<Target, HTMLElement>;
+	toggle: { branch: (id: string) => void; section: (id: string) => void };
+	box: {
+		open: (target: Target, opener: Opener, quoted?: string) => void;
+		focus: (target: Target) => void;
+		edit: (target: Target, value: string) => void;
+		cancel: (target: Target) => void;
+		send: (target: Target) => void;
+	};
+	askDelete: (comment: LiveComment<T>) => void;
+};
+
+function Guides(props: { spans: readonly GuideSpan[] }) {
+	return (
+		<div class="tree-guides" aria-hidden="true">
+			<For each={props.spans}>
+				{(span) => <span class={[`tree-guide-${span.kind}`, span.wideOnly && "comment-thread-guide-wide"]} />}
+			</For>
+		</div>
+	);
+}
+
+/** The reply box, and the new-comment box when `target` is null. */
+function Composer<T>(props: { thread: Thread<T>; target: Target; draft: CommentDraft; caption: string }) {
+	const target = untrack(() => props.target);
+	const text = () => props.thread.text();
+	const sending = () => props.draft.status === "sending";
+	const failed = () => props.draft.status === "failed";
+	const sendLabel = () => (target === null ? text().postComment : text().sendReply);
+	const alertId = () => props.thread.domId("alert", target);
+	const fieldId = () => props.thread.domId("field", target);
+	let box_ref: HTMLElement | undefined;
+
+	// A comment removed while someone types moves its box to the thread's end: focus goes with it.
+	onCleanup(() => {
+		if (box_ref?.contains(document.activeElement)) {
+			onSettled(() => {
+				props.thread.box.focus(target);
+			});
+		}
+	});
+
+	return (
+		<div
+			class="comment-thread-editor"
+			ref={(el) => {
+				box_ref = el;
+				props.thread.boxes.set(target, el);
+			}}
+		>
+			<FormField label={props.caption} id={fieldId()}>
+				<Textarea
+					id={fieldId()}
+					rows={3}
+					value={props.draft.text}
+					readonly={sending()}
+					aria-describedby={failed() ? alertId() : undefined}
+					onInput={(event) => {
+						props.thread.box.edit(target, event.currentTarget.value);
+					}}
+				/>
+			</FormField>
+			<div class="comment-thread-editor-actions">
+				<Show when={sending()}>
+					<span class="comment-thread-sending">{text().sending}</span>
+				</Show>
+				<Show when={failed()}>
+					<span class="comment-thread-alert" role="alert" id={alertId()}>
+						{props.draft.status === "failed" ? props.draft.message : ""}
+					</span>
+				</Show>
+				{/* One group, so a long message wraps above both buttons rather than between them. */}
+				<div class="comment-thread-editor-buttons">
+					<Show when={!sending()}>
+						<Button
+							variant="ghost"
+							size="sm"
+							class="comment-thread-cancel"
+							onClick={() => {
+								props.thread.box.cancel(target);
+							}}
+						>
+							{text().cancel}
+						</Button>
+					</Show>
+					<Button
+						variant="primary"
+						size="sm"
+						class="comment-thread-send"
+						disabled={isBlank(props.draft.text)}
+						loading={sending()}
+						aria-label={sending() ? sendLabel() : undefined}
+						onClick={() => {
+							props.thread.box.send(target);
+						}}
+					>
+						{failed() ? text().retry : sendLabel()}
+					</Button>
+				</div>
+			</div>
+		</div>
+	);
+}
+
+/** One comment: its guides and article, its reply box, then its replies. */
+function Entry<T>(props: {
+	thread: Thread<T>;
+	comment: CommentItem<T>;
+	level: number;
+	/** The parent's guide rails: one is-last flag per level from 1 down to the parent. */
+	ancestors: readonly boolean[];
+	last: boolean;
+}) {
+	const thread = untrack(() => props.thread);
+	const level = untrack(() => props.level);
+	const text = () => thread.text();
+	const id = createMemo(() => props.comment.id);
+	const layout = createMemo(() => thread.layout().get(id()));
+	const draft = createMemo(() => draftFor(thread.drafts(), id()));
+	const live = createMemo((): LiveComment<T> | undefined =>
+		props.comment.deleted === true ? undefined : props.comment,
+	);
+	const author = createMemo(() => live()?.author);
+	const rails = createMemo((): readonly boolean[] => (level === 0 ? [] : [...props.ancestors, props.last]));
+	const replyCount = createMemo(() => countReplies(props.comment));
+	const menuActions = createMemo((): readonly CommentAction[] => {
+		const item = live();
+		return item === undefined ? [] : (thread.props.actions?.(item) ?? []);
+	});
+	const canDelete = () => thread.props.onDelete !== undefined && live()?.canDelete === true;
+	const canReply = () => thread.props.onReply !== undefined && live() !== undefined && live()?.canReply !== false;
+	const isOpen = () => !thread.collapsed().includes(id());
+	const section = createMemo(() => layout()?.section ?? null);
+	const continued = () => thread.continued().includes(id());
+	const sectionShown = () => section() !== null && isOpen() && continued();
+
+	const caption = () => {
+		const name = author();
+		return name === undefined ? text().replyingToDeleted : text().replyingTo(name);
+	};
+	const targetText = () => {
+		const name = layout()?.parentName;
+		return name === undefined ? text().replyingToDeleted : text().replyingTo(name);
+	};
+	const articleLabel = () => {
+		const name = author();
+		if (name === undefined) return text().commentDeleted;
+		if (level === 0) return text().articleTop(name);
+		const parent = layout()?.parentName;
+		return parent === undefined ? text().articleReplyDeleted(name) : text().articleReply(name, parent);
+	};
+	const suffix = () => {
+		const name = author();
+		return name === undefined ? "" : ` ${text().repliesTo(name)}`;
+	};
+
+	// The menu restores focus to More as it closes, so the field is focused again after that flush.
+	const replyFromMenu = (quoted?: string) => {
+		if (!canReply()) return;
+		thread.box.open(id(), "more", quoted);
+		onFlush(() => {
+			thread.box.focus(id());
+		});
+	};
+
+	const backToThread = () => {
+		thread.toggle.section(id());
+		flush();
+		const opener = thread.rows.get(id())?.querySelector<HTMLButtonElement>(".comment-thread-continue");
+		if (typeof opener?.scrollIntoView === "function") opener.scrollIntoView({ block: "nearest" });
+		opener?.focus();
+	};
+
+	const TargetLine = () => (
+		<Show when={layout()?.target}>
+			{(width) => (
+				<span class={["comment-thread-target", width() === "narrow" && "comment-thread-target-narrow"]}>
+					{targetText()}
+				</span>
+			)}
+		</Show>
+	);
+
+	return (
+		<li class="comment-thread-item">
+			<div class="comment-thread-row">
+				<Show when={level > 0}>
+					<Guides spans={guidesFor(level, rails())} />
+				</Show>
+				<article
+					class="comment-thread-entry"
+					aria-label={articleLabel()}
+					tabindex={-1}
+					data-comment-id={id()}
+					ref={(el) => {
+						thread.rows.set(id(), el);
+					}}
+				>
+					<Show
+						when={live()}
+						fallback={
+							<>
+								<TargetLine />
+								<p class="comment-thread-deleted">{text().commentDeleted}</p>
+							</>
+						}
+					>
+						{(item) => {
+							// Memoised so a refresh with the same body never rebuilds it under a text selection.
+							const body = createMemo(() => item().body);
+							return (
+								<>
+									<header class="comment-thread-meta">
+										<div class="comment-thread-byline">
+											<span class="comment-thread-author">{item().author}</span>
+											<Show when={item().role}>
+												{(role) => (
+													<Badge size="sm" variant={role().variant}>
+														{role().label}
+													</Badge>
+												)}
+											</Show>
+											<time class="comment-thread-time" datetime={item().time.iso} title={item().time.title}>
+												{item().time.text}
+											</time>
+										</div>
+										<div class="comment-thread-controls">
+											<Show when={canReply()}>
+												<Button
+													variant="ghost"
+													size="sm"
+													class="comment-thread-reply"
+													aria-label={text().replyTo(item().author)}
+													onClick={() => {
+														thread.box.open(id(), "reply");
+													}}
+												>
+													{text().reply}
+												</Button>
+											</Show>
+											<Show when={menuActions().length > 0 || canDelete()}>
+												<Dropdown
+													trigger={(trigger_props) => (
+														<Button
+															variant="ghost"
+															icon
+															size="sm"
+															label={text().moreFor(item().author)}
+															class="comment-thread-more"
+															{...trigger_props}
+														>
+															<IconMore />
+														</Button>
+													)}
+												>
+													<DropdownMenu>
+														{/* Keyed by label: `actions` returns fresh objects, and a focused item must survive. */}
+														<For keyed={(action) => action.label} each={menuActions()}>
+															{(action) => (
+																<DropdownItem
+																	disabled={action().disabled}
+																	onClick={() => {
+																		action().onSelect(replyFromMenu);
+																	}}
+																>
+																	{action().label}
+																</DropdownItem>
+															)}
+														</For>
+														<Show when={menuActions().length > 0 && canDelete()}>
+															<DropdownDivider />
+														</Show>
+														<Show when={canDelete()}>
+															<DropdownItem
+																data-tone="error"
+																onClick={() => {
+																	thread.askDelete(item());
+																}}
+															>
+																{text().deleteItem}
+															</DropdownItem>
+														</Show>
+													</DropdownMenu>
+												</Dropdown>
+											</Show>
+										</div>
+									</header>
+									<TargetLine />
+									<div class={["comment-thread-body", "prose"]}>{thread.props.renderBody(body(), id())}</div>
+								</>
+							);
+						}}
+					</Show>
+					<Show when={replyCount() > 0}>
+						<Show when={section() !== "always"}>
+							<Button
+								variant="ghost"
+								size="sm"
+								class={["comment-thread-foot", section() === "narrow" && "comment-thread-foot-replaced"]}
+								aria-expanded={ariaBool(isOpen())}
+								aria-controls={thread.domId("replies", id())}
+								onClick={() => {
+									thread.toggle.branch(id());
+								}}
+							>
+								<Chevron expanded={isOpen()} size="0.75em" />
+								<span>{isOpen() ? text().hideReplies : text().showReplies(replyCount())}</span>
+								<span class="sr-only">{suffix()}</span>
+							</Button>
+						</Show>
+						<Show when={section() !== null}>
+							<Button
+								variant="ghost"
+								size="sm"
+								class={["comment-thread-continue", section() === "always" && "comment-thread-continue-always"]}
+								aria-expanded={ariaBool(sectionShown())}
+								aria-controls={thread.domId("replies", id())}
+								onClick={() => {
+									thread.toggle.section(id());
+								}}
+							>
+								<Chevron expanded={sectionShown()} size="0.75em" />
+								<span>{sectionShown() ? text().backToThread : text().continueThread(replyCount())}</span>
+								<span class="sr-only">{sectionShown() ? "" : suffix()}</span>
+							</Button>
+						</Show>
+					</Show>
+				</article>
+			</div>
+			<Show when={draft()}>
+				{(open_draft) => (
+					<div class="comment-thread-row">
+						<Show when={level > 0}>
+							<Guides spans={composerGuides(guidesFor(level, rails()))} />
+						</Show>
+						<Composer thread={thread} target={id()} draft={open_draft()} caption={caption()} />
+					</div>
+				)}
+			</Show>
+			<Show when={replyCount() > 0}>
+				<ol
+					role="list"
+					id={thread.domId("replies", id())}
+					class={[
+						"comment-thread-replies",
+						section() !== null && "comment-thread-section",
+						section() === "narrow" && "comment-thread-section-narrow",
+						section() === "always" && "comment-thread-section-always",
+						sectionShown() && "comment-thread-section-open",
+						section() !== null && !continued() && "comment-thread-section-unopened",
+					]}
+					hidden={isOpen() ? undefined : true}
+				>
+					<For keyed={(child) => child.id} each={props.comment.replies ?? []}>
+						{(child, index) => (
+							<Entry
+								thread={thread}
+								comment={child()}
+								level={level + 1}
+								ancestors={rails()}
+								last={index() === (props.comment.replies?.length ?? 0) - 1}
+							/>
+						)}
+					</For>
+					<Show when={section() !== null}>
+						<li class="comment-thread-back-item">
+							<Button variant="ghost" size="sm" class="comment-thread-back" onClick={backToThread}>
+								{text().backToThread}
+							</Button>
+						</li>
+					</Show>
+				</ol>
+			</Show>
+		</li>
+	);
+}
+
+const indexById = <T,>(
+	items: readonly CommentItem<T>[],
+	index = new Map<string, CommentItem<T>>(),
+): Map<string, CommentItem<T>> => {
+	for (const item of items) {
+		index.set(item.id, item);
+		indexById(item.replies ?? [], index);
+	}
+	return index;
+};
+
+const unsendable = () => Promise.reject(new Error("there is nothing to send this to"));
+
+/** Focus may move after a send only if it never left the box, or fell to the page. */
+const mayMoveFocus = (box: HTMLElement | undefined) => {
+	const active = document.activeElement;
+	return active === null || active === document.body || (box?.contains(active) ?? false);
+};
+
+/**
+ * A nested comment thread: Tree's guide lines, a compact byline, the reply box under the comment
+ * being answered, failed sends that keep the draft, deleted parents whose replies stay reachable
+ * and a phone depth limit rendered as full server markup behind a container query.
+ */
+export function CommentThread<T>(props: CommentThreadProps<T>) {
+	const rest = omit(
+		props,
+		"label",
+		"items",
+		"renderBody",
+		"onComment",
+		"onReply",
+		"onDelete",
+		"actions",
+		"collapsed",
+		"defaultCollapsed",
+		"onCollapsedChange",
+		"errorMessage",
+		"text",
+		"class",
+		"ref",
+	);
+	const text = createMemo((): CommentThreadText => ({ ...DEFAULT_TEXT, ...props.text }));
+	const uid = createUniqueId();
+
+	const [internalCollapsed, setInternalCollapsed] = createSignal<readonly string[]>(
+		untrack(() => [...(props.defaultCollapsed ?? [])]),
+	);
+	const collapsed = () => props.collapsed ?? internalCollapsed();
+	// Open "Continue thread" sections are internal: they only matter in some layouts.
+	const [continued, setContinued] = createSignal<readonly string[]>([]);
+	const [drafts, setDrafts] = createSignal<readonly CommentDraft[]>([]);
+	const [statusText, setStatusText] = createSignal("");
+	const [deleteTarget, setDeleteTarget] = createSignal<{ item: LiveComment<T>; parent_id: string | null }>();
+
+	const layout = createMemo(() => buildLayout(props.items, collapsed(), continued()));
+	const itemsById = createMemo(() => indexById(props.items));
+	const orphans = createMemo(() => drafts().filter((draft) => draft.target !== null && !itemsById().has(draft.target)));
+
+	const rows = new Map<string, HTMLElement>();
+	const boxes = new Map<Target, HTMLElement>();
+	const openers = new Map<Target, Opener>();
+	// The comment as it was when its box opened, so a removed parent can still be answered
+	// (the server decides whether to refuse).
+	const snapshots = new Map<string, { item: LiveComment<T>; path: readonly string[] }>();
+	// Signal reads lag writes, so two clicks could both pass a status check.
+	const inFlight = new Set<Target>();
+	let root_ref: HTMLElement | undefined;
+
+	/** The comment's id and every ancestor's. */
+	const pathOf = (id: string): string[] => {
+		const entry = layout().get(id);
+		if (entry === undefined) return [];
+		return [id, ...(entry.parentId === null ? [] : pathOf(entry.parentId))];
+	};
+
+	const setCollapsed = (ids: string[]) => {
+		if (props.collapsed === undefined) setInternalCollapsed(ids);
+		props.onCollapsedChange?.(ids);
+	};
+
+	const toggleBranch = (id: string) => {
+		const ids = collapsed();
+		setCollapsed(ids.includes(id) ? ids.filter((entry) => entry !== id) : [...ids, id]);
+	};
+
+	const toggleSection = (id: string) => {
+		// On a phone Continue is the only toggle, so it must also reopen a collapsed branch.
+		if (collapsed().includes(id)) {
+			toggleBranch(id);
+			setContinued((ids) => [...new Set([...ids, id])]);
+			return;
+		}
+		setContinued((ids) => (ids.includes(id) ? ids.filter((entry) => entry !== id) : [...ids, id]));
+	};
+
+	/** Opens every branch and section on the way to a new reply. */
+	const reveal = (target: string) => {
+		const path = layout().has(target) ? pathOf(target) : (snapshots.get(target)?.path ?? []);
+		const closed = collapsed();
+		const remaining = closed.filter((id) => !path.includes(id));
+		if (remaining.length !== closed.length) setCollapsed(remaining);
+		// Marked even where no section exists yet: the new reply may be what creates it.
+		setContinued((ids) => [...new Set([...ids, ...path])]);
+	};
+
+	const focusField = (target: Target) => {
+		const field = boxes.get(target)?.querySelector("textarea");
+		if (!field?.isConnected) return;
+		field.focus();
+		field.setSelectionRange(field.value.length, field.value.length);
+	};
+
+	const openerOf = (target: Target): HTMLElement | undefined => {
+		if (target === null) return root_ref?.querySelector<HTMLElement>(".comment-thread-add") ?? root_ref;
+		const article = rows.get(target);
+		if (!article?.isConnected) return root_ref;
+		return article.querySelector<HTMLElement>(`.comment-thread-${openers.get(target) ?? "reply"}`) ?? article;
+	};
+
+	const open = (target: Target, opener: Opener, quoted?: string) => {
+		const item = target === null ? undefined : itemsById().get(target);
+		if (target !== null && item !== undefined && item.deleted !== true) {
+			snapshots.set(target, { item, path: pathOf(target) });
+		}
+		openers.set(target, opener);
+		// The sections around the box count as opened, so narrowing the screen doesn't hide it.
+		if (target !== null) setContinued((ids) => [...new Set([...ids, ...pathOf(target).slice(1)])]);
+		setDrafts((current) => openDraft(current, target, quoted));
+		flush();
+		focusField(target);
+	};
+
+	const cancel = (target: Target) => {
+		setDrafts((current) => closeDraft(current, target));
+		flush();
+		openerOf(target)?.focus();
+	};
+
+	const onSent = (target: Target) => {
+		inFlight.delete(target);
+		const box = boxes.get(target);
+		setDrafts((current) => closeDraft(current, target));
+		if (target !== null) reveal(target);
+		setStatusText(target === null ? text().commentPosted : text().replySent);
+		flush();
+		if (mayMoveFocus(box)) openerOf(target)?.focus();
+	};
+
+	const onFailed = (target: Target, reason: unknown) => {
+		inFlight.delete(target);
+		const message = props.errorMessage?.(reason) ?? text().notSent;
+		setDrafts((current) => markFailed(current, target, message));
+		flush();
+		const box = boxes.get(target);
+		if (mayMoveFocus(box)) box?.querySelector<HTMLElement>(".comment-thread-send")?.focus();
+	};
+
+	const dispatch = (target: Target, body: string): void | Promise<void> => {
+		if (target === null) return props.onComment === undefined ? unsendable() : props.onComment(body);
+		const current = itemsById().get(target);
+		const parent = current !== undefined && current.deleted !== true ? current : snapshots.get(target)?.item;
+		return props.onReply === undefined || parent === undefined ? unsendable() : props.onReply(parent, body);
+	};
+
+	const send = (target: Target) => {
+		const draft = draftFor(drafts(), target);
+		if (draft === undefined || inFlight.has(target) || isBlank(draft.text)) return;
+		inFlight.add(target);
+		// Before the loading button disables itself, so focus never drops to <body>.
+		boxes.get(target)?.querySelector("textarea")?.focus();
+		setStatusText("");
+		setDrafts((current) => markSending(current, target));
+		// Chained so that a handler that throws synchronously is a failed send too.
+		Promise.resolve()
+			.then(() => dispatch(target, draft.text))
+			.then(
+				() => {
+					onSent(target);
+				},
+				(reason: unknown) => {
+					onFailed(target, reason);
+				},
+			);
+	};
+
+	const askDelete = (item: LiveComment<T>) => {
+		setDeleteTarget({ item, parent_id: layout().get(item.id)?.parentId ?? null });
+	};
+
+	const finishDelete = async (): Promise<void> => {
+		const target = deleteTarget();
+		if (target === undefined) return;
+		await props.onDelete?.(target.item);
+		setDeleteTarget(undefined);
+		// onFlush runs after Modal has restored its own focus.
+		onFlush(() => {
+			const parent = target.parent_id === null ? undefined : rows.get(target.parent_id);
+			const next = [rows.get(target.item.id), parent, root_ref].find((el) => el?.isConnected);
+			next?.focus();
+		});
+	};
+
+	const thread: Thread<T> = {
+		props,
+		text,
+		domId: (kind, target) => `${uid}-${kind}-${target === null ? "new" : `c-${encodeURIComponent(target)}`}`,
+		layout,
+		collapsed,
+		continued,
+		drafts,
+		rows,
+		boxes,
+		toggle: { branch: toggleBranch, section: toggleSection },
+		box: {
+			open,
+			focus: focusField,
+			edit: (target, value) => {
+				setDrafts((current) => editDraft(current, target, value));
+			},
+			cancel,
+			send,
+		},
+		askDelete,
+	};
+
+	const AddButton = () => (
+		<Button
+			variant="secondary"
+			size="sm"
+			class="comment-thread-add"
+			onClick={() => {
+				open(null, "reply");
+			}}
+		>
+			{text().addComment}
+		</Button>
+	);
+
+	return (
+		<section
+			class={["comment-thread", props.class]}
+			aria-label={props.label}
+			tabindex={-1}
+			ref={[
+				(el: HTMLElement) => {
+					root_ref = el;
+				},
+				props.ref,
+			]}
+			{...rest}
+		>
+			<Show
+				when={props.items.length > 0 || orphans().length > 0 || draftFor(drafts(), null) !== undefined}
+				fallback={
+					<Show when={props.onComment !== undefined}>
+						<Empty size="sm" title={text().emptyTitle} description={text().emptyDescription}>
+							<AddButton />
+						</Empty>
+					</Show>
+				}
+			>
+				<Show when={props.items.length > 0}>
+					<ol role="list" class="comment-thread-list">
+						<For keyed={(item) => item.id} each={props.items}>
+							{(item, index) => (
+								<Entry
+									thread={thread}
+									comment={item()}
+									level={0}
+									ancestors={[]}
+									last={index() === props.items.length - 1}
+								/>
+							)}
+						</For>
+					</ol>
+				</Show>
+				<For keyed={(draft) => draft.target ?? ""} each={orphans()}>
+					{(draft) => (
+						<div class="comment-thread-orphan">
+							<Composer thread={thread} target={draft().target} draft={draft()} caption={text().replyingToDeleted} />
+						</div>
+					)}
+				</For>
+				<Show when={props.onComment !== undefined}>
+					<Show when={draftFor(drafts(), null)} fallback={<AddButton />}>
+						{(draft) => <Composer thread={thread} target={null} draft={draft()} caption={text().newComment} />}
+					</Show>
+				</Show>
+			</Show>
+			<span class="sr-only" role="status">
+				{statusText()}
+			</span>
+			<Show when={deleteTarget()}>
+				{(target) => (
+					<AlertDialog
+						open
+						title={text().deleteTitle}
+						description={countReplies(target().item) > 0 ? text().repliesStay : undefined}
+						tone="destructive"
+						confirmLabel={text().deleteConfirm}
+						onConfirm={finishDelete}
+						onCancel={() => {
+							setDeleteTarget(undefined);
+						}}
+					/>
+				)}
+			</Show>
+		</section>
+	);
+}
+
+```
+
+---
+
 ## Styles
 
 ### tokens.css
@@ -15266,6 +16120,295 @@ export function HoverCard(props: HoverCardProps) {
 		.modal.command-palette {
 			max-width: 100%;
 			margin-top: 0;
+		}
+	}
+
+	/* comment-thread */
+	/* CommentThread */
+	.comment-thread {
+		position: relative;
+		/* The container the narrow layout queries; also the containing block for the sr-only status. */
+		container-type: inline-size;
+		font-size: var(--text-sm);
+		/* Guide geometry: .tree-guide-* classes are tree.css's; the vars are this component's own
+		   (per instance), so tree.css stays their owner. The elbow points at the byline's first-line
+		   centre. */
+		--tree-indent: var(--space-lg);
+		--tree-toggle-size: 1.875rem;
+		--tree-elbow: calc(var(--space-sm) + var(--tree-toggle-size) / 2);
+	}
+
+	.comment-thread-list,
+	.comment-thread-replies {
+		list-style: none;
+	}
+
+	.comment-thread-row {
+		display: flex;
+		align-items: stretch;
+	}
+
+	/* One article node serves the live and deleted states, so focus survives the change. */
+	.comment-thread-entry {
+		flex: 1;
+		min-width: 0;
+		color: var(--fg);
+		padding: var(--space-sm) var(--space-ms);
+		border-radius: var(--radius);
+	}
+
+	/* Hover or focus inside tints this entry only; the tint is the entry's own padding, so it never
+	   touches the letters or the controls and never widens the page. */
+	.comment-thread-entry:hover,
+	.comment-thread-entry:focus-within {
+		background: var(--bg-alt);
+	}
+
+	.comment-thread-entry:focus-visible {
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
+	}
+
+	/* Grid (fix): a long name wraps in its own column instead of pushing Reply and More to a second
+	   line; aligned to the start, so the controls stay on the first line. */
+	.comment-thread-meta {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: start;
+		column-gap: var(--space-ms);
+		min-height: var(--tree-toggle-size);
+	}
+
+	/* The byline's first line is 1.375rem tall and stays centred on --tree-elbow when a second line
+	   appears: padding-block is (--tree-toggle-size - 1.375rem) / 2. */
+	.comment-thread-byline {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		column-gap: var(--space-ms);
+		row-gap: var(--space-xs);
+		min-width: 0;
+		line-height: 1.375rem;
+		padding-block: calc((var(--tree-toggle-size) - 1.375rem) / 2);
+	}
+
+	.comment-thread-author {
+		color: var(--fg);
+		font-weight: var(--font-semibold, 600);
+		overflow-wrap: anywhere;
+	}
+
+	.comment-thread-time {
+		color: var(--fg-subtle);
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.comment-thread-controls {
+		display: flex;
+		align-items: flex-start;
+		column-gap: var(--space-xs);
+	}
+
+	/* Between the header and the body; real text in the article, never aria-hidden. */
+	.comment-thread-target {
+		display: block;
+		color: var(--fg-subtle);
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+	}
+
+	/* Narrow-only target lines hide outside the container the section applies to. */
+	.comment-thread-target-narrow {
+		display: none;
+	}
+
+	/* Raised specificity: prose.css loads later in the same layer, and the body keeps readable
+	   spacing and wrapping without it. */
+	.comment-thread .comment-thread-body {
+		margin-block: var(--space-2xs);
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-lh);
+		overflow-wrap: anywhere;
+	}
+
+	.comment-thread-body > * + * {
+		margin-block-start: 1em;
+	}
+
+	/* As tall as a byline, so the elbow points at its middle. */
+	.comment-thread-deleted {
+		display: flex;
+		align-items: center;
+		min-height: var(--tree-toggle-size);
+		color: var(--fg-subtle);
+		font-style: italic;
+	}
+
+	.comment-thread .dropdown-item[data-tone="error"] {
+		color: var(--error-fg);
+	}
+
+	.comment-thread-foot,
+	.comment-thread-continue {
+		margin-block-start: var(--space-xs);
+		/* The foot button's small shift inside the entry's padding: the only negative inline margin. */
+		margin-inline-start: calc(-1 * var(--space-sm));
+	}
+
+	.comment-thread-continue {
+		display: none;
+	}
+
+	.comment-thread-continue.comment-thread-continue-always {
+		display: inline-flex;
+	}
+
+	/* The inset plus the small button's own padding puts its text in the text column. */
+	.comment-thread-back-item {
+		display: none;
+		padding-inline-start: calc(var(--space-ms) - var(--space-sm));
+	}
+
+	.comment-thread-back {
+		margin-block-start: var(--space-xs);
+	}
+
+	/* Child selectors: a section's way back must not show for the sections nested inside it. */
+	.comment-thread-section-always > .comment-thread-back-item {
+		display: list-item;
+	}
+
+	.comment-thread-section-always.comment-thread-section-unopened {
+		display: none;
+	}
+
+	/* An opened section: a 1px line above and below, with --space-xs margin and padding. At wide
+	   widths only an always-on section shows them. */
+	.comment-thread-section-always.comment-thread-section-open {
+		border-block: 1px solid var(--border);
+		margin-block: var(--space-xs);
+		padding-block: var(--space-xs);
+	}
+
+	/* The reply box: aligned to the comment's text, guides continuing past it. */
+	.comment-thread-editor {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-ms);
+		margin: var(--space-ms);
+	}
+
+	.comment-thread-editor-actions {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--space-xs);
+	}
+
+	/* At the right, also when the message pushes them onto their own line. */
+	.comment-thread-editor-buttons {
+		display: flex;
+		gap: var(--space-xs);
+		margin-inline-start: auto;
+	}
+
+	.comment-thread-sending {
+		color: var(--fg-subtle);
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+	}
+
+	.comment-thread-alert {
+		font-size: var(--text-sm);
+		color: var(--error-fg);
+	}
+
+	.comment-thread-add {
+		margin-block-start: var(--space-ms);
+		margin-inline-start: var(--space-ms);
+	}
+
+	/* Empty is left-aligned but unpadded at this size: put it in the text column. */
+	.comment-thread > .empty {
+		margin-inline: var(--space-ms);
+	}
+
+	.comment-thread > .empty > .comment-thread-add {
+		margin: 0;
+	}
+
+	/* Coarse-pointer clamps as plain rules (the DatePicker recipe): they beat _base.css's earlier
+	   coarse block by source order. Reply and More sit just above the body text; the foot/back
+	   buttons above a section's edge or the add area — the bands never cover a body link. */
+	.comment-thread .comment-thread-reply::after,
+	.comment-thread .comment-thread-more::after,
+	.comment-thread .comment-thread-back::after {
+		inset-block-end: 0;
+	}
+
+	.comment-thread .comment-thread-foot::after,
+	.comment-thread .comment-thread-continue::after {
+		inset-block-start: 0;
+	}
+
+	@container (max-width: 420px) {
+		.comment-thread .tree-guide-line,
+		.comment-thread .tree-guide-empty,
+		.comment-thread .tree-guide-corner,
+		.comment-thread .tree-guide-tee {
+			--tree-indent: var(--space-ml);
+		}
+
+		.comment-thread-guide-wide {
+			display: none;
+		}
+
+		.comment-thread-target-narrow {
+			display: block;
+		}
+
+		/* The Continue control replaces the usual toggle in a narrow container. */
+		.comment-thread-continue {
+			display: inline-flex;
+		}
+
+		.comment-thread-foot-replaced {
+			display: none;
+		}
+
+		.comment-thread-byline {
+			column-gap: var(--space-sm);
+		}
+
+		.comment-thread-meta {
+			column-gap: var(--space-xs);
+		}
+
+		/* A closed section's replies stay out of Tab order; an opened one shows its lines and the
+		   way back. */
+		.comment-thread-section-unopened {
+			display: none;
+		}
+
+		.comment-thread-section-open {
+			border-block: 1px solid var(--border);
+			margin-block: var(--space-xs);
+			padding-block: var(--space-xs);
+		}
+
+		.comment-thread-section > .comment-thread-back-item {
+			display: list-item;
+		}
+	}
+
+	/* Without scripting, sections are shown: everything is readable and reachable. */
+	@media (scripting: none) {
+		.comment-thread-replies.comment-thread-section-unopened {
+			display: block;
 		}
 	}
 

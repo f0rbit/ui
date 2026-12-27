@@ -3271,6 +3271,26 @@ import { HoverCard, Avatar } from "@f0rbit/ui";
 
 ---
 
+### comment-thread
+Nested comments with inline replies, drafts that survive a failed send and a depth limit on phones
+
+**Exports:** CommentThread, buildComments
+
+**Examples:**
+
+```tsx
+import { CommentThread, buildComments } from "@f0rbit/ui";
+
+<CommentThread
+  label="Booking thread"
+  items={buildComments(rows)}
+  renderBody={(body) => <p>{body}</p>}
+  onReply={(parent, text) => api.reply(parent.id, text)}
+/>
+```
+
+---
+
 ## CSS Tokens
 
 The library uses CSS custom properties for theming. Key tokens:

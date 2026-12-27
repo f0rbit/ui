@@ -332,3 +332,18 @@ export { HoverCard, type HoverCardProps } from "./components/hover-card";
 
 // Design tokens
 export { tokens, type TokenName, type TokenMap, type Theme } from "./styles/tokens";
+
+// CommentThread (1.4.0) — CommentThread first in its block
+export {
+	CommentThread,
+	buildComments,
+	type CommentThreadProps,
+	type CommentThreadText,
+	type CommentItem,
+	type LiveComment,
+	type DeletedComment,
+	type CommentRole,
+	type CommentTime,
+	type CommentAction,
+	type CommentRow,
+} from "./components/comment-thread";

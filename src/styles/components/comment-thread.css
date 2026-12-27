@@ -1,0 +1,287 @@
+/* CommentThread */
+.comment-thread {
+	position: relative;
+	/* The container the narrow layout queries; also the containing block for the sr-only status. */
+	container-type: inline-size;
+	font-size: var(--text-sm);
+	/* Guide geometry: .tree-guide-* classes are tree.css's; the vars are this component's own
+	   (per instance), so tree.css stays their owner. The elbow points at the byline's first-line
+	   centre. */
+	--tree-indent: var(--space-lg);
+	--tree-toggle-size: 1.875rem;
+	--tree-elbow: calc(var(--space-sm) + var(--tree-toggle-size) / 2);
+}
+
+.comment-thread-list,
+.comment-thread-replies {
+	list-style: none;
+}
+
+.comment-thread-row {
+	display: flex;
+	align-items: stretch;
+}
+
+/* One article node serves the live and deleted states, so focus survives the change. */
+.comment-thread-entry {
+	flex: 1;
+	min-width: 0;
+	color: var(--fg);
+	padding: var(--space-sm) var(--space-ms);
+	border-radius: var(--radius);
+}
+
+/* Hover or focus inside tints this entry only; the tint is the entry's own padding, so it never
+   touches the letters or the controls and never widens the page. */
+.comment-thread-entry:hover,
+.comment-thread-entry:focus-within {
+	background: var(--bg-alt);
+}
+
+.comment-thread-entry:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: -2px;
+}
+
+/* Grid (fix): a long name wraps in its own column instead of pushing Reply and More to a second
+   line; aligned to the start, so the controls stay on the first line. */
+.comment-thread-meta {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: start;
+	column-gap: var(--space-ms);
+	min-height: var(--tree-toggle-size);
+}
+
+/* The byline's first line is 1.375rem tall and stays centred on --tree-elbow when a second line
+   appears: padding-block is (--tree-toggle-size - 1.375rem) / 2. */
+.comment-thread-byline {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--space-ms);
+	row-gap: var(--space-xs);
+	min-width: 0;
+	line-height: 1.375rem;
+	padding-block: calc((var(--tree-toggle-size) - 1.375rem) / 2);
+}
+
+.comment-thread-author {
+	color: var(--fg);
+	font-weight: var(--font-semibold, 600);
+	overflow-wrap: anywhere;
+}
+
+.comment-thread-time {
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+	line-height: var(--text-xs-lh);
+	font-variant-numeric: tabular-nums;
+}
+
+.comment-thread-controls {
+	display: flex;
+	align-items: flex-start;
+	column-gap: var(--space-xs);
+}
+
+/* Between the header and the body; real text in the article, never aria-hidden. */
+.comment-thread-target {
+	display: block;
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+	line-height: var(--text-xs-lh);
+}
+
+/* Narrow-only target lines hide outside the container the section applies to. */
+.comment-thread-target-narrow {
+	display: none;
+}
+
+/* Raised specificity: prose.css loads later in the same layer, and the body keeps readable
+   spacing and wrapping without it. */
+.comment-thread .comment-thread-body {
+	margin-block: var(--space-2xs);
+	font-size: var(--text-sm);
+	line-height: var(--text-sm-lh);
+	overflow-wrap: anywhere;
+}
+
+.comment-thread-body > * + * {
+	margin-block-start: 1em;
+}
+
+/* As tall as a byline, so the elbow points at its middle. */
+.comment-thread-deleted {
+	display: flex;
+	align-items: center;
+	min-height: var(--tree-toggle-size);
+	color: var(--fg-subtle);
+	font-style: italic;
+}
+
+.comment-thread .dropdown-item[data-tone="error"] {
+	color: var(--error-fg);
+}
+
+.comment-thread-foot,
+.comment-thread-continue {
+	margin-block-start: var(--space-xs);
+	/* The foot button's small shift inside the entry's padding: the only negative inline margin. */
+	margin-inline-start: calc(-1 * var(--space-sm));
+}
+
+.comment-thread-continue {
+	display: none;
+}
+
+.comment-thread-continue.comment-thread-continue-always {
+	display: inline-flex;
+}
+
+/* The inset plus the small button's own padding puts its text in the text column. */
+.comment-thread-back-item {
+	display: none;
+	padding-inline-start: calc(var(--space-ms) - var(--space-sm));
+}
+
+.comment-thread-back {
+	margin-block-start: var(--space-xs);
+}
+
+/* Child selectors: a section's way back must not show for the sections nested inside it. */
+.comment-thread-section-always > .comment-thread-back-item {
+	display: list-item;
+}
+
+.comment-thread-section-always.comment-thread-section-unopened {
+	display: none;
+}
+
+/* An opened section: a 1px line above and below, with --space-xs margin and padding. At wide
+   widths only an always-on section shows them. */
+.comment-thread-section-always.comment-thread-section-open {
+	border-block: 1px solid var(--border);
+	margin-block: var(--space-xs);
+	padding-block: var(--space-xs);
+}
+
+/* The reply box: aligned to the comment's text, guides continuing past it. */
+.comment-thread-editor {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-ms);
+	margin: var(--space-ms);
+}
+
+.comment-thread-editor-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--space-xs);
+}
+
+/* At the right, also when the message pushes them onto their own line. */
+.comment-thread-editor-buttons {
+	display: flex;
+	gap: var(--space-xs);
+	margin-inline-start: auto;
+}
+
+.comment-thread-sending {
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+	line-height: var(--text-xs-lh);
+}
+
+.comment-thread-alert {
+	font-size: var(--text-sm);
+	color: var(--error-fg);
+}
+
+.comment-thread-add {
+	margin-block-start: var(--space-ms);
+	margin-inline-start: var(--space-ms);
+}
+
+/* Empty is left-aligned but unpadded at this size: put it in the text column. */
+.comment-thread > .empty {
+	margin-inline: var(--space-ms);
+}
+
+.comment-thread > .empty > .comment-thread-add {
+	margin: 0;
+}
+
+/* Coarse-pointer clamps as plain rules (the DatePicker recipe): they beat _base.css's earlier
+   coarse block by source order. Reply and More sit just above the body text; the foot/back
+   buttons above a section's edge or the add area — the bands never cover a body link. */
+.comment-thread .comment-thread-reply::after,
+.comment-thread .comment-thread-more::after,
+.comment-thread .comment-thread-back::after {
+	inset-block-end: 0;
+}
+
+.comment-thread .comment-thread-foot::after,
+.comment-thread .comment-thread-continue::after {
+	inset-block-start: 0;
+}
+
+@container (max-width: 420px) {
+	.comment-thread .tree-guide-line,
+	.comment-thread .tree-guide-empty,
+	.comment-thread .tree-guide-corner,
+	.comment-thread .tree-guide-tee {
+		--tree-indent: var(--space-ml);
+	}
+
+	.comment-thread-guide-wide {
+		display: none;
+	}
+
+	.comment-thread-target-narrow {
+		display: block;
+	}
+
+	/* The Continue control replaces the usual toggle in a narrow container. */
+	.comment-thread-continue {
+		display: inline-flex;
+	}
+
+	.comment-thread-foot-replaced {
+		display: none;
+	}
+
+	.comment-thread-byline {
+		column-gap: var(--space-sm);
+	}
+
+	.comment-thread-meta {
+		column-gap: var(--space-xs);
+	}
+
+	/* A closed section's replies stay out of Tab order; an opened one shows its lines and the
+	   way back. */
+	.comment-thread-section-unopened {
+		display: none;
+	}
+
+	.comment-thread-section-open {
+		border-block: 1px solid var(--border);
+		margin-block: var(--space-xs);
+		padding-block: var(--space-xs);
+	}
+
+	.comment-thread-section > .comment-thread-back-item {
+		display: list-item;
+	}
+}
+
+/* Without scripting, sections are shown: everything is readable and reachable. */
+@media (scripting: none) {
+	.comment-thread-replies.comment-thread-section-unopened {
+		display: block;
+	}
+}

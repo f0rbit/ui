@@ -2125,6 +2125,26 @@ export const components: ComponentMeta[] = [
 			"Expecting the trigger to be styled — HoverCard ships only the card surface",
 		],
 	},
+	{
+		name: "CommentThread",
+		description: "Nested comments with inline replies, drafts that survive a failed send and a depth limit on phones.",
+		importStatement: 'import { CommentThread, buildComments } from "@f0rbit/ui";',
+		props: [
+			{ name: "label", type: "string", description: "Accessible name of the region" },
+			{ name: "items", type: "readonly CommentItem<T>[]", description: "The comment tree; buildComments turns flat rows into it" },
+			{ name: "renderBody", type: "(body: T, id: string) => JSX.Element", description: "Renders one comment body" },
+			{ name: "onComment", type: "(text: string) => void | Promise<void>", description: "Posts a new comment; omit to remove the button" },
+			{ name: "onReply", type: "(parent: LiveComment<T>, text: string) => void | Promise<void>", description: "Sends a reply; omit to remove Reply" },
+			{ name: "onDelete", type: "(comment: LiveComment<T>) => void | Promise<void>", description: "Deletes a comment marked canDelete" },
+			{ name: "actions", type: "(comment: LiveComment<T>) => readonly CommentAction[]", description: "Extra More menu entries" },
+			{ name: "collapsed", type: "readonly string[]", description: "Controlled closed branch ids" },
+			{ name: "defaultCollapsed", type: "readonly string[]", description: "Initially closed branch ids" },
+			{ name: "onCollapsedChange", type: "(ids: string[]) => void", description: "Called when a branch opens or closes" },
+			{ name: "errorMessage", type: "(error: unknown) => string", description: "Message for a failed send" },
+			{ name: "text", type: "Partial<CommentThreadText>", description: "Overrides for every string" },
+		],
+		examples: [{ title: "Read only", code: '<CommentThread label="Archive" items={items} renderBody={(body) => <p>{body}</p>} />' }],
+	},
 ];
 
 export const componentsByName = new Map(components.map(c => [c.name, c]));
