@@ -279,9 +279,27 @@
 	}
 }
 
-/* Without scripting, sections are shown: everything is readable and reachable. */
+/* Without scripting no toggle works, so every reply is shown, collapsed branches too, and a narrow
+   thread indents like a wide one: its flattened sections would need the "Replying to" lines that only
+   scripting adds. These follow the container query so that they win over it. */
 @media (scripting: none) {
-	.comment-thread-replies.comment-thread-section-unopened {
+	.comment-thread-replies.comment-thread-section-unopened,
+	.comment-thread-replies[hidden] {
 		display: block;
+	}
+
+	.comment-thread-guide-wide {
+		display: block;
+	}
+
+	.comment-thread-foot-replaced {
+		display: inline-flex;
+	}
+
+	.comment-thread-target-narrow,
+	.comment-thread-continue,
+	.comment-thread-continue.comment-thread-continue-always,
+	.comment-thread-replies > .comment-thread-back-item {
+		display: none;
 	}
 }
