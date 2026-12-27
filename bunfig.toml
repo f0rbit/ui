@@ -11,4 +11,4 @@ preload = ["./test/setup.ts"]
 # parser (src/bunfig.zig, oven-sh/bun#7789) never reads it, so tests would die
 # at Bun's built-in 5000ms default. The per-test timeout is passed as
 # `--timeout 20000` on every `bun test` call site instead (package.json `test`,
-# scripts/test-files.sh, scripts/gate.sh, .github/workflows/ci.yml).
+# scripts/test-files.sh, scripts/gate.sh).

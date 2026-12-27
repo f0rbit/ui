@@ -146,8 +146,9 @@ is a full-height inner `.btn` with `border-inline-start: 1px solid var(--border)
 
 ```bash
 bun install               # install dependencies (docs/ needs its own: cd docs && bun install)
-bun run gate              # full verification, fail-fast: lint-config drift → typecheck → typecheck:docs → test
-                          #   → test:ssr → test:hydration → check:docs → lint → lint:sh → fmt:check → build
+bun run gate              # full verification, fail-fast: install → fmt:check → lint-config drift → lint:sh → lint
+                          #   → typecheck → check:docs → test:ssr → test:hydration → test → build
+                          #   → docs install + astro sync → typecheck:docs
 bun run typecheck         # tsc --noEmit (src) + tsc -p test + tsc -p scripts
 bun run typecheck:docs    # tsc --noEmit -p docs/tsconfig.json — typechecks docs/ demos (~2s); in the gate
 bun run test              # bun test (DOM harness, diagnostics gate, contrast test, catalog drift)
@@ -176,7 +177,7 @@ bun run docs / docs:dev / docs:build   # all run docs:sync first: docs resolve @
 ### Project verbs
 
 - `gate` = `scripts/gate.sh` (above). `smoke`/`check`/`deploy` don't apply to a library.
-- **There is no `ship` script.** The sanctioned fallback is `~/.config/opencode/tools/ship <pr#> --release v<version>` (e.g. `--release v1.0.0`): CI poll → merge → wait for the publish. Bump `package.json` `version` and add a `CHANGELOG.md` section in the PR.
+- **There is no `ship` script.** The flow is push → `~/.config/opencode/tools/ci signoff` → `~/.config/opencode/tools/ship <pr#>`; sign off again after every push. To release, add `--release v<version>` (e.g. `--release v1.0.0`): merge → GitHub release → wait for the publish. Bump `package.json` `version` and add a `CHANGELOG.md` section in the PR.
 - **Release / stability:** the 1.x semver policy lives in the README's Stability section. `v0.*` release tags publish under `v0-latest` from the `v0` branch, fixes only, until the sunset date in the README (2027-03-17).
 
 ### Adding a component
@@ -190,7 +191,7 @@ bun run docs / docs:dev / docs:build   # all run docs:sync first: docs resolve @
 ## Tests
 
 ```bash
-bun test                                   # everything (also `bun run test`); CI runs it
+bun test                                   # everything (also `bun run test`); the gate runs it
 bun test src/components/badge.test.tsx     # one file
 ```
 
@@ -210,7 +211,7 @@ Component tests import the facade, never `@solidjs/testing-library` directly: `i
 
 Harness gotchas:
 
-- **`bunfig.toml`'s `[test] timeout` key is silently ignored** — Bun's bunfig parser never reads it (oven-sh/bun#7789; re-verified independently several times), so a test that "dies at ~5s while bunfig says 20000" hit Bun's built-in 5000ms per-test default, not the config value. The per-test timeout is passed as `--timeout 20000` on EVERY `bun test` call site instead (package.json `test`, scripts/test-files.sh, scripts/gate.sh, .github/workflows/ci.yml). Distinguish failure modes: bun's timeout reports at 5s; a `waitFor` that never becomes true rejects at ~1s with "Timed out in waitFor" (`asyncUtilTimeout: 1000` in @testing-library/dom, unconfigured by @solidjs/testing-library — it re-exports `waitFor` untouched).
+- **`bunfig.toml`'s `[test] timeout` key is silently ignored** — Bun's bunfig parser never reads it (oven-sh/bun#7789; re-verified independently several times), so a test that "dies at ~5s while bunfig says 20000" hit Bun's built-in 5000ms per-test default, not the config value. The per-test timeout is passed as `--timeout 20000` on EVERY `bun test` call site instead (package.json `test`, scripts/test-files.sh, scripts/gate.sh). Distinguish failure modes: bun's timeout reports at 5s; a `waitFor` that never becomes true rejects at ~1s with "Timed out in waitFor" (`asyncUtilTimeout: 1000` in @testing-library/dom, unconfigured by @solidjs/testing-library — it re-exports `waitFor` untouched).
 - **Async tests must not depend on real timers or macrotask delivery.** Components inject scheduling (Combobox async modes take `schedule`, defaulting to setTimeout; `useAsyncOptions`' config takes it directly) and tests drive it manually: `manualQueue()` + `runAll()` for debounce commits, and a microtask `drain()` (`await Promise.resolve(); flush();` ×2) after every `fake.settle(...)`. After those, every `waitFor` condition is already true at its first synchronous check, so test progress never waits for happy-dom MutationObserver/interval delivery — which is what stalled the async Combobox tests on loaded CI runners while passing locally. Write new async tests the same way.
 - **Portalled content** (Modal, Toaster, Popover panels) renders outside `rendered.container` — query it via `within(rendered.baseElement)` (or `document.body`).
 - **`--focus-ring` is two box-shadows** (`0 0 0 2px var(--bg), 0 0 0 4px var(--focus)`); it is clipped by `overflow: hidden` parents. For an inset focus (table cells, list rows) use `outline: 2px solid var(--focus); outline-offset: -2px` instead.
@@ -250,7 +251,7 @@ Harness gotchas:
 - **happy-dom serializes client-set inline styles with spaces** (`style="height: 60px; --var: 20px"`), while SSR writes `height:60px`. Assert style substrings without the `name:` prefix (`.toContain("60px")`), or normalize.
 - **`render()` takes a callback** — `render(() => <Comp/>)`, never `render(<Comp/>)`; helpers that build JSX should be called inside the arrow.
 
-Writing a component test: `import { render, cleanup, fireEvent } from "../../test/solid"`, `afterEach(cleanup)`, `const screen = render(() => <Comp ... />)` then `screen.getByRole(...)` — don't destructure query methods off the render result (`@typescript-eslint/unbound-method`). No mocks (`no-test-mocks` is error-tier): inject fakes through props. Verified on bun 1.4.4 and CI's 1.3.13.
+Writing a component test: `import { render, cleanup, fireEvent } from "../../test/solid"`, `afterEach(cleanup)`, `const screen = render(() => <Comp ... />)` then `screen.getByRole(...)` — don't destructure query methods off the render result (`@typescript-eslint/unbound-method`). No mocks (`no-test-mocks` is error-tier): inject fakes through props. Verified on bun 1.4.4 and 1.3.13 (the workflows' pin).
 
 ## Lint & format
 
@@ -292,7 +293,7 @@ Bumped `@f0rbit/lint` 0.1.4 → 0.3.0 (spans the 0.2.0 and 0.3.0 rule waves in o
 
 ### Docs on Astro 7 (phase 3 findings)
 
-- **`typecheck:docs` does NOT refresh the copy, and it typechecks demos against it.** After a new export is added to `src/index.tsx` and used by a demo, `typecheck:docs` reports `TS2305 … has no exported member` until `bun run build && bun run docs:sync` (an install step) has run — the failure is stale-copy noise, not a demo error.
+- **`typecheck:docs` does NOT refresh the copy, and it typechecks demos against it.** After a new export is added to `src/index.tsx` and used by a demo, `typecheck:docs` run by itself reports `TS2305 … has no exported member` until `bun run build && bun run docs:sync` (an install step) has run — the failure is stale-copy noise, not a demo error. `gate` builds and refreshes the copy first.
 - **`docs/` is outside every root lint and format config.** Its checks are `typecheck:docs` (in the gate), `docs:build` and `docs:shots`. Docs coders self-check with `bun run typecheck:docs`, not lint or format.
 - **Astro 7 settings pinned on purpose:** `compressHTML: true` (Astro 7's default `"jsx"` changes whitespace) and `scopedStyleStrategy: "where"` (Starlight 0.43 stopped forcing it; the `"attribute"` default would raise specificity above the library CSS).
 - **ThemeSelect override:** `StarlightThemeProvider.updatePickers()` was removed in Starlight 0.43. The override writes `document.documentElement.dataset.theme` and `localStorage["starlight-theme"]` directly.
@@ -311,7 +312,9 @@ Bumped `@f0rbit/lint` 0.1.4 → 0.3.0 (spans the 0.2.0 and 0.3.0 rule waves in o
 
 ## CI
 
-`.github/workflows/ci.yml` — single `test` job: `bun install --frozen-lockfile`, `f0rbit-lint check`, typecheck, `bun test`, `test:ssr`, `check:docs`, lint + `lint:sh`, `fmt:check`, build. Bun is pinned to `1.3.13` (1.3.14 segfaults — known issue tracked across the f0rbit repos, see `pulse`/`lint` CI).
+No GitHub job tests a PR or `main`. `main` requires a PR and the one check `signoff`; `ci signoff` runs `bun run gate` on the Mac and posts it. Policy is `.github/ci.json`; there is no nightly, so nothing tests on Linux. The gate needs a local `shellcheck`.
+
+GitHub only deploys and publishes: `docs.yml` (pages, on pushes to `main`) and `publish.yml` (npm, on a published release; typechecks and builds, no tests). Both pin Bun `1.3.13` (1.3.14 segfaults — known issue tracked across the f0rbit repos). Don't rename `publish.yml` or change its permissions: npm trusted publishing is tied to them.
 
 ## Solid 2 port notes (phase 0 + phase 1 findings)
 
