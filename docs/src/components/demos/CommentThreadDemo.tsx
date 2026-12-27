@@ -30,6 +30,7 @@ const renderBody = (body: Body) => (
 	<p>
 		{body.text}
 		{body.link === undefined ? undefined : <a href={body.link.href}>{body.link.label}</a>}
+		{body.after}
 	</p>
 );
 

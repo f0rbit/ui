@@ -1,7 +1,7 @@
 import type { CommentItem, CommentRole, LiveComment } from "@f0rbit/ui";
 
-/** The app decides what a body is; here it is plain text with an optional link. */
-export type Body = { text: string; link?: { label: string; href: string } };
+/** The app decides what a body is; here it is plain text with an optional link inside it. */
+export type Body = { text: string; link?: { label: string; href: string }; after?: string };
 
 type Items = readonly CommentItem<Body>[];
 
@@ -48,18 +48,27 @@ export const blogItems = (): Items => [
 	comment("jo", "Jo Park", at("18m ago", "11:42"), "Does the same apply to group bookings?"),
 ];
 
-const policy =
-	"see the full seat and room plan for the day of your visit and how to get to us by bus or by car and where to park and how to pay if you are not on the list yet";
-
-/** Lena and Theo: a Staff badge, a link in a body and a comment its writer may delete. */
+/** Lena and Theo: a Staff badge, a link in a sentence and a comment its writer may delete. */
 export const bookingItems = (): Items => [
 	comment("lena", "Lena Park", at("1h ago", "11:00"), "", {
-		body: { text: "", link: { label: policy, href: "#comment-thread-booking" } },
+		body: {
+			text: "Hi, can I move my booking to Saturday? I read the ",
+			link: { label: "rescheduling policy", href: "#comment-thread-booking" },
+			after: " but wasn't sure if it covers weekends.",
+		},
 		canDelete: true,
 		replies: [
-			comment("theo", "Theo West", at("40m ago", "11:20"), "Yes. Which time on Saturday suits you?", {
+			comment("theo", "Theo West", at("40m ago", "11:20"), "Yes, weekends are fine. Which time on Saturday suits you?", {
 				role: staff,
-				replies: [comment("theo-2", "Theo West", at("18m ago", "11:42"), "10:00 is still open.", { role: staff })],
+				replies: [
+					comment("lena-2", "Lena Park", at("25m ago", "11:35"), "10:00 would be ideal, if it's still free.", {
+						replies: [
+							comment("theo-2", "Theo West", at("18m ago", "11:42"), "It is. I've moved your booking, so you're all set.", {
+								role: staff,
+							}),
+						],
+					}),
+				],
 			}),
 		],
 	}),

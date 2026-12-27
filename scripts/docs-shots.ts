@@ -8385,11 +8385,19 @@ type CtTap = {
 	replyExtends: boolean;
 };
 
+const CT_WRAPPING_LINK =
+	"see the full seat and room plan for the day of your visit and how to get to us by bus or by car and where to park and how to pay if you are not on the list yet";
+
 /** Probes the link's edges next to Reply, More and the foot button (runs in the page). */
-const readCtTap = (scope: string): CtTap => {
-	const article = document.querySelector(`${scope} article[data-comment-id="lena"]`) as HTMLElement;
-	article.scrollIntoView({ block: "center" });
+const readCtTap = (input: { scope: string; label: string }): CtTap => {
+	const article = document.querySelector(`${input.scope} article[data-comment-id="lena"]`) as HTMLElement;
 	const find = (selector: string) => article.querySelector(selector) as HTMLElement;
+	// The probe needs a link that starts on the body's first line, runs under Reply and More and
+	// wraps down to the foot button, so it makes the body one long link itself.
+	const anchor = find(".comment-thread-body a");
+	anchor.textContent = input.label;
+	anchor.parentElement?.replaceChildren(anchor);
+	article.scrollIntoView({ block: "center" });
 	const reply = find(".comment-thread-reply").getBoundingClientRect();
 	const more = find(".comment-thread-more").getBoundingClientRect();
 	const foot = find(".comment-thread-foot").getBoundingClientRect();
@@ -8895,7 +8903,7 @@ const commentThreadChecks: Check[] = [
 		measure: async (page) => {
 			await page.locator(ctArticle(CT_BOOKING, "lena")).scrollIntoViewIfNeeded();
 			await settle(page);
-			return { seen: await page.evaluate(readCtTap, CT_BOOKING) };
+			return { seen: await page.evaluate(readCtTap, { scope: CT_BOOKING, label: CT_WRAPPING_LINK }) };
 		},
 		failures: (result, fine_result) => {
 			const seen = result.seen as CtTap;
