@@ -15,12 +15,144 @@ import { getComponent } from '../../../data/components';
 import { CommentThread, buildComments } from "@f0rbit/ui";
 
 <CommentThread
-  label="Booking thread"
+  label="Booking conversation"
   items={buildComments(rows)}
   renderBody={(body) => <p>{body}</p>}
   onReply={(parent, text) => api.reply(parent.id, text)}
+  onComment={(text) => api.comment(text)}
 />
 ```
+
+`label` names the region. A handler you leave out removes its control, so a thread with no handlers is read only.
+
+You own the comments. CommentThread never adds or removes one, so update `items` before your promise resolves and the reply is there when its box closes.
+
+## Data
+
+A comment is live or deleted. A live comment needs an `id`, an `author`, a `time` and a `body`. `replies` nests them, and `role` adds a badge after the name.
+
+```ts
+const comment = {
+  id: "c1",
+  author: "Theo West",
+  role: { label: "Staff", variant: "info" },
+  time: { text: "18m ago", iso: "2026-12-26T11:42:00Z", title: "26 December 2026, 11:42 UTC" },
+  body: "10:00 is still open.",
+};
+```
+
+### Flat rows
+
+`buildComments` turns database rows with `parentId` (`null` for top level) into the tree. Siblings keep the order of the rows. A row whose parent is missing isn't dropped. It hangs under a "Comment deleted" entry, so nobody's words disappear.
+
+```ts
+const items = buildComments([
+  { id: "c1", parentId: null, author: "Lena Park", time, body: "Can I move my booking?" },
+  { id: "c2", parentId: "c1", author: "Theo West", time, body: "Yes." },
+]);
+```
+
+### Time
+
+`time.text` is shown as given. The component doesn't format dates. Format relative time once on the server and pass the same string to the browser, or the hydrated text can differ.
+
+### Bodies
+
+`renderBody(body, id)` draws each comment. A plain string renders as text. If you render rich text or HTML from your users, sanitise it first, because the component doesn't.
+
+Load `@f0rbit/ui/styles/prose` for styled lists, links and code. Without it, bodies keep readable spacing and wrapping.
+
+## Permissions
+
+- `onReply` adds Reply to every live comment. Set `canReply: false` to remove it from one.
+- Delete is opt-in. It needs `onDelete` and `canDelete: true` on that comment.
+- `actions` adds entries to the More menu, above Delete. With no entries and no delete there is no More button.
+
+These only decide what is shown. Your server must check permissions too.
+
+An action receives `reply`, which opens the reply box and can insert text before anything already typed:
+
+```tsx
+<CommentThread
+  // ...
+  actions={(comment) => [
+    { label: "Quote in reply", onSelect: (reply) => reply(`> ${comment.body}\n\n`) },
+  ]}
+/>
+```
+
+## Sending and retry
+
+Return a promise from `onReply` or `onComment`. While it is pending the text is read only and Cancel is hidden. If it rejects, or the handler throws, the text stays, a message appears and the button becomes Retry. `errorMessage(error)` changes the message.
+
+Send is disabled while the text is blank or only spaces.
+
+A draft with text stays open when someone replies elsewhere. It is closed by Cancel or a successful send. Drafts live in the component, so they are gone after a reload or if the thread is removed from the page. Inside a Modal, Escape in a reply box closes the Modal as it would from any other field, so keep the Modal open yourself in `onClose` if a draft matters.
+
+## Deleting
+
+"Delete comment…" asks for confirmation, then calls `onDelete`. Return either the item marked `deleted: true`, which keeps its replies in place, or no item at all. Deleted comments show no author, time or body.
+
+## Long threads
+
+Replies can be hidden and shown under each comment. Control that with `collapsed` and `onCollapsedChange`, or start branches closed with `defaultCollapsed`. All three hold the ids of closed comments, so new replies appear open.
+
+When the thread is 420px wide or less, it indents two steps and then shows "Continue thread". The replies open in place, between two lines, and each one says who it answers. Wider threads do the same every ninth level. This is CSS on the thread's own width, not the screen's.
+
+Rows aren't windowed, so page very long threads. There is no built-in loading state. Show [Skeleton](/ui/components/skeleton/) until the comments arrive.
+
+## Width
+
+The thread measures its own width to choose a layout, so it takes its width from its parent and not from its content. In a parent that shrinks to fit (a flex row, `width: fit-content`, a float, or a column with `align-items: center`), give it a width or it collapses:
+
+```css
+/* in a flex row */
+.comments { flex: 1; min-width: 0; }
+
+/* anywhere else that shrinks to fit */
+.comments { width: 100%; }
+```
+
+Pass the class as `class="comments"`. If the parent itself shrinks to fit, set the width on the parent.
+
+## Text
+
+`text` overrides any string. Strings with a name or a count are functions, so plurals can be translated.
+
+```tsx
+<CommentThread
+  // ...
+  text={{
+    addComment: "Ask a question",
+    replyingTo: (author) => `In reply to ${author}`,
+    emptyDescription: "Ask about your booking.",
+  }}
+/>
+```
+
+`emptyDescription` has no default.
+
+## Keyboard and focus
+
+Every link and button is in Tab order, and a screen reader hears lists of articles named by author.
+
+| Action | Focus goes to |
+|---|---|
+| Reply, Add comment | The text box |
+| Cancel, or a successful send | The button that opened the box |
+| A failed send | Retry |
+| Delete chosen | Cancel in the dialog |
+| Delete succeeds | The same comment, now "Comment deleted" |
+| Hide or show replies, Continue thread | Stays on the button |
+| Back to thread at the end of a section | The button that opened it |
+
+A send that finishes after you have moved elsewhere leaves focus where you are.
+
+## CommentThread or Tree
+
+Use CommentThread when people reply. It gives you reply boxes, drafts, delete, a depth limit and ordinary Tab order.
+
+Use [Tree](/ui/components/tree/) for a read-only outline that should be one Tab stop with arrow keys, including a [read-only discussion](/ui/components/tree/#rich-rows-header--body).
 
 ## Props
 

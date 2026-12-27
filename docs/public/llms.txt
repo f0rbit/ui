@@ -1,4 +1,4 @@
-# @f0rbit/ui v1.3.0
+# @f0rbit/ui v1.4.0
 
 > A packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps
 
@@ -3282,10 +3282,31 @@ Nested comments with inline replies, drafts that survive a failed send and a dep
 import { CommentThread, buildComments } from "@f0rbit/ui";
 
 <CommentThread
-  label="Booking thread"
+  label="Booking conversation"
   items={buildComments(rows)}
   renderBody={(body) => <p>{body}</p>}
   onReply={(parent, text) => api.reply(parent.id, text)}
+  onComment={(text) => api.comment(text)}
+/>
+```
+
+```tsx
+<CommentThread
+  // ...
+  actions={(comment) => [
+    { label: "Quote in reply", onSelect: (reply) => reply(`> ${comment.body}\n\n`) },
+  ]}
+/>
+```
+
+```tsx
+<CommentThread
+  // ...
+  text={{
+    addComment: "Ask a question",
+    replyingTo: (author) => `In reply to ${author}`,
+    emptyDescription: "Ask about your booking.",
+  }}
 />
 ```
 
