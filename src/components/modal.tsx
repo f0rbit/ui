@@ -68,12 +68,31 @@ type DialogProps = {
 	children: JSX.Element;
 };
 
+type OpenModal = { root: HTMLElement; opener: HTMLElement | null };
+
+/** Open modals in the order they opened; the last one owns Escape and the Tab trap. Client only. */
+const openModals: OpenModal[] = [];
+
+/**
+ * Removes a modal and returns the element to focus, if any. A modal closed from underneath
+ * another leaves focus alone and hands its opener to the one above, whose own opener is
+ * about to disappear with it.
+ */
+const leaveStack = (entry: OpenModal): HTMLElement | null => {
+	const index = openModals.indexOf(entry);
+	openModals.splice(index, 1);
+	const above = openModals.at(index);
+	if (!above) return entry.opener;
+	if (entry.root.contains(above.opener)) above.opener = entry.opener;
+	return null;
+};
+
 /** Mounted only while open, so its lifecycle is the modal's: trap on settle, restore on dispose. */
 function ModalDialog(props: DialogProps) {
 	let dialog_ref: HTMLDialogElement | undefined;
-	let opener: HTMLElement | null = null;
 
 	const handleKeyDown = (e: KeyboardEvent) => {
+		if (openModals.at(-1)?.root !== dialog_ref) return;
 		if (e.key === "Escape") {
 			props.onClose();
 			return;
@@ -111,12 +130,17 @@ function ModalDialog(props: DialogProps) {
 		// `DialogHtmlAttributes` forbids a JSX tabindex on <dialog>; the trap still needs
 		// the dialog programmatically focusable, so write the DOM property here.
 		root.tabIndex = -1;
-		opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		const entry: OpenModal = {
+			root,
+			opener: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+		};
+		openModals.push(entry);
 		document.addEventListener("keydown", handleKeyDown);
 		resolveInitial(root, props.initialFocus).focus();
 		return () => {
 			document.removeEventListener("keydown", handleKeyDown);
-			if (opener?.isConnected) opener.focus();
+			const target = leaveStack(entry);
+			if (target?.isConnected) target.focus();
 		};
 	});
 
