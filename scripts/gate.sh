@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Full local verification, fail-fast, in CI's order:
-# lint-config drift → typecheck → docs typecheck → test → ssr smoke → hydration → generated-docs drift → lint → fmt:check → build.
+# Full local verification, fail-fast, cheap checks first. `ci signoff` runs this; no GitHub job tests a PR.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -16,18 +15,28 @@ step() {
 	echo "── gate: ${name} ok ($((SECONDS - at))s)"
 }
 
+# docs/ typechecks against a COPY of this package, so refresh it from the dist/ just built
+docs_install() {
+	rm -rf docs/node_modules/@f0rbit/ui
+	(cd docs && bun install --frozen-lockfile)
+}
+
+step "install" bun install --frozen-lockfile
+step "fmt:check" bun run fmt:check
 step "lint config drift" bunx f0rbit-lint check
+step "lint:sh" bun run lint:sh
+step "lint" bun run lint
 step "typecheck" bun run typecheck
-step "typecheck docs" bun run typecheck:docs
+step "generated docs drift" bun run check:docs
+step "ssr smoke" bun run test:ssr
+step "hydration" bun run test:hydration
 # --timeout: Bun's bunfig `[test] timeout` key is silently ignored
 # (oven-sh/bun#7789), so the per-test default must come from the CLI flag.
 step "test" bun test --timeout 20000
-step "ssr smoke" bun run test:ssr
-step "hydration" bun run test:hydration
-step "generated docs drift" bun run check:docs
-step "lint" bun run lint
-step "lint:sh" bun run lint:sh
-step "fmt:check" bun run fmt:check
 step "build" bun run build
+step "docs install" docs_install
+# generates docs/.astro/types.d.ts (the astro:content types), absent in a fresh checkout
+step "docs types" bun run --cwd docs astro sync
+step "typecheck docs" bun run typecheck:docs
 
 echo "── gate: passed in $((SECONDS - started))s"
