@@ -1,6 +1,7 @@
 import {
 	For,
 	Show,
+	createEffect,
 	createMemo,
 	createSignal,
 	createUniqueId,
@@ -608,6 +609,20 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		if (entry === undefined) return [];
 		return [id, ...(entry.parentId === null ? [] : pathOf(entry.parentId))];
 	};
+
+	// Reordering moves row nodes, and the browser blurs whatever a moved node holds. The compute
+	// runs before the rows move and the apply after, so focus can be handed back.
+	createEffect(
+		() => {
+			layout();
+			// Also runs during SSR, where neither `document` nor `HTMLElement` exists.
+			const active = typeof document === "object" ? document.activeElement : null;
+			return { held: active !== null && root_ref?.contains(active) ? (active as HTMLElement) : undefined };
+		},
+		({ held }) => {
+			if (held?.isConnected && document.activeElement === document.body) held.focus({ preventScroll: true });
+		},
+	);
 
 	const setCollapsed = (ids: string[]) => {
 		if (props.collapsed === undefined) setInternalCollapsed(ids);

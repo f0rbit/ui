@@ -971,6 +971,41 @@ describe("CommentThread: edges", () => {
 	});
 });
 
+describe("CommentThread: reordering keeps focus", () => {
+	const pair = (): CommentItem<string>[] => [live("maya", "Maya Chen", "first"), live("lena", "Lena Park", "second")];
+
+	// Either row may be the node Solid moves, so each is focused in turn, in both directions.
+	for (const id of ["maya", "lena"]) {
+		test(`a box being typed in keeps focus, text and selection when ${id}'s row is reordered`, async () => {
+			const [items, setItems] = createSignal<CommentItem<string>[]>(pair(), { ownedWrite: true });
+			const screen = mount(items, { onReply: sendFake().onReply });
+			fireEvent.click(replyButton(screen.container, id));
+			typeIn(itemOf(screen.container, id), "half a thought");
+			const field = textareaIn(itemOf(screen.container, id));
+			field.setSelectionRange(2, 6);
+			for (const order of [pair().toReversed(), pair()]) {
+				setItems(order);
+				await drain();
+				expect(textareaIn(itemOf(screen.container, id)) === field).toBe(true);
+				expect(document.activeElement === field).toBe(true);
+				expect([field.value, field.selectionStart, field.selectionEnd]).toEqual(["half a thought", 2, 6]);
+			}
+		});
+
+		test(`a focused button keeps focus when ${id}'s row is reordered`, async () => {
+			const [items, setItems] = createSignal<CommentItem<string>[]>(pair(), { ownedWrite: true });
+			const screen = mount(items, { onReply: sendFake().onReply });
+			const button = replyButton(screen.container, id);
+			button.focus();
+			for (const order of [pair().toReversed(), pair()]) {
+				setItems(order);
+				await drain();
+				expect(document.activeElement === button).toBe(true);
+			}
+		});
+	}
+});
+
 describe("CommentThread: controls follow their handlers", () => {
 	test("no onReply, canReply false, no menu entries and canDelete unset each remove their control", () => {
 		const screen = mount([
