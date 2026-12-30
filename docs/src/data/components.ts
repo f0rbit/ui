@@ -1631,9 +1631,9 @@ export const components: ComponentMeta[] = [
 		props: [
 			{ name: "open", type: "boolean", description: "Controls visibility; the query resets every time it opens" },
 			{ name: "onClose", type: "() => void", description: "Escape and backdrop click call this" },
-			{ name: "commands", type: "readonly CommandPaletteCommand[]", description: "{ id, label, group?, shortcut?, keywords?, disabled? }; shortcut is JSX (a Kbd), keywords feed the default rank" },
+			{ name: "commands", type: "readonly CommandPaletteCommand[]", description: "{ id, label, group?, description?, shortcut?, keywords?, disabled? }; description is a second line under the label, shortcut is JSX (a Kbd), keywords and description feed the default rank" },
 			{ name: "onRun", type: "(command: CommandPaletteCommand) => void", description: "Enter or a click on a command; the palette closes afterwards" },
-			{ name: "rank", type: "(query: string, command: CommandPaletteCommand) => number | null", description: "Score per command: lower sorts first, null hides. The default is a case-insensitive substring score over label + keywords (0 for every match, so order follows input)" },
+			{ name: "rank", type: "(query: string, command: CommandPaletteCommand) => number | null", description: "Score per command: lower sorts first, null hides. The default is a case-insensitive substring score over label + keywords, or description on its own (0 for every match, so order follows input)" },
 			{ name: "order", type: 'CommandPaletteOrder — "group" | "ranked"', default: '"group"', description: "group keeps one section per group, ordered by its best score (ties by first appearance, ungrouped first); ranked is one flat score-ordered list with a header re-emitted per run of the same group" },
 			{ name: "placeholder", type: "string", default: '"Type a command…"', description: "Input placeholder" },
 			{ name: "emptyState", type: "JSX.Element", default: '"No matches"', description: "Shown when nothing matches" },

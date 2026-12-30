@@ -10,6 +10,8 @@ export type CommandPaletteCommand = {
 	id: string;
 	label: string;
 	group?: string;
+	/** Secondary line under the label, in muted small text. */
+	description?: string;
 	/** Right-aligned hint, rendered in a .command-palette-hint span. */
 	shortcut?: JSX.Element;
 	keywords?: string;
@@ -26,8 +28,8 @@ export type CommandPaletteProps = {
 	/**
 	 * Scores each command for the current query: lower is better, null hides
 	 * the command — a non-finite score (NaN, ±Infinity) also hides. The default
-	 * is a case-insensitive substring match over label + keywords → 0 | null;
-	 * an empty query scores every command 0.
+	 * is a case-insensitive substring match over label + keywords, or over
+	 * description on its own → 0 | null; an empty query scores every command 0.
 	 */
 	rank?: (query: string, command: CommandPaletteCommand) => number | null;
 	/**
@@ -43,7 +45,11 @@ export type CommandPaletteProps = {
 	label?: string;
 };
 
-const defaultRank = substringRank((command: CommandPaletteCommand) => `${command.label} ${command.keywords ?? ""}`);
+const nameRank = substringRank((command: CommandPaletteCommand) => `${command.label} ${command.keywords ?? ""}`);
+const descriptionRank = substringRank((command: CommandPaletteCommand) => command.description ?? "");
+// Ranked apart, so a query never matches across the join into the description.
+const defaultRank = (query: string, command: CommandPaletteCommand) =>
+	nameRank(query, command) ?? descriptionRank(query, command);
 
 type ScoredCommand = Ranked<CommandPaletteCommand>;
 
@@ -63,6 +69,12 @@ type CommandOptionProps = {
 
 function CommandOption(props: CommandOptionProps) {
 	const hasShortcut = props.command.shortcut !== undefined && props.command.shortcut !== null;
+	// Ids of their own: a command id may hold spaces, which would split an IDREF list.
+	const ids = props.command.description
+		? { label: createUniqueId(), description: createUniqueId(), hint: hasShortcut ? createUniqueId() : undefined }
+		: undefined;
+	// The name is the label alone, so the shortcut is announced as part of the description.
+	const describedBy = ids && [ids.description, ids.hint].filter(Boolean).join(" ");
 
 	return (
 		<div
@@ -71,6 +83,8 @@ function CommandOption(props: CommandOptionProps) {
 			class="command-palette-option"
 			aria-selected={ariaBool(props.selected)}
 			aria-disabled={props.command.disabled ? "true" : undefined}
+			aria-labelledby={ids?.label}
+			aria-describedby={describedBy}
 			onPointerMove={() => {
 				if (!props.command.disabled) props.onHighlight();
 			}}
@@ -78,9 +92,22 @@ function CommandOption(props: CommandOptionProps) {
 				if (!props.command.disabled) props.onRun();
 			}}
 		>
-			{props.command.label}
+			<Show when={ids} fallback={props.command.label}>
+				{(own) => (
+					<span class="command-palette-text">
+						<span class="command-palette-label" id={own().label}>
+							{props.command.label}
+						</span>
+						<span class="command-palette-description" id={own().description}>
+							{props.command.description}
+						</span>
+					</span>
+				)}
+			</Show>
 			<Show when={hasShortcut}>
-				<span class="command-palette-hint">{props.command.shortcut}</span>
+				<span class="command-palette-hint" id={ids?.hint}>
+					{props.command.shortcut}
+				</span>
 			</Show>
 		</div>
 	);

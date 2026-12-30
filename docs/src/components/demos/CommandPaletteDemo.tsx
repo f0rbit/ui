@@ -70,6 +70,66 @@ export function CommandPaletteDemo() {
 	);
 }
 
+const makeSourceCommands = (): CommandPaletteCommand[] => [
+	{ id: "unread", label: "Show all unread", shortcut: <Kbd>U</Kbd> },
+	{
+		id: "edge-harbour",
+		label: "What we learned moving to the edge",
+		group: "Articles",
+		description: "Harbour Engineering",
+		shortcut: <Kbd>1</Kbd>,
+	},
+	{
+		id: "edge-latency",
+		label: "What we learned moving to the edge",
+		group: "Articles",
+		description: "The Latency Letter",
+		shortcut: <Kbd>2</Kbd>,
+	},
+	{ id: "oncall", label: "A quieter way to run on-call", group: "Articles", description: "Staging Notes" },
+	{
+		id: "queues",
+		label: "Pricing a queue before you build it",
+		group: "Articles",
+		description: "The Latency Letter · subscribers only",
+		disabled: true,
+	},
+	{ id: "mark-read", label: "Mark all articles as read", group: "Articles" },
+];
+
+export function CommandPaletteSourcesDemo() {
+	const [open, setOpen] = createSignal(false);
+	const [lastRun, setLastRun] = createSignal("");
+	const sourceCommands = makeSourceCommands();
+
+	const runCommand = (command: CommandPaletteCommand) => {
+		setLastRun([command.label, command.description].filter(Boolean).join(" — "));
+		setOpen(false);
+	};
+
+	return (
+		<DemoContainer title="CommandPalette">
+			<div id="command-palette-sources-demo">
+				<h4>descriptions</h4>
+				<p class="demo-hint">Last run: {lastRun() || "—"}</p>
+				<div class="cluster">
+					<Button variant="secondary" onClick={() => setOpen(true)}>
+						open article search
+					</Button>
+				</div>
+				<CommandPalette
+					open={open()}
+					onClose={() => setOpen(false)}
+					onRun={runCommand}
+					commands={sourceCommands}
+					placeholder="Search articles…"
+					label="Article search"
+				/>
+			</div>
+		</DemoContainer>
+	);
+}
+
 const rankedCommands: CommandPaletteCommand[] = [
 	{ id: "toggle-bold", label: "Toggle bold", group: "Actions" },
 	{ id: "copy", label: "Copy to clipboard", group: "Actions" },

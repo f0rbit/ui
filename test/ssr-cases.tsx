@@ -255,7 +255,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			rank={(query, command) => (command.label.toLowerCase().includes(query.toLowerCase()) ? query.length : null)}
 			commands={[
 				{ id: "search", label: "Search items…" },
-				{ id: "refresh", label: "Refresh", group: "Feed" },
+				{ id: "refresh", label: "Refresh", group: "Feed", description: "All sources" },
 			]}
 		/>
 	),

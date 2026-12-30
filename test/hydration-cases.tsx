@@ -1446,3 +1446,37 @@ const threadChecks: Partial<Record<string, (root: Element, phase: "server" | "hy
 };
 
 Object.assign(checks, threadChecks);
+
+// --- CommandPalette descriptions (#51): one self-contained block ---
+// The palette is portalled and client-only: the server markup is just the siblings.
+import { CommandPalette } from "../src/index";
+
+Object.assign(cases, {
+	"CommandPalette described": () => (
+		<div>
+			<p>before</p>
+			<CommandPalette
+				open
+				onClose={noop}
+				onRun={noop}
+				commands={[{ id: "a b", label: "Edge notes", description: "The Latency Letter" }]}
+			/>
+			<p>after</p>
+		</div>
+	),
+});
+
+const describedRowProblems = (root: Element): string[] => {
+	const row = root.ownerDocument.querySelector(".command-palette-option[aria-describedby]");
+	const text = (attribute: string) =>
+		root.ownerDocument.getElementById(row?.getAttribute(attribute) ?? "")?.textContent;
+	return [
+		text("aria-labelledby") === "Edge notes" ? "" : "the option is not labelled by its label",
+		text("aria-describedby") === "The Latency Letter" ? "" : "the option is not described by its description",
+	].filter(Boolean);
+};
+
+Object.assign(checks, {
+	"CommandPalette described": (root: Element, phase: "server" | "hydrated") =>
+		phase === "server" ? [] : describedRowProblems(root),
+});

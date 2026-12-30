@@ -303,6 +303,140 @@ describe("CommandPalette", () => {
 	});
 });
 
+const describedCommands = (): CommandPaletteCommand[] => [
+	{ id: "all", label: "Show all unread", group: "Articles" },
+	{
+		id: "harbour edge",
+		label: "Moving to the edge",
+		group: "Articles",
+		description: "Harbour Engineering",
+		keywords: "cdn",
+		shortcut: <Kbd>1</Kbd>,
+	},
+	{ id: "latency-edge", label: "Moving to the edge", group: "Articles", description: "The Latency Letter" },
+	{ id: "blank", label: "Saved searches", group: "Articles", description: "" },
+	{ id: "locked", label: "Pricing the queue", group: "Articles", description: "Subscribers only", disabled: true },
+];
+
+/** The text of every element an IDREF attribute points at, or null without the attribute. */
+const referenced = (row: Element, attribute: string): Array<string | null> | null =>
+	row
+		.getAttribute(attribute)
+		?.split(" ")
+		.map((id) => document.getElementById(id)?.textContent ?? null) ?? null;
+
+const rowOf = (base: HTMLElement, base_id: string, id: string) => {
+	const row = Array.from(base.querySelectorAll<HTMLElement>('[role="option"]')).find(
+		(el) => el.id === `${base_id}-${id}`,
+	);
+	expect(row === undefined).toBe(false);
+	return row ?? document.createElement("div");
+};
+
+describe("CommandPalette descriptions", () => {
+	const openDescribed = (overrides: PaletteOverrides = {}) =>
+		openPalette({ commands: describedCommands, ...overrides });
+
+	test("a described row is named by its label alone and described by its description", () => {
+		const { screen, base, baseId } = openDescribed();
+		const row = rowOf(base, baseId, "harbour edge");
+		expect(referenced(row, "aria-labelledby")).toEqual(["Moving to the edge"]);
+		// The shortcut follows the description, so it is still announced.
+		expect(referenced(row, "aria-describedby")).toEqual(["Harbour Engineering", "1"]);
+		expect(referenced(rowOf(base, baseId, "latency-edge"), "aria-describedby")).toEqual(["The Latency Letter"]);
+		expect(screen.getAllByRole("option", { name: "Moving to the edge" }).length).toBe(2);
+		expect(row.querySelector(".command-palette-text > .command-palette-label + .command-palette-description")).not.toBe(
+			null,
+		);
+		expect(row.querySelector(":scope > .command-palette-text + .command-palette-hint")?.textContent).toBe("1");
+	});
+
+	test("rows without a description, or with an empty one, keep the plain markup in a mixed group", () => {
+		const { base, baseId } = openDescribed();
+		for (const [id, label] of [
+			["all", "Show all unread"],
+			["blank", "Saved searches"],
+		] as const) {
+			const row = rowOf(base, baseId, id);
+			expect(row.children.length).toBe(0);
+			expect(row.textContent).toBe(label);
+			expect(row.hasAttribute("aria-labelledby")).toBe(false);
+			expect(row.hasAttribute("aria-describedby")).toBe(false);
+		}
+		expect(base.querySelectorAll('[role="group"] > [role="option"]').length).toBe(5);
+	});
+
+	test("label and description ids are unique across palettes", () => {
+		const rendered = render(() => (
+			<>
+				<CommandPalette open onClose={() => undefined} onRun={() => undefined} commands={describedCommands()} />
+				<CommandPalette open onClose={() => undefined} onRun={() => undefined} commands={describedCommands()} />
+			</>
+		));
+		const ids = Array.from(rendered.baseElement.querySelectorAll("[id]"), (el) => el.id);
+		expect(rendered.baseElement.querySelectorAll(".command-palette-description").length).toBe(6);
+		expect(new Set(ids).size).toBe(ids.length);
+	});
+
+	test("the default rank matches the description", () => {
+		const { base, input, baseId } = openDescribed();
+		fireEvent.input(input, { target: { value: "latency LETTER" } });
+		expect(optionIds(base)).toEqual([`${baseId}-latency-edge`]);
+	});
+
+	test("a query matches across label and keywords, but never across into the description", () => {
+		const { base, input, baseId } = openDescribed();
+		fireEvent.input(input, { target: { value: "edge cdn" } });
+		expect(optionIds(base)).toEqual([`${baseId}-harbour edge`]);
+		for (const query of ["cdn harbour", "cdnharbour", "edge the latency", "edge  the latency"]) {
+			fireEvent.input(input, { target: { value: query } });
+			expect(optionIds(base)).toEqual([]);
+		}
+	});
+
+	test("a custom rank ignores the description", () => {
+		const { base, input } = openDescribed({
+			rank: (query, command) => (command.label.toLowerCase().includes(query.toLowerCase()) ? 0 : null),
+		});
+		fireEvent.input(input, { target: { value: "latency" } });
+		expect(optionIds(base)).toEqual([]);
+	});
+
+	test("a disabled described row is marked, skipped and inert on both lines", () => {
+		const { base, baseId, events, input } = openDescribed();
+		const row = rowOf(base, baseId, "locked");
+		expect(row.getAttribute("aria-disabled")).toBe("true");
+		fireEvent.keyDown(input, { key: "ArrowUp" });
+		expect(input.getAttribute("aria-activedescendant")).toBe(`${baseId}-blank`);
+		for (const line of Array.from(row.querySelectorAll(".command-palette-text > span"))) {
+			fireEvent.pointerMove(line);
+			fireEvent.click(line, { detail: 1 });
+		}
+		expect(events).toEqual([]);
+		expect(input.getAttribute("aria-activedescendant")).toBe(`${baseId}-blank`);
+	});
+
+	test("the pointer on the description highlights and runs the row", () => {
+		const { base, baseId, events, input } = openDescribed();
+		const line = rowOf(base, baseId, "latency-edge").querySelector(".command-palette-description");
+		fireEvent.pointerMove(line ?? base);
+		expect(input.getAttribute("aria-activedescendant")).toBe(`${baseId}-latency-edge`);
+		fireEvent.click(line ?? base, { detail: 1 });
+		expect(events).toEqual(["run:latency-edge", "close"]);
+	});
+
+	test("refiltering keeps a described row's node and ids", () => {
+		const { base, baseId, input } = openDescribed();
+		const before = rowOf(base, baseId, "harbour edge");
+		const labelId = before.getAttribute("aria-labelledby");
+		fireEvent.input(input, { target: { value: "harbour" } });
+		fireEvent.input(input, { target: { value: "" } });
+		const after = rowOf(base, baseId, "harbour edge");
+		expect(after === before).toBe(true);
+		expect(after.getAttribute("aria-labelledby")).toBe(labelId);
+	});
+});
+
 describe("CommandPalette ranking (mockup #34, query 'bo')", () => {
 	const openRanked = (overrides: PaletteOverrides = {}) =>
 		openPalette({ commands: rankedCommands, rank: mockupRank, ...overrides });

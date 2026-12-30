@@ -9656,6 +9656,270 @@ const commentReadingChecks: Check[] = [
 ];
 CHECKS.push(...commentReadingChecks);
 
+// --- CommandPalette descriptions (#51): one self-contained block ---
+// Failure prefixes: [component] the library is wrong, [demo] the docs demo isn't set up as the
+// check needs, [check] the probe itself can't prove anything.
+
+const CPD_ROUTE = `${BASE}/components/command-palette/`;
+
+type CpdRow = {
+	name: string;
+	described: boolean;
+	shortcut: boolean;
+	left: number;
+	height: number;
+	/** Shortcut centre minus row centre, or null without a shortcut. */
+	offCentre: number | null;
+	/** Both text lines sit inside the row's own box. */
+	covered: boolean;
+	named: boolean;
+	colour: string | null;
+};
+
+const readCpdRows = (): CpdRow[] =>
+	[...document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')].map((row) => {
+		const box = row.getBoundingClientRect();
+		const label = row.querySelector<HTMLElement>(".command-palette-label");
+		const description = row.querySelector<HTMLElement>(".command-palette-description");
+		const hintElement = row.querySelector<HTMLElement>(".command-palette-hint");
+		const hint = hintElement?.getBoundingClientRect();
+		const text = label ?? [...row.childNodes].find((node) => node instanceof Text && node.data.trim() !== "") ?? row;
+		const range = document.createRange();
+		range.selectNodeContents(text);
+		return {
+			name: text.textContent ?? "",
+			described: description !== null,
+			shortcut: hint !== undefined,
+			left: range.getBoundingClientRect().left,
+			height: box.height,
+			offCentre: hint === undefined ? null : hint.top + hint.height / 2 - (box.top + box.height / 2),
+			covered: [label, description].every((line) => {
+				if (line === null) return true;
+				const rect = line.getBoundingClientRect();
+				return rect.top >= box.top && rect.bottom <= box.bottom;
+			}),
+			named:
+				label === null ||
+				(row.getAttribute("aria-labelledby") === label.id &&
+					row.getAttribute("aria-describedby") ===
+						[description?.id, hintElement?.id].filter((id) => id !== undefined).join(" ")),
+			colour: description === null ? null : getComputedStyle(description).color,
+		};
+	});
+
+type CpdHighlight = {
+	selected: string | null;
+	background: string;
+	outline: string;
+	lines: number;
+	covered: boolean;
+	colour: string | null;
+	disabledOpacity: number | null;
+};
+
+const readCpdHighlight = (): CpdHighlight | null => {
+	const row = [...document.querySelectorAll<HTMLElement>('[role="listbox"] [aria-describedby]')].at(1);
+	if (row === undefined) return null;
+	const box = row.getBoundingClientRect();
+	const style = getComputedStyle(row);
+	const lines = [...row.querySelectorAll<HTMLElement>(".command-palette-text > span")];
+	const description = lines.at(1);
+	const disabled = document.querySelector<HTMLElement>('[role="listbox"] [aria-disabled="true"][aria-describedby]');
+	return {
+		selected: row.getAttribute("aria-selected"),
+		background: style.backgroundColor,
+		outline: style.outlineStyle,
+		lines: lines.length,
+		covered: lines.every((line) => {
+			const rect = line.getBoundingClientRect();
+			return rect.top >= box.top && rect.bottom <= box.bottom;
+		}),
+		colour: description === undefined ? null : getComputedStyle(description).color,
+		disabledOpacity: disabled === null ? null : Number(getComputedStyle(disabled).opacity),
+	};
+};
+
+type CpdLine = { overflow: string; space: string; clipped: boolean; inside: boolean };
+
+type CpdStress = {
+	lines: CpdLine[];
+	heights: { before: number[]; after: number[] };
+	hint: { before: number; after: number; inside: boolean };
+	sideways: { list: number; page: number };
+};
+
+const stressCpdRows = (): CpdStress | null => {
+	const list = document.querySelector<HTMLElement>('[role="listbox"]');
+	const rows = [...document.querySelectorAll<HTMLElement>('[role="listbox"] [aria-describedby]')];
+	const row = rows.find((el) => el.querySelector(".command-palette-hint") !== null);
+	const bare = rows.find((el) => el.querySelector(".command-palette-hint") === null);
+	const hint = row?.querySelector<HTMLElement>(".command-palette-hint");
+	if (!list || !row || !bare || !hint) return null;
+	const stressed = [row, bare];
+	const heights = () => stressed.map((el) => el.getBoundingClientRect().height);
+	const before = { heights: heights(), hint: hint.getBoundingClientRect().width };
+	const lines = stressed.flatMap((el) => [...el.querySelectorAll<HTMLElement>(".command-palette-text > span")]);
+	for (const line of lines) {
+		line.textContent = `${"An unreasonably long headline that keeps on going ".repeat(4)}${"x".repeat(80)}`;
+	}
+	const hintBox = hint.getBoundingClientRect();
+	return {
+		lines: lines.map((line) => ({
+			overflow: getComputedStyle(line).textOverflow,
+			space: getComputedStyle(line).whiteSpace,
+			clipped: line.scrollWidth > line.clientWidth,
+			inside:
+				line.getBoundingClientRect().right <= (line.closest('[role="option"]')?.getBoundingClientRect().right ?? 0),
+		})),
+		heights: { before: before.heights, after: heights() },
+		hint: {
+			before: before.hint,
+			after: hintBox.width,
+			inside: hintBox.right <= row.getBoundingClientRect().right,
+		},
+		sideways: {
+			list: list.scrollWidth - list.clientWidth,
+			page: document.documentElement.scrollWidth - window.innerWidth,
+		},
+	};
+};
+
+/** The distinct heights of the rows without a description, with or without a shortcut. */
+const cpdPlainHeights = (rows: CpdRow[], shortcut: boolean): number[] => [
+	...new Set(rows.filter((row) => !row.described && row.shortcut === shortcut).map((row) => row.height)),
+];
+
+const openCpd = async (page: Page, demo: string, button: string) => {
+	await page.addStyleTag({ content: "* { transition: none !important; }" });
+	await page.locator(demo).getByRole("button", { name: button }).click();
+	await page.getByRole("listbox").waitFor({ state: "visible" });
+	await settle(page);
+};
+
+const openCpdSources = (page: Page) => openCpd(page, "#command-palette-sources-demo", "open article search");
+
+const paletteDescriptionChecks: Check[] = [
+	{
+		name: "palette-description-rows",
+		route: CPD_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const faint = await probeColor(page, "var(--fg-faint)");
+			await openCpdSources(page);
+			const rows = await page.evaluate(readCpdRows);
+			await capture("list", "dialog.command-palette");
+			await page.keyboard.press("Escape");
+			await page.getByRole("listbox").waitFor({ state: "hidden" });
+			await openCpd(page, "#command-palette-demo", "open command palette");
+			return { faint, rows, basic: await page.evaluate(readCpdRows) };
+		},
+		failures: (seen) => {
+			const rows = seen.rows as CpdRow[];
+			const basic = seen.basic as CpdRow[];
+			const described = rows.filter((row) => row.described);
+			const plain = rows.filter((row) => !row.described);
+			const centred = described.filter((row) => row.shortcut);
+			const lefts = rows.map((row) => row.left);
+			return [
+				...(described.length > 0 && plain.length > 0 && centred.length > 0
+					? []
+					: ["[demo] needs described rows, plain rows and a described row with a shortcut"]),
+				...(Math.max(...lefts) - Math.min(...lefts) <= 0.5
+					? []
+					: [`[component] labels do not share a left edge: ${lefts.join(", ")}`]),
+				...centred
+					.filter((row) => Math.abs(row.offCentre ?? Number.NaN) > 1)
+					.map((row) => `[component] shortcut of "${row.name}" is ${String(row.offCentre)}px off centre`),
+				...[true, false].flatMap((shortcut) => {
+					const here = cpdPlainHeights(rows, shortcut);
+					const there = cpdPlainHeights(basic, shortcut);
+					const label = shortcut ? "with a shortcut" : "without a shortcut";
+					if (here.length === 0 || there.length === 0) return [`[demo] no plain row ${label} in both demos`];
+					return expectEqual(`[component] plain row height ${label}`, here, there);
+				}),
+				...described
+					.filter((row) => row.height <= Math.max(...plain.map((other) => other.height)))
+					.map((row) => `[component] "${row.name}" is no taller than a plain row`),
+				...described.filter((row) => !row.covered).map((row) => `[component] "${row.name}" spills out of its row`),
+				...described
+					.filter((row) => !row.named)
+					.map((row) => `[component] "${row.name}" is not labelled and described by its lines`),
+				...expectEqual(
+					"[component] description colour is --fg-faint",
+					[...new Set(described.map((row) => row.colour))],
+					[seen.faint],
+				),
+			];
+		},
+	},
+	{
+		name: "palette-description-highlight",
+		route: CPD_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const [bgAlt, faint] = await Promise.all([
+				probeColor(page, "var(--bg-alt)"),
+				probeColor(page, "var(--fg-faint)"),
+			]);
+			await openCpdSources(page);
+			await page.locator('[role="listbox"] [aria-describedby]').nth(1).locator(".command-palette-description").hover();
+			await settle(page);
+			const row = await page.evaluate(readCpdHighlight);
+			await capture("highlight", "dialog.command-palette");
+			return { bgAlt, faint, row };
+		},
+		failures: (seen) => {
+			const row = seen.row as CpdHighlight | null;
+			if (row === null) return ["[demo] no second described row"];
+			return [
+				...expectEqual("[component] hovering the description selects the row", row.selected, "true"),
+				...expectEqual("[component] highlighted background is --bg-alt", row.background, seen.bgAlt),
+				...expectEqual("[component] highlight outline", row.outline, "solid"),
+				...expectEqual("[component] lines in the row", row.lines, 2),
+				...expectEqual("[component] highlight covers both lines", row.covered, true),
+				...expectEqual("[component] description stays --fg-faint when highlighted", row.colour, seen.faint),
+				...(row.disabledOpacity === null
+					? ["[demo] no disabled described row"]
+					: row.disabledOpacity < 1
+						? []
+						: ["[component] the disabled described row is not dimmed"]),
+			];
+		},
+	},
+	{
+		name: "palette-description-390",
+		route: CPD_ROUTE,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await openCpdSources(page);
+			const stress = await page.evaluate(stressCpdRows);
+			await capture("long", "dialog.command-palette");
+			return { stress };
+		},
+		failures: (seen) => {
+			const stress = seen.stress as CpdStress | null;
+			if (stress === null) return ["[demo] needs described rows both with and without a shortcut"];
+			return [
+				...expectEqual("[check] lines stressed", stress.lines.length, 4),
+				...stress.lines.flatMap((line, at) => [
+					...expectEqual(`[component] line ${String(at)} text-overflow`, line.overflow, "ellipsis"),
+					...expectEqual(`[component] line ${String(at)} white-space`, line.space, "nowrap"),
+					...expectEqual(`[component] line ${String(at)} is cut off`, line.clipped, true),
+					...expectEqual(`[component] line ${String(at)} stays in its row`, line.inside, true),
+				]),
+				...expectEqual("[component] row heights with long text", stress.heights.after, stress.heights.before),
+				...expectEqual("[component] shortcut width with long text", stress.hint.after, stress.hint.before),
+				...expectEqual("[component] shortcut stays in its row", stress.hint.inside, true),
+				...expectEqual("[component] sideways list scroll", stress.sideways.list, 0),
+				...(stress.sideways.page <= 0
+					? []
+					: [`[component] the page scrolls sideways by ${String(stress.sideways.page)}px at 390`]),
+			];
+		},
+	},
+];
+CHECKS.push(...paletteDescriptionChecks);
+
 const wanted = (slug: string) => !only || only.includes(slug);
 // --only doubles as a check filter: a name in the list runs that check alone (page slugs are
 // unaffected), so a single failing check can be rerun without a full docs build sweep.
