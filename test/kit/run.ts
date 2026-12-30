@@ -1,0 +1,217 @@
+/**
+ * `bun test/kit/run.ts [--only <fixture|check>] [--keep]`: packs the built library, installs the tarball
+ * into a temp copy of each fixture as a real site would, then builds, type checks and drives them.
+ * Run `bun run build` first. `--only starlight|plain|app` runs one fixture; `--only <check>` builds the
+ * Starlight fixture and runs that file of `checks/`.
+ */
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { type Browser, type BrowserContext, chromium } from "playwright";
+import { serveDist } from "../../scripts/site-shots";
+import type { Check, OpenPage } from "./check";
+
+type Failures = readonly string[];
+type Step = () => Promise<Failures>;
+
+const HERE = import.meta.dirname;
+const ROOT = resolve(HERE, "../..");
+const CHECKS = join(HERE, "checks");
+const BASE = "/kit-fixture/";
+const FIXTURES = { starlight: "starlight-site", plain: "plain-site", app: "app" };
+type Fixture = keyof typeof FIXTURES;
+
+const log = (line: string) => process.stdout.write(`${line}\n`);
+
+const exec = async (cwd: string, command: string[]) => {
+	const child = Bun.spawn(command, {
+		cwd,
+		env: { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" },
+		stdout: "pipe",
+		stderr: "pipe",
+	});
+	const [out, err, code] = await Promise.all([
+		new Response(child.stdout).text(),
+		new Response(child.stderr).text(),
+		child.exited,
+	]);
+	return { code, output: `${out}${err}` };
+};
+
+const run = async (cwd: string, ...command: string[]): Promise<Failures> => {
+	const { code, output } = await exec(cwd, command);
+	return code === 0 ? [] : [`\`${command.join(" ")}\` failed in ${cwd}:\n${output}`];
+};
+
+/** Runs the steps in order and stops at the first that fails. */
+const chain = (...steps: Step[]): Promise<Failures> =>
+	steps.reduce<Promise<Failures>>(async (done, step) => {
+		const failures = await done;
+		return failures.length > 0 ? failures : step();
+	}, Promise.resolve([]));
+
+const absent = (dir: string, names: readonly string[]): Failures =>
+	names.filter((name) => existsSync(join(dir, "node_modules", name))).map((name) => `${dir} installed ${name}`);
+
+// `astro check` skips node_modules, so the kit's shipped sources are copied into the site to be checked.
+const copyKit = (dir: string, parts: readonly string[]): Promise<Failures> => {
+	mkdirSync(join(dir, "kit-src"), { recursive: true });
+	parts.forEach((part) => {
+		cpSync(join(dir, "node_modules/@f0rbit/ui/src", part), join(dir, "kit-src", part), {
+			recursive: true,
+			filter: (source) => !/\.test\.tsx?$/.test(source),
+		});
+	});
+	return Promise.resolve([]);
+};
+
+const rejectsMisspeltProp = async (dir: string): Promise<Failures> => {
+	mkdirSync(join(dir, "src/components"), { recursive: true });
+	cpSync(join(dir, "broken/misspelt.astro.txt"), join(dir, "src/components/misspelt.astro"));
+	const { code, output } = await exec(dir, ["bun", "run", "check"]);
+	if (code !== 0 && output.includes("entires")) return [];
+	return [`astro check did not reject the misspelt prop \`entires\`:\n${output}`];
+};
+
+const emits = async (file: string, text: string): Promise<Failures> => {
+	const found = existsSync(file) && (await Bun.file(file).text()).includes(text);
+	return found ? [] : [`${file} does not contain ${text}`];
+};
+
+const install = (dir: string) => () => run(dir, "bun", "install");
+const build = (dir: string) => () => run(dir, "bun", "run", "build");
+/** `astro check` in the sites, `tsc` in the app. */
+const typeCheck = (dir: string) => () => run(dir, "bun", "run", "check");
+
+/** `types: false` when only a browser check was asked for. */
+const verify: Record<Fixture, (dir: string, types: boolean) => Promise<Failures>> = {
+	starlight: (dir, types) =>
+		chain(
+			install(dir),
+			// Built before pulse-client is added: a site without analytics must not need it.
+			build(dir),
+			...(types
+				? [
+						() => copyKit(dir, ["starlight", "landing"]),
+						// The copied analytics source needs the optional peer's types.
+						() => run(dir, "bun", "add", "@f0rbit/pulse-client@^0.0.1"),
+						typeCheck(dir),
+						() => rejectsMisspeltProp(dir),
+					]
+				: []),
+		),
+	plain: (dir) =>
+		chain(
+			install(dir),
+			() => Promise.resolve(absent(dir, ["@astrojs/starlight", "@astrojs/solid-js"])),
+			build(dir),
+			() => emits(join(dir, "dist/index.html"), `href="${BASE}about/"`),
+			() => copyKit(dir, ["landing"]),
+			typeCheck(dir),
+		),
+	app: (dir) =>
+		chain(install(dir), () => Promise.resolve(absent(dir, ["astro", "@astrojs"])), typeCheck(dir), build(dir)),
+};
+
+const isCheck = (value: unknown): value is Check => typeof value === "function";
+
+const runCheck = async (browser: Browser, url: string, name: string): Promise<Failures> => {
+	const loaded = (await import(join(CHECKS, `${name}.ts`))) as { default?: unknown };
+	const check = loaded.default;
+	if (!isCheck(check)) return [`checks/${name}.ts has no default export`];
+	const contexts: BrowserContext[] = [];
+	const errors: string[] = [];
+	const open: OpenPage = async (options) => {
+		const context = await browser.newContext(options);
+		contexts.push(context);
+		const page = await context.newPage();
+		page.on("pageerror", (error) => errors.push(`uncaught: ${error.message}`));
+		page.on("console", (message) => {
+			if (message.type() === "error") errors.push(`console: ${message.text()}`);
+		});
+		return page;
+	};
+	const failures = await check(open, url).then(
+		(found) => found,
+		(error: unknown) => [`crashed: ${String(error)}`],
+	);
+	await Promise.all(contexts.map((context) => context.close()));
+	return [...failures, ...errors].map((failure) => `${name}: ${failure}`);
+};
+
+const runChecks = async (dist: string, names: readonly string[]): Promise<Failures> => {
+	if (names.length === 0) return [];
+	const server = serveDist(dist, BASE, { strict: true });
+	const browser = await chromium.launch();
+	// One at a time: the checks measure focus and timing, which parallel pages disturb.
+	const failures = await names.reduce<Promise<Failures>>(
+		async (done, name) => [...(await done), ...(await runCheck(browser, server.url, name))],
+		Promise.resolve([]),
+	);
+	await browser.close();
+	await server.stop();
+	return failures;
+};
+
+const main = async (args: readonly string[]): Promise<number> => {
+	const flag = args.indexOf("--only");
+	const only = flag === -1 ? undefined : (args.at(flag + 1) ?? "");
+	const checks = existsSync(CHECKS)
+		? readdirSync(CHECKS)
+				.filter((file) => file.endsWith(".ts"))
+				.map((file) => file.slice(0, -".ts".length))
+				.toSorted()
+		: [];
+	const fixtures = Object.keys(FIXTURES) as Fixture[];
+	const fixture = fixtures.find((name) => name === only);
+	const check = checks.find((name) => name === only);
+	if (only !== undefined && !fixture && !check) {
+		log(`unknown --only "${only}"; one of: ${[...fixtures, ...checks].join(", ")}`);
+		return 1;
+	}
+	if (!existsSync(join(ROOT, "dist/starlight/index.js"))) {
+		log("dist/ is missing: run `bun run build` first");
+		return 1;
+	}
+
+	const wanted: Fixture[] = only === undefined ? fixtures : [fixture ?? "starlight"];
+	const selected = only === undefined || fixture === "starlight" ? checks : check ? [check] : [];
+	// Resolved because macOS's temp directory is a symlink, which Vite would see as two paths.
+	const temp = realpathSync(mkdtempSync(join(tmpdir(), "ui-kit-")));
+	const dirOf = (name: Fixture) => join(temp, FIXTURES[name]);
+
+	const packed = await run(ROOT, "npm", "pack", "--pack-destination", temp);
+	const tarball = readdirSync(temp).find((file) => file.endsWith(".tgz"));
+	const prepare = (name: Fixture) => {
+		cpSync(join(HERE, FIXTURES[name]), dirOf(name), {
+			recursive: true,
+			filter: (source) => !/\/(?:node_modules|dist|\.astro)$/.test(source),
+		});
+		cpSync(join(temp, tarball ?? ""), join(dirOf(name), "ui.tgz"));
+	};
+	const built =
+		packed.length > 0 || tarball === undefined
+			? [...packed, "npm pack produced no tarball"]
+			: (
+					await Promise.all(
+						wanted.map((name) => {
+							prepare(name);
+							return verify[name](dirOf(name), check === undefined);
+						}),
+					)
+				).flat();
+	// The checks need a finished Starlight build, so they are skipped when any fixture failed.
+	const failures =
+		built.length > 0 || !wanted.includes("starlight")
+			? built
+			: await runChecks(join(dirOf("starlight"), "dist"), selected);
+
+	failures.forEach(log);
+	if (args.includes("--keep")) log(`kept ${temp}`);
+	else rmSync(temp, { recursive: true, force: true });
+	const ran = failures === built && built.length > 0 ? 0 : selected.length;
+	log(`fixtures: ${wanted.join(", ")}; browser checks: ${String(ran)}; failures: ${String(failures.length)}`);
+	return failures.length === 0 ? 0 : 1;
+};
+
+process.exitCode = await main(process.argv.slice(2));

@@ -34,6 +34,8 @@ step "hydration" bun run test:hydration
 # (oven-sh/bun#7789), so the per-test default must come from the CLI flag.
 step "test" bun test --timeout 20000
 step "build" bun run build
+# installs the packed tarball into temp copies of test/kit's sites; needs playwright's chromium
+step "kit fixtures" bun test/kit/run.ts
 step "docs install" docs_install
 # generates docs/.astro/types.d.ts (the astro:content types), absent in a fresh checkout
 step "docs types" bun run --cwd docs astro sync

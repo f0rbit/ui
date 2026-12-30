@@ -1,0 +1,24 @@
+{
+	"name": "kit-fixture",
+	"version": "9.8.7",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "astro build",
+		"check": "astro check"
+	},
+	"dependencies": {
+		"@astrojs/markdown-remark": "7.4.0",
+		"@astrojs/solid-js": "8.0.1",
+		"@astrojs/starlight": "0.43.3",
+		"@f0rbit/ui": "file:./ui.tgz",
+		"@solidjs/web": "2.0.5",
+		"astro": "7.5.2",
+		"solid-js": "2.0.5"
+	},
+	"devDependencies": {
+		"@astrojs/check": "0.9.12",
+		"@types/node": "26.1.0",
+		"typescript": "5.9.3"
+	}
+}

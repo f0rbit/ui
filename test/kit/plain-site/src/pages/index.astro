@@ -1,0 +1,22 @@
+---
+import { href } from "@f0rbit/ui/landing/href";
+import Section from "@f0rbit/ui/landing/Section.astro";
+import "@f0rbit/ui/styles";
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<title>Plain fixture</title>
+	</head>
+	<body>
+		<main>
+			<h1>Plain Astro site</h1>
+			<Section>
+				<p>Only landing blocks, with no Starlight and no islands.</p>
+				<a href={href("/about/")}>About</a>
+			</Section>
+		</main>
+	</body>
+</html>

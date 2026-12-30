@@ -1,0 +1,22 @@
+---
+title: API table
+description: The kit's API table with entries and with none.
+---
+
+import ApiTable from "@f0rbit/ui/starlight/api-table";
+
+## Functions
+
+<ApiTable
+	client:load
+	entries={[
+		{ name: "openRun", kind: "function", signature: "openRun(name: string): Run", description: "Starts a run." },
+		{ name: "closeRun", kind: "function", signature: "closeRun(run: Run): void", description: "Ends a run." },
+		{ name: "Run", kind: "type", description: "An entry with no signature." },
+		{ name: "retries", kind: "constant", signature: "retries: 3", description: "How often a step is retried." },
+	]}
+/>
+
+## Nothing yet
+
+<ApiTable client:load entries={[]} />
