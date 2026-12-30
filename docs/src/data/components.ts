@@ -1638,6 +1638,7 @@ export const components: ComponentMeta[] = [
 			{ name: "placeholder", type: "string", default: '"Type a command…"', description: "Input placeholder" },
 			{ name: "emptyState", type: "JSX.Element", default: '"No matches"', description: "Shown when nothing matches" },
 			{ name: "label", type: "string", default: '"Command palette"', description: "Accessible name of the dialog and listbox" },
+			{ name: "queryAction", type: "CommandPaletteQueryAction — { command: (query) => row | null, onRun: (query) => void }", description: "One last row built from the typed text, never passed to rank. command must be pure and its id must not match a command's. Choosing the row closes the palette, then calls queryAction.onRun instead of onRun" },
 		],
 		examples: [
 			{ title: "Basic", code: "import { createSignal } from \"solid-js\";\nimport { CommandPalette, Kbd } from \"@f0rbit/ui\";\n\nconst [open, setOpen] = createSignal(false);\n\n<CommandPalette\n  open={open()}\n  onClose={() => setOpen(false)}\n  commands={[\n    { id: \"search\", label: \"Search items…\", shortcut: <Kbd>/</Kbd> },\n    { id: \"refresh\", label: \"Refresh all sources\", group: \"Feed\", shortcut: <Kbd>R</Kbd> },\n  ]}\n  onRun={(command) => run(command)}\n/>" },

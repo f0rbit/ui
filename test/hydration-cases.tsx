@@ -1480,3 +1480,44 @@ Object.assign(checks, {
 	"CommandPalette described": (root: Element, phase: "server" | "hydrated") =>
 		phase === "server" ? [] : describedRowProblems(root),
 });
+
+// --- CommandPalette queryAction: one self-contained block ---
+const queryRow = (query: string) => ({ id: "docs-search", label: `Search the docs for “${query}”` });
+
+Object.assign(cases, {
+	"CommandPalette query action": () => (
+		<div>
+			<p>before</p>
+			<CommandPalette
+				open
+				onClose={noop}
+				onRun={noop}
+				commands={[{ id: "a", label: "Alpha" }]}
+				queryAction={{ command: queryRow, onRun: noop }}
+			/>
+			<p>after</p>
+		</div>
+	),
+	// JSX in the row of a closed palette must not be created while hydrating.
+	"CommandPalette query action closed": () => (
+		<div>
+			<p>before</p>
+			<CommandPalette
+				open={false}
+				onClose={noop}
+				onRun={noop}
+				commands={[]}
+				queryAction={{ command: (query) => ({ ...queryRow(query), shortcut: <Kbd>S</Kbd> }), onRun: noop }}
+			/>
+			<Kbd>after</Kbd>
+		</div>
+	),
+});
+
+Object.assign(checks, {
+	"CommandPalette query action": (root: Element, phase: "server" | "hydrated") => {
+		if (phase === "server") return [];
+		const last = [...root.ownerDocument.querySelectorAll(".command-palette-option")].at(-1);
+		return last?.textContent === "Search the docs for “”" ? [] : ["the query row is not the last option"];
+	},
+});

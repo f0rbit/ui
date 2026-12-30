@@ -2190,6 +2190,16 @@ const articles: CommandPaletteCommand[] = [
 ```
 
 ```tsx
+<CommandPalette
+  queryAction={{
+    command: (query) => ({ id: "search-docs", label: `Search the docs for “${query}”` }),
+    onRun: (query) => openSearch(query),
+  }}
+  …
+/>
+```
+
+```tsx
 onSettled(() => {
   const handleKeyDown = (e: KeyboardEvent) => {
     if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {

@@ -1,4 +1,4 @@
-import { createEffect, For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
+import { createEffect, flush, For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Modal } from "./modal";
 import { Kbd } from "./kbd";
@@ -20,6 +20,17 @@ export type CommandPaletteCommand = {
 };
 
 export type CommandPaletteOrder = "group" | "ranked";
+
+/** One extra row built from the typed text, such as "Search the docs for …". */
+export type CommandPaletteQueryAction = {
+	/**
+	 * The row for this query, or null for none. Called while rendering, so it must be pure.
+	 * Its `id` must not match a command's.
+	 */
+	command: (query: string) => Omit<CommandPaletteCommand, "group" | "keywords"> | null;
+	/** Runs instead of `onRun` when this row is chosen, after the palette has closed. */
+	onRun: (query: string) => void;
+};
 
 export type CommandPaletteProps = {
 	open: boolean;
@@ -44,6 +55,8 @@ export type CommandPaletteProps = {
 	emptyState?: JSX.Element;
 	/** Accessible name of the palette (dialog and listbox). */
 	label?: string;
+	/** Adds a last row that acts on the typed text. `rank` never sees it. */
+	queryAction?: CommandPaletteQueryAction;
 };
 
 const nameRank = substringRank((command: CommandPaletteCommand) => `${command.label} ${command.keywords ?? ""}`);
@@ -135,6 +148,10 @@ function CommandOption(props: CommandOptionProps) {
 		</div>
 	);
 }
+
+// Makes one child of several: two dynamic children of an element leave comment nodes
+// behind, which the listbox did not have in 1.4.2.
+const Joined = (props: { children: JSX.Element }) => props.children;
 
 /**
  * A command palette over a Modal: a combobox input ranks a list of commands
@@ -250,14 +267,25 @@ export function CommandPalette(props: CommandPaletteProps) {
 		return result;
 	});
 
-	// The highlight, the arrows and the pointer all follow the rendered order.
-	const rendered = createMemo(() => {
+	// Built only while open: `command` may create JSX, which a closed palette must not do
+	// while hydrating.
+	const action = createMemo<CommandPaletteCommand | null>(() =>
+		props.open ? (props.queryAction?.command(query()) ?? null) : null,
+	);
+
+	const ranked = () => {
 		if (order() === "ranked") {
 			return runs().flatMap((run) => run.commands);
 		}
 		return sections().flatMap((section) =>
 			section.kind === "ungrouped" ? ungroupedCommands() : (commandsByGroup().get(section.group.name) ?? []),
 		);
+	};
+
+	// The highlight, the arrows and the pointer all follow the rendered order.
+	const rendered = createMemo(() => {
+		const last = action();
+		return last === null ? ranked() : [...ranked(), last];
 	});
 	const enabledMatches = createMemo(() => rendered().filter((command) => !command.disabled));
 
@@ -294,6 +322,17 @@ export function CommandPalette(props: CommandPaletteProps) {
 		props.onClose();
 	};
 
+	// Closed and flushed first, so focus is back on the opener before the handler runs:
+	// a dialog it opens then keeps its focus and text. The query is read before closing
+	// resets it.
+	const runQuery = () => {
+		const chosen = props.queryAction;
+		const typed = query();
+		props.onClose();
+		flush();
+		chosen?.onRun(typed);
+	};
+
 	const handleKeyDown = (e: KeyboardEvent) => {
 		if (e.key === "ArrowDown") {
 			e.preventDefault();
@@ -303,7 +342,12 @@ export function CommandPalette(props: CommandPaletteProps) {
 			moveHighlight(-1);
 		} else if (e.key === "Enter") {
 			const command = highlighted();
-			if (command !== undefined) runCommand(command);
+			if (command === undefined) return;
+			// Closing returns focus to the opener during this keydown; without this, the same
+			// Enter would also press it and reopen the palette.
+			e.preventDefault();
+			if (command === action()) runQuery();
+			else runCommand(command);
 		}
 	};
 
@@ -364,35 +408,50 @@ export function CommandPalette(props: CommandPaletteProps) {
 				/>
 			</div>
 			<div ref={(el) => (list_ref = el)} class="command-palette-list" role="listbox" id={listId} aria-label={label()}>
-				<Show
-					when={matches().length > 0}
-					fallback={
-						<div class="command-palette-empty" role="presentation">
-							{props.emptyState ?? "No matches"}
-						</div>
-					}
-				>
+				<Joined>
 					<Show
-						when={order() === "group"}
+						when={matches().length > 0}
 						fallback={
-							<For each={runs()}>
-								{(run) =>
-									run.group === undefined
-										? options(() => run.commands)
-										: groupBlock(run.group, run.id, () => run.commands)
-								}
-							</For>
+							<div class="command-palette-empty" role="presentation">
+								{props.emptyState ?? "No matches"}
+							</div>
 						}
 					>
-						<For each={sections()}>
-							{(section) =>
-								section.kind === "ungrouped"
-									? options(ungroupedCommands)
-									: groupBlock(section.group, section.group.id, () => commandsByGroup().get(section.group.name) ?? [])
+						<Show
+							when={order() === "group"}
+							fallback={
+								<For each={runs()}>
+									{(run) =>
+										run.group === undefined
+											? options(() => run.commands)
+											: groupBlock(run.group, run.id, () => run.commands)
+									}
+								</For>
 							}
-						</For>
+						>
+							<For each={sections()}>
+								{(section) =>
+									section.kind === "ungrouped"
+										? options(ungroupedCommands)
+										: groupBlock(section.group, section.group.id, () => commandsByGroup().get(section.group.name) ?? [])
+								}
+							</For>
+						</Show>
 					</Show>
-				</Show>
+					<Show when={action()} keyed>
+						{(command) => (
+							<CommandOption
+								command={command}
+								baseId={baseId}
+								selected={highlighted() === command}
+								onHighlight={() => {
+									highlightCommand(command);
+								}}
+								onRun={runQuery}
+							/>
+						)}
+					</Show>
+				</Joined>
 			</div>
 			<div class="command-palette-footer">
 				<span>

@@ -7,6 +7,11 @@ No breaking changes.
 ### Added
 
 - Added `@f0rbit/ui/starlight` (docs kit), `@f0rbit/ui/landing/*` and `@f0rbit/ui/styles/docs-kit`, with optional peers. The starlight and landing entry points may break in minor releases until Starlight reaches 1.0.
+- **CommandPalette `queryAction`** (+ `CommandPaletteQueryAction`): one last row built from the typed text, such as "Search the docs for …". With no matches, Enter runs it. Choosing it closes the palette, then calls `queryAction.onRun` with the text instead of `onRun`. A palette without it looks and marks up as before. A single unbroken word too long for a row now wraps instead of scrolling the list sideways.
+
+### Fixed
+
+- **CommandPalette** no longer reopens straight away when Enter runs a command in a palette opened from a button.
 
 ## 1.4.2
 

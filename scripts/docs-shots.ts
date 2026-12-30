@@ -9920,6 +9920,86 @@ const paletteDescriptionChecks: Check[] = [
 ];
 CHECKS.push(...paletteDescriptionChecks);
 
+// --- CommandPalette query action: one self-contained block ---
+
+type CpqSearch = { dialogs: string[]; focused: string | null; value: string | null };
+
+const readCpqSearch = (): CpqSearch => {
+	const active = document.activeElement;
+	return {
+		dialogs: [...document.querySelectorAll("dialog[open]")].map((el) => el.getAttribute("aria-label") ?? ""),
+		focused: active?.getAttribute("aria-label") ?? active?.textContent.trim() ?? null,
+		value: active instanceof HTMLInputElement ? active.value : null,
+	};
+};
+
+const readCpqSideways = () => {
+	const list = document.querySelector<HTMLElement>('[role="listbox"]');
+	return list ? list.scrollWidth - list.clientWidth : -1;
+};
+
+const CPQ_QUERY = 'zed "<q>"';
+
+const chooseCpq = async (page: Page, how: "Enter" | "click") => {
+	await openCpd(page, "#command-palette-query-demo", "open page jump");
+	await page.keyboard.type(CPQ_QUERY);
+	await settle(page);
+	if (how === "Enter") await page.keyboard.press("Enter");
+	else await page.locator('[role="listbox"] [role="option"]').last().click();
+	await settle(page);
+	const search = await page.evaluate(readCpqSearch);
+	await page.keyboard.press("Escape");
+	await settle(page);
+	return { search, after: await page.evaluate(readCpqSearch) };
+};
+
+const paletteQueryChecks: Check[] = [
+	{
+		// Closing moves focus back to the opener during keydown: only a real browser then presses it.
+		name: "palette-enter-no-reopen",
+		route: CPD_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await openCpd(page, "#command-palette-demo", "open command palette");
+			await page.keyboard.press("Enter");
+			await settle(page);
+			return { open: await page.locator("dialog[open]").count() };
+		},
+		failures: (seen) => expectEqual("[component] dialogs open after Enter on a command", seen.open, 0),
+	},
+	{
+		name: "palette-query-action",
+		route: CPD_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page) => ({ enter: await chooseCpq(page, "Enter"), click: await chooseCpq(page, "click") }),
+		failures: (seen) =>
+			(["enter", "click"] as const).flatMap((how) => {
+				const { search, after } = seen[how] as { search: CpqSearch; after: CpqSearch };
+				return [
+					...expectEqual(`[component] ${how}: only the second dialog is open`, search.dialogs, ["Search"]),
+					...expectEqual(`[component] ${how}: it keeps focus`, search.focused, "Search the docs"),
+					...expectEqual(`[component] ${how}: it has the typed text`, search.value, CPQ_QUERY),
+					...expectEqual(`[component] ${how}: Escape closes everything`, after.dialogs, []),
+					...expectEqual(`[component] ${how}: focus returns to the opener`, after.focused, "open page jump"),
+				];
+			}),
+	},
+	{
+		name: "palette-query-long",
+		route: CPD_ROUTE,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await openCpd(page, "#command-palette-query-demo", "open page jump");
+			await page.keyboard.insertText("x".repeat(400));
+			await settle(page);
+			await capture("long", "dialog.command-palette");
+			return { sideways: await page.evaluate(readCpqSideways) };
+		},
+		failures: (seen) => expectEqual("[component] sideways list scroll with a long query", seen.sideways, 0),
+	},
+];
+CHECKS.push(...paletteQueryChecks);
+
 // --- CommandPalette keyboard scrolling: one self-contained block ---
 
 type CpkStep = {

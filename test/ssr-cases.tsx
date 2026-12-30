@@ -247,17 +247,26 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 		</>
 	),
 	CommandPalette: () => (
-		<CommandPalette
-			open={false}
-			onClose={noop}
-			onRun={noop}
-			order="ranked"
-			rank={(query, command) => (command.label.toLowerCase().includes(query.toLowerCase()) ? query.length : null)}
-			commands={[
-				{ id: "search", label: "Search items…" },
-				{ id: "refresh", label: "Refresh", group: "Feed", description: "All sources" },
-			]}
-		/>
+		<>
+			<CommandPalette
+				open={false}
+				onClose={noop}
+				onRun={noop}
+				order="ranked"
+				rank={(query, command) => (command.label.toLowerCase().includes(query.toLowerCase()) ? query.length : null)}
+				commands={[
+					{ id: "search", label: "Search items…" },
+					{ id: "refresh", label: "Refresh", group: "Feed", description: "All sources" },
+				]}
+			/>
+			<CommandPalette
+				open
+				onClose={noop}
+				onRun={noop}
+				commands={[]}
+				queryAction={{ command: (query) => ({ id: "docs-search", label: `Search for ${query}` }), onRun: noop }}
+			/>
+		</>
 	),
 	DataTable: () => (
 		<DataTable columns={[{ key: "name", header: "name" }]} rows={[{ name: "row" }]} rowKey={(row) => row.name} />

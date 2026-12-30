@@ -3,7 +3,7 @@ title: CommandPalette
 description: A searchable command menu in a modal — combobox ranking, grouped or flat results, keyboard-first running
 ---
 
-import { CommandPaletteDemo, CommandPaletteRankedDemo, CommandPaletteSourcesDemo } from '../../../components/demos/CommandPaletteDemo';
+import { CommandPaletteDemo, CommandPaletteQueryDemo, CommandPaletteRankedDemo, CommandPaletteSourcesDemo } from '../../../components/demos/CommandPaletteDemo';
 
 <CommandPaletteDemo client:load />
 
@@ -49,6 +49,26 @@ const articles: CommandPaletteCommand[] = [
 Both lines of a described row are cut off with an ellipsis instead of wrapping, and a `shortcut` stays centred on the right. Rows without a description, or with an empty one, look as they always have, and the two kinds can share a group.
 
 <CommandPaletteSourcesDemo client:load />
+
+## Query action
+
+`queryAction` adds one more row, built from the typed text, after all the results:
+
+```tsx
+<CommandPalette
+  queryAction={{
+    command: (query) => ({ id: "search-docs", label: `Search the docs for “${query}”` }),
+    onRun: (query) => openSearch(query),
+  }}
+  …
+/>
+```
+
+`command` returns the row (`{ id, label, description?, shortcut?, disabled? }`), or `null` for no row. It is called while rendering, so it must be pure. Give the row an `id` that no command uses. `rank` never sees the row, so it changes neither the order of the results nor which of them is highlighted first. With no matches it is highlighted under the empty state, so Enter runs it straight away.
+
+Choosing it calls `onClose`, then `queryAction.onRun` with the text as typed, spaces included. `onRun` is not called. By then the palette has closed and focus is back where it was, so the handler can open another dialog. This needs `onClose` to set `open` to `false` straight away.
+
+<CommandPaletteQueryDemo client:load />
 
 ## ⌘K wiring
 
