@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { anchorPanel, place, remToPx, type AnchorTarget } from "./anchor";
 import type { AnchorRect, AnchorSize } from "./anchor";
 
@@ -314,6 +314,221 @@ describe("place with flip", () => {
 			flip: false,
 		});
 		expect(result.left).toBe(800 - 60 - 4);
+	});
+});
+
+/** Frames that run only when stepped. */
+const fakeFrames = () => {
+	const real = { request: globalThis.requestAnimationFrame, cancel: globalThis.cancelAnimationFrame };
+	const queue = new Map<number, FrameRequestCallback>();
+	let next_id = 0;
+	globalThis.requestAnimationFrame = (callback) => {
+		next_id += 1;
+		queue.set(next_id, callback);
+		return next_id;
+	};
+	globalThis.cancelAnimationFrame = (id) => {
+		queue.delete(id);
+	};
+	return {
+		pending: () => queue.size,
+		step: () => {
+			const due = [...queue.values()];
+			queue.clear();
+			for (const callback of due) callback(0);
+		},
+		restore: () => {
+			globalThis.requestAnimationFrame = real.request;
+			globalThis.cancelAnimationFrame = real.cancel;
+		},
+	};
+};
+
+describe("anchorPanel follows its trigger", () => {
+	const teardowns: (() => void)[] = [];
+
+	afterEach(() => {
+		for (const teardown of teardowns.splice(0)) teardown();
+	});
+
+	const open = (target?: AnchorTarget) => {
+		const frames = fakeFrames();
+		const at = { x: 100, y: 100, width: 50 };
+		const reads = { panel: 0 };
+		const button = document.createElement("button");
+		button.getBoundingClientRect = () =>
+			button.isConnected ? new DOMRect(at.x, at.y, at.width, 20) : new DOMRect(0, 0, 0, 0);
+		const panelEl = document.createElement("div");
+		panelEl.getBoundingClientRect = () => {
+			reads.panel += 1;
+			return new DOMRect(0, 0, 80, 40);
+		};
+		document.body.append(button, panelEl);
+		// happy-dom can't parse :popover-open, and has no top layer.
+		const topLayer = { open: true, shows: 0 };
+		const matches = panelEl.matches.bind(panelEl);
+		panelEl.matches = (selector: string) => (selector === ":popover-open" ? topLayer.open : matches(selector));
+		withPopoverApi(panelEl);
+		panelEl.showPopover = () => {
+			topLayer.open = true;
+			topLayer.shows += 1;
+		};
+		panelEl.hidePopover = () => {
+			topLayer.open = false;
+		};
+		const stop = anchorPanel(target ?? button, panelEl, { side: "bottom", align: "start", avoidCollisions: true });
+		// The panel is detached first: teardown's matches(":popover-open") is unparseable in happy-dom.
+		const close = () => {
+			panelEl.remove();
+			stop?.();
+		};
+		teardowns.push(() => {
+			close();
+			button.remove();
+			frames.restore();
+		});
+		return { frames, at, reads, topLayer, button, panel: panelEl, close };
+	};
+
+	test("re-places the panel on the next frame after the trigger moves or resizes", () => {
+		const rig = open();
+		expect([rig.panel.style.top, rig.panel.style.left]).toEqual(["124px", "100px"]);
+
+		rig.at.y = 300;
+		rig.at.x = 140;
+		rig.frames.step();
+		expect([rig.panel.style.top, rig.panel.style.left]).toEqual(["324px", "140px"]);
+
+		rig.at.width = 90;
+		rig.frames.step();
+		expect(rig.panel.style.getPropertyValue("--anchor-width")).toBe("90px");
+	});
+
+	test("an unchanged rect writes no styles and measures nothing", () => {
+		const rig = open();
+		rig.panel.style.top = "1px";
+		const measured = rig.reads.panel;
+
+		rig.frames.step();
+		rig.frames.step();
+		expect(rig.panel.style.top).toBe("1px");
+		expect(rig.reads.panel).toBe(measured);
+		expect(rig.frames.pending()).toBe(1);
+	});
+
+	test("a move and a scroll in one frame place once", () => {
+		const rig = open();
+		const measured = rig.reads.panel;
+
+		rig.at.y = 200;
+		window.dispatchEvent(new Event("scroll"));
+		rig.frames.step();
+		rig.frames.step();
+		expect(rig.reads.panel).toBe(measured + 1);
+	});
+
+	test("cleanup stops the frames", () => {
+		const rig = open();
+		rig.frames.step();
+		rig.close();
+		expect(rig.frames.pending()).toBe(0);
+	});
+
+	test("a disconnected trigger leaves the panel where it was", () => {
+		const rig = open();
+		rig.button.remove();
+		rig.frames.step();
+		window.dispatchEvent(new Event("scroll"));
+		rig.frames.step();
+		expect([rig.panel.style.top, rig.panel.style.left]).toEqual(["124px", "100px"]);
+		expect(rig.panel.dataset.anchorHidden).toBeUndefined();
+	});
+
+	test("reopens a panel the browser closed while it was still open, and places it again", () => {
+		const rig = open();
+		rig.frames.step();
+		rig.topLayer.open = false;
+		rig.at.y = 300;
+		rig.frames.step();
+		expect(rig.topLayer).toEqual({ open: true, shows: 2 });
+		expect(rig.panel.style.top).toBe("324px");
+
+		rig.frames.step();
+		expect(rig.topLayer.shows).toBe(2);
+	});
+
+	test("gives focus back to the reopened panel only if it fell to the page", () => {
+		const rig = open();
+		const item = document.createElement("button");
+		rig.panel.append(item);
+		item.focus();
+		rig.frames.step();
+
+		rig.topLayer.open = false;
+		item.blur();
+		rig.frames.step();
+		expect(document.activeElement === item).toBe(true);
+
+		rig.topLayer.open = false;
+		rig.button.focus();
+		rig.frames.step();
+		expect(document.activeElement === rig.button).toBe(true);
+	});
+
+	test("does not take focus back after it left an open panel", () => {
+		const rig = open();
+		const item = document.createElement("button");
+		rig.panel.append(item);
+		item.focus();
+		rig.frames.step();
+		item.blur();
+		rig.frames.step();
+
+		rig.topLayer.open = false;
+		rig.frames.step();
+		expect(document.activeElement === document.body).toBe(true);
+	});
+
+	test("cleanup leaves a closed panel closed", () => {
+		const rig = open();
+		rig.close();
+		rig.topLayer.open = false;
+		rig.frames.step();
+		expect(rig.topLayer).toEqual({ open: false, shows: 1 });
+	});
+
+	test("a trigger with no box keeps the last position until it returns", () => {
+		const rig = open();
+		rig.button.getClientRects = () => [] as unknown as DOMRectList;
+		rig.at.y = 0;
+		rig.at.x = 0;
+		rig.at.width = 0;
+		rig.frames.step();
+		window.dispatchEvent(new Event("scroll"));
+		rig.frames.step();
+		expect([rig.panel.style.top, rig.panel.style.left]).toEqual(["124px", "100px"]);
+		expect(rig.panel.style.getPropertyValue("--anchor-width")).toBe("50px");
+
+		rig.button.getClientRects = () => [new DOMRect()] as unknown as DOMRectList;
+		rig.at.y = 300;
+		rig.at.x = 100;
+		rig.at.width = 50;
+		rig.frames.step();
+		expect(rig.panel.style.top).toBe("324px");
+	});
+
+	test("follows a virtual target, hiding the panel once it leaves the viewport", () => {
+		const point = { y: 50 };
+		const rig = open({ getBoundingClientRect: () => new DOMRect(20, point.y, 0, 0) });
+		expect(rig.panel.style.top).toBe("54px");
+
+		point.y = 90;
+		rig.frames.step();
+		expect(rig.panel.style.top).toBe("94px");
+
+		point.y = -100;
+		rig.frames.step();
+		expect(rig.panel.dataset.anchorHidden).toBe("");
 	});
 });
 

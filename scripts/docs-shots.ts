@@ -44,6 +44,8 @@ type Check = {
 	touch?: boolean;
 	/** `false` loads the server markup alone, as a reader without JavaScript gets it. */
 	javaScript?: false;
+	/** Runs before any page script, e.g. to take a browser API away. */
+	initScript?: () => void;
 	/** Also run `measure` on a fine-pointer page at the same viewport; failures sees both results. */
 	compareFine?: boolean;
 	/** Optional interaction to set up before measuring (open a modal or menu). */
@@ -144,6 +146,7 @@ const openPage = async (
 	route: string,
 	touch = false,
 	run_scripts = true,
+	init_script?: () => void,
 ) => {
 	const context = await browser.newContext({
 		viewport,
@@ -157,6 +160,7 @@ const openPage = async (
 	await context.addInitScript((t) => {
 		localStorage.setItem("starlight-theme", t);
 	}, theme);
+	if (init_script) await context.addInitScript(init_script);
 	// Docs telemetry must never reach production pulse from a shot run; routing it to an
 	// empty 204 also removes the offline "[pulse] flush error" console errors. Never
 	// filter console errors by text instead — a real error must still fail the run.
@@ -209,6 +213,41 @@ const openTransformPopover: Prepare = async (page) => {
 	await section.getByRole("button", { name: "filters" }).click();
 	await section.locator(".popover-panel").waitFor({ state: "visible" });
 };
+
+type Beside = { open: boolean; gap: number; edge: number; top: number; inView: boolean; held: boolean };
+
+/** Where an open menu sits relative to its trigger, and whether the element tagged as focused still is. */
+const readBeside = (input: { trigger: string; menu: string }): Beside => {
+	const trigger = document.querySelector(input.trigger);
+	const menu = document.querySelector<HTMLElement>(input.menu);
+	if (!trigger || !menu) {
+		return { open: false, gap: Number.NaN, edge: Number.NaN, top: Number.NaN, inView: false, held: false };
+	}
+	const button = trigger.getBoundingClientRect();
+	const panel = menu.getBoundingClientRect();
+	const active = document.activeElement;
+	return {
+		open: menu.matches(":popover-open"),
+		gap: menu.dataset.side === "top" ? button.top - panel.bottom : panel.top - button.bottom,
+		edge: menu.classList.contains("dropdown-menu-start") ? panel.left - button.left : panel.right - button.right,
+		top: button.top,
+		inView: button.top >= 0 && button.bottom <= window.innerHeight,
+		held: active instanceof HTMLElement && active.dataset.probe === "held" && menu.contains(active),
+	};
+};
+
+const tagFocused = () => {
+	if (document.activeElement instanceof HTMLElement) document.activeElement.dataset.probe = "held";
+};
+
+const besideFailures = (before: Beside, after: Beside): string[] => [
+	...expectEqual("[check] the trigger moved", Math.abs(after.top - before.top) > 50, true),
+	...expectEqual("[check] the trigger is still in view", after.inView, true),
+	...expectEqual("[component] the menu is still open", after.open, true),
+	...expectEqual("[component] the menu is --space-xs off its trigger", Math.abs(after.gap - 4) <= 1, true),
+	...expectEqual("[component] the menu is aligned with its trigger", Math.abs(after.edge) <= 1, true),
+	...expectEqual("[component] focus is where it was", after.held, true),
+];
 
 // #31: scroll the flip trigger to ~40px above the viewport bottom, so there is no room below it.
 const openFlipMenu: Prepare = async (page) => {
@@ -4125,6 +4164,36 @@ const CHECKS: Check[] = [
 			...expectEqual("the menu bottom sits at or above the trigger top", seen.flipped, true),
 			...expectEqual("the menu is inside the viewport", seen.inside, true),
 		],
+	},
+	{
+		// A layout shift with no scroll or resize: the open menu follows its trigger.
+		name: "dropdown-follows-trigger",
+		route: `${BASE}/components/dropdown/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const target = {
+				trigger: '#dropdown-flip-demo button[aria-label="row actions"]',
+				menu: "#dropdown-flip-demo .dropdown-menu",
+			};
+			// Scroll anchoring would scroll the page to compensate, and a scroll re-places the menu by itself.
+			await page.addStyleTag({ content: "* { overflow-anchor: none !important; }" });
+			await page.locator(target.trigger).evaluate((el) => {
+				el.scrollIntoView({ block: "center" });
+			});
+			await page.locator(target.trigger).click();
+			await page.locator(target.menu).waitFor({ state: "visible" });
+			await settle(page);
+			await page.evaluate(tagFocused);
+			const before = await page.evaluate(readBeside, target);
+			await page.evaluate(() => {
+				const spacer = document.createElement("div");
+				spacer.style.height = "120px";
+				document.querySelector("#dropdown-flip-demo")?.before(spacer);
+			});
+			await settle(page);
+			return { before, after: await page.evaluate(readBeside, target) };
+		},
+		failures: (seen) => besideFailures(seen.before as Beside, seen.after as Beside),
 	},
 	{
 		// #31: Escape inside a menu inside a Modal closes only the menu; a second Escape closes it.
@@ -8599,6 +8668,57 @@ const readCtShrink = (scope: string): CtShrink => {
 	};
 };
 
+const countMenuRemovals = (selector: string) => {
+	const menu = document.querySelector(selector);
+	document.body.dataset.removals = "0";
+	new MutationObserver((records) => {
+		for (const node of records.flatMap((record) => [...record.removedNodes])) {
+			if (node.contains(menu)) document.body.dataset.removals = String(Number(document.body.dataset.removals) + 1);
+		}
+	}).observe(document.body, { childList: true, subtree: true });
+};
+
+type ReorderMenu = { name: string; comment: string; viewport: Viewport; initScript?: () => void };
+
+/** Reordering moves the comment under an open More menu. */
+const menuFollowsReorder = ({ name, comment, viewport, initScript: init_script }: ReorderMenu): Check => ({
+	name,
+	initScript: init_script,
+	route: CT_ROUTE,
+	viewport,
+	measure: async (page) => {
+		const target = { trigger: `${ctArticle(CT_BLOG, comment)} .comment-thread-more`, menu: CT_MENU };
+		await page.addStyleTag({ content: "* { overflow-anchor: none !important; }" });
+		// The thread's start at the top: the moved row has to stay in view at either end of it.
+		await page.locator(CT_BLOG).evaluate((el) => {
+			window.scrollBy(0, el.getBoundingClientRect().top - 80);
+		});
+		await page.locator(target.trigger).click();
+		await page.locator(CT_MENU).waitFor({ state: "visible" });
+		await settle(page);
+		await page.evaluate(tagFocused);
+		const before = await page.evaluate(readBeside, target);
+		await page.evaluate(countMenuRemovals, CT_MENU);
+		// A native click(): a pointer press would dismiss the menu.
+		await page
+			.locator(CT_BLOG)
+			.getByRole("button", { name: "newest first" })
+			.evaluate((el: HTMLElement) => {
+				el.click();
+			});
+		await settle(page);
+		const movable = await page.evaluate(() => "moveBefore" in Element.prototype);
+		const removals = await page.evaluate(() => Number(document.body.dataset.removals));
+		return { before, after: await page.evaluate(readBeside, target), movable, removals };
+	},
+	failures: (seen) => [
+		...expectEqual("[check] moveBefore is as set up", seen.movable, !init_script),
+		// Without it, only a row the reorder actually re-inserts exercises the closed popover.
+		...expectEqual("[check] the menu was taken off the page", Number(seen.removals) > 0, Boolean(init_script)),
+		...besideFailures(seen.before as Beside, seen.after as Beside),
+	],
+});
+
 const commentThreadChecks: Check[] = [
 	{
 		name: "comment-thread-guides",
@@ -9035,6 +9155,17 @@ const commentThreadChecks: Check[] = [
 			...ctWant("component", "a focused button keeps focus", (seen.button as CtState).focus, "reply:maya"),
 		],
 	},
+	menuFollowsReorder({ name: "comment-thread-menu-follows", comment: "maya", viewport: DESKTOP }),
+	// Without moveBefore a re-inserted row closes its menu's popover. "newest first" re-inserts jo's
+	// row, from the end of the thread to the start, so the viewport has to hold both.
+	menuFollowsReorder({
+		name: "comment-thread-menu-follows-no-move-before",
+		comment: "jo",
+		viewport: { width: 1280, height: 3000 },
+		initScript: () => {
+			Reflect.deleteProperty(Element.prototype, "moveBefore");
+		},
+	}),
 	{
 		name: "comment-thread-modal",
 		route: CT_ROUTE,
@@ -9275,7 +9406,15 @@ const main = async () => {
 	for (const check of checkList) {
 		if (aborted) break;
 		for (const theme of THEMES) {
-			const page = await openPage(browser, theme, check.viewport, check.route, check.touch, check.javaScript);
+			const page = await openPage(
+				browser,
+				theme,
+				check.viewport,
+				check.route,
+				check.touch,
+				check.javaScript,
+				check.initScript,
+			);
 			const prefix = `${check.name} [${theme}]`;
 			const misses: string[] = [];
 			// Fail fast when the touch context doesn't actually emulate a coarse pointer.

@@ -133,11 +133,19 @@ export function anchorPanel(
 	panel.showPopover();
 
 	const gap = remToPx(tokens.light["--space-xs"], rootFontSize());
-	let frame: number | null = null;
 	let kept_side: AnchorSide | undefined;
+	let placed: DOMRect | undefined;
+	let stale = false;
+	let held: HTMLElement | undefined;
 
 	const update = () => {
+		// A removed or display:none element measures 0,0: keep the last position instead. A hidden
+		// trigger is still placed once, so a panel opened that way doesn't go unpositioned.
+		if (trigger instanceof Element && (!trigger.isConnected || (placed && trigger.getClientRects().length === 0)))
+			return;
 		const rect = trigger.getBoundingClientRect();
+		placed = rect;
+		stale = false;
 		// --anchor-width feeds the dropdown's min-width, so it must be set before the panel is measured.
 		panel.style.setProperty("--anchor-width", `${String(rect.width)}px`);
 		const panelRect = panel.getBoundingClientRect();
@@ -169,25 +177,54 @@ export function anchorPanel(
 		else delete panel.dataset.anchorHidden;
 	};
 
-	const schedule = () => {
-		if (frame !== null) return;
-		frame = requestAnimationFrame(() => {
-			frame = null;
-			update();
-		});
+	const moved = () => {
+		const rect = trigger.getBoundingClientRect();
+		return (
+			rect.top !== placed?.top ||
+			rect.left !== placed.left ||
+			rect.width !== placed.width ||
+			rect.height !== placed.height
+		);
 	};
 
-	const observer = typeof ResizeObserver === "function" ? new ResizeObserver(schedule) : undefined;
+	// Scroll, window resize and panel resize can change the placement with the trigger's rect unchanged.
+	const invalidate = () => {
+		stale = true;
+	};
+
+	const observer = typeof ResizeObserver === "function" ? new ResizeObserver(invalidate) : undefined;
 	observer?.observe(panel);
-	window.addEventListener("scroll", schedule, { capture: true, passive: true });
-	window.addEventListener("resize", schedule);
+	window.addEventListener("scroll", invalidate, { capture: true, passive: true });
+	window.addEventListener("resize", invalidate);
 	update();
+
+	// Without moveBefore, a reordered row is removed and re-inserted, which closes the popover and
+	// blurs whatever it held. Only cleanup may close it, so reopen it and hand focus back.
+	const keepOpen = () => {
+		if (!panel.isConnected) return;
+		const active = document.activeElement;
+		if (panel.matches(":popover-open")) {
+			held = active instanceof HTMLElement && panel.contains(active) ? active : undefined;
+			return;
+		}
+		panel.showPopover();
+		stale = true;
+		if (held?.isConnected && (active === null || active === document.body)) held.focus({ preventScroll: true });
+	};
+
+	// No observer reports an element moving, so an open panel checks its trigger's rect every frame.
+	const tick = () => {
+		frame = requestAnimationFrame(tick);
+		keepOpen();
+		if (stale || moved()) update();
+	};
+	let frame = requestAnimationFrame(tick);
 
 	return () => {
 		observer?.disconnect();
-		window.removeEventListener("scroll", schedule, true);
-		window.removeEventListener("resize", schedule);
-		if (frame !== null) cancelAnimationFrame(frame);
+		window.removeEventListener("scroll", invalidate, true);
+		window.removeEventListener("resize", invalidate);
+		cancelAnimationFrame(frame);
 		if (panel.isConnected && panel.matches(":popover-open")) panel.hidePopover();
 	};
 }
