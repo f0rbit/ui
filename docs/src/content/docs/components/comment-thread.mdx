@@ -99,6 +99,8 @@ Replies can be hidden and shown under each comment. Control that with `collapsed
 
 When the thread is 420px wide or less, it indents two steps and then shows "Continue thread". The replies open in place, between two lines, and each one says who it answers. Wider threads do the same every ninth level. This is CSS on the thread's own width, not the screen's.
 
+In a back-and-forth conversation, where each message replies to the one before, a narrow thread puts the third reply and everything after it behind "Continue thread". To keep them all in view, attach every message to the first one so they sit at one level: in `onReply(parent, text)`, save the new message under the first message's id instead of `parent.id`.
+
 Rows aren't windowed, so page very long threads. There is no built-in loading state. Show [Skeleton](/ui/components/skeleton/) until the comments arrive.
 
 ## Width
