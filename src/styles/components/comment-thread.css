@@ -79,6 +79,63 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/* A quiet link around the time, as tall as the byline's line. Above the toggle's tap band. */
+.comment-thread .comment-thread-permalink {
+	position: relative;
+	z-index: 1;
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+	line-height: 1.375rem;
+	text-decoration: none;
+	border-radius: var(--radius);
+}
+
+.comment-thread .comment-thread-permalink:hover {
+	text-decoration: underline;
+}
+
+.comment-thread .comment-thread-permalink:focus-visible {
+	outline: none;
+	box-shadow: var(--focus-ring);
+}
+
+/* collapse="comment": the toggle joins the byline, and everything there shares one baseline. */
+.comment-thread-byline.comment-thread-byline-toggles {
+	align-items: baseline;
+}
+
+.comment-thread-byline-toggles .comment-thread-time {
+	line-height: 1.375rem;
+}
+
+.comment-thread .comment-thread-toggle {
+	align-items: baseline;
+	gap: var(--space-xs);
+	min-height: 1.375rem;
+	padding: 0 var(--space-xs);
+	border: 0;
+	line-height: 1.375rem;
+}
+
+/* Out of the baseline group, so the count's text sets the button's baseline. */
+.comment-thread .comment-thread-toggle .chevron {
+	align-self: center;
+}
+
+.comment-thread-deleted-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: var(--space-ms);
+}
+
+/* The class rules above and .btn set display, which would beat the hidden attribute. */
+.comment-thread .comment-thread-body[hidden],
+.comment-thread .comment-thread-target[hidden],
+.comment-thread .comment-thread-continue[hidden] {
+	display: none;
+}
+
 .comment-thread-controls {
 	display: flex;
 	align-items: flex-start;
@@ -229,6 +286,20 @@
 	inset-block-start: 0;
 }
 
+/* The permalink and toggle are neighbours above the body: neither grows down or into the other.
+   The link takes its width from the start side. The toggle grows at most --space-ms each way: the
+   gap to the link, and the entry's padding, so it never passes the thread's edge and scrolls the
+   page sideways. A chevron-only toggle is therefore narrower than --tap-target. */
+.comment-thread .comment-thread-permalink::after {
+	inset-block-end: 0;
+	inset-inline: min(0px, 100% - var(--tap-target)) 0;
+}
+
+.comment-thread .comment-thread-toggle::after {
+	inset-block-end: 0;
+	inset-inline: max(-1 * var(--space-ms), min(0px, (100% - var(--tap-target)) / 2));
+}
+
 @container (max-width: 420px) {
 	.comment-thread .tree-guide-line,
 	.comment-thread .tree-guide-empty,
@@ -300,6 +371,16 @@
 	.comment-thread-continue,
 	.comment-thread-continue.comment-thread-continue-always,
 	.comment-thread-replies > .comment-thread-back-item {
+		display: none;
+	}
+
+	/* Every body shows too, and the byline toggles, which would do nothing, go. */
+	.comment-thread .comment-thread-body[hidden],
+	.comment-thread .comment-thread-target[hidden]:not(.comment-thread-target-narrow) {
+		display: block;
+	}
+
+	.comment-thread .comment-thread-toggle {
 		display: none;
 	}
 }

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.4.2
+
+CommentThread gains permalinks and whole-comment collapse, and CommandPalette rows gain a second line. No breaking changes.
+
+### Added
+
+- **CommentThread permalinks:** `CommentTime` takes an optional `href`, which makes the time a link. Its accessible name is the time and the author ("2h ago, comment by Theo West"), and `text.permalink` changes it.
+- **CommentThread `collapse="comment"`** (+ `CommentCollapse`) moves the toggle into the byline, with the number of replies, and closes the body as well as the replies. A comment without replies gets a chevron-only toggle, and "Continue thread" reopens the reply it leads to. New strings: `text.replyCount`, `text.repliesToDeleted`, `text.toggleComment` and `text.permalink`. The default, `"replies"`, looks and marks up as before. On touch, the permalink and the toggle do not extend downward into the body, and a chevron-only toggle's tap area is narrower than `--tap-target`.
+- **CommandPalette `description`:** a second, smaller line under a command's label, cut off with an ellipsis. The row is named by its label and described by the description, then the shortcut. The default `rank` also matches the description.
+
+### Fixed
+
+- **Open panels follow their trigger:** when the layout shifted without a scroll or resize, such as CommentThread comments reordering under an open More menu, the panel stayed where it was. Dropdown, Popover, Combobox, MultiSelect, DatePicker, ContextMenu, Tooltip and HoverCard panels now move with their trigger, and keep their last position if the trigger is removed or hidden. In browsers without `Element.moveBefore`, a reorder also closed the panel while the component still counted it as open; it now reopens, with focus.
+- **CommandPalette keeps the highlighted row in view:** arrowing past the visible rows now scrolls the list, not the page. A changed query, and new `commands`, `rank` or `order` while open, move the list along with the highlight, which returns to the first row as before.
+- **A panel whose trigger leaves the screen keeps focus:** Dropdown and Popover panels hidden this way were hidden with `visibility`, which dropped focus to `<body>`, and Escape then no longer closed a Dropdown. They are now transparent and ignore the pointer, so focus stays and Escape closes them. DatePicker, Tooltip and HoverCard panels are hidden the same way.
+
 ## 1.4.0
 
 One new component: **CommentThread** for blog comments and booking conversations. No breaking changes.

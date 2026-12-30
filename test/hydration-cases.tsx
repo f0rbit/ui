@@ -875,6 +875,25 @@ Object.assign(cases, {
 			text={{ emptyDescription: "Ask a question about this booking." }}
 		/>
 	),
+	// Permalinks and byline toggles, with a later sibling to catch hydration-key drift.
+	"CommentThread reading": () => (
+		<div>
+			<CommentThread
+				label="Discussion"
+				collapse="comment"
+				items={[
+					{
+						...threadLive("h-ask", "Priya Raman", "A question.", [threadLive("h-answer", "Ana Díaz", "An answer.")]),
+						time: { ...threadTime(), href: "#h-ask" },
+					},
+					threadDeleted("h-gone", [threadLive("h-kid", "Sam Patel", "Still here.")]),
+				]}
+				renderBody={(body: string) => <p>{body}</p>}
+				defaultCollapsed={["h-ask"]}
+			/>
+			<Textarea data-demo="after-reading" value="kept" />
+		</div>
+	),
 	// No handlers: no Reply, no More menu, no Add comment.
 	"CommentThread read-only": () => (
 		<CommentThread
@@ -1403,6 +1422,20 @@ const threadChecks: Partial<Record<string, (root: Element, phase: "server" | "hy
 			root.querySelector(".comment-thread-item") === null ? "" : "an empty thread rendered rows",
 		].filter(Boolean);
 	},
+	"CommentThread reading": (root) => {
+		const asked = root.querySelector('article[data-comment-id="h-ask"]');
+		return [
+			asked?.querySelector(".comment-thread-permalink > time")?.textContent === "2h ago" ? "" : "the permalink is lost",
+			asked?.querySelector(".comment-thread-toggle")?.getAttribute("aria-expanded") === "false"
+				? ""
+				: "the closed comment's toggle is not aria-expanded=false",
+			asked?.querySelector(".comment-thread-body")?.hasAttribute("hidden") ? "" : "the closed body is not hidden",
+			root.querySelector(".comment-thread-deleted-row .comment-thread-toggle") === null
+				? "the deleted comment lost its toggle"
+				: "",
+			field(root, "[data-demo='after-reading']")?.value === "kept" ? "" : "the later Textarea lost its value",
+		].filter(Boolean);
+	},
 	"CommentThread read-only": (root) =>
 		[
 			root.querySelector(".comment-thread-reply") === null ? "" : "a Reply button rendered without onReply",
@@ -1413,3 +1446,37 @@ const threadChecks: Partial<Record<string, (root: Element, phase: "server" | "hy
 };
 
 Object.assign(checks, threadChecks);
+
+// --- CommandPalette descriptions (#51): one self-contained block ---
+// The palette is portalled and client-only: the server markup is just the siblings.
+import { CommandPalette } from "../src/index";
+
+Object.assign(cases, {
+	"CommandPalette described": () => (
+		<div>
+			<p>before</p>
+			<CommandPalette
+				open
+				onClose={noop}
+				onRun={noop}
+				commands={[{ id: "a b", label: "Edge notes", description: "The Latency Letter" }]}
+			/>
+			<p>after</p>
+		</div>
+	),
+});
+
+const describedRowProblems = (root: Element): string[] => {
+	const row = root.ownerDocument.querySelector(".command-palette-option[aria-describedby]");
+	const text = (attribute: string) =>
+		root.ownerDocument.getElementById(row?.getAttribute(attribute) ?? "")?.textContent;
+	return [
+		text("aria-labelledby") === "Edge notes" ? "" : "the option is not labelled by its label",
+		text("aria-describedby") === "The Latency Letter" ? "" : "the option is not described by its description",
+	].filter(Boolean);
+};
+
+Object.assign(checks, {
+	"CommandPalette described": (root: Element, phase: "server" | "hydrated") =>
+		phase === "server" ? [] : describedRowProblems(root),
+});

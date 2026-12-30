@@ -44,6 +44,8 @@ type Check = {
 	touch?: boolean;
 	/** `false` loads the server markup alone, as a reader without JavaScript gets it. */
 	javaScript?: false;
+	/** Runs before any page script, e.g. to take a browser API away. */
+	initScript?: () => void;
 	/** Also run `measure` on a fine-pointer page at the same viewport; failures sees both results. */
 	compareFine?: boolean;
 	/** Optional interaction to set up before measuring (open a modal or menu). */
@@ -144,6 +146,7 @@ const openPage = async (
 	route: string,
 	touch = false,
 	run_scripts = true,
+	init_script?: () => void,
 ) => {
 	const context = await browser.newContext({
 		viewport,
@@ -157,6 +160,7 @@ const openPage = async (
 	await context.addInitScript((t) => {
 		localStorage.setItem("starlight-theme", t);
 	}, theme);
+	if (init_script) await context.addInitScript(init_script);
 	// Docs telemetry must never reach production pulse from a shot run; routing it to an
 	// empty 204 also removes the offline "[pulse] flush error" console errors. Never
 	// filter console errors by text instead — a real error must still fail the run.
@@ -209,6 +213,41 @@ const openTransformPopover: Prepare = async (page) => {
 	await section.getByRole("button", { name: "filters" }).click();
 	await section.locator(".popover-panel").waitFor({ state: "visible" });
 };
+
+type Beside = { open: boolean; gap: number; edge: number; top: number; inView: boolean; held: boolean };
+
+/** Where an open menu sits relative to its trigger, and whether the element tagged as focused still is. */
+const readBeside = (input: { trigger: string; menu: string }): Beside => {
+	const trigger = document.querySelector(input.trigger);
+	const menu = document.querySelector<HTMLElement>(input.menu);
+	if (!trigger || !menu) {
+		return { open: false, gap: Number.NaN, edge: Number.NaN, top: Number.NaN, inView: false, held: false };
+	}
+	const button = trigger.getBoundingClientRect();
+	const panel = menu.getBoundingClientRect();
+	const active = document.activeElement;
+	return {
+		open: menu.matches(":popover-open"),
+		gap: menu.dataset.side === "top" ? button.top - panel.bottom : panel.top - button.bottom,
+		edge: menu.classList.contains("dropdown-menu-start") ? panel.left - button.left : panel.right - button.right,
+		top: button.top,
+		inView: button.top >= 0 && button.bottom <= window.innerHeight,
+		held: active instanceof HTMLElement && active.dataset.probe === "held" && menu.contains(active),
+	};
+};
+
+const tagFocused = () => {
+	if (document.activeElement instanceof HTMLElement) document.activeElement.dataset.probe = "held";
+};
+
+const besideFailures = (before: Beside, after: Beside): string[] => [
+	...expectEqual("[check] the trigger moved", Math.abs(after.top - before.top) > 50, true),
+	...expectEqual("[check] the trigger is still in view", after.inView, true),
+	...expectEqual("[component] the menu is still open", after.open, true),
+	...expectEqual("[component] the menu is --space-xs off its trigger", Math.abs(after.gap - 4) <= 1, true),
+	...expectEqual("[component] the menu is aligned with its trigger", Math.abs(after.edge) <= 1, true),
+	...expectEqual("[component] focus is where it was", after.held, true),
+];
 
 // #31: scroll the flip trigger to ~40px above the viewport bottom, so there is no room below it.
 const openFlipMenu: Prepare = async (page) => {
@@ -4125,6 +4164,36 @@ const CHECKS: Check[] = [
 			...expectEqual("the menu bottom sits at or above the trigger top", seen.flipped, true),
 			...expectEqual("the menu is inside the viewport", seen.inside, true),
 		],
+	},
+	{
+		// A layout shift with no scroll or resize: the open menu follows its trigger.
+		name: "dropdown-follows-trigger",
+		route: `${BASE}/components/dropdown/`,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const target = {
+				trigger: '#dropdown-flip-demo button[aria-label="row actions"]',
+				menu: "#dropdown-flip-demo .dropdown-menu",
+			};
+			// Scroll anchoring would scroll the page to compensate, and a scroll re-places the menu by itself.
+			await page.addStyleTag({ content: "* { overflow-anchor: none !important; }" });
+			await page.locator(target.trigger).evaluate((el) => {
+				el.scrollIntoView({ block: "center" });
+			});
+			await page.locator(target.trigger).click();
+			await page.locator(target.menu).waitFor({ state: "visible" });
+			await settle(page);
+			await page.evaluate(tagFocused);
+			const before = await page.evaluate(readBeside, target);
+			await page.evaluate(() => {
+				const spacer = document.createElement("div");
+				spacer.style.height = "120px";
+				document.querySelector("#dropdown-flip-demo")?.before(spacer);
+			});
+			await settle(page);
+			return { before, after: await page.evaluate(readBeside, target) };
+		},
+		failures: (seen) => besideFailures(seen.before as Beside, seen.after as Beside),
 	},
 	{
 		// #31: Escape inside a menu inside a Modal closes only the menu; a second Escape closes it.
@@ -8599,6 +8668,57 @@ const readCtShrink = (scope: string): CtShrink => {
 	};
 };
 
+const countMenuRemovals = (selector: string) => {
+	const menu = document.querySelector(selector);
+	document.body.dataset.removals = "0";
+	new MutationObserver((records) => {
+		for (const node of records.flatMap((record) => [...record.removedNodes])) {
+			if (node.contains(menu)) document.body.dataset.removals = String(Number(document.body.dataset.removals) + 1);
+		}
+	}).observe(document.body, { childList: true, subtree: true });
+};
+
+type ReorderMenu = { name: string; comment: string; viewport: Viewport; initScript?: () => void };
+
+/** Reordering moves the comment under an open More menu. */
+const menuFollowsReorder = ({ name, comment, viewport, initScript: init_script }: ReorderMenu): Check => ({
+	name,
+	initScript: init_script,
+	route: CT_ROUTE,
+	viewport,
+	measure: async (page) => {
+		const target = { trigger: `${ctArticle(CT_BLOG, comment)} .comment-thread-more`, menu: CT_MENU };
+		await page.addStyleTag({ content: "* { overflow-anchor: none !important; }" });
+		// The thread's start at the top: the moved row has to stay in view at either end of it.
+		await page.locator(CT_BLOG).evaluate((el) => {
+			window.scrollBy(0, el.getBoundingClientRect().top - 80);
+		});
+		await page.locator(target.trigger).click();
+		await page.locator(CT_MENU).waitFor({ state: "visible" });
+		await settle(page);
+		await page.evaluate(tagFocused);
+		const before = await page.evaluate(readBeside, target);
+		await page.evaluate(countMenuRemovals, CT_MENU);
+		// A native click(): a pointer press would dismiss the menu.
+		await page
+			.locator(CT_BLOG)
+			.getByRole("button", { name: "newest first" })
+			.evaluate((el: HTMLElement) => {
+				el.click();
+			});
+		await settle(page);
+		const movable = await page.evaluate(() => "moveBefore" in Element.prototype);
+		const removals = await page.evaluate(() => Number(document.body.dataset.removals));
+		return { before, after: await page.evaluate(readBeside, target), movable, removals };
+	},
+	failures: (seen) => [
+		...expectEqual("[check] moveBefore is as set up", seen.movable, !init_script),
+		// Without it, only a row the reorder actually re-inserts exercises the closed popover.
+		...expectEqual("[check] the menu was taken off the page", Number(seen.removals) > 0, Boolean(init_script)),
+		...besideFailures(seen.before as Beside, seen.after as Beside),
+	],
+});
+
 const commentThreadChecks: Check[] = [
 	{
 		name: "comment-thread-guides",
@@ -9035,6 +9155,17 @@ const commentThreadChecks: Check[] = [
 			...ctWant("component", "a focused button keeps focus", (seen.button as CtState).focus, "reply:maya"),
 		],
 	},
+	menuFollowsReorder({ name: "comment-thread-menu-follows", comment: "maya", viewport: DESKTOP }),
+	// Without moveBefore a re-inserted row closes its menu's popover. "newest first" re-inserts jo's
+	// row, from the end of the thread to the start, so the viewport has to hold both.
+	menuFollowsReorder({
+		name: "comment-thread-menu-follows-no-move-before",
+		comment: "jo",
+		viewport: { width: 1280, height: 3000 },
+		initScript: () => {
+			Reflect.deleteProperty(Element.prototype, "moveBefore");
+		},
+	}),
 	{
 		name: "comment-thread-modal",
 		route: CT_ROUTE,
@@ -9202,6 +9333,752 @@ const commentThreadChecks: Check[] = [
 ];
 CHECKS.push(...commentThreadChecks);
 
+// --- CommentThread reading checks: permalinks and collapse="comment" (issue #50) ----
+
+const CT_READING = "#comment-thread-reading";
+const ctToggle = (id: string) => `${ctArticle(CT_READING, id)} > .comment-thread-meta .comment-thread-toggle`;
+const ctPermalink = (id: string) => `${ctArticle(CT_READING, id)} > .comment-thread-meta .comment-thread-permalink`;
+const ctContinue = (id: string) => `${ctArticle(CT_READING, id)} > .comment-thread-continue`;
+const ctBody = (id: string) => `${ctArticle(CT_READING, id)} > .comment-thread-body`;
+
+type CtByline = { id: string; spread: number; texts: number; chevron: number };
+
+/** Each byline's text baselines, found with a zero-height probe after each run of text. */
+const readCtBylines = (scope: string): CtByline[] =>
+	[...document.querySelectorAll(`${scope} article[data-comment-id]`)]
+		.filter((article) => article.getClientRects().length > 0)
+		.map((article) => {
+			const byline = article.querySelector(":scope > .comment-thread-meta > .comment-thread-byline") as HTMLElement;
+			const targets = [
+				...byline.querySelectorAll(
+					".comment-thread-author, .badge, .comment-thread-time, .comment-thread-toggle .btn-label > span:not(.sr-only)",
+				),
+			];
+			const baselines = targets.map((el) => {
+				const text = document.createElement("span");
+				const probe = document.createElement("span");
+				probe.style.cssText = "display:inline-block;width:0;height:0";
+				text.append(...el.childNodes, probe);
+				el.append(text);
+				const bottom = probe.getBoundingClientRect().bottom;
+				probe.remove();
+				el.append(...text.childNodes);
+				text.remove();
+				return bottom;
+			});
+			const range = document.createRange();
+			range.selectNodeContents(byline.querySelector(".comment-thread-author") as HTMLElement);
+			const line = range.getClientRects().item(0) as DOMRect;
+			const chevron = (byline.querySelector(".comment-thread-toggle .chevron") as SVGElement).getBoundingClientRect();
+			return {
+				id: article.getAttribute("data-comment-id") ?? "",
+				spread: Math.max(...baselines) - Math.min(...baselines),
+				texts: baselines.length,
+				chevron: chevron.top + chevron.height / 2 - (line.top + line.height / 2),
+			};
+		});
+
+const ctBylineFailures = (label: string, rows: CtByline[]): string[] =>
+	rows.flatMap((row) => [
+		...ctNear("component", `${label} ${row.id}: byline baselines apart`, row.spread, 0, 1),
+		...ctNear("component", `${label} ${row.id}: chevron off the line's middle`, row.chevron, 0, 3),
+	]);
+
+const ctShown = (page: Page, selector: string) =>
+	page.locator(selector).evaluate((el) => el.getClientRects().length > 0);
+
+type CtReadingTap = {
+	rects: CtRect[];
+	aboveLink: boolean;
+	aboveToggle: boolean;
+	linkEnd: boolean;
+	toggleStart: boolean;
+	toggleEnd: boolean;
+	/** How far the tap area of a toggle at the byline's end passes the thread's edge, in px. */
+	pastEdge: number;
+	bodyUnderLink: boolean;
+	bodyUnderToggle: boolean;
+	replyKept: boolean;
+	wrapped: boolean;
+	linkUnderWrapped: boolean;
+};
+
+/** Tap areas of one byline, then with a Reply button beside it and with the toggle wrapped. */
+const readCtReadingTap = (input: { scope: string; label: string }): CtReadingTap => {
+	const article = document.querySelector(`${input.scope} article[data-comment-id="calm"]`) as HTMLElement;
+	const find = (selector: string) => article.querySelector(selector) as HTMLElement;
+	const source = document.createElement("a");
+	source.href = "#source";
+	source.textContent = input.label;
+	find(".comment-thread-body").replaceChildren(source);
+	article.scrollIntoView({ block: "center" });
+	const link = find(".comment-thread-permalink");
+	const toggle = find(".comment-thread-toggle");
+	const hit = (el: Element, x: number, y: number) => {
+		const top = document.elementFromPoint(x, y);
+		return top !== null && article.contains(top) && el.contains(top);
+	};
+	const mid = (selector: string) => {
+		const rect = find(selector).getBoundingClientRect();
+		return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+	};
+	const a = link.getBoundingClientRect();
+	const b = toggle.getBoundingClientRect();
+	const onLink = mid(".comment-thread-permalink");
+	const onToggle = mid(".comment-thread-toggle");
+	const line = source.getClientRects().item(0) as DOMRect;
+	const frame = article.getBoundingClientRect();
+	const first = {
+		rects: [".comment-thread-permalink", ".comment-thread-toggle"].map((selector) => {
+			const rect = find(selector).getBoundingClientRect();
+			return { name: selector, x: rect.x - frame.x, y: rect.y - frame.y, w: rect.width, h: rect.height };
+		}),
+		aboveLink: hit(link, onLink.x, a.top - 5),
+		aboveToggle: hit(toggle, onToggle.x, b.top - 5),
+		linkEnd: hit(link, a.right - 1, onLink.y),
+		toggleStart: hit(toggle, b.left + 1, onToggle.y),
+		toggleEnd: hit(toggle, b.right + 7, onToggle.y),
+		pastEdge: 0,
+		bodyUnderLink: hit(source, onLink.x, line.top + 2),
+		bodyUnderToggle: hit(source, onToggle.x, line.top + 2),
+	};
+	// A read-only thread has no Reply, so one is added where the component puts it.
+	const controls = document.createElement("div");
+	controls.className = "comment-thread-controls";
+	const reply = document.createElement("button");
+	reply.className = "btn btn-ghost btn-sm comment-thread-reply";
+	reply.textContent = "Reply";
+	controls.append(reply);
+	const meta = find(".comment-thread-meta");
+	meta.style.gridTemplateColumns = "max-content auto";
+	meta.style.justifyContent = "start";
+	meta.append(controls);
+	const r = reply.getBoundingClientRect();
+	const replyKept = hit(reply, r.left + 1, r.top + r.height / 2);
+	controls.remove();
+	meta.style.cssText = "";
+	// Narrow the byline until the toggle drops under the permalink.
+	const byline = find(".comment-thread-byline");
+	byline.style.width = `${String(link.getBoundingClientRect().right - byline.getBoundingClientRect().left + 2)}px`;
+	const c = link.getBoundingClientRect();
+	const wrapped = toggle.getBoundingClientRect().top >= c.bottom;
+	const linkUnderWrapped = hit(link, c.left + c.width / 2, c.bottom - 2);
+	byline.style.cssText = "justify-content:flex-end";
+	const thread = article.closest(".comment-thread") as HTMLElement;
+	const end = toggle.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(toggle, "::after").right);
+	const pastEdge = Math.max(0, end - thread.getBoundingClientRect().right);
+	return { ...first, pastEdge, replyKept, wrapped, linkUnderWrapped };
+};
+
+const commentReadingChecks: Check[] = [
+	{
+		name: "comment-thread-reading-byline",
+		route: CT_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await ctNoTransitions(page);
+			const open = await page.evaluate(readCtBylines, CT_READING);
+			const openGuides = await page.evaluate(readCtGuides, CT_READING);
+			await capture("open", CT_READING);
+			// story and prune are last children.
+			for (const id of ["prune", "story", "calm"]) await page.locator(ctToggle(id)).click();
+			await page.mouse.move(0, 0);
+			await settle(page);
+			const closed = await page.evaluate(readCtBylines, CT_READING);
+			const closedGuides = await page.evaluate(readCtGuides, CT_READING);
+			const bodies = await Promise.all(["prune", "story", "calm"].map((id) => ctShown(page, ctBody(id))));
+			await capture("closed", CT_READING);
+			// A real browser blurs what it hides, so the focus rescue is proved here.
+			await page.locator(ctToggle("calm")).click();
+			await page.locator(ctBody("calm")).evaluate((body) => {
+				const source = document.createElement("a");
+				source.href = "#source";
+				source.textContent = "source";
+				body.append(source);
+				source.focus();
+			});
+			await page.locator(ctToggle("calm")).evaluate((el: HTMLElement) => {
+				el.click();
+			});
+			await settle(page);
+			const rescued = await page.locator(ctToggle("calm")).evaluate((el) => el === document.activeElement);
+			return { open, openGuides, closed, closedGuides, bodies, rescued };
+		},
+		failures: (seen) => {
+			const open = seen.open as CtByline[];
+			const closed = seen.closed as CtByline[];
+			return [
+				...ctWant("demo", "comments on screen", open.length, 8),
+				...ctWant(
+					"check",
+					"a byline with a badge and a count was measured",
+					open.some((row) => row.texts === 4),
+					true,
+				),
+				...ctBylineFailures("open", open),
+				...ctBylineFailures("closed", closed),
+				...ctGuideFailures("open", seen.openGuides as CtGuide[], 9),
+				...ctGuideFailures("closed", seen.closedGuides as CtGuide[], 9),
+				...ctWant("component", "closed bodies on screen", seen.bodies, [false, false, false]),
+				...ctWant("component", "focus in a closing body moves to the toggle", seen.rescued, true),
+			];
+		},
+	},
+	{
+		name: "comment-thread-reading-permalink",
+		route: CT_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await ctNoTransitions(page);
+			const link = page.locator(ctPermalink("restore"));
+			const style = () =>
+				link.evaluate((el) => ({
+					underline: getComputedStyle(el).textDecorationLine,
+					ring: getComputedStyle(el).boxShadow,
+					focused: el === document.activeElement,
+				}));
+			await link.scrollIntoViewIfNeeded();
+			const rest = await style();
+			await link.hover();
+			const hovered = await style();
+			await page.mouse.move(0, 0);
+			await page.locator(ctToggle("restore")).focus();
+			await page.keyboard.press("Shift+Tab");
+			await settle(page);
+			const focused = await style();
+			const named = await page
+				.locator(CT_READING)
+				.getByRole("link", { name: "5h ago, comment by Marta Kelly", exact: true })
+				.count();
+			await capture("focus", ctArticle(CT_READING, "restore"));
+			return { rest, hovered, focused, named };
+		},
+		failures: (seen) => {
+			const rest = seen.rest as { underline: string; ring: string };
+			const hovered = seen.hovered as { underline: string };
+			const focused = seen.focused as { ring: string; focused: boolean };
+			return [
+				...ctWant("component", "no underline at rest", rest.underline, "none"),
+				...ctWant("component", "underline on hover", hovered.underline, "underline"),
+				...ctWant("component", "Shift+Tab from the toggle reaches the link", focused.focused, true),
+				...ctWant("component", "focus ring", focused.ring !== "none" && focused.ring !== rest.ring, true),
+				...ctWant("component", "link found by its name", seen.named, 1),
+			];
+		},
+	},
+	{
+		name: "comment-thread-reading-continue",
+		route: CT_ROUTE,
+		viewport: MOBILE,
+		touch: true,
+		measure: async (page, capture) => {
+			const more = page.locator(ctContinue("yesterday"));
+			const child = page.locator(ctToggle("shrink"));
+			const expanded = () => child.getAttribute("aria-expanded");
+			await more.tap();
+			await child.tap();
+			await settle(page);
+			const closed = [await expanded(), await ctShown(page, ctBody("shrink"))];
+			await more.tap();
+			await more.tap();
+			await settle(page);
+			const continued = [await expanded(), await ctShown(page, ctBody("shrink"))];
+			await capture("continued", CT_READING);
+			await page.locator(ctToggle("yesterday")).tap();
+			await settle(page);
+			const parent = await ctShown(page, ctContinue("yesterday"));
+			const overflow = await page.evaluate(
+				() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+			);
+			return { closed, continued, parent, overflow };
+		},
+		failures: (seen) => [
+			...ctWant("component", "the reply closes inside the section", seen.closed, ["false", false]),
+			...ctWant("component", "continuing into it reopens it", seen.continued, ["true", true]),
+			...ctWant("component", "a closed comment hides Continue thread", seen.parent, false),
+			...ctWant("component", "sideways page scroll", seen.overflow, 0),
+		],
+	},
+	{
+		name: "comment-thread-reading-tap",
+		route: CT_ROUTE,
+		viewport: MOBILE,
+		touch: true,
+		compareFine: true,
+		measure: async (page) => {
+			await ctNoTransitions(page);
+			return { seen: await page.evaluate(readCtReadingTap, { scope: CT_READING, label: CT_WRAPPING_LINK }) };
+		},
+		failures: (result, fine_result) => {
+			const seen = result.seen as CtReadingTap;
+			const fine = fine_result.seen as CtReadingTap;
+			return [
+				...seen.rects.flatMap((rect, index) => {
+					const other = fine.rects.at(index);
+					return (["x", "y", "w", "h"] as const).flatMap((key) =>
+						ctNear("component", `${rect.name} ${key} matches the fine pointer`, rect[key], other?.[key] ?? Number.NaN),
+					);
+				}),
+				...ctWant("component", "tap area above the permalink", seen.aboveLink, true),
+				...ctWant("component", "tap area above the toggle", seen.aboveToggle, true),
+				...ctWant("component", "the permalink's end is its own", seen.linkEnd, true),
+				...ctWant("component", "the toggle's start is its own", seen.toggleStart, true),
+				...ctWant("component", "a narrow toggle grows toward the end", seen.toggleEnd, true),
+				...ctNear("component", "tap area past the thread's edge", seen.pastEdge, 0, 0.5),
+				...ctWant("component", "body link under the permalink", seen.bodyUnderLink, true),
+				...ctWant("component", "body link under the toggle", seen.bodyUnderToggle, true),
+				...ctWant("component", "Reply beside the toggle is not covered", seen.replyKept, true),
+				...ctWant("check", "the toggle wrapped under the permalink", seen.wrapped, true),
+				...ctWant("component", "a wrapped toggle leaves the permalink uncovered", seen.linkUnderWrapped, true),
+			];
+		},
+	},
+	{
+		name: "comment-thread-reading-nojs",
+		route: CT_ROUTE,
+		viewport: MOBILE,
+		javaScript: false,
+		measure: async (page, capture) => {
+			const hidden = (selector: string) =>
+				page
+					.locator(`${CT_READING} ${selector}`)
+					.evaluateAll((all) => [all.length, all.filter((el) => el.getClientRects().length === 0).length]);
+			const bodies = await hidden(".comment-thread-body");
+			const toggles = await hidden(".comment-thread-toggle");
+			await capture("plain", CT_READING);
+			return { bodies, toggles };
+		},
+		failures: (seen) => [
+			...ctWant("component", "bodies, and how many are hidden", seen.bodies, [10, 0]),
+			...ctWant("component", "dead toggles, and how many are hidden", seen.toggles, [10, 10]),
+		],
+	},
+];
+CHECKS.push(...commentReadingChecks);
+
+// --- CommandPalette descriptions (#51): one self-contained block ---
+// Failure prefixes: [component] the library is wrong, [demo] the docs demo isn't set up as the
+// check needs, [check] the probe itself can't prove anything.
+
+const CPD_ROUTE = `${BASE}/components/command-palette/`;
+
+type CpdRow = {
+	name: string;
+	described: boolean;
+	shortcut: boolean;
+	left: number;
+	height: number;
+	/** Shortcut centre minus row centre, or null without a shortcut. */
+	offCentre: number | null;
+	/** Both text lines sit inside the row's own box. */
+	covered: boolean;
+	named: boolean;
+	colour: string | null;
+};
+
+const readCpdRows = (): CpdRow[] =>
+	[...document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')].map((row) => {
+		const box = row.getBoundingClientRect();
+		const label = row.querySelector<HTMLElement>(".command-palette-label");
+		const description = row.querySelector<HTMLElement>(".command-palette-description");
+		const hintElement = row.querySelector<HTMLElement>(".command-palette-hint");
+		const hint = hintElement?.getBoundingClientRect();
+		const text = label ?? [...row.childNodes].find((node) => node instanceof Text && node.data.trim() !== "") ?? row;
+		const range = document.createRange();
+		range.selectNodeContents(text);
+		return {
+			name: text.textContent ?? "",
+			described: description !== null,
+			shortcut: hint !== undefined,
+			left: range.getBoundingClientRect().left,
+			height: box.height,
+			offCentre: hint === undefined ? null : hint.top + hint.height / 2 - (box.top + box.height / 2),
+			covered: [label, description].every((line) => {
+				if (line === null) return true;
+				const rect = line.getBoundingClientRect();
+				return rect.top >= box.top && rect.bottom <= box.bottom;
+			}),
+			named:
+				label === null ||
+				(row.getAttribute("aria-labelledby") === label.id &&
+					row.getAttribute("aria-describedby") ===
+						[description?.id, hintElement?.id].filter((id) => id !== undefined).join(" ")),
+			colour: description === null ? null : getComputedStyle(description).color,
+		};
+	});
+
+type CpdHighlight = {
+	selected: string | null;
+	background: string;
+	outline: string;
+	lines: number;
+	covered: boolean;
+	colour: string | null;
+	disabledOpacity: number | null;
+};
+
+const readCpdHighlight = (): CpdHighlight | null => {
+	const row = [...document.querySelectorAll<HTMLElement>('[role="listbox"] [aria-describedby]')].at(1);
+	if (row === undefined) return null;
+	const box = row.getBoundingClientRect();
+	const style = getComputedStyle(row);
+	const lines = [...row.querySelectorAll<HTMLElement>(".command-palette-text > span")];
+	const description = lines.at(1);
+	const disabled = document.querySelector<HTMLElement>('[role="listbox"] [aria-disabled="true"][aria-describedby]');
+	return {
+		selected: row.getAttribute("aria-selected"),
+		background: style.backgroundColor,
+		outline: style.outlineStyle,
+		lines: lines.length,
+		covered: lines.every((line) => {
+			const rect = line.getBoundingClientRect();
+			return rect.top >= box.top && rect.bottom <= box.bottom;
+		}),
+		colour: description === undefined ? null : getComputedStyle(description).color,
+		disabledOpacity: disabled === null ? null : Number(getComputedStyle(disabled).opacity),
+	};
+};
+
+type CpdLine = { overflow: string; space: string; clipped: boolean; inside: boolean };
+
+type CpdStress = {
+	lines: CpdLine[];
+	heights: { before: number[]; after: number[] };
+	hint: { before: number; after: number; inside: boolean };
+	sideways: { list: number; page: number };
+};
+
+const stressCpdRows = (): CpdStress | null => {
+	const list = document.querySelector<HTMLElement>('[role="listbox"]');
+	const rows = [...document.querySelectorAll<HTMLElement>('[role="listbox"] [aria-describedby]')];
+	const row = rows.find((el) => el.querySelector(".command-palette-hint") !== null);
+	const bare = rows.find((el) => el.querySelector(".command-palette-hint") === null);
+	const hint = row?.querySelector<HTMLElement>(".command-palette-hint");
+	if (!list || !row || !bare || !hint) return null;
+	const stressed = [row, bare];
+	const heights = () => stressed.map((el) => el.getBoundingClientRect().height);
+	const before = { heights: heights(), hint: hint.getBoundingClientRect().width };
+	const lines = stressed.flatMap((el) => [...el.querySelectorAll<HTMLElement>(".command-palette-text > span")]);
+	for (const line of lines) {
+		line.textContent = `${"An unreasonably long headline that keeps on going ".repeat(4)}${"x".repeat(80)}`;
+	}
+	const hintBox = hint.getBoundingClientRect();
+	return {
+		lines: lines.map((line) => ({
+			overflow: getComputedStyle(line).textOverflow,
+			space: getComputedStyle(line).whiteSpace,
+			clipped: line.scrollWidth > line.clientWidth,
+			inside:
+				line.getBoundingClientRect().right <= (line.closest('[role="option"]')?.getBoundingClientRect().right ?? 0),
+		})),
+		heights: { before: before.heights, after: heights() },
+		hint: {
+			before: before.hint,
+			after: hintBox.width,
+			inside: hintBox.right <= row.getBoundingClientRect().right,
+		},
+		sideways: {
+			list: list.scrollWidth - list.clientWidth,
+			page: document.documentElement.scrollWidth - window.innerWidth,
+		},
+	};
+};
+
+/** The distinct heights of the rows without a description, with or without a shortcut. */
+const cpdPlainHeights = (rows: CpdRow[], shortcut: boolean): number[] => [
+	...new Set(rows.filter((row) => !row.described && row.shortcut === shortcut).map((row) => row.height)),
+];
+
+const openCpd = async (page: Page, demo: string, button: string) => {
+	await page.addStyleTag({ content: "* { transition: none !important; }" });
+	await page.locator(demo).getByRole("button", { name: button }).click();
+	await page.getByRole("listbox").waitFor({ state: "visible" });
+	await settle(page);
+};
+
+const openCpdSources = (page: Page) => openCpd(page, "#command-palette-sources-demo", "open article search");
+
+const paletteDescriptionChecks: Check[] = [
+	{
+		name: "palette-description-rows",
+		route: CPD_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const faint = await probeColor(page, "var(--fg-faint)");
+			await openCpdSources(page);
+			const rows = await page.evaluate(readCpdRows);
+			await capture("list", "dialog.command-palette");
+			await page.keyboard.press("Escape");
+			await page.getByRole("listbox").waitFor({ state: "hidden" });
+			await openCpd(page, "#command-palette-demo", "open command palette");
+			return { faint, rows, basic: await page.evaluate(readCpdRows) };
+		},
+		failures: (seen) => {
+			const rows = seen.rows as CpdRow[];
+			const basic = seen.basic as CpdRow[];
+			const described = rows.filter((row) => row.described);
+			const plain = rows.filter((row) => !row.described);
+			const centred = described.filter((row) => row.shortcut);
+			const lefts = rows.map((row) => row.left);
+			return [
+				...(described.length > 0 && plain.length > 0 && centred.length > 0
+					? []
+					: ["[demo] needs described rows, plain rows and a described row with a shortcut"]),
+				...(Math.max(...lefts) - Math.min(...lefts) <= 0.5
+					? []
+					: [`[component] labels do not share a left edge: ${lefts.join(", ")}`]),
+				...centred
+					.filter((row) => Math.abs(row.offCentre ?? Number.NaN) > 1)
+					.map((row) => `[component] shortcut of "${row.name}" is ${String(row.offCentre)}px off centre`),
+				...[true, false].flatMap((shortcut) => {
+					const here = cpdPlainHeights(rows, shortcut);
+					const there = cpdPlainHeights(basic, shortcut);
+					const label = shortcut ? "with a shortcut" : "without a shortcut";
+					if (here.length === 0 || there.length === 0) return [`[demo] no plain row ${label} in both demos`];
+					return expectEqual(`[component] plain row height ${label}`, here, there);
+				}),
+				...described
+					.filter((row) => row.height <= Math.max(...plain.map((other) => other.height)))
+					.map((row) => `[component] "${row.name}" is no taller than a plain row`),
+				...described.filter((row) => !row.covered).map((row) => `[component] "${row.name}" spills out of its row`),
+				...described
+					.filter((row) => !row.named)
+					.map((row) => `[component] "${row.name}" is not labelled and described by its lines`),
+				...expectEqual(
+					"[component] description colour is --fg-faint",
+					[...new Set(described.map((row) => row.colour))],
+					[seen.faint],
+				),
+			];
+		},
+	},
+	{
+		name: "palette-description-highlight",
+		route: CPD_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const [bgAlt, faint] = await Promise.all([
+				probeColor(page, "var(--bg-alt)"),
+				probeColor(page, "var(--fg-faint)"),
+			]);
+			await openCpdSources(page);
+			await page.locator('[role="listbox"] [aria-describedby]').nth(1).locator(".command-palette-description").hover();
+			await settle(page);
+			const row = await page.evaluate(readCpdHighlight);
+			await capture("highlight", "dialog.command-palette");
+			return { bgAlt, faint, row };
+		},
+		failures: (seen) => {
+			const row = seen.row as CpdHighlight | null;
+			if (row === null) return ["[demo] no second described row"];
+			return [
+				...expectEqual("[component] hovering the description selects the row", row.selected, "true"),
+				...expectEqual("[component] highlighted background is --bg-alt", row.background, seen.bgAlt),
+				...expectEqual("[component] highlight outline", row.outline, "solid"),
+				...expectEqual("[component] lines in the row", row.lines, 2),
+				...expectEqual("[component] highlight covers both lines", row.covered, true),
+				...expectEqual("[component] description stays --fg-faint when highlighted", row.colour, seen.faint),
+				...(row.disabledOpacity === null
+					? ["[demo] no disabled described row"]
+					: row.disabledOpacity < 1
+						? []
+						: ["[component] the disabled described row is not dimmed"]),
+			];
+		},
+	},
+	{
+		name: "palette-description-390",
+		route: CPD_ROUTE,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await openCpdSources(page);
+			const stress = await page.evaluate(stressCpdRows);
+			await capture("long", "dialog.command-palette");
+			return { stress };
+		},
+		failures: (seen) => {
+			const stress = seen.stress as CpdStress | null;
+			if (stress === null) return ["[demo] needs described rows both with and without a shortcut"];
+			return [
+				...expectEqual("[check] lines stressed", stress.lines.length, 4),
+				...stress.lines.flatMap((line, at) => [
+					...expectEqual(`[component] line ${String(at)} text-overflow`, line.overflow, "ellipsis"),
+					...expectEqual(`[component] line ${String(at)} white-space`, line.space, "nowrap"),
+					...expectEqual(`[component] line ${String(at)} is cut off`, line.clipped, true),
+					...expectEqual(`[component] line ${String(at)} stays in its row`, line.inside, true),
+				]),
+				...expectEqual("[component] row heights with long text", stress.heights.after, stress.heights.before),
+				...expectEqual("[component] shortcut width with long text", stress.hint.after, stress.hint.before),
+				...expectEqual("[component] shortcut stays in its row", stress.hint.inside, true),
+				...expectEqual("[component] sideways list scroll", stress.sideways.list, 0),
+				...(stress.sideways.page <= 0
+					? []
+					: [`[component] the page scrolls sideways by ${String(stress.sideways.page)}px at 390`]),
+			];
+		},
+	},
+];
+CHECKS.push(...paletteDescriptionChecks);
+
+// --- CommandPalette keyboard scrolling: one self-contained block ---
+
+type CpkStep = {
+	key: string;
+	id: string | null;
+	/** How far the highlighted row sticks out of the list's box, in px. */
+	outside: number;
+	/** How far the row's group header sits above the list's box, or null without one. */
+	header: number | null;
+	first: boolean;
+	listTop: number;
+	pageTop: number;
+};
+
+const readCpkStep = (key: string): CpkStep => {
+	const list = document.querySelector<HTMLElement>('[role="listbox"]');
+	const row = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+	const pageTop = window.scrollY;
+	if (!list || !row) return { key, id: null, outside: 0, header: null, first: false, listTop: 0, pageTop };
+	const box = list.getBoundingClientRect();
+	const rect = row.getBoundingClientRect();
+	const header = row.closest('[role="group"]')?.querySelector(".command-palette-group-label");
+	return {
+		key,
+		id: row.id,
+		outside: Math.max(0, box.top - rect.top, rect.bottom - box.bottom),
+		header: header ? Math.max(0, box.top - header.getBoundingClientRect().top) : null,
+		first: list.querySelector('[role="option"]:not([aria-disabled="true"])') === row,
+		listTop: list.scrollTop,
+		pageTop,
+	};
+};
+
+const readCpkList = () => {
+	const list = document.querySelector<HTMLElement>('[role="listbox"]');
+	return { scrollTop: list?.scrollTop ?? -1, overflow: list ? list.scrollHeight - list.clientHeight : 0 };
+};
+
+/** The ranked demo has five rows under three headers: enough to overflow a capped list. */
+const CPK_ROWS = 5;
+const CPK_KEYS = [
+	...Array.from({ length: CPK_ROWS + 1 }, () => "ArrowDown"),
+	...Array.from({ length: CPK_ROWS + 1 }, () => "ArrowUp"),
+];
+
+const paletteKeyboardChecks: Check[] = [
+	{
+		name: "palette-keyboard-scroll",
+		route: CPD_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.addStyleTag({ content: ".command-palette-list { max-height: 6rem !important; }" });
+			await openCpd(page, "#command-palette-ranked-demo", "open ranked palette");
+			// The pointer rests over the list, so rows scroll under it: that must not steal the highlight.
+			await page.locator('[role="listbox"] [role="option"]').first().hover();
+			const start = await page.evaluate(readCpkStep, "open");
+			const steps: CpkStep[] = [];
+			for (const key of CPK_KEYS) {
+				await page.keyboard.press(key);
+				await settle(page);
+				steps.push(await page.evaluate(readCpkStep, key));
+			}
+			await page.keyboard.press("ArrowUp");
+			await settle(page);
+			const scrolled = await page.evaluate(readCpkList);
+			await capture("last-row", "dialog.command-palette");
+			await page.keyboard.type("o");
+			await settle(page);
+			return { start, steps, scrolled, queried: await page.evaluate(readCpkList) };
+		},
+		failures: (seen) => {
+			const start = seen.start as CpkStep;
+			const steps = seen.steps as CpkStep[];
+			const scrolled = seen.scrolled as { scrollTop: number; overflow: number };
+			const queried = seen.queried as { scrollTop: number; overflow: number };
+			const ids = steps.map((step) => step.id);
+			const down = ids.slice(0, CPK_ROWS);
+			// From the first row, ArrowUp wraps to the last and then walks back.
+			const expected = [start.id, ...down.slice(0, -1).toReversed()];
+			return [
+				...(scrolled.overflow > 0 ? [] : ["[check] the capped list does not overflow"]),
+				...(new Set(down).size === CPK_ROWS ? [] : ["[component] ArrowDown did not visit every row"]),
+				...expectEqual("[component] ArrowDown wraps to the first row", ids.at(CPK_ROWS - 1), start.id),
+				...expectEqual(
+					"[component] ArrowUp retraces the rows",
+					ids.slice(CPK_ROWS + 1, CPK_ROWS + 1 + expected.length),
+					expected,
+				),
+				...steps.flatMap((step, at) => {
+					const label = `step ${String(at)} (${step.key})`;
+					return [
+						...(step.outside <= 1
+							? []
+							: [`[component] ${label}: the row is ${String(step.outside)}px outside the list`]),
+						...(!step.first || (step.header !== null && step.header <= 1)
+							? []
+							: [`[component] ${label}: the first row's group header is hidden`]),
+						...expectEqual(`[component] ${label}: page scroll`, step.pageTop, start.pageTop),
+					];
+				}),
+				...(steps.some((step) => step.listTop > 0) && scrolled.scrollTop > 0
+					? []
+					: ["[component] the list never scrolled"]),
+				...expectEqual("[component] a changed query starts at the top", queried.scrollTop, 0),
+			];
+		},
+	},
+];
+CHECKS.push(...paletteKeyboardChecks);
+
+// --- A hidden anchored panel keeps focus: one self-contained block ---
+
+const readOffscreen = () => {
+	const panel = document.querySelector<HTMLElement>(":popover-open");
+	const style = panel ? getComputedStyle(panel) : undefined;
+	return {
+		open: panel !== null,
+		anchorHidden: panel?.dataset.anchorHidden === "",
+		opacity: style?.opacity ?? null,
+		pointer: style?.pointerEvents ?? null,
+		focusInside: panel?.contains(document.activeElement) ?? false,
+	};
+};
+
+CHECKS.push({
+	name: "anchor-hidden-focus",
+	route: `${BASE}/components/dropdown/`,
+	viewport: DESKTOP,
+	measure: async (page) => {
+		const trigger = page.locator("main [aria-haspopup='menu']").first();
+		await trigger.focus();
+		await page.keyboard.press("Enter");
+		await settle(page);
+		await page.evaluate(() => {
+			window.scrollBy(0, window.innerHeight * 2);
+		});
+		await settle(page);
+		const offscreen = await page.evaluate(readOffscreen);
+		await page.keyboard.press("Escape");
+		await settle(page);
+		return {
+			offscreen,
+			closed: !(await page.evaluate(readOffscreen)).open,
+			returned: await trigger.evaluate((el) => el === document.activeElement),
+		};
+	},
+	failures: (seen) => [
+		...expectEqual("[component] the off-screen menu", seen.offscreen, {
+			open: true,
+			anchorHidden: true,
+			opacity: "0",
+			pointer: "none",
+			focusInside: true,
+		}),
+		...expectEqual("[component] Escape closes it", seen.closed, true),
+		...expectEqual("[component] focus returns to the trigger", seen.returned, true),
+	],
+});
+
 const wanted = (slug: string) => !only || only.includes(slug);
 // --only doubles as a check filter: a name in the list runs that check alone (page slugs are
 // unaffected), so a single failing check can be rerun without a full docs build sweep.
@@ -9275,7 +10152,15 @@ const main = async () => {
 	for (const check of checkList) {
 		if (aborted) break;
 		for (const theme of THEMES) {
-			const page = await openPage(browser, theme, check.viewport, check.route, check.touch, check.javaScript);
+			const page = await openPage(
+				browser,
+				theme,
+				check.viewport,
+				check.route,
+				check.touch,
+				check.javaScript,
+				check.initScript,
+			);
 			const prefix = `${check.name} [${theme}]`;
 			const misses: string[] = [];
 			// Fail fast when the touch context doesn't actually emulate a coarse pointer.

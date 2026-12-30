@@ -339,6 +339,7 @@ export {
 	buildComments,
 	type CommentThreadProps,
 	type CommentThreadText,
+	type CommentCollapse,
 	type CommentItem,
 	type LiveComment,
 	type DeletedComment,

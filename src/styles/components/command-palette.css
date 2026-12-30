@@ -66,6 +66,26 @@
 	cursor: not-allowed;
 }
 
+/* Only rows with a description have these: two lines, each cut off rather than wrapped. */
+.command-palette-text {
+	flex: 1;
+	min-width: 0;
+}
+
+.command-palette-label,
+.command-palette-description {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.command-palette-description {
+	font-size: var(--text-xs);
+	line-height: var(--text-xs-lh);
+	color: var(--fg-faint);
+}
+
 .command-palette-hint {
 	display: inline-flex;
 	gap: var(--space-2xs);

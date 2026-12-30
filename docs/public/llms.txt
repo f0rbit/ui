@@ -1,4 +1,4 @@
-# @f0rbit/ui v1.4.0
+# @f0rbit/ui v1.4.2
 
 > A packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps
 
@@ -2183,6 +2183,13 @@ const commands: CommandPaletteCommand[] = [
 ```
 
 ```tsx
+const articles: CommandPaletteCommand[] = [
+  { id: "edge-harbour", label: "What we learned moving to the edge", description: "Harbour Engineering" },
+  { id: "edge-latency", label: "What we learned moving to the edge", description: "The Latency Letter" },
+];
+```
+
+```tsx
 onSettled(() => {
   const handleKeyDown = (e: KeyboardEvent) => {
     if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
@@ -3296,6 +3303,16 @@ import { CommentThread, buildComments } from "@f0rbit/ui";
   actions={(comment) => [
     { label: "Quote in reply", onSelect: (reply) => reply(`> ${comment.body}\n\n`) },
   ]}
+/>
+```
+
+```tsx
+<CommentThread
+  label="Discussion about backups"
+  items={items}
+  renderBody={(body) => <p>{body}</p>}
+  collapse="comment"
+  defaultCollapsed={["c4"]}
 />
 ```
 

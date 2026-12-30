@@ -3,7 +3,7 @@ title: CommandPalette
 description: A searchable command menu in a modal — combobox ranking, grouped or flat results, keyboard-first running
 ---
 
-import { CommandPaletteDemo, CommandPaletteRankedDemo } from '../../../components/demos/CommandPaletteDemo';
+import { CommandPaletteDemo, CommandPaletteRankedDemo, CommandPaletteSourcesDemo } from '../../../components/demos/CommandPaletteDemo';
 
 <CommandPaletteDemo client:load />
 
@@ -24,7 +24,7 @@ const [open, setOpen] = createSignal(false);
 />
 ```
 
-Each command is `{ id, label, group?, shortcut?, keywords?, disabled? }`:
+Each command is `{ id, label, group?, description?, shortcut?, keywords?, disabled? }`:
 
 ```tsx
 const commands: CommandPaletteCommand[] = [
@@ -34,6 +34,21 @@ const commands: CommandPaletteCommand[] = [
   { id: "unsubscribe", label: "Unsubscribe current source", group: "Source", disabled: true },
 ];
 ```
+
+## Descriptions
+
+`description` adds a second, smaller line under the label, for content that a title alone does not identify, such as two articles with the same headline from different sources:
+
+```tsx
+const articles: CommandPaletteCommand[] = [
+  { id: "edge-harbour", label: "What we learned moving to the edge", description: "Harbour Engineering" },
+  { id: "edge-latency", label: "What we learned moving to the edge", description: "The Latency Letter" },
+];
+```
+
+Both lines of a described row are cut off with an ellipsis instead of wrapping, and a `shortcut` stays centred on the right. Rows without a description, or with an empty one, look as they always have, and the two kinds can share a group.
+
+<CommandPaletteSourcesDemo client:load />
 
 ## ⌘K wiring
 
@@ -54,7 +69,7 @@ onSettled(() => {
 
 ## Ranking
 
-0.3.x's `filter` is replaced by `rank`: the callback scores each command for the current query — **lower is better**, and `null` hides the command. A non-finite score (`NaN`, `±Infinity`) also hides. The default rank is a case-insensitive substring match over `label` and `keywords` (→ `0` or `null`), and an empty query scores every command `0`.
+0.3.x's `filter` is replaced by `rank`: the callback scores each command for the current query — **lower is better**, and `null` hides the command. A non-finite score (`NaN`, `±Infinity`) also hides. The default rank is a case-insensitive substring match over `label` and `keywords` together, or over `description` on its own (→ `0` or `null`), so a query never matches across into the description. An empty query scores every command `0`. A custom `rank` decides for itself whether to read `description`.
 
 ```tsx
 <CommandPalette
@@ -100,13 +115,16 @@ Commands with no matches for the current query drop their group entirely, in bot
 | ↑ / ↓ | Move the highlight in rendered order; wraps at the ends and skips disabled rows |
 | ↵ | Run the highlighted command, then close |
 | Escape | Close (owned by the Modal, exactly once) |
-| Pointer | Moving over a row highlights it; clicking runs it |
+| Pointer | Moving over a row highlights it, without scrolling; clicking runs it |
+
+The arrows scroll the list, never the page, just far enough to show the highlighted row. On the first enabled row its group header comes into view too, and a changed query starts the list at the top.
 
 Disabled rows are rendered with `aria-disabled`, are skipped by the arrows and ignore both the pointer and Enter.
 
 ## Accessibility
 
 - The input is a `combobox` (`aria-expanded`, `aria-autocomplete="list"`) whose `aria-controls` points at the `listbox`; the highlight is expressed with `aria-activedescendant`, so focus never leaves the input.
+- An option with a description is named by its label alone, and its accessible description is the description followed by the shortcut, if it has one.
 - The query resets and the input receives focus each time the palette opens; on close, focus returns to the opener (Modal's behaviour).
 - Escape is Modal's: the palette adds no Escape handling, so `onClose` fires exactly once.
 

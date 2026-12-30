@@ -43,7 +43,8 @@
 
 /* The trigger scrolled entirely out of the viewport: hide instead of closing. */
 .hover-card-panel[data-anchor-hidden] {
-	visibility: hidden;
+	opacity: 0;
+	pointer-events: none;
 }
 
 .hover-card-strong {

@@ -1,4 +1,4 @@
-import { createMemo, createSignal } from "solid-js";
+import { For, createMemo, createSignal } from "solid-js";
 import {
 	Button,
 	CommentThread,
@@ -20,6 +20,7 @@ import {
 	markDeleted,
 	posted,
 	readOnlyItems,
+	readingItems,
 	removedItems,
 	type Body,
 } from "./comment-thread-fixture";
@@ -32,6 +33,13 @@ const renderBody = (body: Body) => (
 		{body.link === undefined ? undefined : <a href={body.link.href}>{body.link.label}</a>}
 		{body.after}
 	</p>
+);
+
+/** Paragraphs, under the id each permalink points at. */
+const renderPost = (body: Body, id: string) => (
+	<div id={`reading-${id}`} class="stack stack-sm">
+		<For each={body.text.split("\n\n")}>{(paragraph) => <p>{paragraph}</p>}</For>
+	</div>
 );
 
 /** One thread's app-side state: comments in a signal, and handlers that really change them. */
@@ -74,6 +82,7 @@ export function CommentThreadDemo() {
 	const blogView = createMemo(() => (newest() ? blog.items().toReversed() : blog.items()));
 	const removed = removedItems();
 	const archived = readOnlyItems();
+	const discussion = readingItems();
 
 	const toggleFail = () => {
 		const value = !failNext();
@@ -179,6 +188,17 @@ export function CommentThreadDemo() {
 						</ModalBody>
 					</Modal>
 				</div>
+			</div>
+
+			<div class="demo-section" id="comment-thread-reading">
+				<h4 style={inset}>how do you know your backups work?</h4>
+				<CommentThread
+					label="Discussion about backups"
+					items={discussion}
+					renderBody={renderPost}
+					collapse="comment"
+					defaultCollapsed={["lock"]}
+				/>
 			</div>
 		</DemoContainer>
 	);

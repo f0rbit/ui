@@ -255,7 +255,7 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 			rank={(query, command) => (command.label.toLowerCase().includes(query.toLowerCase()) ? query.length : null)}
 			commands={[
 				{ id: "search", label: "Search items…" },
-				{ id: "refresh", label: "Refresh", group: "Feed" },
+				{ id: "refresh", label: "Refresh", group: "Feed", description: "All sources" },
 			]}
 		/>
 	),
@@ -648,13 +648,25 @@ const noopBody = (body: string) => <p>{body}</p>;
 
 Object.assign(cases, {
 	CommentThread: () => (
-		<CommentThread
-			label="Alterations fitting"
-			items={commentThreadFixture()}
-			renderBody={noopBody}
-			onReply={noop}
-			onDelete={noop}
-			defaultCollapsed={["c-ana"]}
-		/>
+		<div>
+			<CommentThread
+				label="Alterations fitting"
+				items={commentThreadFixture()}
+				renderBody={noopBody}
+				onReply={noop}
+				onDelete={noop}
+				defaultCollapsed={["c-ana"]}
+			/>
+			<CommentThread
+				label="Discussion"
+				collapse="comment"
+				items={[
+					{ ...commentLive("d-ask", "Priya Raman", "A question."), time: { ...commentTime(), href: "#d-ask" } },
+					...commentThreadFixture(),
+				]}
+				renderBody={noopBody}
+				defaultCollapsed={["d-ask", "c-ana", "c-gone"]}
+			/>
+		</div>
 	),
 });

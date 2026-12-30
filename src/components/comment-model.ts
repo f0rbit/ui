@@ -9,7 +9,7 @@ import type { BadgeVariant } from "./badge";
 export type CommentRole = { label: string; variant?: BadgeVariant };
 
 /** Relative time as the app formats it once on the server, plus the machine date. */
-export type CommentTime = { text: string; iso: string; title?: string };
+export type CommentTime = { text: string; iso: string; title?: string; href?: string };
 
 type CommentBase<T> = { id: string; replies?: readonly CommentItem<T>[] };
 

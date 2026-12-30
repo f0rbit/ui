@@ -1,15 +1,18 @@
-import { For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
+import { createEffect, For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Modal } from "./modal";
 import { Kbd } from "./kbd";
 import { IconSearch } from "./icon";
 import { rankItems, substringRank, type Ranked } from "./rank";
 import { ariaBool } from "./aria";
+import { nearestScrollLeft } from "./tab-list-scroll";
 
 export type CommandPaletteCommand = {
 	id: string;
 	label: string;
 	group?: string;
+	/** Secondary line under the label, in muted small text. */
+	description?: string;
 	/** Right-aligned hint, rendered in a .command-palette-hint span. */
 	shortcut?: JSX.Element;
 	keywords?: string;
@@ -26,8 +29,8 @@ export type CommandPaletteProps = {
 	/**
 	 * Scores each command for the current query: lower is better, null hides
 	 * the command — a non-finite score (NaN, ±Infinity) also hides. The default
-	 * is a case-insensitive substring match over label + keywords → 0 | null;
-	 * an empty query scores every command 0.
+	 * is a case-insensitive substring match over label + keywords, or over
+	 * description on its own → 0 | null; an empty query scores every command 0.
 	 */
 	rank?: (query: string, command: CommandPaletteCommand) => number | null;
 	/**
@@ -43,7 +46,11 @@ export type CommandPaletteProps = {
 	label?: string;
 };
 
-const defaultRank = substringRank((command: CommandPaletteCommand) => `${command.label} ${command.keywords ?? ""}`);
+const nameRank = substringRank((command: CommandPaletteCommand) => `${command.label} ${command.keywords ?? ""}`);
+const descriptionRank = substringRank((command: CommandPaletteCommand) => command.description ?? "");
+// Ranked apart, so a query never matches across the join into the description.
+const defaultRank = (query: string, command: CommandPaletteCommand) =>
+	nameRank(query, command) ?? descriptionRank(query, command);
 
 type ScoredCommand = Ranked<CommandPaletteCommand>;
 
@@ -52,6 +59,28 @@ type PaletteGroup = { name: string; id: string };
 type PaletteSection = { kind: "ungrouped" } | { kind: "group"; group: PaletteGroup };
 
 type PaletteRun = { group: PaletteGroup | undefined; id: string; commands: CommandPaletteCommand[] };
+
+/**
+ * Scrolls the list, never the page, just far enough to show the row. The first enabled
+ * row also brings back what is above it: the whole head of the list, or at least its
+ * group header, whichever fits.
+ */
+const revealRow = (list: HTMLElement, row: HTMLElement, first: boolean) => {
+	const origin = list.getBoundingClientRect().top + list.clientTop - list.scrollTop;
+	const topOf = (el: Element) => el.getBoundingClientRect().top - origin;
+	const rowTop = topOf(row);
+	const end = rowTop + row.getBoundingClientRect().height;
+	const group = row.closest('[role="group"]');
+	const tops = first ? [0, group === null ? rowTop : topOf(group)] : [];
+	const start = tops.find((top) => end - top <= list.clientHeight) ?? rowTop;
+	// The tablist helper is one-dimensional, so it serves this axis too.
+	list.scrollTop = nearestScrollLeft({
+		start,
+		size: end - start,
+		scroll_left: list.scrollTop,
+		viewport: list.clientHeight,
+	});
+};
 
 type CommandOptionProps = {
 	command: CommandPaletteCommand;
@@ -63,6 +92,12 @@ type CommandOptionProps = {
 
 function CommandOption(props: CommandOptionProps) {
 	const hasShortcut = props.command.shortcut !== undefined && props.command.shortcut !== null;
+	// Ids of their own: a command id may hold spaces, which would split an IDREF list.
+	const ids = props.command.description
+		? { label: createUniqueId(), description: createUniqueId(), hint: hasShortcut ? createUniqueId() : undefined }
+		: undefined;
+	// The name is the label alone, so the shortcut is announced as part of the description.
+	const describedBy = ids && [ids.description, ids.hint].filter(Boolean).join(" ");
 
 	return (
 		<div
@@ -71,6 +106,8 @@ function CommandOption(props: CommandOptionProps) {
 			class="command-palette-option"
 			aria-selected={ariaBool(props.selected)}
 			aria-disabled={props.command.disabled ? "true" : undefined}
+			aria-labelledby={ids?.label}
+			aria-describedby={describedBy}
 			onPointerMove={() => {
 				if (!props.command.disabled) props.onHighlight();
 			}}
@@ -78,9 +115,22 @@ function CommandOption(props: CommandOptionProps) {
 				if (!props.command.disabled) props.onRun();
 			}}
 		>
-			{props.command.label}
+			<Show when={ids} fallback={props.command.label}>
+				{(own) => (
+					<span class="command-palette-text">
+						<span class="command-palette-label" id={own().label}>
+							{props.command.label}
+						</span>
+						<span class="command-palette-description" id={own().description}>
+							{props.command.description}
+						</span>
+					</span>
+				)}
+			</Show>
 			<Show when={hasShortcut}>
-				<span class="command-palette-hint">{props.command.shortcut}</span>
+				<span class="command-palette-hint" id={ids?.hint}>
+					{props.command.shortcut}
+				</span>
 			</Show>
 		</div>
 	);
@@ -110,9 +160,8 @@ export function CommandPalette(props: CommandPaletteProps) {
 	// commands, the rank, the order or the open state change: the writable derived
 	// re-derives on any of those (even after an arrow-key write) — no reset effect.
 	// Declared before its readers below.
-	const [highlightIndex, setHighlightIndex] = createSignal(
-		() => (props.open, query(), props.commands, props.rank, props.order, 0),
-	);
+	const resetKeys = () => [props.open, query(), props.commands, props.rank, props.order] as const;
+	const [highlightIndex, setHighlightIndex] = createSignal(() => (resetKeys(), 0));
 
 	// One scoring pass: drop hidden commands (null or non-finite score), then
 	// order by score, stable on input order.
@@ -218,11 +267,27 @@ export function CommandPalette(props: CommandPaletteProps) {
 		return command === undefined ? undefined : `${baseId}-${command.id}`;
 	};
 
+	let list_ref: HTMLDivElement | undefined;
+
+	// Only the keyboard scrolls: following the pointer would move rows from under it.
+	// The highlight changes no geometry, so the row can be measured straight away.
 	const moveHighlight = (direction: 1 | -1) => {
 		const count = enabledMatches().length;
 		if (count === 0) return;
-		setHighlightIndex((index) => (index + direction + count) % count);
+		const index = setHighlightIndex((current) => (current + direction + count) % count);
+		const command = enabledMatches().at(index);
+		const row = command && document.getElementById(`${baseId}-${command.id}`);
+		if (list_ref && row) revealRow(list_ref, row, index === 0);
 	};
+
+	// Whatever sends the highlight back to the first row takes the list with it. The
+	// apply step runs once the rows are in the DOM.
+	createEffect(resetKeys, () => {
+		const row = list_ref?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]');
+		if (!list_ref) return;
+		if (row) revealRow(list_ref, row, true);
+		else list_ref.scrollTop = 0;
+	});
 
 	const runCommand = (command: CommandPaletteCommand) => {
 		props.onRun(command);
@@ -298,7 +363,7 @@ export function CommandPalette(props: CommandPaletteProps) {
 					onKeyDown={handleKeyDown}
 				/>
 			</div>
-			<div class="command-palette-list" role="listbox" id={listId} aria-label={label()}>
+			<div ref={(el) => (list_ref = el)} class="command-palette-list" role="listbox" id={listId} aria-label={label()}>
 				<Show
 					when={matches().length > 0}
 					fallback={
