@@ -3,6 +3,7 @@
  */
 import { fileURLToPath } from "node:url";
 import type { StarlightPlugin } from "@astrojs/starlight/types";
+import { check_links } from "./check-links";
 import { resolveConfig, virtualModules, type DocsKitConfig } from "./config";
 
 export type { DocsKitConfig, DocsLink } from "./config";
@@ -38,9 +39,24 @@ export const docsKit = (config: DocsKitConfig): StarlightPlugin => ({
 				// The page jump palette is a library component, so every site needs the library's styles.
 				customCss: ["@f0rbit/ui/styles", "@f0rbit/ui/styles/docs-kit", ...(site.customCss ?? [])],
 			});
+			let base = astro_config.base;
 			add_integration({
 				name: "@f0rbit/ui/docs-kit",
 				hooks: {
+					"astro:config:done": ({ config: final }) => {
+						base = final.base;
+					},
+					"astro:build:done": async ({ dir, logger }) => {
+						const report = await check_links({ dist: fileURLToPath(dir), base });
+						report.findings.forEach(({ page, link, message }) => {
+							logger.error(link === "" ? `${page}: ${message}` : `${page}: ${link} (${message})`);
+						});
+						const count = report.findings.length;
+						if (count > 0) {
+							return Promise.reject(new Error(`docsKit: ${String(count)} broken link${count === 1 ? "" : "s"}`));
+						}
+						logger.info(`checked ${String(report.links)} internal links on ${String(report.pages)} pages`);
+					},
 					"astro:config:setup": ({ updateConfig: update_astro, injectRoute: inject_route }) => {
 						update_astro({ compressHTML: true, scopedStyleStrategy: "where", vite: { plugins: [modules] } });
 						inject_route({
