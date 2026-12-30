@@ -606,3 +606,55 @@ export const cases: Partial<Record<string, () => JSX.Element>> = {
 		</HoverCard>
 	),
 };
+
+// --- CommentThread (1.4.0): appended as one self-contained block ---
+import { CommentThread, type CommentItem, type DeletedComment, type LiveComment } from "../src/index";
+
+const commentTime = (): LiveComment<string>["time"] => ({ text: "2h ago", iso: "2026-12-26T10:00:00Z" });
+const commentLive = (
+	id: string,
+	author: string,
+	body: string,
+	replies?: readonly CommentItem<string>[],
+): LiveComment<string> => ({
+	id,
+	author,
+	time: commentTime(),
+	body,
+	replies,
+});
+const commentDeleted = (id: string, replies?: readonly CommentItem<string>[]): DeletedComment<string> => ({
+	id,
+	deleted: true,
+	replies,
+});
+
+/** Five levels, a later sibling and a deleted parent, as plain data. */
+const commentThreadFixture = (): CommentItem<string>[] => [
+	commentLive("c-maya", "Maya Chen", "Can the same person hold two seats?", [
+		commentLive("c-tom", "Tom Ellis", "Yes, on a single booking.", [
+			commentLive("c-ana", "Ana Díaz", "What if only one seat is paid for?", [
+				commentLive("c-tom-2", "Tom Ellis", "The unpaid seat goes back on sale.", [
+					commentLive("c-alexandra", "Alexandra van den Berg", "I found that event in the log."),
+				]),
+			]),
+		]),
+		commentLive("c-sam", "Sam Patel", "We hit this on mobile too."),
+	]),
+	commentDeleted("c-gone", [commentLive("c-reply", "Ana Díaz", "Both replies were reachable.")]),
+];
+
+const noopBody = (body: string) => <p>{body}</p>;
+
+Object.assign(cases, {
+	CommentThread: () => (
+		<CommentThread
+			label="Alterations fitting"
+			items={commentThreadFixture()}
+			renderBody={noopBody}
+			onReply={noop}
+			onDelete={noop}
+			defaultCollapsed={["c-ana"]}
+		/>
+	),
+});

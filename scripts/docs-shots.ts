@@ -42,6 +42,8 @@ type Check = {
 	viewport: Viewport;
 	/** Open the page with hasTouch + isMobile (a coarse-pointer phone). */
 	touch?: boolean;
+	/** `false` loads the server markup alone, as a reader without JavaScript gets it. */
+	javaScript?: false;
 	/** Also run `measure` on a fine-pointer page at the same viewport; failures sees both results. */
 	compareFine?: boolean;
 	/** Optional interaction to set up before measuring (open a modal or menu). */
@@ -83,6 +85,7 @@ const MOBILE_PAGES = new Set([
 	"installation",
 	"upgrading-to-1",
 	"otp-input",
+	"comment-thread",
 ]);
 
 const args = process.argv.slice(2);
@@ -134,7 +137,14 @@ const origin = `http://localhost:${String(server.port)}`;
 
 const errors: string[] = [];
 
-const openPage = async (browser: Browser, theme: Theme, viewport: Viewport, route: string, touch = false) => {
+const openPage = async (
+	browser: Browser,
+	theme: Theme,
+	viewport: Viewport,
+	route: string,
+	touch = false,
+	run_scripts = true,
+) => {
 	const context = await browser.newContext({
 		viewport,
 		deviceScaleFactor: 1,
@@ -142,6 +152,7 @@ const openPage = async (browser: Browser, theme: Theme, viewport: Viewport, rout
 		reducedMotion: "reduce",
 		hasTouch: touch,
 		isMobile: touch,
+		javaScriptEnabled: run_scripts,
 	});
 	await context.addInitScript((t) => {
 		localStorage.setItem("starlight-theme", t);
@@ -161,13 +172,15 @@ const openPage = async (browser: Browser, theme: Theme, viewport: Viewport, rout
 	await page.goto(origin + route, { waitUntil: "networkidle" });
 	await page.evaluate(() => document.fonts.ready);
 	// Let the client:load islands hydrate (astro drops `ssr` once hydrated); client:visible ones hydrate on scroll.
-	await page.waitForFunction(
-		() => document.querySelectorAll('astro-island[ssr][client="load"]').length === 0,
-		undefined,
-		{
-			timeout: 10_000,
-		},
-	);
+	if (run_scripts) {
+		await page.waitForFunction(
+			() => document.querySelectorAll('astro-island[ssr][client="load"]').length === 0,
+			undefined,
+			{
+				timeout: 10_000,
+			},
+		);
+	}
 	return page;
 };
 
@@ -8106,6 +8119,1089 @@ const confirmWithCodeChecks: Check[] = [
 ];
 CHECKS.push(...confirmWithCodeChecks);
 
+// --- CommentThread checks (1.4.0) -------------------------------------------------
+// Failure prefixes: [component] the library is wrong, [demo] the docs demo isn't set up as the
+// check needs, [check] the probe itself can't prove anything.
+
+const CT_ROUTE = `${BASE}/components/comment-thread/`;
+const CT_BLOG = "#comment-thread-blog";
+const CT_BOOKING = "#comment-thread-booking";
+const CT_FAILING = "#comment-thread-failing";
+const CT_ALERT = "dialog[open][role='alertdialog']";
+const CT_OUTER = "dialog[open]:not([role='alertdialog'])";
+// Starlight's theme picker also uses `.dropdown-menu`, hidden; only the library's has the role.
+const CT_MENU = ".dropdown-menu[role='menu']";
+
+// The reduced-motion reset gives every element a 0.01ms transition, so a computed style read in the
+// same task as a change still shows the old value. Probes that restyle and measure turn it off.
+const ctNoTransitions = (page: Page) => page.addStyleTag({ content: "* { transition: none !important; }" });
+
+const ctArticle = (scope: string, id: string) => `${scope} article[data-comment-id="${id}"]`;
+const ctItem = (scope: string, id: string) =>
+	`${scope} .comment-thread-item:has(> .comment-thread-row > article[data-comment-id="${id}"])`;
+const ctBox = (scope: string, id: string) => `${ctItem(scope, id)} > .comment-thread-row > .comment-thread-editor`;
+
+type CtKind = "component" | "demo" | "check";
+
+const ctWant = (kind: CtKind, label: string, actual: unknown, expected: unknown): string[] =>
+	expectEqual(`[${kind}] ${label}`, actual, expected);
+
+const ctNear = (kind: CtKind, label: string, actual: unknown, expected: number, tolerance = 0.5): string[] =>
+	typeof actual === "number" && Math.abs(actual - expected) <= tolerance
+		? []
+		: [`[${kind}] ${label}: got ${JSON.stringify(actual)}, expected ${String(expected)} ±${String(tolerance)}`];
+
+type CtState = {
+	focus: string | null;
+	focusInBox: boolean;
+	value: string | null;
+	caret: [number, number];
+	readOnly: boolean | null;
+	caption: string | null;
+	guides: string[];
+	send: string | null;
+	sendName: string | null;
+	sendDisabled: boolean | null;
+	cancel: boolean;
+	sending: string | null;
+	alert: string | null;
+	alertShown: boolean;
+	described: string | null;
+	sameField: boolean;
+	status: string | null;
+};
+
+/** One reply or new-comment box, plus where focus is. `box` may match nothing once it closed. */
+const readCtBox = (input: { scope: string; box: string }): CtState => {
+	const box = document.querySelector(input.box);
+	const field = box?.querySelector("textarea") ?? null;
+	const send = box?.querySelector<HTMLButtonElement>(".comment-thread-send") ?? null;
+	const alert = box?.querySelector<HTMLElement>(".comment-thread-alert") ?? null;
+	const described = field?.getAttribute("aria-describedby") ?? null;
+	const active = document.activeElement;
+	const owner = active?.closest("article")?.getAttribute("data-comment-id") ?? null;
+	const name = (): string | null => {
+		if (active === null || active === document.body) return "body";
+		if (active instanceof HTMLTextAreaElement) return "textarea";
+		if (active.tagName === "ARTICLE") return `article:${owner ?? ""}`;
+		const kind = [...active.classList].find((c) => c.startsWith("comment-thread-"));
+		return `${kind?.slice("comment-thread-".length) ?? active.tagName.toLowerCase()}:${owner ?? ""}`;
+	};
+	return {
+		focus: name(),
+		focusInBox: box?.contains(active) ?? false,
+		value: field?.value ?? null,
+		caret: [field?.selectionStart ?? -1, field?.selectionEnd ?? -1],
+		readOnly: field?.readOnly ?? null,
+		caption: box?.querySelector(".form-field-label")?.textContent ?? null,
+		guides: [...(box?.parentElement?.querySelectorAll(".tree-guides > span") ?? [])].map((span) => span.className),
+		send: send?.textContent.trim() ?? null,
+		sendName: send?.getAttribute("aria-label") ?? null,
+		sendDisabled: send?.disabled ?? null,
+		cancel: box?.querySelector(".comment-thread-cancel") !== null && box !== null,
+		sending: box?.querySelector(".comment-thread-sending")?.textContent ?? null,
+		alert: alert?.textContent ?? null,
+		alertShown: (alert?.getClientRects().length ?? 0) > 0,
+		described: described === null ? null : (document.getElementById(described)?.textContent ?? null),
+		sameField: field !== null && field.dataset.probe === "kept",
+		status: document.querySelector(`${input.scope} .comment-thread [role="status"]`)?.textContent ?? null,
+	};
+};
+
+const ctState = (page: Page, scope: string, box: string) => page.evaluate(readCtBox, { scope, box });
+
+/** Tags the field, so a later read can tell the same node from a rebuilt one. */
+const ctTag = (page: Page, box: string) =>
+	page.locator(`${box} textarea`).evaluate((field: HTMLElement) => {
+		field.dataset.probe = "kept";
+	});
+
+type CtGuide = {
+	id: string;
+	level: number;
+	kinds: string[];
+	expected: string[];
+	visible: number;
+	elbowGap: number | null;
+	shortfall: number;
+	bylineHeight: number;
+};
+
+/** Guide classes, elbow height and rail height for every comment on screen. */
+const readCtGuides = (scope: string): CtGuide[] => {
+	const items = [...document.querySelectorAll(`${scope} li.comment-thread-item`)];
+	const articles = [...document.querySelectorAll(`${scope} article[data-comment-id]`)];
+	return articles
+		.filter((el) => el.getClientRects().length > 0)
+		.map((article) => {
+			// Document order puts ancestors first; the top-level one draws no rail.
+			const levels = items.filter((li) => li.contains(article)).slice(1);
+			const row = article.parentElement as HTMLElement;
+			const spans = [...row.querySelectorAll(".tree-guides > span")];
+			const onScreen = spans.filter((span) => span.getClientRects().length > 0);
+			const elbow = spans.at(-1);
+			const title = article.querySelector(".comment-thread-author, .comment-thread-deleted");
+			const range = document.createRange();
+			if (title !== null) range.selectNodeContents(title);
+			const line = range.getClientRects().item(0);
+			const elbowGap =
+				elbow === undefined || !onScreen.includes(elbow) || line === null
+					? null
+					: elbow.getBoundingClientRect().top +
+						Number.parseFloat(getComputedStyle(elbow, "::after").top) +
+						0.5 -
+						(line.top + line.height / 2);
+			return {
+				id: article.getAttribute("data-comment-id") ?? "",
+				level: levels.length,
+				kinds: spans.map(
+					(span) => [...span.classList].find((c) => c.startsWith("tree-guide-"))?.slice("tree-guide-".length) ?? "",
+				),
+				expected: levels.map((li, index) => {
+					const next = li.nextElementSibling;
+					const last = next === null || next.classList.contains("comment-thread-back-item");
+					if (index === levels.length - 1) return last ? "corner" : "tee";
+					return last ? "empty" : "line";
+				}),
+				visible: onScreen.length,
+				elbowGap,
+				shortfall: Math.max(
+					0,
+					...onScreen.map((span) => Math.abs(row.getBoundingClientRect().height - span.getBoundingClientRect().height)),
+				),
+				bylineHeight: article.querySelector(".comment-thread-byline")?.getBoundingClientRect().height ?? 0,
+			};
+		});
+};
+
+const ctGuideFailures = (label: string, rows: CtGuide[], modulus: number): string[] =>
+	rows.flatMap((row) => [
+		...ctWant("component", `${label} ${row.id}: guide classes`, row.kinds, row.expected),
+		...ctWant("component", `${label} ${row.id}: guides on screen`, row.visible, row.level % modulus),
+		...(row.elbowGap === null
+			? []
+			: ctNear("component", `${label} ${row.id}: elbow to first line`, row.elbowGap, 0, 1)),
+		...ctNear("component", `${label} ${row.id}: rails short of the row`, row.shortfall, 0),
+	]);
+
+type CtTint = {
+	nameInset: number;
+	moreInset: number;
+	edgeGap: number;
+	controlsGap: number;
+	background: string;
+	othersTinted: number;
+	overflow: number;
+};
+
+/** Where the tint's edges fall for one entry, and whether anything else is tinted with it. */
+const readCtTint = (input: { scope: string; id: string }): CtTint => {
+	const thread = document.querySelector(`${input.scope} .comment-thread`) as HTMLElement;
+	const article = thread.querySelector(`article[data-comment-id="${input.id}"]`) as HTMLElement;
+	const box = article.getBoundingClientRect();
+	const author = (article.querySelector(".comment-thread-author") as HTMLElement).getBoundingClientRect();
+	const more = (article.querySelector(".comment-thread-more") as HTMLElement).getBoundingClientRect();
+	const controls = (article.querySelector(".comment-thread-controls") as HTMLElement).getBoundingClientRect();
+	const clear = "rgba(0, 0, 0, 0)";
+	return {
+		nameInset: author.left - box.left,
+		moreInset: box.right - more.right,
+		edgeGap: thread.getBoundingClientRect().right - box.right,
+		controlsGap: controls.left - author.right,
+		background: getComputedStyle(article).backgroundColor,
+		othersTinted: [...thread.querySelectorAll("article")].filter(
+			(other) => other !== article && getComputedStyle(other).backgroundColor !== clear,
+		).length,
+		overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+	};
+};
+
+const ctTintFailures = (label: string, tint: CtTint): string[] => [
+	...ctNear("component", `${label}: tint left of the name`, tint.nameInset, 8),
+	...ctNear("component", `${label}: tint right of More`, tint.moreInset, 8),
+	...ctNear("component", `${label}: tint edge to the component's edge`, tint.edgeGap, 0),
+	...ctWant("component", `${label}: the entry is tinted`, tint.background !== "rgba(0, 0, 0, 0)", true),
+	...ctWant("component", `${label}: other entries tinted`, tint.othersTinted, 0),
+	...ctWant("component", `${label}: sideways page scroll`, tint.overflow, 0),
+];
+
+type CtLayout = {
+	threadWidth: number;
+	continues: number;
+	targets: Record<string, string>;
+	lines: string[];
+	indentOfDeepest: number;
+	expanded: string | null;
+	continueText: string | null;
+	sectionShown: boolean;
+	sectionInset: number | null;
+	focus: string | null;
+	overflow: number;
+};
+
+/** What a width shows of Maya's thread: Continue controls, "Replying to" lines and section rules. */
+const readCtLayout = (scope: string): CtLayout => {
+	const thread = document.querySelector(`${scope} .comment-thread`) as HTMLElement;
+	const shown = (el: Element) => thread.contains(el) && el.getClientRects().length > 0;
+	const continueButton = thread.querySelector('article[data-comment-id="ana"] .comment-thread-continue');
+	const section = continueButton ? document.getElementById(continueButton.getAttribute("aria-controls") ?? "") : null;
+	const first = section?.querySelector("article") ?? null;
+	const deepest = thread.querySelector('article[data-comment-id="alexandra"]');
+	const active = document.activeElement;
+	const owner = active?.closest("article")?.getAttribute("data-comment-id") ?? "";
+	const kind = [...(active?.classList ?? [])].find((c) => c.startsWith("comment-thread-"));
+	return {
+		threadWidth: thread.getBoundingClientRect().width,
+		continues: [...thread.querySelectorAll(".comment-thread-continue")].filter(shown).length,
+		targets: Object.fromEntries(
+			[...thread.querySelectorAll(".comment-thread-target")]
+				.filter(shown)
+				.map((el) => [el.closest("article")?.getAttribute("data-comment-id") ?? "", el.textContent]),
+		),
+		lines: [...thread.querySelectorAll(".comment-thread-replies")]
+			.filter(shown)
+			.map((list) => [getComputedStyle(list).borderTopWidth, getComputedStyle(list).borderBottomWidth].join("/"))
+			.filter((widths) => widths !== "0px/0px"),
+		indentOfDeepest: [...(deepest?.parentElement?.querySelectorAll(".tree-guides > span") ?? [])].filter(shown).length,
+		expanded: continueButton?.getAttribute("aria-expanded") ?? null,
+		continueText: continueButton?.querySelector(".btn-label > span:not(.sr-only)")?.textContent ?? null,
+		sectionShown: section !== null && shown(section),
+		sectionInset:
+			first === null || !shown(first) ? null : first.getBoundingClientRect().left - thread.getBoundingClientRect().left,
+		focus: `${kind?.slice("comment-thread-".length) ?? active?.tagName.toLowerCase() ?? ""}:${owner}`,
+		overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+	};
+};
+
+type CtRect = { name: string; x: number; y: number; w: number; h: number };
+
+type CtTap = {
+	rects: CtRect[];
+	linkUnderReply: boolean;
+	linkHitUnderReply: boolean;
+	linkHitUnderMore: boolean;
+	linkOverFoot: boolean;
+	linkHitOverFoot: boolean;
+	replyExtends: boolean;
+};
+
+const CT_WRAPPING_LINK =
+	"see the full seat and room plan for the day of your visit and how to get to us by bus or by car and where to park and how to pay if you are not on the list yet";
+
+/** Probes the link's edges next to Reply, More and the foot button (runs in the page). */
+const readCtTap = (input: { scope: string; label: string }): CtTap => {
+	const article = document.querySelector(`${input.scope} article[data-comment-id="lena"]`) as HTMLElement;
+	const find = (selector: string) => article.querySelector(selector) as HTMLElement;
+	// The probe needs a link that starts on the body's first line, runs under Reply and More and
+	// wraps down to the foot button, so it makes the body one long link itself.
+	const anchor = find(".comment-thread-body a");
+	anchor.textContent = input.label;
+	anchor.parentElement?.replaceChildren(anchor);
+	article.scrollIntoView({ block: "center" });
+	const reply = find(".comment-thread-reply").getBoundingClientRect();
+	const more = find(".comment-thread-more").getBoundingClientRect();
+	const foot = find(".comment-thread-foot").getBoundingClientRect();
+	const link = find(".comment-thread-body a");
+	const lines = [...link.getClientRects()];
+	const first = lines.at(0) as DOMRect;
+	const last = lines.at(-1) as DOMRect;
+	const hit = (el: Element, x: number, y: number) => {
+		const top = document.elementFromPoint(x, y);
+		return top !== null && article.contains(top) && el.contains(top);
+	};
+	const under = (control: DOMRect) => Math.min(control.left + control.width / 2, first.right - 2);
+	const frame = article.getBoundingClientRect();
+	return {
+		rects: [".comment-thread-reply", ".comment-thread-more", ".comment-thread-foot"].map((selector) => {
+			const rect = find(selector).getBoundingClientRect();
+			return { name: selector, x: rect.x - frame.x, y: rect.y - frame.y, w: rect.width, h: rect.height };
+		}),
+		linkUnderReply: under(reply) > reply.left && under(more) > more.left,
+		linkHitUnderReply: hit(link, under(reply), first.top + 2),
+		linkHitUnderMore: hit(link, under(more), first.top + 2),
+		linkOverFoot: Math.max(foot.left + 4, last.left + 2) < Math.min(foot.right, last.right),
+		linkHitOverFoot: hit(link, Math.max(foot.left + 4, last.left + 2), last.bottom - 2),
+		replyExtends: hit(find(".comment-thread-reply"), reply.left + reply.width / 2, reply.top - 3),
+	};
+};
+
+type CtBox = { left: number; top: number; right: number; bottom: number; width: number; height: number };
+
+const readCtMenu = (selector: string): CtBox | null => {
+	const menu = document.querySelector(selector);
+	if (menu === null) return null;
+	const box = menu.getBoundingClientRect();
+	return {
+		left: box.left,
+		top: box.top,
+		right: window.innerWidth - box.right,
+		bottom: window.innerHeight - box.bottom,
+		width: box.width,
+		height: box.height,
+	};
+};
+
+type CtDelete = {
+	dialog: boolean;
+	outer: boolean;
+	menu: boolean;
+	focusText: string | null;
+	focus: string | null;
+	description: string | null;
+	body: string | null;
+	author: boolean;
+	replyShown: boolean;
+	confirmOnTop: boolean;
+};
+
+const readCtDelete = (input: { scope: string; dialog: string; outer: string; menu: string }): CtDelete => {
+	const dialog = document.querySelector(input.dialog);
+	const article = document.querySelector(`${input.scope} article[data-comment-id="lena"]`);
+	const active = document.activeElement;
+	const confirm = [...(dialog?.querySelectorAll("button") ?? [])].find((b) => b.textContent.trim() === "Delete");
+	const rect = confirm?.getBoundingClientRect();
+	const top = rect ? document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) : null;
+	const reply = document.querySelector(`${input.scope} article[data-comment-id="theo"]`);
+	return {
+		dialog: dialog !== null,
+		outer: document.querySelector(input.outer) !== null,
+		menu: document.querySelector(input.menu) !== null,
+		focusText: active instanceof HTMLButtonElement ? active.textContent.trim() : null,
+		focus: active?.getAttribute("data-comment-id") ?? null,
+		description: dialog?.querySelector(".alert-dialog-description")?.textContent ?? null,
+		body: article?.querySelector(".comment-thread-deleted")?.textContent ?? null,
+		author: article?.querySelector(".comment-thread-author") != null,
+		replyShown: (reply?.getClientRects().length ?? 0) > 0,
+		confirmOnTop: confirm !== undefined && top !== null && confirm.contains(top),
+	};
+};
+
+const ctReadDelete = (page: Page, scope: string) =>
+	page.evaluate(readCtDelete, { scope, dialog: CT_ALERT, outer: CT_OUTER, menu: CT_MENU });
+
+const ctOpenDelete = async (page: Page, scope: string) => {
+	await page.locator(`${ctArticle(scope, "lena")} .comment-thread-more`).click();
+	await page.getByRole("menuitem", { name: "Delete comment…" }).click();
+	await page.locator(CT_ALERT).waitFor({ state: "visible" });
+	await settle(page);
+};
+
+const ctConfirmDelete = async (page: Page, scope: string) => {
+	await page.locator(CT_ALERT).getByRole("button", { name: "Delete" }).click();
+	await page.locator(CT_ALERT).waitFor({ state: "detached" });
+	await page.locator(`${ctArticle(scope, "lena")} .comment-thread-deleted`).waitFor({ state: "visible" });
+	await settle(page);
+};
+
+const ctDeletedFailures = (label: string, seen: CtDelete): string[] => [
+	...ctWant("component", `${label}: text`, seen.body, "Comment deleted"),
+	...ctWant("component", `${label}: focus on the same comment`, seen.focus, "lena"),
+	...ctWant("component", `${label}: author gone`, seen.author, false),
+	...ctWant("component", `${label}: replies still visible`, seen.replyShown, true),
+];
+
+type CtPaint = {
+	scheme: string;
+	text: string;
+	wantText: string;
+	author: string;
+	wantAuthor: string;
+	tint: string;
+	wantTint: string;
+	danger: string | null;
+	wantDanger: string;
+};
+
+const readCtPaint = (scope: string): CtPaint => {
+	const thread = document.querySelector(`${scope} .comment-thread`) as HTMLElement;
+	const article = thread.querySelector('article[data-comment-id="lena"]') as HTMLElement;
+	const probe = document.createElement("span");
+	thread.append(probe);
+	const of = (value: string) => {
+		probe.style.color = value;
+		return getComputedStyle(probe).color;
+	};
+	const item = document.querySelector('.dropdown-item[data-tone="error"]');
+	const seen = {
+		scheme: getComputedStyle(document.documentElement).colorScheme,
+		text: getComputedStyle(article.querySelector(".comment-thread-body") as HTMLElement).color,
+		wantText: of("var(--fg-muted)"),
+		author: getComputedStyle(article.querySelector(".comment-thread-author") as HTMLElement).color,
+		wantAuthor: of("var(--fg)"),
+		tint: getComputedStyle(article).backgroundColor,
+		wantTint: of("var(--bg-alt)"),
+		danger: item === null ? null : getComputedStyle(item).color,
+		wantDanger: of("var(--error-fg)"),
+	};
+	probe.remove();
+	return seen;
+};
+
+type CtPlain = {
+	bodies: number;
+	prose: number;
+	sizes: string[];
+	wantSize: string;
+	spacing: number;
+	spilled: number;
+	hidden: number;
+	overflow: number;
+};
+
+/** Takes `.prose` off every body (what not loading prose.css leaves) and reads what remains. */
+const readCtPlain = (scope: string): CtPlain => {
+	const thread = document.querySelector(`${scope} .comment-thread`) as HTMLElement;
+	const bodies = [...thread.querySelectorAll<HTMLElement>(".comment-thread-body")];
+	for (const body of bodies) body.classList.remove("prose");
+	const second = document.createElement("p");
+	second.textContent = "a second paragraph";
+	bodies.at(0)?.append(second);
+	const probe = document.createElement("span");
+	probe.style.fontSize = "var(--text-sm)";
+	thread.append(probe);
+	const wantSize = getComputedStyle(probe).fontSize;
+	probe.remove();
+	const shown = bodies.filter((body) => body.getClientRects().length > 0);
+	return {
+		bodies: shown.length,
+		prose: thread.querySelectorAll(".prose").length,
+		sizes: [...new Set(shown.map((body) => getComputedStyle(body).fontSize))],
+		wantSize,
+		spacing:
+			Number.parseFloat(getComputedStyle(second).marginTop) / Number.parseFloat(getComputedStyle(second).fontSize),
+		spilled: shown.filter((body) => body.scrollWidth > body.clientWidth).length,
+		hidden: shown.filter((body) => body.getBoundingClientRect().height === 0).length,
+		overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+	};
+};
+
+type CtShrink = Record<"row" | "rowFixed" | "fit" | "centred" | "centredFixed" | "available", number>;
+
+/** The docs page's width advice, tried on a real thread (runs in the page). */
+const readCtShrink = (scope: string): CtShrink => {
+	const thread = document.querySelector(`${scope} .comment-thread`) as HTMLElement;
+	const wrap = document.createElement("div");
+	thread.before(wrap);
+	wrap.append(thread);
+	const measure = (wrapper: string, own: string) => {
+		wrap.style.cssText = wrapper;
+		thread.style.cssText = own;
+		return thread.getBoundingClientRect().width;
+	};
+	const column = "display:flex;flex-direction:column;align-items:center";
+	return {
+		available: wrap.getBoundingClientRect().width,
+		row: measure("display:flex", ""),
+		rowFixed: measure("display:flex", "flex:1;min-width:0"),
+		fit: measure("", "width:fit-content"),
+		centred: measure(column, ""),
+		centredFixed: measure(column, "width:100%"),
+	};
+};
+
+const commentThreadChecks: Check[] = [
+	{
+		name: "comment-thread-guides",
+		route: CT_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(`${ctArticle(CT_BLOG, "tom")} .comment-thread-body`).hover();
+			await settle(page);
+			const wide = await page.evaluate(readCtGuides, CT_BLOG);
+			const tint = await page.evaluate(readCtTint, { scope: CT_BLOG, id: "tom" });
+			await capture("wide", CT_BLOG);
+			await page.setViewportSize(MOBILE);
+			await page.locator(`${ctArticle(CT_BLOG, "ana")} .comment-thread-continue`).click();
+			await settle(page);
+			const narrow = await page.evaluate(readCtGuides, CT_BLOG);
+			await capture("wrapped", CT_BLOG);
+			return { wide, narrow, tint };
+		},
+		failures: (seen) => {
+			const wide = seen.wide as CtGuide[];
+			const narrow = seen.narrow as CtGuide[];
+			const deep = narrow.find((row) => row.id === "alexandra");
+			return [
+				...ctWant("demo", "blog comments on screen", wide.length, 7),
+				...ctWant("demo", "five levels", Math.max(0, ...wide.map((row) => row.level)), 4),
+				...ctWant("demo", "the long byline wraps at 390px", (deep?.bylineHeight ?? 0) > 34, true),
+				...ctWant("check", "wrapped byline has an elbow to measure", typeof deep?.elbowGap, "number"),
+				...ctGuideFailures("1280", wide, 9),
+				...ctGuideFailures("390", narrow, 3),
+				...ctTintFailures("hover tom", seen.tint as CtTint),
+			];
+		},
+	},
+	{
+		name: "comment-thread-wide",
+		route: CT_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page) => ({ seen: await page.evaluate(readCtLayout, CT_BLOG) }),
+		failures: (result) => {
+			const seen = result.seen as CtLayout;
+			return [
+				...ctWant("demo", "the thread is wider than 420px", seen.threadWidth > 420, true),
+				...ctWant("component", "Continue controls", seen.continues, 0),
+				...ctWant("component", "section lines", seen.lines, []),
+				...ctWant("component", "visible Replying to lines", Object.keys(seen.targets), []),
+				...ctWant("component", "level 4 indent steps", seen.indentOfDeepest, 4),
+			];
+		},
+	},
+	{
+		name: "comment-thread-compose",
+		route: CT_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const box = ctBox(CT_BLOG, "tom");
+			const added = `${CT_BLOG} .comment-thread > .comment-thread-editor`;
+			const add = `${CT_BLOG} .comment-thread-add`;
+			await page.locator(`${ctArticle(CT_BLOG, "tom")} .comment-thread-reply`).click();
+			await settle(page);
+			const opened = await ctState(page, CT_BLOG, box);
+			await page.keyboard.type("   ");
+			await settle(page);
+			const blank = await ctState(page, CT_BLOG, box);
+			await page.locator(`${box} textarea`).fill("Held for fifteen minutes.");
+			await settle(page);
+			await capture("open", CT_BLOG);
+			await page.locator(`${box} .comment-thread-send`).click();
+			const sending = await ctState(page, CT_BLOG, box);
+			await capture("sending", box);
+			await page.locator(box).waitFor({ state: "detached" });
+			await settle(page);
+			const sent = await ctState(page, CT_BLOG, box);
+			const reply = await page.locator(`${ctArticle(CT_BLOG, "blog-1")} .comment-thread-body`).textContent();
+
+			const place = await page.evaluate(
+				(selector) => document.querySelector(selector)?.previousElementSibling?.className ?? null,
+				add,
+			);
+			await page.locator(add).click();
+			await settle(page);
+			const fresh = await ctState(page, CT_BLOG, added);
+			await page.locator(`${added} textarea`).fill("Thanks all.");
+			await page.locator(`${added} .comment-thread-send`).click();
+			await page.locator(added).waitFor({ state: "detached" });
+			await settle(page);
+			const posted = await ctState(page, CT_BLOG, added);
+			const addFocused = await page.locator(add).evaluate((el) => el === document.activeElement);
+			return { opened, blank, sending, sent, reply, place, fresh, posted, addFocused };
+		},
+		failures: (seen) => {
+			const opened = seen.opened as CtState;
+			const blank = seen.blank as CtState;
+			const sending = seen.sending as CtState;
+			const sent = seen.sent as CtState;
+			const fresh = seen.fresh as CtState;
+			const posted = seen.posted as CtState;
+			return [
+				...ctWant("component", "Reply focuses the box", [opened.focus, opened.focusInBox], ["textarea", true]),
+				...ctWant("component", "caption", opened.caption, "Replying to Tom Ellis"),
+				...ctWant("component", "guides continue past the box", opened.guides, ["tree-guide-line"]),
+				...ctWant("component", "Send disabled with no text", opened.sendDisabled, true),
+				...ctWant("component", "Send disabled for spaces", blank.sendDisabled, true),
+				...ctWant("check", "read while still sending", sending.sending, "Sending…"),
+				...ctWant("component", "sending: read only", sending.readOnly, true),
+				...ctWant("component", "sending: Send disabled", sending.sendDisabled, true),
+				...ctWant("component", "sending: button still named", sending.sendName, "Send reply"),
+				...ctWant("component", "sending: Cancel hidden", sending.cancel, false),
+				...ctWant("component", "sending: focus stays in the field", sending.focus, "textarea"),
+				...ctWant("component", "success returns focus to Reply", sent.focus, "reply:tom"),
+				...ctWant("component", "status", sent.status, "Reply sent."),
+				...ctWant("demo", "the new reply is there", seen.reply, "Held for fifteen minutes."),
+				...ctWant("component", "Add comment follows the last comment", seen.place, "comment-thread-list"),
+				...ctWant("component", "Add comment focuses the box", fresh.focus, "textarea"),
+				...ctWant("component", "new comment caption", fresh.caption, "New comment"),
+				...ctWant("component", "new comment button", fresh.send, "Post comment"),
+				...ctWant("component", "status after posting", posted.status, "Comment posted."),
+				...ctWant("component", "posting returns focus to Add comment", seen.addFocused, true),
+			];
+		},
+	},
+	{
+		name: "comment-thread-failed",
+		route: CT_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const box = ctBox(CT_FAILING, "noor");
+			await page.locator(CT_FAILING).getByRole("button", { name: "fail next send" }).click();
+			await page.locator(`${ctArticle(CT_FAILING, "noor")} .comment-thread-reply`).click();
+			await page.locator(`${box} textarea`).fill("Yes, one guest each.");
+			await ctTag(page, box);
+			await page.locator(`${box} .comment-thread-send`).click();
+			await page.locator(`${box} .comment-thread-alert`).waitFor({ state: "visible" });
+			await settle(page);
+			const failed = await ctState(page, CT_FAILING, box);
+			await capture("failed", CT_FAILING);
+			await page.keyboard.press("Enter");
+			await page.locator(box).waitFor({ state: "detached" });
+			await settle(page);
+			const retried = await ctState(page, CT_FAILING, box);
+			const reply = await page.locator(`${ctArticle(CT_FAILING, "failing-1")} .comment-thread-body`).textContent();
+			return { failed, retried, reply };
+		},
+		failures: (seen) => {
+			const failed = seen.failed as CtState;
+			const retried = seen.retried as CtState;
+			return [
+				...ctWant("component", "same textarea element", failed.sameField, true),
+				...ctWant("component", "draft kept", failed.value, "Yes, one guest each."),
+				...ctWant("component", "focus on Retry", failed.focus, "send:"),
+				...ctWant("component", "button says Retry", failed.send, "Retry"),
+				...ctWant("component", "message", failed.alert, "Not sent. Your draft is still here."),
+				...ctWant("component", "message visible", failed.alertShown, true),
+				...ctWant("component", "message describes the field", failed.described, failed.alert),
+				...ctWant("component", "Cancel available", failed.cancel, true),
+				...ctWant("component", "retry returns focus to Reply", retried.focus, "reply:noor"),
+				...ctWant("component", "status", retried.status, "Reply sent."),
+				...ctWant("demo", "the retried reply is there", seen.reply, "Yes, one guest each."),
+			];
+		},
+	},
+	{
+		name: "comment-thread-delete",
+		route: CT_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await ctOpenDelete(page, CT_BOOKING);
+			const asked = await ctReadDelete(page, CT_BOOKING);
+			await capture("dialog", CT_ALERT);
+			await ctConfirmDelete(page, CT_BOOKING);
+			const deleted = await ctReadDelete(page, CT_BOOKING);
+			await capture("deleted", CT_BOOKING);
+			return { asked, deleted };
+		},
+		failures: (seen) => {
+			const asked = seen.asked as CtDelete;
+			return [
+				...ctWant("component", "dialog open", asked.dialog, true),
+				...ctWant("component", "dialog starts on Cancel", asked.focusText, "Cancel"),
+				...ctWant("component", "dialog description", asked.description, "Replies stay in place."),
+				...ctDeletedFailures("deleted", seen.deleted as CtDelete),
+			];
+		},
+	},
+	{
+		name: "comment-thread-continue-390",
+		route: CT_ROUTE,
+		viewport: MOBILE,
+		touch: true,
+		measure: async (page, capture) => {
+			const toggle = page.locator(`${ctArticle(CT_BLOG, "ana")} .comment-thread-continue`);
+			const back = page.locator(
+				`${CT_BLOG} .comment-thread-section-open > .comment-thread-back-item .comment-thread-back`,
+			);
+			const read = () => page.evaluate(readCtLayout, CT_BLOG);
+			await toggle.scrollIntoViewIfNeeded();
+			await settle(page);
+			const closed = await read();
+			await capture("closed", CT_BLOG);
+			await toggle.focus();
+			await page.keyboard.press("Tab");
+			const tabbed = await read();
+			await toggle.tap();
+			await settle(page);
+			const open = await read();
+			await capture("open", CT_BLOG);
+			await back.tap();
+			await settle(page);
+			const fromEnd = await read();
+			await toggle.tap();
+			await settle(page);
+			await toggle.tap();
+			await settle(page);
+			const fromTop = await read();
+			return { closed, tabbed, open, fromEnd, fromTop };
+		},
+		failures: (seen) => {
+			const closed = seen.closed as CtLayout;
+			const tabbed = seen.tabbed as CtLayout;
+			const open = seen.open as CtLayout;
+			const fromEnd = seen.fromEnd as CtLayout;
+			const fromTop = seen.fromTop as CtLayout;
+			return [
+				...ctWant("demo", "the thread is narrow", closed.threadWidth <= 420, true),
+				...ctWant("component", "closed: control text", closed.continueText, "Continue thread · 2 replies"),
+				...ctWant("component", "closed: aria-expanded", closed.expanded, "false"),
+				...ctWant("component", "closed: section hidden", closed.sectionShown, false),
+				...ctWant("component", "closed: section lines", closed.lines, []),
+				...ctWant("component", "closed: Replying to lines", closed.targets, {}),
+				...ctWant("component", "Tab skips the closed section", tabbed.focus, "reply:sam"),
+				...ctWant("component", "open: aria-expanded", open.expanded, "true"),
+				...ctWant("component", "open: control text", open.continueText, "Back to thread"),
+				...ctWant("component", "open: section shown", open.sectionShown, true),
+				...ctNear("component", "open: section starts at no indent", open.sectionInset, 0),
+				...ctWant("component", "open: every reply in it, and Sam, says who it answers", open.targets, {
+					"tom-2": "Replying to Ana Díaz",
+					alexandra: "Replying to Tom Ellis",
+					sam: "Replying to Maya Chen",
+				}),
+				...ctWant("component", "open: a 1px line above and below", open.lines, ["1px/1px"]),
+				...ctWant("component", "open: deepest indent", open.indentOfDeepest, 1),
+				...ctWant("component", "open: sideways page scroll", open.overflow, 0),
+				...ctWant("component", "end Back closes", fromEnd.sectionShown, false),
+				...ctWant("component", "end Back focuses the first button", fromEnd.focus, "continue:ana"),
+				...ctWant("component", "first Back closes", fromTop.sectionShown, false),
+				...ctWant("component", "first Back keeps focus", fromTop.focus, "continue:ana"),
+			];
+		},
+	},
+	{
+		name: "comment-thread-header-390",
+		route: CT_ROUTE,
+		viewport: MOBILE,
+		touch: true,
+		measure: async (page, capture) => {
+			// A native click() opens the section without leaving a sticky hover tint behind.
+			await page.locator(`${ctArticle(CT_BLOG, "ana")} .comment-thread-continue`).evaluate((el: HTMLElement) => {
+				el.click();
+			});
+			const article = page.locator(ctArticle(CT_BLOG, "alexandra"));
+			await article.focus();
+			await settle(page);
+			const offsets = await article.evaluate((el: HTMLElement) => {
+				const range = document.createRange();
+				range.selectNodeContents(el.querySelector(".comment-thread-author") as HTMLElement);
+				const lines = [...range.getClientRects()];
+				const line = lines.at(0) as DOMRect;
+				const centre = (selector: string) => {
+					const box = (el.querySelector(selector) as HTMLElement).getBoundingClientRect();
+					return box.top + box.height / 2 - (line.top + line.height / 2);
+				};
+				const body = el.querySelector(".comment-thread-body") as HTMLElement;
+				return {
+					reply: centre(".comment-thread-reply"),
+					more: centre(".comment-thread-more"),
+					nameLines: lines.length,
+					spilled: body.scrollWidth - body.clientWidth,
+				};
+			});
+			const tint = await page.evaluate(readCtTint, { scope: CT_BLOG, id: "alexandra" });
+			await capture("long-name", ctArticle(CT_BLOG, "alexandra"));
+			return { offsets, tint };
+		},
+		failures: (seen) => {
+			const offsets = seen.offsets as { reply: number; more: number; nameLines: number; spilled: number };
+			const tint = seen.tint as CtTint;
+			return [
+				...ctWant("demo", "the long name wraps", offsets.nameLines > 1, true),
+				...ctNear("component", "Reply on the author's first line", offsets.reply, 0, 1.5),
+				...ctNear("component", "More on the author's first line", offsets.more, 0, 1.5),
+				...ctWant("component", "the name stays in its own column", tint.controlsGap >= 0, true),
+				...ctWant("component", "the long event key wraps", offsets.spilled, 0),
+				...ctTintFailures("focused alexandra", tint),
+			];
+		},
+	},
+	{
+		name: "comment-thread-tap-390",
+		route: CT_ROUTE,
+		viewport: MOBILE,
+		touch: true,
+		compareFine: true,
+		measure: async (page) => {
+			await page.locator(ctArticle(CT_BOOKING, "lena")).scrollIntoViewIfNeeded();
+			await settle(page);
+			return { seen: await page.evaluate(readCtTap, { scope: CT_BOOKING, label: CT_WRAPPING_LINK }) };
+		},
+		failures: (result, fine_result) => {
+			const seen = result.seen as CtTap;
+			const fine = fine_result.seen as CtTap;
+			return [
+				...seen.rects.flatMap((rect, index) => {
+					const other = fine.rects.at(index);
+					return (["x", "y", "w", "h"] as const).flatMap((key) =>
+						ctNear("component", `${rect.name} ${key} matches the fine pointer`, rect[key], other?.[key] ?? Number.NaN),
+					);
+				}),
+				...ctWant("check", "Reply has a tap extension above it", seen.replyExtends, true),
+				...ctWant("check", "the link runs under Reply and More", seen.linkUnderReply, true),
+				...ctWant("check", "the link's last line runs above the foot button", seen.linkOverFoot, true),
+				...ctWant("component", "a tap on the link under Reply hits the link", seen.linkHitUnderReply, true),
+				...ctWant("component", "a tap on the link under More hits the link", seen.linkHitUnderMore, true),
+				...ctWant("component", "a tap on the link above the foot hits the link", seen.linkHitOverFoot, true),
+			];
+		},
+	},
+	{
+		name: "comment-thread-menu-390",
+		route: CT_ROUTE,
+		viewport: MOBILE,
+		touch: true,
+		measure: async (page, capture) => {
+			await page.locator(`${ctArticle(CT_BLOG, "maya")} .comment-thread-more`).tap();
+			await page.locator(CT_MENU).waitFor({ state: "visible" });
+			await settle(page);
+			const menu = await page.evaluate(readCtMenu, CT_MENU);
+			await capture("menu", CT_MENU);
+			return { menu };
+		},
+		failures: (seen) => {
+			const menu = seen.menu as CtBox | null;
+			if (menu === null) return ["[component] no menu opened"];
+			return [
+				...ctWant("component", "menu has a size", menu.width > 0 && menu.height > 0, true),
+				...(["left", "top", "right", "bottom"] as const).flatMap((side) =>
+					ctWant("component", `menu inside the viewport (${side})`, menu[side] >= 0, true),
+				),
+			];
+		},
+	},
+	{
+		name: "comment-thread-menu-reply",
+		route: CT_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const box = ctBox(CT_BLOG, "maya");
+			const more = page.locator(`${ctArticle(CT_BLOG, "maya")} .comment-thread-more`);
+			const cancel = page.locator(`${box} .comment-thread-cancel`);
+			await more.click();
+			await page.getByRole("menuitem", { name: "Quote in reply" }).click();
+			await settle(page);
+			const clicked = await ctState(page, CT_BLOG, box);
+			await cancel.click();
+			await settle(page);
+			const cancelled = await ctState(page, CT_BLOG, box);
+			await more.focus();
+			await page.keyboard.press("Enter");
+			await page.getByRole("menuitem", { name: "Quote in reply" }).waitFor({ state: "visible" });
+			await settle(page);
+			await page.keyboard.press("Enter");
+			await settle(page);
+			const keyed = await ctState(page, CT_BLOG, box);
+			return { clicked, cancelled, keyed };
+		},
+		failures: (seen) => {
+			const quote = "> Can the same person hold two seats?\n\n";
+			const cancelled = seen.cancelled as CtState;
+			return [
+				...(["clicked", "keyed"] as const).flatMap((path) => {
+					const state = seen[path] as CtState;
+					return [
+						...ctWant("component", `${path}: focus in the box`, [state.focus, state.focusInBox], ["textarea", true]),
+						...ctWant("demo", `${path}: quoted text`, state.value, quote),
+						...ctWant("component", `${path}: caret at the end`, state.caret, [quote.length, quote.length]),
+					];
+				}),
+				...ctWant("component", "Cancel returns to More", cancelled.focus, "more:maya"),
+			];
+		},
+	},
+	{
+		name: "comment-thread-reorder",
+		route: CT_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			const box = ctBox(CT_BLOG, "jo");
+			// A native click() leaves focus where it is, unlike a pointer press.
+			const sort = () =>
+				page
+					.locator(CT_BLOG)
+					.getByRole("button", { name: "newest first" })
+					.evaluate((el: HTMLElement) => {
+						el.click();
+					});
+			const firstId = () => page.locator(`${CT_BLOG} article[data-comment-id]`).first().getAttribute("data-comment-id");
+			await page.locator(`${ctArticle(CT_BLOG, "jo")} .comment-thread-reply`).click();
+			await page.locator(`${box} textarea`).fill("half a thought");
+			await page.locator(`${box} textarea`).evaluate((field: HTMLTextAreaElement) => {
+				field.setSelectionRange(2, 6);
+			});
+			await ctTag(page, box);
+			await sort();
+			await settle(page);
+			const reversed = await ctState(page, CT_BLOG, box);
+			const top = await firstId();
+			await sort();
+			await settle(page);
+			const restored = await ctState(page, CT_BLOG, box);
+			await page.locator(`${ctArticle(CT_BLOG, "maya")} .comment-thread-reply`).focus();
+			await sort();
+			await settle(page);
+			const button = await ctState(page, CT_BLOG, box);
+			return { reversed, top, restored, button };
+		},
+		failures: (seen) => [
+			...ctWant("demo", "newest first moves Jo to the top", seen.top, "jo"),
+			...(["reversed", "restored"] as const).flatMap((step) => {
+				const state = seen[step] as CtState;
+				return [
+					...ctWant("component", `${step}: same field`, state.sameField, true),
+					...ctWant("component", `${step}: field still focused`, state.focus, "textarea"),
+					...ctWant("component", `${step}: text and selection`, [state.value, state.caret], ["half a thought", [2, 6]]),
+				];
+			}),
+			...ctWant("component", "a focused button keeps focus", (seen.button as CtState).focus, "reply:maya"),
+		],
+	},
+	{
+		name: "comment-thread-modal",
+		route: CT_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.getByRole("button", { name: "open the conversation" }).click();
+			await page.locator(CT_OUTER).waitFor({ state: "visible" });
+			await settle(page);
+			await page.locator(`${ctArticle(CT_OUTER, "lena")} .comment-thread-more`).click();
+			await page.locator(CT_MENU).waitFor({ state: "visible" });
+			await settle(page);
+			const menu = await page.evaluate(readCtMenu, CT_MENU);
+			await capture("menu", CT_OUTER);
+			await page.keyboard.press("Escape");
+			await settle(page);
+			const escaped = await ctReadDelete(page, CT_OUTER);
+			const draft = page.locator(`${ctBox(CT_OUTER, "theo")} textarea`);
+			await page.locator(`${ctArticle(CT_OUTER, "theo")} .comment-thread-reply`).click();
+			await draft.fill("half a thought");
+			await ctOpenDelete(page, CT_OUTER);
+			const asked = await ctReadDelete(page, CT_OUTER);
+			await capture("dialog", CT_ALERT);
+			await page.keyboard.press("Tab");
+			await settle(page);
+			const tabbed = await ctReadDelete(page, CT_OUTER);
+			await page.keyboard.press("Escape");
+			await settle(page);
+			const dismissed = await ctReadDelete(page, CT_OUTER);
+			const kept = dismissed.outer ? await draft.inputValue() : null;
+			await ctOpenDelete(page, CT_OUTER);
+			await ctConfirmDelete(page, CT_OUTER);
+			const deleted = await ctReadDelete(page, CT_OUTER);
+			return { menu, escaped, asked, tabbed, dismissed, kept, deleted };
+		},
+		failures: (seen) => {
+			const escaped = seen.escaped as CtDelete;
+			const asked = seen.asked as CtDelete;
+			const deleted = seen.deleted as CtDelete;
+			return [
+				...ctWant("component", "the menu opens in the modal", seen.menu !== null, true),
+				...ctWant("component", "Escape closes the menu", escaped.menu, false),
+				...ctWant("component", "Escape keeps the modal", escaped.outer, true),
+				...ctWant("component", "confirm dialog starts on Cancel", asked.focusText, "Cancel"),
+				...ctWant("component", "confirm dialog is on top", asked.confirmOnTop, true),
+				...ctWant("component", "Tab reaches Delete", (seen.tabbed as CtDelete).focusText, "Delete"),
+				...ctWant("component", "Escape closes the confirmation", (seen.dismissed as CtDelete).dialog, false),
+				...ctWant("component", "Escape on the confirmation keeps the modal", (seen.dismissed as CtDelete).outer, true),
+				...ctWant("component", "the draft is intact", seen.kept, "half a thought"),
+				...ctWant("component", "modal still open after deleting", deleted.outer, true),
+				...ctDeletedFailures("in modal", deleted),
+			];
+		},
+	},
+	{
+		name: "comment-thread-forced-dark",
+		route: CT_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			// readCtPaint resolves each token through one reused probe span, so it must not transition.
+			await ctNoTransitions(page);
+			const body = page.locator(`${ctArticle(CT_BOOKING, "lena")} .comment-thread-time`);
+			await body.hover();
+			await settle(page);
+			const before = await page.evaluate(readCtPaint, CT_BOOKING);
+			await page.evaluate(() => {
+				document.documentElement.dataset.theme = "dark";
+			});
+			await page.locator(`${ctArticle(CT_BOOKING, "lena")} .comment-thread-more`).click();
+			await page.locator(CT_MENU).waitFor({ state: "visible" });
+			await settle(page);
+			const after = await page.evaluate(readCtPaint, CT_BOOKING);
+			await capture("forced-dark", CT_BOOKING);
+			return { before, after };
+		},
+		failures: (seen) => {
+			const before = seen.before as CtPaint;
+			const after = seen.after as CtPaint;
+			return [
+				...ctWant("component", "color-scheme", after.scheme, "dark"),
+				...ctWant(
+					"check",
+					"forcing dark changes a light page's text",
+					before.scheme === "dark" || before.text !== after.text,
+					true,
+				),
+				...ctWant("component", "body text follows --fg-muted (prose)", after.text, after.wantText),
+				...ctWant("component", "author follows --fg", after.author, after.wantAuthor),
+				...ctWant("component", "tint follows --bg-alt", after.tint, after.wantTint),
+				...ctWant("component", "delete item follows --error-fg", after.danger, after.wantDanger),
+			];
+		},
+	},
+	{
+		name: "comment-thread-no-prose",
+		route: CT_ROUTE,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			await ctNoTransitions(page);
+			const seen = await page.evaluate(readCtPlain, CT_BLOG);
+			await settle(page);
+			await capture("plain", CT_BLOG);
+			return { seen };
+		},
+		failures: (result) => {
+			const seen = result.seen as CtPlain;
+			return [
+				...ctWant("check", "no .prose left", seen.prose, 0),
+				...ctWant("demo", "bodies on screen", seen.bodies > 3, true),
+				...ctWant("component", "body size without prose.css", seen.sizes, [seen.wantSize]),
+				...ctNear("component", "space between paragraphs, in em", seen.spacing, 1, 0.05),
+				...ctWant("component", "bodies spilling sideways", seen.spilled, 0),
+				...ctWant("component", "bodies with no height", seen.hidden, 0),
+				...ctWant("component", "sideways page scroll", seen.overflow, 0),
+			];
+		},
+	},
+	{
+		name: "comment-thread-nojs",
+		route: CT_ROUTE,
+		viewport: MOBILE,
+		javaScript: false,
+		measure: async (page, capture) => {
+			const blog = await page.evaluate(readCtLayout, CT_BLOG);
+			const unshown = await page
+				.locator(".comment-thread article")
+				.evaluateAll((all) =>
+					all.filter((el) => el.getClientRects().length === 0).map((el) => el.getAttribute("data-comment-id")),
+				);
+			await capture("blog", CT_BLOG);
+			return { blog, unshown };
+		},
+		failures: (seen) => {
+			const blog = seen.blog as CtLayout;
+			return [
+				...ctWant("demo", "the thread is narrow", blog.threadWidth <= 420, true),
+				...ctWant("component", "comments not on screen, collapsed branches included", seen.unshown, []),
+				...ctWant("component", "inert Continue controls", blog.continues, 0),
+				...ctWant("component", "level 4 indent steps", blog.indentOfDeepest, 4),
+				...ctWant("component", "section lines", blog.lines, []),
+				...ctWant("component", "sideways page scroll", blog.overflow, 0),
+			];
+		},
+	},
+	{
+		// The docs page says shrink-to-fit parents need a width: hold it to that.
+		name: "comment-thread-shrink",
+		route: CT_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page) => {
+			await ctNoTransitions(page);
+			return { seen: await page.evaluate(readCtShrink, CT_BLOG) };
+		},
+		failures: (result) => {
+			const seen = result.seen as CtShrink;
+			return [
+				...ctWant("check", "there is width to take", seen.available > 420, true),
+				...ctWant("demo", "docs claim: collapses in a flex row", seen.row < 1, true),
+				...ctWant("demo", "docs claim: collapses at width fit-content", seen.fit < 1, true),
+				...ctWant("demo", "docs claim: collapses in a centred column", seen.centred < 1, true),
+				...ctNear("component", "flex 1 and min-width 0 fill the row", seen.rowFixed, seen.available, 1),
+				...ctNear("component", "width 100% fills the column", seen.centredFixed, seen.available, 1),
+			];
+		},
+	},
+];
+CHECKS.push(...commentThreadChecks);
+
 const wanted = (slug: string) => !only || only.includes(slug);
 // --only doubles as a check filter: a name in the list runs that check alone (page slugs are
 // unaffected), so a single failing check can be rerun without a full docs build sweep.
@@ -8179,7 +9275,7 @@ const main = async () => {
 	for (const check of checkList) {
 		if (aborted) break;
 		for (const theme of THEMES) {
-			const page = await openPage(browser, theme, check.viewport, check.route, check.touch);
+			const page = await openPage(browser, theme, check.viewport, check.route, check.touch, check.javaScript);
 			const prefix = `${check.name} [${theme}]`;
 			const misses: string[] = [];
 			// Fail fast when the touch context doesn't actually emulate a coarse pointer.

@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.4.0
+
+One new component: **CommentThread** for blog comments and booking conversations. No breaking changes.
+
+### Added
+
+- **`CommentThread`** (+ `CommentThreadProps`, `CommentThreadText`, `CommentItem`, `LiveComment`, `DeletedComment`, `CommentRole`, `CommentTime`, `CommentAction`, `CommentRow`) draws nested `items` with Tree's guide lines and a compact byline, with `renderBody` drawing each body. `onReply` and `onComment` open a reply box in place; a send that fails keeps the draft and offers Retry, and `errorMessage` sets the message. `onDelete` confirms first, on comments marked `canDelete`, and a deleted parent keeps its replies. `actions` adds More menu entries that can open the reply box with quoted text. `collapsed`, `defaultCollapsed` and `onCollapsedChange` control branches, and `text` overrides the strings. In a container up to 420px wide, replies past two indents open through "Continue thread" and each says who it answers. Without JavaScript every comment is shown, and a narrow container indents as a wide one does.
+- **`buildComments`** turns flat rows with `parentId` into the tree, and keeps the replies of a missing parent under a "Comment deleted" entry.
+
+### Fixed
+
+- **Stacked Modals:** with an AlertDialog, `confirmDialog()` or a second Modal open over a Modal, Escape closed both (losing anything typed in the outer one) and Tab stuck on the top dialog's first button. Only the topmost open Modal now handles Escape and the focus trap, and closing a Modal underneath another leaves focus in the top one.
+
+### Notes
+
+- **The look is the owner's choice** (2026-12-26): guide lines with a compact byline and no avatar, the reply box under the comment being answered, and "Continue thread" on narrow containers. An opened section is marked off by a line above and below, a second "Back to thread" and "Replying to" on each reply in it.
+- **Tree is unchanged.** CommentThread reuses its guide line classes; Tree's API, markup and CSS are the same, and it remains the choice for a read-only outline.
+- **Give it a width in shrink-to-fit parents.** CommentThread measures its own width, so in a flex row, `width: fit-content` or a centred column it needs `flex: 1; min-width: 0` or `width: 100%`.
+
 ## 1.3.0
 
 Five new components: **OverlapFinder** for shared working time across time zones, **ImpactPreview** for who gains and loses access, **SettingTrace** for where a setting's value comes from, **OtpInput** for one-time codes and **HoverCard** for rich link previews. AlertDialog gains a body and focus hooks, and Modal Patterns gains a "Confirm with a code" recipe built from three of them. No breaking changes.

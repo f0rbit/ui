@@ -142,6 +142,23 @@ is a full-height inner `.btn` with `border-inline-start: 1px solid var(--border)
 - **The "Confirm with a code" recipe** (Modal Patterns, `ConfirmWithCodeDemo.tsx`) injects its verifier (`createFakeVerifier(accepted, schedule)`), never a `fetch`. The OtpInput's `aria-describedby` points at the id the demo's `errorMessage` renders, so it is set only while `failed()`. `retryFocus` calls `select()` before returning the field, so the wrong code is retyped in place. Its docs-shots check is `confirm-with-code`.
 - **docs-shots `page.evaluate` callbacks can't close over module constants:** they run in the browser. Pass selectors in as the argument (`CODE_SCOPE`).
 
+## CommentThread patterns (1.4.0)
+
+- **Key live lists by id** (`<For keyed={(x) => x.id}>`) when a row holds focus or input. Default keying rebuilds the row when an immutable update replaces its object. Keyed callbacks receive accessors, so read them only inside JSX.
+- **A keyed row that moves still loses focus:** reordering re-inserts the node and the browser blurs it. CommentThread reads `document.activeElement` in a `createEffect` compute (which runs before rows move) and refocuses in its apply (after) when focus fell to `body`.
+- **Without JavaScript** (`@media (scripting: none)`) every reply shows, collapsed branches included, and a narrow thread indents like a wide one, with no narrow sections (`comment-thread-nojs` check, `javaScript: false`).
+- **`.tree-guide-*` are shared classes** owned by `tree.css`. A consumer sets `--tree-indent` and `--tree-elbow` on its own row.
+- **Phone depth is a container query over full server markup**, never measurement. Sections start every third level when narrow and every ninth when wide.
+- **"Replying to" is required on every reply in a continued section**, and on the reply after it. Without it, replies are credited to the wrong person. The lines around the section and the second "Back to thread" are owner decision Q1 A (2026-12-26).
+- **The entry tint stays inside the component's box:** 8px past the text on each side, no negative margins. A page that wants its heading in line with the comment text insets the heading.
+- **No avatar, by owner decision (2:C, 2026-12-26).** Don't add one as a fix.
+- **A size-contained root has no content width.** `container-type: inline-size` collapses to zero in a flex row, `width: fit-content` or a centred column. It is documented, not patched (`comment-thread-shrink` check).
+- **Async forms:** keep status in a signal written by settle handlers so the field's node survives. Park focus on the field before disabling Send, and guard doubles with a plain `Set`.
+- **`onFlush` can't be called from `onCleanup`;** use `onSettled`.
+- **`fireEvent` flushes between clicks**, so a double-click guard is only tested with two native `.click()` calls.
+- **`DropdownItem` spreads rest after its class**, so a passed `class` replaces `dropdown-item`. Use a data attribute.
+- **Modal stack:** every open Modal has its own `document` keydown listener, and only the last entry of `openModals` in `modal.tsx` (a plain array in open order) acts on it. A Modal closed from underneath moves no focus and hands its opener to the one above.
+
 ## Scripts
 
 ```bash

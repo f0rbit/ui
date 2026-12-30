@@ -161,6 +161,8 @@ import type { TreeNodeState } from "@f0rbit/ui";
 
 <TreeThreadDemo client:load />
 
+This suits a read-only discussion. If people reply to each other, use [CommentThread](/ui/components/comment-thread/), which adds reply boxes, drafts, delete and ordinary Tab order.
+
 Notes:
 
 - The body zone renders whenever `renderBody` is provided, collapsed or not — a collapsed node's body is where a "N replies hidden" note belongs. Without `renderBody`, rows render exactly as before.

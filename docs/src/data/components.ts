@@ -2125,6 +2125,47 @@ export const components: ComponentMeta[] = [
 			"Expecting the trigger to be styled — HoverCard ships only the card surface",
 		],
 	},
+	{
+		name: "CommentThread",
+		description: "Nested comments with inline replies, drafts that survive a failed send and a depth limit on phones.",
+		importStatement: 'import { CommentThread, buildComments } from "@f0rbit/ui";',
+		props: [
+			{ name: "label", type: "string", description: "Accessible name of the region" },
+			{ name: "items", type: "readonly CommentItem<T>[]", description: "The comment tree; buildComments turns flat rows into it" },
+			{ name: "renderBody", type: "(body: T, id: string) => JSX.Element", description: "Renders one comment body" },
+			{ name: "onComment", type: "(text: string) => void | Promise<void>", description: "Posts a new comment; omit to remove the button" },
+			{ name: "onReply", type: "(parent: LiveComment<T>, text: string) => void | Promise<void>", description: "Sends a reply; omit to remove Reply" },
+			{ name: "onDelete", type: "(comment: LiveComment<T>) => void | Promise<void>", description: "Deletes a comment marked canDelete, after a confirm step" },
+			{ name: "actions", type: "(comment: LiveComment<T>) => readonly CommentAction[]", description: "Extra More menu entries, listed above Delete" },
+			{ name: "collapsed", type: "readonly string[]", description: "Controlled closed branch ids" },
+			{ name: "defaultCollapsed", type: "readonly string[]", description: "Initially closed branch ids" },
+			{ name: "onCollapsedChange", type: "(ids: string[]) => void", description: "Called when a branch opens or closes" },
+			{ name: "errorMessage", type: "(error: unknown) => string", description: "Message for a failed send" },
+			{ name: "text", type: "Partial<CommentThreadText>", description: "Overrides for any string" },
+		],
+		examples: [
+			{ title: "Read only", code: '<CommentThread label="Archive" items={items} renderBody={(body) => <p>{body}</p>} />' },
+			{
+				title: "Replies from flat rows",
+				code: '<CommentThread\n  label="Booking conversation"\n  items={buildComments(rows)}\n  renderBody={(body) => <p>{body}</p>}\n  onReply={(parent, text) => api.reply(parent.id, text)}\n/>',
+			},
+		],
+		accessibilityNotes: [
+			"Nested lists of articles, not role=tree: every link and button is in Tab order",
+			"Repeated buttons are named by author, such as Reply to Maya Chen",
+			"Sending, failing and deleting keep focus inside the thread; a failed send focuses Retry",
+		],
+		compositionPatterns: [
+			"Put it under the post or booking it belongs to, and show Skeleton while comments load",
+			"Add an Edit entry through actions and swap what renderBody shows",
+		],
+		commonMistakes: [
+			"Expecting the component to add or remove comments: update items before your promise resolves",
+			"Leaving it in a shrink-to-fit parent without a width, where it collapses",
+			"Treating canReply and canDelete as security: the server must check too",
+			"Formatting relative time in the browser, so hydrated text differs from the server's",
+		],
+	},
 ];
 
 export const componentsByName = new Map(components.map(c => [c.name, c]));

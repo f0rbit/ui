@@ -803,6 +803,90 @@ export const cases: Record<string, () => JSX.Element> = {
 	),
 };
 
+// --- CommentThread (1.4.0): appended as one self-contained block ---
+import { CommentThread, type CommentItem, type DeletedComment, type LiveComment } from "../src/index";
+
+const threadTime = (): LiveComment<string>["time"] => ({ text: "2h ago", iso: "2026-12-26T10:00:00Z" });
+const threadLive = (
+	id: string,
+	author: string,
+	body: string,
+	replies?: readonly CommentItem<string>[],
+): LiveComment<string> => ({
+	id,
+	author,
+	time: threadTime(),
+	body,
+	replies,
+});
+const threadDeleted = (id: string, replies?: readonly CommentItem<string>[]): DeletedComment<string> => ({
+	id,
+	deleted: true,
+	replies,
+});
+
+/** Ana's replies start at level 3: a narrow "Continue thread" section, closed by default here. */
+const threadNested = (): CommentItem<string>[] => [
+	threadLive("t-maya", "Maya Chen", "Can the same person hold two seats?", [
+		threadLive("t-tom", "Tom Ellis", "Yes, on a single booking.", [
+			threadLive("t-ana", "Ana Díaz", "What if only one seat is paid for?", [
+				threadLive("t-tom-2", "Tom Ellis", "The unpaid seat goes back on sale.", [
+					threadLive("t-alexandra", "Alexandra van den Berg", "I found that event in the log."),
+				]),
+			]),
+		]),
+		threadLive("t-sam", "Sam Patel", "We hit this on mobile too."),
+	]),
+	threadLive("t-lena", "Lena Park", "Is there parking?"),
+	threadDeleted("t-gone", [threadLive("t-reply", "Ana Díaz", "Still reachable.")]),
+];
+
+Object.assign(cases, {
+	// A heading, a Select, the thread, a second CommentThread and a Textarea with a value, so a
+	// hydration-key drift shows in a later sibling.
+	"CommentThread nested": () => (
+		<div>
+			<h2>Alterations fitting</h2>
+			<Select value="newest" onChange={noop}>
+				<option value="newest">Newest</option>
+			</Select>
+			<CommentThread
+				label="Booking thread"
+				items={threadNested()}
+				renderBody={(body: string) => <p>{body}</p>}
+				onReply={noop}
+				defaultCollapsed={["t-ana"]}
+			/>
+			<CommentThread
+				label="Second thread"
+				items={[threadLive("u-only", "Priya Raman", "One comment here.")]}
+				renderBody={(body: string) => <p>{body}</p>}
+				onComment={noop}
+			/>
+			<Textarea data-demo="after-thread" value="kept" />
+		</div>
+	),
+	"CommentThread empty": () => (
+		<CommentThread
+			label="Empty thread"
+			items={[]}
+			renderBody={(body: string) => <p>{body}</p>}
+			onComment={noop}
+			text={{ emptyDescription: "Ask a question about this booking." }}
+		/>
+	),
+	// No handlers: no Reply, no More menu, no Add comment.
+	"CommentThread read-only": () => (
+		<CommentThread
+			label="Archive"
+			items={[
+				threadLive("r-only", "Priya Raman", "One comment here.", [threadLive("r-reply", "Ana Díaz", "A reply.")]),
+			]}
+			renderBody={(body: string) => <p>{body}</p>}
+		/>
+	),
+});
+
 const field = (root: Element, selector: string) => {
 	const el = root.querySelector(selector);
 	return el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || el instanceof HTMLInputElement
@@ -1292,3 +1376,40 @@ const overlapProblems = (root: Element, problems: string[]): string[] =>
 		root.querySelectorAll("ul.overlap-lanes > li").length === 4 ? "" : "lane rows lost",
 		root.querySelector("p.sr-only")?.textContent.includes("14:30–16:00 UTC") === true ? "" : "summary text lost",
 	].filter(Boolean);
+
+// --- CommentThread (1.4.0): checks appended as one self-contained block ---
+const threadChecks: Partial<Record<string, (root: Element, phase: "server" | "hydrated") => string[]>> = {
+	"CommentThread nested": (root) => {
+		const thread = root.querySelector(".comment-thread");
+		const ids = [...root.querySelectorAll("[data-comment-id]")].map((el) => el.getAttribute("data-comment-id"));
+		const unique = new Set(ids);
+		const continueButton = thread?.querySelector(".comment-thread-continue");
+		return [
+			ids.length === unique.size && ids.length >= 8 ? "" : `comment ids repeat or are missing (${String(ids.length)})`,
+			continueButton?.getAttribute("aria-expanded") === "false"
+				? ""
+				: "the closed section's Continue button is not aria-expanded=false",
+			thread?.textContent.includes("Replying to") ? "" : "the 'Replying to' line is missing",
+			field(root, "[data-demo='after-thread']")?.value === "kept" ? "" : "the later Textarea lost its value",
+			thread?.getAttribute("aria-label") === "Booking thread" ? "" : "the first thread lost its label",
+		].filter(Boolean);
+	},
+	"CommentThread empty": (root) => {
+		const emptyTitle = root.querySelector(".empty-title");
+		const addButton = root.querySelector(".comment-thread-add");
+		return [
+			emptyTitle?.textContent === "No comments yet" ? "" : "the empty state lost its title",
+			addButton?.textContent === "Add comment" ? "" : "the add button is missing",
+			root.querySelector(".comment-thread-item") === null ? "" : "an empty thread rendered rows",
+		].filter(Boolean);
+	},
+	"CommentThread read-only": (root) =>
+		[
+			root.querySelector(".comment-thread-reply") === null ? "" : "a Reply button rendered without onReply",
+			root.querySelector(".comment-thread-more") === null ? "" : "a More menu rendered without actions or delete",
+			root.querySelector(".comment-thread-add") === null ? "" : "an Add button rendered without onComment",
+			root.querySelector("[data-comment-id]") === null ? "the read-only thread lost its rows" : "",
+		].filter(Boolean),
+};
+
+Object.assign(checks, threadChecks);

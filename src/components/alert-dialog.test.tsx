@@ -3,6 +3,7 @@ import type { JSX } from "@solidjs/web";
 import { createSignal } from "solid-js";
 import { cleanup, fireEvent, flush, render, waitFor, within } from "../../test/solid";
 import { AlertDialog, AlertDialogHost, confirmDialog, type AlertDialogTone } from "./alert-dialog";
+import { Modal } from "./modal";
 
 afterEach(cleanup);
 
@@ -647,6 +648,67 @@ describe("AlertDialog body hooks", () => {
 			expect(document.activeElement === fields.at(0)).toBe(true);
 		});
 		await expectNoRejections(recorded);
+	});
+});
+
+describe("AlertDialog over a Modal", () => {
+	test("a pending attempt blocks Escape without the outer Modal closing", async () => {
+		const resolvers: Array<() => void> = [];
+		let outer_closed = 0;
+		const [asking, setAsking] = createSignal(false);
+		const { screen } = renderAlert(() => (
+			<Modal
+				open
+				onClose={() => {
+					outer_closed += 1;
+				}}
+			>
+				<button type="button" onClick={() => setAsking(true)}>
+					open
+				</button>
+				<AlertDialog
+					open={asking()}
+					title="Delete?"
+					onCancel={() => setAsking(false)}
+					onConfirm={() =>
+						new Promise<void>((resolve) => {
+							resolvers.push(resolve);
+						})
+					}
+				/>
+			</Modal>
+		));
+		fireEvent.click(screen.getByRole("button", { name: "open" }));
+		fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+		await waitFor(() => {
+			expect(screen.getByRole("button", { name: "Confirm" }).getAttribute("aria-busy")).toBe("true");
+		});
+		fireEvent.keyDown(document, { key: "Escape" });
+		expect(outer_closed).toBe(0);
+		expect(screen.queryByRole("alertdialog")).not.toBeNull();
+		resolvers.at(0)?.();
+		await sleep(0);
+	});
+
+	test("confirmDialog() from inside a Modal: Escape cancels only the confirmation", async () => {
+		let outer_closed = 0;
+		render(() => <AlertDialogHost />);
+		const { screen } = renderAlert(() => (
+			<Modal
+				open
+				onClose={() => {
+					outer_closed += 1;
+				}}
+			>
+				<p>draft</p>
+			</Modal>
+		));
+		const answer = confirmDialog({ title: "Discard?" });
+		flush();
+		fireEvent.keyDown(document, { key: "Escape" });
+		expect(await answer).toBe(false);
+		expect(outer_closed).toBe(0);
+		expect(screen.getByRole("dialog")).not.toBeNull();
 	});
 });
 
