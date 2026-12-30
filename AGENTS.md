@@ -53,6 +53,7 @@ CHANGELOG.md           # per-release notes + migration table
 
 - **Anchored overlays use the top layer.** `src/components/anchor.ts` holds a pure `place()` (unit-tested geometry) and `anchorPanel()`, which sets `popover="manual"` _imperatively_ on open, so SSR markup is unchanged. Never use `position: fixed` for anchoring: a transform, filter, `contain` or `container-type` ancestor becomes its containing block (exactly the multi-pane layouts this exists for). Never portal a panel to `body`: Modal's focus trap and Popover's outside-click `contains()` need DOM descent.
 - **The UA `[popover]` sheet** (`inset: 0; margin: auto; overflow: auto; padding; border; color: CanvasText`) must be reset on `:popover-open`, and `min-width: 100%` means the viewport there — use the `--anchor-width` hook instead. Same bug class as `<dialog>`'s UA padding and colour.
+- **Open panels follow their trigger by polling.** No observer reports an element moving, so `anchorPanel` reads the trigger's rect every frame while open and re-places only when it changed, or after a scroll, window resize or panel resize. A disconnected or `display: none` trigger holds the last position. The same loop reopens a popover that a DOM move closed (no `moveBefore`) and returns focus to it, so cleanup is the only thing that may close one. A test that patches `showPopover` and steps frames must patch the instance's `matches` for `:popover-open` too. A browser check for this must disable scroll anchoring, or the compensating scroll hides a regression.
 - **happy-dom 21 has no `showPopover` and no layout:** bun tests exercise only the fallback path. Top-layer behaviour is proved by docs-shots checks (`popover-escape-clip`, `popover-transform`, `dropdown-flip`, `dropdown-in-modal`).
 - **Escape inside a Modal:** Modal listens on `document` (bubble phase). An overlay that can live inside a Modal must hold Escape _before_ Modal sees it — with a native keydown listener on its own wrapper node (Popover, Dropdown), calling `stopPropagation()` only when it actually closed something. Never use a capture-phase document listener (it pre-empts overlays nested inside the panel) and never Solid's delegated `onKeyDown` (it runs at `document`).
 - **Touch targets never change visuals** — the owner wants the compact look on every device. All coarse-pointer rules are ONE block in `_base.css`: `position: relative` on the hosts plus a transparent `::after { inset: var(--tap-ext) }`, where `--tap-ext: min(0px, (100% - var(--tap-target)) / 2)`; the `%` resolves per inset side, so each axis grows centred only when it is short. Never add `min-*`, padding or size under `pointer: coarse`.
@@ -159,6 +160,17 @@ is a full-height inner `.btn` with `border-inline-start: 1px solid var(--border)
 - **`DropdownItem` spreads rest after its class**, so a passed `class` replaces `dropdown-item`. Use a data attribute.
 - **Modal stack:** every open Modal has its own `document` keydown listener, and only the last entry of `openModals` in `modal.tsx` (a plain array in open order) acts on it. A Modal closed from underneath moves no focus and hands its opener to the one above.
 
+## CommentThread collapse and CommandPalette patterns (1.4.2)
+
+- **A part hidden with `hidden` needs its own `[hidden] { display: none }` rule** when a class rule (or `.btn`) sets `display`, which beats the attribute.
+- **Rescuing focus from something about to hide:** read `document.activeElement` in the `createEffect` compute, before the DOM changes, and move it in the apply.
+- **An icon button in a baseline flex row** takes its baseline from its text; take the icon out of the group with `align-self: center`.
+- **Tap growth beside the thread's edge is capped** at `--space-ms`, the entry's padding: a transparent `::after` past the edge still scrolls the page sideways.
+- **IDREF lists get their own generated ids** (`createUniqueId()`), never ids built from command ids, which may contain spaces.
+- **CommandPalette scrolling:** only arrow keys and a highlight reset scroll the list (`revealRow`, never `scrollIntoView`, which scrolls the page). Pointer highlighting never scrolls. The reset effect and the highlight share `resetKeys`.
+- **Known gap:** JSX in `commands` (a `shortcut`) misses hydration when the palette is already open on the server-rendered page, as in 1.4.0.
+- **A `[data-anchor-hidden]` panel is hidden with `opacity: 0` and `pointer-events: none`,** not `visibility`, which drops focus to `<body>`.
+
 ## Scripts
 
 ```bash
@@ -195,7 +207,7 @@ bun run docs / docs:dev / docs:build   # all run docs:sync first: docs resolve @
 
 - `gate` = `scripts/gate.sh` (above). `smoke`/`check`/`deploy` don't apply to a library.
 - **There is no `ship` script.** The flow is push → `~/.config/opencode/tools/ci signoff` → `~/.config/opencode/tools/ship <pr#>`; sign off again after every push. To release, add `--release v<version>` (e.g. `--release v1.0.0`): merge → GitHub release → wait for the publish. Bump `package.json` `version` and add a `CHANGELOG.md` section in the PR.
-- **Release / stability:** the 1.x semver policy lives in the README's Stability section. `v0.*` release tags publish under `v0-latest` from the `v0` branch, fixes only, until the sunset date in the README (2027-03-17).
+- **Release / stability:** the 1.x semver policy lives in the README's Stability section. Patch = fixes, polish, refactors and small additive releases (a single new component or prop); minor = releases adding several components, or any new union member (owner decision, 2026-12-30). `v0.*` release tags publish under `v0-latest` from the `v0` branch, fixes only, until the sunset date in the README (2027-03-17).
 
 ### Adding a component
 

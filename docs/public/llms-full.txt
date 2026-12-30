@@ -1,4 +1,4 @@
-# @f0rbit/ui v1.4.0 - Full Documentation
+# @f0rbit/ui v1.4.2 - Full Documentation
 
 > A packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps
 
@@ -16677,8 +16677,10 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		inset-block-start: 0;
 	}
 
-	/* The permalink and toggle are neighbours above the body: neither grows down or into the other,
-	   so the link takes its width from the start side and the toggle from the end side. */
+	/* The permalink and toggle are neighbours above the body: neither grows down or into the other.
+	   The link takes its width from the start side. The toggle grows at most --space-ms each way: the
+	   gap to the link, and the entry's padding, so it never passes the thread's edge and scrolls the
+	   page sideways. A chevron-only toggle is therefore narrower than --tap-target. */
 	.comment-thread .comment-thread-permalink::after {
 		inset-block-end: 0;
 		inset-inline: min(0px, 100% - var(--tap-target)) 0;
@@ -16686,7 +16688,7 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 
 	.comment-thread .comment-thread-toggle::after {
 		inset-block-end: 0;
-		inset-inline: 0 min(0px, 100% - var(--tap-target));
+		inset-inline: max(-1 * var(--space-ms), min(0px, (100% - var(--tap-target)) / 2));
 	}
 
 	@container (max-width: 420px) {

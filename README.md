@@ -27,8 +27,8 @@ Toolchain: Vite apps use `@solidjs/vite-plugin` 3 (which requires Vite 8 or 9); 
 1.0 settles the API. Within 1.x, the public surface is stable: everything exported from `src/index.tsx` (components, prop types, helpers, `tokens`/`TokenName`), the documented CSS custom properties (`--anchor-*`, `--tree-*`, `--tap-*` and the design tokens), the documented class names components render, and the `exports` entry points.
 
 - **Major**: removing or renaming any of the above, narrowing a prop type, changing a default, changing rendered roles/ARIA or keyboard behaviour, or raising the Solid peer major.
-- **Minor** (1.x.y): new components, props, union members and tokens. New union members are called out in the changelog because exhaustive switches break.
-- **Patch**: bug fixes, visual polish within the documented look, internal refactors.
+- **Minor** (1.x.y): larger feature releases that add several components, and any new union members. New union members are called out in the changelog because exhaustive switches break.
+- **Patch**: bug fixes, visual polish within the documented look, internal refactors, and small additive releases such as a single new component or prop.
 
 Not covered by the promise: internal markup, internal class names, and the precompiled `dist/*.js` helper ABI across Solid 2.0.x patch releases — consumers on Vite/Astro compile our `.jsx` through the `solid` condition and don't depend on that ABI.
 
