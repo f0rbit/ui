@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { JSX } from "@solidjs/web";
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { cleanup, fireEvent, render, within } from "../../test/solid";
 import { CommandPalette, type CommandPaletteCommand, type CommandPaletteOrder } from "./command-palette";
 import { Kbd } from "./kbd";
@@ -434,6 +434,129 @@ describe("CommandPalette descriptions", () => {
 		const after = rowOf(base, baseId, "harbour edge");
 		expect(after === before).toBe(true);
 		expect(after.getAttribute("aria-labelledby")).toBe(labelId);
+	});
+});
+
+const LIST_TOP = 50;
+const HEADER_HEIGHT = 20;
+const ROW_HEIGHT = 40;
+
+/**
+ * happy-dom has no layout: stacks headers and rows at fixed heights inside a list of
+ * the given height, with rects that follow the list's scrollTop.
+ */
+const stubLayout = (base: HTMLElement, height: number): HTMLElement => {
+	const list = base.querySelector<HTMLElement>(".command-palette-list") ?? base;
+	Object.defineProperty(list, "clientHeight", { configurable: true, value: height });
+	list.getBoundingClientRect = () => new DOMRect(0, LIST_TOP, 200, height);
+	const place = (el: HTMLElement, offset: number, size: number) => {
+		el.getBoundingClientRect = () => new DOMRect(0, LIST_TOP + offset - list.scrollTop, 200, size);
+	};
+	let offset = 0;
+	for (const el of list.querySelectorAll<HTMLElement>('.command-palette-group-label, [role="option"]')) {
+		const header = el.classList.contains("command-palette-group-label");
+		if (header && el.parentElement !== null) place(el.parentElement, offset, HEADER_HEIGHT);
+		const size = header ? HEADER_HEIGHT : ROW_HEIGHT;
+		place(el, offset, size);
+		offset += size;
+	}
+	return list;
+};
+
+// h 0, a0 20 (disabled), a1 60, a2 100, a3 140, h 180, b1 200, b2 240–280.
+const longCommands = (): CommandPaletteCommand[] => [
+	{ id: "a0", label: "Alpha zero", group: "Alpha", disabled: true },
+	{ id: "a1", label: "Alpha one", group: "Alpha" },
+	{ id: "a2", label: "Alpha two", group: "Alpha" },
+	{ id: "a3", label: "Alpha three", group: "Alpha" },
+	{ id: "b1", label: "Beta one", group: "Beta" },
+	{ id: "b2", label: "Beta two", group: "Beta" },
+];
+
+describe("CommandPalette keeps the highlighted row in view", () => {
+	const openLong = (height: number, overrides: PaletteOverrides = {}) => {
+		const opened = openPalette({ commands: longCommands, ...overrides });
+		const list = stubLayout(opened.base, height);
+		const press = (key: "ArrowDown" | "ArrowUp") => {
+			fireEvent.keyDown(opened.input, { key });
+			return list.scrollTop;
+		};
+		return { ...opened, list, press };
+	};
+
+	test("ArrowDown scrolls only as far as needed, and wraps back to the group header", () => {
+		const { press } = openLong(100);
+		expect([1, 2, 3, 4].map(() => press("ArrowDown"))).toEqual([40, 80, 140, 180]);
+		// Wraps to a1: the header and the disabled row above it come back too.
+		expect(press("ArrowDown")).toBe(0);
+	});
+
+	test("ArrowUp wraps to the last row and scrolls back up to the header", () => {
+		const { press } = openLong(100);
+		expect([1, 2, 3, 4, 5].map(() => press("ArrowUp"))).toEqual([180, 180, 140, 100, 0]);
+	});
+
+	test("a list too short for everything above the first enabled row shows the row itself", () => {
+		const { list, press } = openLong(70);
+		list.scrollTop = 210;
+		press("ArrowUp");
+		press("ArrowDown");
+		list.scrollTop = 210;
+		press("ArrowDown");
+		press("ArrowUp");
+		press("ArrowUp");
+		press("ArrowDown");
+		expect(list.scrollTop).toBe(60);
+	});
+
+	test("when the head of the list is too tall, the first enabled row keeps its own group header", () => {
+		// h 0, x1 20, x2 60 (both disabled), h 100, y1 120, y2 160–200.
+		const { list, press } = openLong(100, {
+			commands: () => [
+				{ id: "x1", label: "Ex one", group: "Ex", disabled: true },
+				{ id: "x2", label: "Ex two", group: "Ex", disabled: true },
+				{ id: "y1", label: "Why one", group: "Why" },
+				{ id: "y2", label: "Why two", group: "Why" },
+			],
+		});
+		press("ArrowDown");
+		list.scrollTop = 150;
+		expect(press("ArrowDown")).toBe(100);
+	});
+
+	test("pointer highlighting never scrolls", () => {
+		const { screen, list, input, baseId } = openLong(100);
+		fireEvent.pointerMove(screen.getByRole("option", { name: "Beta two" }));
+		expect(input.getAttribute("aria-activedescendant")).toBe(`${baseId}-b2`);
+		expect(list.scrollTop).toBe(0);
+		list.scrollTop = 150;
+		fireEvent.pointerMove(screen.getByRole("option", { name: "Alpha one" }));
+		expect(list.scrollTop).toBe(150);
+	});
+
+	// A new array already sent the highlight to the first row in 1.4.0; the list now follows.
+	test("new commands while open move the list with the highlight", () => {
+		const [listed, setListed] = createSignal(longCommands(), { ownedWrite: true });
+		const screen = render(() => (
+			<CommandPalette open onClose={() => undefined} onRun={() => undefined} commands={listed()} />
+		));
+		const input = screen.baseElement.querySelector<HTMLInputElement>(".command-palette-input") ?? screen.baseElement;
+		const list = stubLayout(screen.baseElement, 100);
+		fireEvent.keyDown(input, { key: "ArrowUp" });
+		expect(list.scrollTop).toBe(180);
+		const first = input.getAttribute("aria-activedescendant")?.replace(/b2$/, "a1") ?? null;
+		setListed([...listed()]);
+		flush();
+		expect(input.getAttribute("aria-activedescendant")).toBe(first);
+		expect(list.scrollTop).toBe(0);
+	});
+
+	test("a changed query starts the list at the top", () => {
+		const { list, input, press } = openLong(100);
+		press("ArrowUp");
+		expect(list.scrollTop).toBe(180);
+		fireEvent.input(input, { target: { value: "a" } });
+		expect(list.scrollTop).toBe(0);
 	});
 });
 

@@ -9920,6 +9920,116 @@ const paletteDescriptionChecks: Check[] = [
 ];
 CHECKS.push(...paletteDescriptionChecks);
 
+// --- CommandPalette keyboard scrolling: one self-contained block ---
+
+type CpkStep = {
+	key: string;
+	id: string | null;
+	/** How far the highlighted row sticks out of the list's box, in px. */
+	outside: number;
+	/** How far the row's group header sits above the list's box, or null without one. */
+	header: number | null;
+	first: boolean;
+	listTop: number;
+	pageTop: number;
+};
+
+const readCpkStep = (key: string): CpkStep => {
+	const list = document.querySelector<HTMLElement>('[role="listbox"]');
+	const row = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+	const pageTop = window.scrollY;
+	if (!list || !row) return { key, id: null, outside: 0, header: null, first: false, listTop: 0, pageTop };
+	const box = list.getBoundingClientRect();
+	const rect = row.getBoundingClientRect();
+	const header = row.closest('[role="group"]')?.querySelector(".command-palette-group-label");
+	return {
+		key,
+		id: row.id,
+		outside: Math.max(0, box.top - rect.top, rect.bottom - box.bottom),
+		header: header ? Math.max(0, box.top - header.getBoundingClientRect().top) : null,
+		first: list.querySelector('[role="option"]:not([aria-disabled="true"])') === row,
+		listTop: list.scrollTop,
+		pageTop,
+	};
+};
+
+const readCpkList = () => {
+	const list = document.querySelector<HTMLElement>('[role="listbox"]');
+	return { scrollTop: list?.scrollTop ?? -1, overflow: list ? list.scrollHeight - list.clientHeight : 0 };
+};
+
+/** The ranked demo has five rows under three headers: enough to overflow a capped list. */
+const CPK_ROWS = 5;
+const CPK_KEYS = [
+	...Array.from({ length: CPK_ROWS + 1 }, () => "ArrowDown"),
+	...Array.from({ length: CPK_ROWS + 1 }, () => "ArrowUp"),
+];
+
+const paletteKeyboardChecks: Check[] = [
+	{
+		name: "palette-keyboard-scroll",
+		route: CPD_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.addStyleTag({ content: ".command-palette-list { max-height: 6rem !important; }" });
+			await openCpd(page, "#command-palette-ranked-demo", "open ranked palette");
+			// The pointer rests over the list, so rows scroll under it: that must not steal the highlight.
+			await page.locator('[role="listbox"] [role="option"]').first().hover();
+			const start = await page.evaluate(readCpkStep, "open");
+			const steps: CpkStep[] = [];
+			for (const key of CPK_KEYS) {
+				await page.keyboard.press(key);
+				await settle(page);
+				steps.push(await page.evaluate(readCpkStep, key));
+			}
+			await page.keyboard.press("ArrowUp");
+			await settle(page);
+			const scrolled = await page.evaluate(readCpkList);
+			await capture("last-row", "dialog.command-palette");
+			await page.keyboard.type("o");
+			await settle(page);
+			return { start, steps, scrolled, queried: await page.evaluate(readCpkList) };
+		},
+		failures: (seen) => {
+			const start = seen.start as CpkStep;
+			const steps = seen.steps as CpkStep[];
+			const scrolled = seen.scrolled as { scrollTop: number; overflow: number };
+			const queried = seen.queried as { scrollTop: number; overflow: number };
+			const ids = steps.map((step) => step.id);
+			const down = ids.slice(0, CPK_ROWS);
+			// From the first row, ArrowUp wraps to the last and then walks back.
+			const expected = [start.id, ...down.slice(0, -1).toReversed()];
+			return [
+				...(scrolled.overflow > 0 ? [] : ["[check] the capped list does not overflow"]),
+				...(new Set(down).size === CPK_ROWS ? [] : ["[component] ArrowDown did not visit every row"]),
+				...expectEqual("[component] ArrowDown wraps to the first row", ids.at(CPK_ROWS - 1), start.id),
+				...expectEqual(
+					"[component] ArrowUp retraces the rows",
+					ids.slice(CPK_ROWS + 1, CPK_ROWS + 1 + expected.length),
+					expected,
+				),
+				...steps.flatMap((step, at) => {
+					const label = `step ${String(at)} (${step.key})`;
+					return [
+						...(step.outside <= 1
+							? []
+							: [`[component] ${label}: the row is ${String(step.outside)}px outside the list`]),
+						...(!step.first || (step.header !== null && step.header <= 1)
+							? []
+							: [`[component] ${label}: the first row's group header is hidden`]),
+						...expectEqual(`[component] ${label}: page scroll`, step.pageTop, start.pageTop),
+					];
+				}),
+				...(steps.some((step) => step.listTop > 0) && scrolled.scrollTop > 0
+					? []
+					: ["[component] the list never scrolled"]),
+				...expectEqual("[component] a changed query starts at the top", queried.scrollTop, 0),
+			];
+		},
+	},
+];
+CHECKS.push(...paletteKeyboardChecks);
+
 const wanted = (slug: string) => !only || only.includes(slug);
 // --only doubles as a check filter: a name in the list runs that check alone (page slugs are
 // unaffected), so a single failing check can be rerun without a full docs build sweep.

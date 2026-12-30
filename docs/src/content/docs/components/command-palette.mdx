@@ -117,6 +117,8 @@ Commands with no matches for the current query drop their group entirely, in bot
 | Escape | Close (owned by the Modal, exactly once) |
 | Pointer | Moving over a row highlights it, without scrolling; clicking runs it |
 
+The arrows scroll the list, never the page, just far enough to show the highlighted row. On the first enabled row its group header comes into view too, and a changed query starts the list at the top.
+
 Disabled rows are rendered with `aria-disabled`, are skipped by the arrows and ignore both the pointer and Enter.
 
 ## Accessibility
