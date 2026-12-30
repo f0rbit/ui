@@ -35,7 +35,8 @@ export const docsKit = (config: DocsKitConfig): StarlightPlugin => ({
 			update_starlight({
 				// The site's entries come last so that they win.
 				components: { ...components, ...site.components },
-				customCss: ["@f0rbit/ui/styles/docs-kit", ...(site.customCss ?? [])],
+				// The page jump palette is a library component, so every site needs the library's styles.
+				customCss: ["@f0rbit/ui/styles", "@f0rbit/ui/styles/docs-kit", ...(site.customCss ?? [])],
 			});
 			add_integration({
 				name: "@f0rbit/ui/docs-kit",

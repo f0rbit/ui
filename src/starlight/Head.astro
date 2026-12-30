@@ -1,5 +1,18 @@
 ---
+/// <reference path="./virtual.d.ts" />
 import Default from "@astrojs/starlight/components/Head.astro";
+import config from "virtual:f0rbit-docs/config";
+
+const { analytics } = config;
 ---
 
+<!-- First in <head>: the first @layer statement fixes the order. The library reset sits under Starlight, whose layout relies on its own; tokens, components and utilities sit above it. -->
+<style is:inline>
+	@layer reset, starlight.base, starlight.reset, starlight.core, starlight.content, starlight.components, starlight.utils, tokens, components, utilities;
+</style>
 <Default />
+{analytics && <meta name="f0rbit-docs:analytics" data-project={analytics.project} data-key={analytics.key} />}
+<script>
+	import { initAnalytics } from "./analytics";
+	void initAnalytics();
+</script>

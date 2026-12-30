@@ -1,5 +1,29 @@
 ---
 import Default from "@astrojs/starlight/components/PageTitle.astro";
+import TableOfContents from "@astrojs/starlight/components/TableOfContents.astro";
+
+const route = Astro.locals.starlightRoute;
+// Starlight also lists the title, as `_top`, which sits just above the outline. TableOfContents reads the
+// route itself, so the entry is taken out there; its children are h3s that come before the first h2.
+const items = route.toc?.items.flatMap((item) => (item.slug === "_top" ? item.children : [item])) ?? [];
+if (route.toc) route.toc = { ...route.toc, items };
+const outlined = items.length > 0;
 ---
 
 <Default />
+
+{
+	outlined && (
+		<details data-docs-outline data-pagefind-ignore>
+			<summary>{Astro.locals.t("tableOfContents.onThisPage")}</summary>
+			<TableOfContents />
+		</details>
+	)
+}
+
+<style>
+	/* The summary already says it; the hidden heading still names the nav. */
+	details :global(h2) {
+		display: none;
+	}
+</style>

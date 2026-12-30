@@ -2,4 +2,20 @@
 import Default from "@astrojs/starlight/components/Search.astro";
 ---
 
+<button type="button" data-docs-jump disabled aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
+	Jump or search <kbd><span data-docs-modifier>Ctrl</span> K</kbd>
+</button>
+
 <Default />
+
+<script>
+	import { bindJump } from "./search-handoff";
+	bindJump(() => import("./page-jump"));
+</script>
+
+<style is:global>
+	/* Starlight's own trigger stays in the page: the handoff clicks it. */
+	site-search button[data-open-modal] {
+		display: none;
+	}
+</style>

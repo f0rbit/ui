@@ -11,5 +11,12 @@
 		"test/kit/app/**"
 	],
 	// Astro components keep Starlight's PascalCase names: the file name is the override or block name.
-	"overrides": [{ "files": ["**/*.astro"], "rules": { "unicorn/filename-case": "off" } }]
+	"overrides": [
+		{ "files": ["**/*.astro"], "rules": { "unicorn/filename-case": "off" } },
+		// The `virtual:f0rbit-docs/*` declarations are ambient, so a reference is the only way to pull them in.
+		{
+			"files": ["src/starlight/Head.astro", "src/starlight/pages.json.ts"],
+			"rules": { "typescript/triple-slash-reference": "off" }
+		}
+	]
 }
