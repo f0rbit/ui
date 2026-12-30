@@ -17286,7 +17286,8 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 	}
 
 	.date-picker-panel[data-anchor-hidden] {
-		visibility: hidden;
+		opacity: 0;
+		pointer-events: none;
 	}
 
 	/* diff-view */
@@ -17548,9 +17549,11 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		min-width: max(var(--anchor-width, 0px), 12rem);
 	}
 
-	/* The trigger scrolled entirely out of the viewport: hide instead of closing. */
+	/* The trigger left the viewport: hide instead of closing. Not `visibility`, which would drop focus
+	   to <body> and leave Escape with nothing to close. */
 	.dropdown-menu[data-anchor-hidden] {
-		visibility: hidden;
+		opacity: 0;
+		pointer-events: none;
 	}
 
 	.dropdown-shortcut {
@@ -17863,7 +17866,8 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 
 	/* The trigger scrolled entirely out of the viewport: hide instead of closing. */
 	.hover-card-panel[data-anchor-hidden] {
-		visibility: hidden;
+		opacity: 0;
+		pointer-events: none;
 	}
 
 	.hover-card-strong {
@@ -19946,7 +19950,8 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 
 	/* The trigger scrolled entirely out of the viewport: hide instead of closing. */
 	.popover-panel[data-anchor-hidden] {
-		visibility: hidden;
+		opacity: 0;
+		pointer-events: none;
 	}
 
 	/* progress-ring */
@@ -21631,7 +21636,8 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 
 	/* The trigger scrolled entirely out of the viewport: hide instead of closing. */
 	.tooltip-bubble[data-anchor-hidden] {
-		visibility: hidden;
+		opacity: 0;
+		pointer-events: none;
 	}
 
 	/* tree */

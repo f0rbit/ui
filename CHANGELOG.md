@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.2
+
+### Fixed
+
+- **A panel whose trigger leaves the screen keeps focus:** Dropdown and Popover panels hidden this way were hidden with `visibility`, which dropped focus to `<body>`, and Escape then no longer closed a Dropdown. They are now transparent and ignore the pointer, so focus stays and Escape closes them. DatePicker, Tooltip and HoverCard panels are hidden the same way.
+
 ## 1.4.0
 
 One new component: **CommentThread** for blog comments and booking conversations. No breaking changes.

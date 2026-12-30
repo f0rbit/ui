@@ -10030,6 +10030,55 @@ const paletteKeyboardChecks: Check[] = [
 ];
 CHECKS.push(...paletteKeyboardChecks);
 
+// --- A hidden anchored panel keeps focus: one self-contained block ---
+
+const readOffscreen = () => {
+	const panel = document.querySelector<HTMLElement>(":popover-open");
+	const style = panel ? getComputedStyle(panel) : undefined;
+	return {
+		open: panel !== null,
+		anchorHidden: panel?.dataset.anchorHidden === "",
+		opacity: style?.opacity ?? null,
+		pointer: style?.pointerEvents ?? null,
+		focusInside: panel?.contains(document.activeElement) ?? false,
+	};
+};
+
+CHECKS.push({
+	name: "anchor-hidden-focus",
+	route: `${BASE}/components/dropdown/`,
+	viewport: DESKTOP,
+	measure: async (page) => {
+		const trigger = page.locator("main [aria-haspopup='menu']").first();
+		await trigger.focus();
+		await page.keyboard.press("Enter");
+		await settle(page);
+		await page.evaluate(() => {
+			window.scrollBy(0, window.innerHeight * 2);
+		});
+		await settle(page);
+		const offscreen = await page.evaluate(readOffscreen);
+		await page.keyboard.press("Escape");
+		await settle(page);
+		return {
+			offscreen,
+			closed: !(await page.evaluate(readOffscreen)).open,
+			returned: await trigger.evaluate((el) => el === document.activeElement),
+		};
+	},
+	failures: (seen) => [
+		...expectEqual("[component] the off-screen menu", seen.offscreen, {
+			open: true,
+			anchorHidden: true,
+			opacity: "0",
+			pointer: "none",
+			focusInside: true,
+		}),
+		...expectEqual("[component] Escape closes it", seen.closed, true),
+		...expectEqual("[component] focus returns to the trigger", seen.returned, true),
+	],
+});
+
 const wanted = (slug: string) => !only || only.includes(slug);
 // --only doubles as a check filter: a name in the list runs that check alone (page slugs are
 // unaffected), so a single failing check can be rerun without a full docs build sweep.

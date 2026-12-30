@@ -100,9 +100,11 @@
 	min-width: max(var(--anchor-width, 0px), 12rem);
 }
 
-/* The trigger scrolled entirely out of the viewport: hide instead of closing. */
+/* The trigger left the viewport: hide instead of closing. Not `visibility`, which would drop focus
+   to <body> and leave Escape with nothing to close. */
 .dropdown-menu[data-anchor-hidden] {
-	visibility: hidden;
+	opacity: 0;
+	pointer-events: none;
 }
 
 .dropdown-shortcut {

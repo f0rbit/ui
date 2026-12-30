@@ -58,5 +58,6 @@
 
 /* The trigger scrolled entirely out of the viewport: hide instead of closing. */
 .popover-panel[data-anchor-hidden] {
-	visibility: hidden;
+	opacity: 0;
+	pointer-events: none;
 }
