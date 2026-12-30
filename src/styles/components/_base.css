@@ -68,11 +68,31 @@
    against its width, so each axis grows only if it is shorter than --tap-target, centred, and never
    shrinks. Setting --tap-target: 0px switches the extensions off entirely. */
 @media (pointer: coarse) {
-	:is(.btn, .segmented-item, .checkbox, .radio, .toggle, .clamp-toggle, .badge-remove, .splitter-gutter) {
+	:is(
+		.btn,
+		.segmented-item,
+		.checkbox,
+		.radio,
+		.toggle,
+		.clamp-toggle,
+		.badge-remove,
+		.splitter-gutter,
+		.comment-thread-permalink
+	) {
 		position: relative;
 	}
 
-	:is(.btn, .segmented-item, .checkbox, .radio, .toggle, .clamp-toggle, .badge-remove, .splitter-gutter)::after {
+	:is(
+		.btn,
+		.segmented-item,
+		.checkbox,
+		.radio,
+		.toggle,
+		.clamp-toggle,
+		.badge-remove,
+		.splitter-gutter,
+		.comment-thread-permalink
+	)::after {
 		--tap-ext: min(0px, (100% - var(--tap-target)) / 2);
 		content: "";
 		position: absolute;

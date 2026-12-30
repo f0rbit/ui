@@ -9333,6 +9333,329 @@ const commentThreadChecks: Check[] = [
 ];
 CHECKS.push(...commentThreadChecks);
 
+// --- CommentThread reading checks: permalinks and collapse="comment" (issue #50) ----
+
+const CT_READING = "#comment-thread-reading";
+const ctToggle = (id: string) => `${ctArticle(CT_READING, id)} > .comment-thread-meta .comment-thread-toggle`;
+const ctPermalink = (id: string) => `${ctArticle(CT_READING, id)} > .comment-thread-meta .comment-thread-permalink`;
+const ctContinue = (id: string) => `${ctArticle(CT_READING, id)} > .comment-thread-continue`;
+const ctBody = (id: string) => `${ctArticle(CT_READING, id)} > .comment-thread-body`;
+
+type CtByline = { id: string; spread: number; texts: number; chevron: number };
+
+/** Each byline's text baselines, found with a zero-height probe after each run of text. */
+const readCtBylines = (scope: string): CtByline[] =>
+	[...document.querySelectorAll(`${scope} article[data-comment-id]`)]
+		.filter((article) => article.getClientRects().length > 0)
+		.map((article) => {
+			const byline = article.querySelector(":scope > .comment-thread-meta > .comment-thread-byline") as HTMLElement;
+			const targets = [
+				...byline.querySelectorAll(
+					".comment-thread-author, .badge, .comment-thread-time, .comment-thread-toggle .btn-label > span:not(.sr-only)",
+				),
+			];
+			const baselines = targets.map((el) => {
+				const text = document.createElement("span");
+				const probe = document.createElement("span");
+				probe.style.cssText = "display:inline-block;width:0;height:0";
+				text.append(...el.childNodes, probe);
+				el.append(text);
+				const bottom = probe.getBoundingClientRect().bottom;
+				probe.remove();
+				el.append(...text.childNodes);
+				text.remove();
+				return bottom;
+			});
+			const range = document.createRange();
+			range.selectNodeContents(byline.querySelector(".comment-thread-author") as HTMLElement);
+			const line = range.getClientRects().item(0) as DOMRect;
+			const chevron = (byline.querySelector(".comment-thread-toggle .chevron") as SVGElement).getBoundingClientRect();
+			return {
+				id: article.getAttribute("data-comment-id") ?? "",
+				spread: Math.max(...baselines) - Math.min(...baselines),
+				texts: baselines.length,
+				chevron: chevron.top + chevron.height / 2 - (line.top + line.height / 2),
+			};
+		});
+
+const ctBylineFailures = (label: string, rows: CtByline[]): string[] =>
+	rows.flatMap((row) => [
+		...ctNear("component", `${label} ${row.id}: byline baselines apart`, row.spread, 0, 1),
+		...ctNear("component", `${label} ${row.id}: chevron off the line's middle`, row.chevron, 0, 3),
+	]);
+
+const ctShown = (page: Page, selector: string) =>
+	page.locator(selector).evaluate((el) => el.getClientRects().length > 0);
+
+type CtReadingTap = {
+	rects: CtRect[];
+	aboveLink: boolean;
+	aboveToggle: boolean;
+	linkEnd: boolean;
+	toggleStart: boolean;
+	toggleEnd: boolean;
+	/** How far the tap area of a toggle at the byline's end passes the thread's edge, in px. */
+	pastEdge: number;
+	bodyUnderLink: boolean;
+	bodyUnderToggle: boolean;
+	replyKept: boolean;
+	wrapped: boolean;
+	linkUnderWrapped: boolean;
+};
+
+/** Tap areas of one byline, then with a Reply button beside it and with the toggle wrapped. */
+const readCtReadingTap = (input: { scope: string; label: string }): CtReadingTap => {
+	const article = document.querySelector(`${input.scope} article[data-comment-id="calm"]`) as HTMLElement;
+	const find = (selector: string) => article.querySelector(selector) as HTMLElement;
+	const source = document.createElement("a");
+	source.href = "#source";
+	source.textContent = input.label;
+	find(".comment-thread-body").replaceChildren(source);
+	article.scrollIntoView({ block: "center" });
+	const link = find(".comment-thread-permalink");
+	const toggle = find(".comment-thread-toggle");
+	const hit = (el: Element, x: number, y: number) => {
+		const top = document.elementFromPoint(x, y);
+		return top !== null && article.contains(top) && el.contains(top);
+	};
+	const mid = (selector: string) => {
+		const rect = find(selector).getBoundingClientRect();
+		return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+	};
+	const a = link.getBoundingClientRect();
+	const b = toggle.getBoundingClientRect();
+	const onLink = mid(".comment-thread-permalink");
+	const onToggle = mid(".comment-thread-toggle");
+	const line = source.getClientRects().item(0) as DOMRect;
+	const frame = article.getBoundingClientRect();
+	const first = {
+		rects: [".comment-thread-permalink", ".comment-thread-toggle"].map((selector) => {
+			const rect = find(selector).getBoundingClientRect();
+			return { name: selector, x: rect.x - frame.x, y: rect.y - frame.y, w: rect.width, h: rect.height };
+		}),
+		aboveLink: hit(link, onLink.x, a.top - 5),
+		aboveToggle: hit(toggle, onToggle.x, b.top - 5),
+		linkEnd: hit(link, a.right - 1, onLink.y),
+		toggleStart: hit(toggle, b.left + 1, onToggle.y),
+		toggleEnd: hit(toggle, b.right + 7, onToggle.y),
+		pastEdge: 0,
+		bodyUnderLink: hit(source, onLink.x, line.top + 2),
+		bodyUnderToggle: hit(source, onToggle.x, line.top + 2),
+	};
+	// A read-only thread has no Reply, so one is added where the component puts it.
+	const controls = document.createElement("div");
+	controls.className = "comment-thread-controls";
+	const reply = document.createElement("button");
+	reply.className = "btn btn-ghost btn-sm comment-thread-reply";
+	reply.textContent = "Reply";
+	controls.append(reply);
+	const meta = find(".comment-thread-meta");
+	meta.style.gridTemplateColumns = "max-content auto";
+	meta.style.justifyContent = "start";
+	meta.append(controls);
+	const r = reply.getBoundingClientRect();
+	const replyKept = hit(reply, r.left + 1, r.top + r.height / 2);
+	controls.remove();
+	meta.style.cssText = "";
+	// Narrow the byline until the toggle drops under the permalink.
+	const byline = find(".comment-thread-byline");
+	byline.style.width = `${String(link.getBoundingClientRect().right - byline.getBoundingClientRect().left + 2)}px`;
+	const c = link.getBoundingClientRect();
+	const wrapped = toggle.getBoundingClientRect().top >= c.bottom;
+	const linkUnderWrapped = hit(link, c.left + c.width / 2, c.bottom - 2);
+	byline.style.cssText = "justify-content:flex-end";
+	const thread = article.closest(".comment-thread") as HTMLElement;
+	const end = toggle.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(toggle, "::after").right);
+	const pastEdge = Math.max(0, end - thread.getBoundingClientRect().right);
+	return { ...first, pastEdge, replyKept, wrapped, linkUnderWrapped };
+};
+
+const commentReadingChecks: Check[] = [
+	{
+		name: "comment-thread-reading-byline",
+		route: CT_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await ctNoTransitions(page);
+			const open = await page.evaluate(readCtBylines, CT_READING);
+			const openGuides = await page.evaluate(readCtGuides, CT_READING);
+			await capture("open", CT_READING);
+			// story and prune are last children.
+			for (const id of ["prune", "story", "calm"]) await page.locator(ctToggle(id)).click();
+			await page.mouse.move(0, 0);
+			await settle(page);
+			const closed = await page.evaluate(readCtBylines, CT_READING);
+			const closedGuides = await page.evaluate(readCtGuides, CT_READING);
+			const bodies = await Promise.all(["prune", "story", "calm"].map((id) => ctShown(page, ctBody(id))));
+			await capture("closed", CT_READING);
+			// A real browser blurs what it hides, so the focus rescue is proved here.
+			await page.locator(ctToggle("calm")).click();
+			await page.locator(ctBody("calm")).evaluate((body) => {
+				const source = document.createElement("a");
+				source.href = "#source";
+				source.textContent = "source";
+				body.append(source);
+				source.focus();
+			});
+			await page.locator(ctToggle("calm")).evaluate((el: HTMLElement) => {
+				el.click();
+			});
+			await settle(page);
+			const rescued = await page.locator(ctToggle("calm")).evaluate((el) => el === document.activeElement);
+			return { open, openGuides, closed, closedGuides, bodies, rescued };
+		},
+		failures: (seen) => {
+			const open = seen.open as CtByline[];
+			const closed = seen.closed as CtByline[];
+			return [
+				...ctWant("demo", "comments on screen", open.length, 8),
+				...ctWant(
+					"check",
+					"a byline with a badge and a count was measured",
+					open.some((row) => row.texts === 4),
+					true,
+				),
+				...ctBylineFailures("open", open),
+				...ctBylineFailures("closed", closed),
+				...ctGuideFailures("open", seen.openGuides as CtGuide[], 9),
+				...ctGuideFailures("closed", seen.closedGuides as CtGuide[], 9),
+				...ctWant("component", "closed bodies on screen", seen.bodies, [false, false, false]),
+				...ctWant("component", "focus in a closing body moves to the toggle", seen.rescued, true),
+			];
+		},
+	},
+	{
+		name: "comment-thread-reading-permalink",
+		route: CT_ROUTE,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await ctNoTransitions(page);
+			const link = page.locator(ctPermalink("restore"));
+			const style = () =>
+				link.evaluate((el) => ({
+					underline: getComputedStyle(el).textDecorationLine,
+					ring: getComputedStyle(el).boxShadow,
+					focused: el === document.activeElement,
+				}));
+			await link.scrollIntoViewIfNeeded();
+			const rest = await style();
+			await link.hover();
+			const hovered = await style();
+			await page.mouse.move(0, 0);
+			await page.locator(ctToggle("restore")).focus();
+			await page.keyboard.press("Shift+Tab");
+			await settle(page);
+			const focused = await style();
+			const named = await page
+				.locator(CT_READING)
+				.getByRole("link", { name: "5h ago, comment by Marta Kelly", exact: true })
+				.count();
+			await capture("focus", ctArticle(CT_READING, "restore"));
+			return { rest, hovered, focused, named };
+		},
+		failures: (seen) => {
+			const rest = seen.rest as { underline: string; ring: string };
+			const hovered = seen.hovered as { underline: string };
+			const focused = seen.focused as { ring: string; focused: boolean };
+			return [
+				...ctWant("component", "no underline at rest", rest.underline, "none"),
+				...ctWant("component", "underline on hover", hovered.underline, "underline"),
+				...ctWant("component", "Shift+Tab from the toggle reaches the link", focused.focused, true),
+				...ctWant("component", "focus ring", focused.ring !== "none" && focused.ring !== rest.ring, true),
+				...ctWant("component", "link found by its name", seen.named, 1),
+			];
+		},
+	},
+	{
+		name: "comment-thread-reading-continue",
+		route: CT_ROUTE,
+		viewport: MOBILE,
+		touch: true,
+		measure: async (page, capture) => {
+			const more = page.locator(ctContinue("yesterday"));
+			const child = page.locator(ctToggle("shrink"));
+			const expanded = () => child.getAttribute("aria-expanded");
+			await more.tap();
+			await child.tap();
+			await settle(page);
+			const closed = [await expanded(), await ctShown(page, ctBody("shrink"))];
+			await more.tap();
+			await more.tap();
+			await settle(page);
+			const continued = [await expanded(), await ctShown(page, ctBody("shrink"))];
+			await capture("continued", CT_READING);
+			await page.locator(ctToggle("yesterday")).tap();
+			await settle(page);
+			const parent = await ctShown(page, ctContinue("yesterday"));
+			const overflow = await page.evaluate(
+				() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+			);
+			return { closed, continued, parent, overflow };
+		},
+		failures: (seen) => [
+			...ctWant("component", "the reply closes inside the section", seen.closed, ["false", false]),
+			...ctWant("component", "continuing into it reopens it", seen.continued, ["true", true]),
+			...ctWant("component", "a closed comment hides Continue thread", seen.parent, false),
+			...ctWant("component", "sideways page scroll", seen.overflow, 0),
+		],
+	},
+	{
+		name: "comment-thread-reading-tap",
+		route: CT_ROUTE,
+		viewport: MOBILE,
+		touch: true,
+		compareFine: true,
+		measure: async (page) => {
+			await ctNoTransitions(page);
+			return { seen: await page.evaluate(readCtReadingTap, { scope: CT_READING, label: CT_WRAPPING_LINK }) };
+		},
+		failures: (result, fine_result) => {
+			const seen = result.seen as CtReadingTap;
+			const fine = fine_result.seen as CtReadingTap;
+			return [
+				...seen.rects.flatMap((rect, index) => {
+					const other = fine.rects.at(index);
+					return (["x", "y", "w", "h"] as const).flatMap((key) =>
+						ctNear("component", `${rect.name} ${key} matches the fine pointer`, rect[key], other?.[key] ?? Number.NaN),
+					);
+				}),
+				...ctWant("component", "tap area above the permalink", seen.aboveLink, true),
+				...ctWant("component", "tap area above the toggle", seen.aboveToggle, true),
+				...ctWant("component", "the permalink's end is its own", seen.linkEnd, true),
+				...ctWant("component", "the toggle's start is its own", seen.toggleStart, true),
+				...ctWant("component", "a narrow toggle grows toward the end", seen.toggleEnd, true),
+				...ctNear("component", "tap area past the thread's edge", seen.pastEdge, 0, 0.5),
+				...ctWant("component", "body link under the permalink", seen.bodyUnderLink, true),
+				...ctWant("component", "body link under the toggle", seen.bodyUnderToggle, true),
+				...ctWant("component", "Reply beside the toggle is not covered", seen.replyKept, true),
+				...ctWant("check", "the toggle wrapped under the permalink", seen.wrapped, true),
+				...ctWant("component", "a wrapped toggle leaves the permalink uncovered", seen.linkUnderWrapped, true),
+			];
+		},
+	},
+	{
+		name: "comment-thread-reading-nojs",
+		route: CT_ROUTE,
+		viewport: MOBILE,
+		javaScript: false,
+		measure: async (page, capture) => {
+			const hidden = (selector: string) =>
+				page
+					.locator(`${CT_READING} ${selector}`)
+					.evaluateAll((all) => [all.length, all.filter((el) => el.getClientRects().length === 0).length]);
+			const bodies = await hidden(".comment-thread-body");
+			const toggles = await hidden(".comment-thread-toggle");
+			await capture("plain", CT_READING);
+			return { bodies, toggles };
+		},
+		failures: (seen) => [
+			...ctWant("component", "bodies, and how many are hidden", seen.bodies, [10, 0]),
+			...ctWant("component", "dead toggles, and how many are hidden", seen.toggles, [10, 10]),
+		],
+	},
+];
+CHECKS.push(...commentReadingChecks);
+
 const wanted = (slug: string) => !only || only.includes(slug);
 // --only doubles as a check filter: a name in the list runs that check alone (page slugs are
 // unaffected), so a single failing check can be rerun without a full docs build sweep.

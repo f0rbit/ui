@@ -54,6 +54,9 @@ export type {
 	LiveComment,
 } from "./comment-model";
 
+/** What a toggle closes: the replies, or everything below a comment's byline. */
+export type CommentCollapse = "replies" | "comment";
+
 export type CommentThreadText = {
 	reply: string;
 	replyTo: (author: string) => string;
@@ -68,6 +71,14 @@ export type CommentThreadText = {
 	continueThread: (count: number) => string;
 	/** Screen-reader ending of the replies toggles: "Hide replies" + "to Maya Chen". */
 	repliesTo: (author: string) => string;
+	/** `collapse="comment"`: the byline toggle's visible words. */
+	replyCount: (count: number) => string;
+	/** Screen-reader ending of that toggle under a deleted comment. */
+	repliesToDeleted: string;
+	/** Name of that toggle on a comment without replies. */
+	toggleComment: (author: string) => string;
+	/** Name of the `time.href` link; keep `time` in it, as it is the visible text. */
+	permalink: (author: string, time: string) => string;
 	backToThread: string;
 	addComment: string;
 	newComment: string;
@@ -104,6 +115,10 @@ const DEFAULT_TEXT: CommentThreadText = {
 	hideReplies: "Hide replies",
 	continueThread: (count) => `Continue thread · ${replies(count)}`,
 	repliesTo: (author) => `to ${author}`,
+	replyCount: replies,
+	repliesToDeleted: "to a deleted comment",
+	toggleComment: (author) => `Comment by ${author}`,
+	permalink: (author, time) => `${time}, comment by ${author}`,
 	backToThread: "Back to thread",
 	addComment: "Add comment",
 	newComment: "New comment",
@@ -134,6 +149,8 @@ export type CommentThreadProps<T> = {
 	onDelete?: (comment: LiveComment<T>) => void | Promise<void>;
 	/** The More menu lists these, a divider, then "Delete comment…" when the comment allows it. */
 	actions?: (comment: LiveComment<T>) => readonly CommentAction[];
+	/** `"comment"` moves the toggle into the byline and closes the body too. Default `"replies"`. */
+	collapse?: CommentCollapse;
 	/** Controlled closed-branch ids; the list holds closed ids, so new replies appear open. */
 	collapsed?: readonly string[];
 	defaultCollapsed?: readonly string[];
@@ -289,6 +306,9 @@ function Entry<T>(props: {
 	const canDelete = () => thread.props.onDelete !== undefined && live()?.canDelete === true;
 	const canReply = () => thread.props.onReply !== undefined && live() !== undefined && live()?.canReply !== false;
 	const isOpen = () => !thread.collapsed().includes(id());
+	const collapsible = () => thread.props.collapse === "comment";
+	// A deleted comment without replies has nothing to close, and no toggle to reopen it.
+	const folded = () => collapsible() && !isOpen() && (live() !== undefined || replyCount() > 0);
 	const section = createMemo(() => layout()?.section ?? null);
 	const continued = () => thread.continued().includes(id());
 	const sectionShown = () => section() !== null && isOpen() && continued();
@@ -313,6 +333,15 @@ function Entry<T>(props: {
 		return name === undefined ? "" : ` ${text().repliesTo(name)}`;
 	};
 
+	const toggleSuffix = () => {
+		const name = author();
+		if (replyCount() === 0) return name === undefined ? "" : text().toggleComment(name);
+		return ` ${name === undefined ? text().repliesToDeleted : text().repliesTo(name)}`;
+	};
+	/** Only ids that exist: a deleted comment has no body, a leaf no replies list. */
+	const controlled = () =>
+		[live() && thread.domId("body", id()), replyCount() > 0 && thread.domId("replies", id())].filter(Boolean).join(" ");
+
 	// The menu restores focus to More as it closes, so the field is focused again after that flush.
 	const replyFromMenu = (quoted?: string) => {
 		if (!canReply()) return;
@@ -333,12 +362,36 @@ function Entry<T>(props: {
 	const TargetLine = () => (
 		<Show when={layout()?.target}>
 			{(width) => (
-				<span class={["comment-thread-target", width() === "narrow" && "comment-thread-target-narrow"]}>
+				<span
+					class={["comment-thread-target", width() === "narrow" && "comment-thread-target-narrow"]}
+					hidden={folded() ? true : undefined}
+				>
 					{targetText()}
 				</span>
 			)}
 		</Show>
 	);
+
+	const CollapseToggle = () => (
+		<Button
+			variant="ghost"
+			size="sm"
+			class="comment-thread-toggle"
+			aria-expanded={ariaBool(isOpen())}
+			aria-controls={controlled()}
+			onClick={() => {
+				thread.toggle.branch(id());
+			}}
+		>
+			<Chevron expanded={isOpen()} size="0.75em" />
+			<Show when={replyCount() > 0}>
+				<span>{text().replyCount(replyCount())}</span>
+			</Show>
+			<span class="sr-only">{toggleSuffix()}</span>
+		</Button>
+	);
+
+	const Tombstone = () => <p class="comment-thread-deleted">{text().commentDeleted}</p>;
 
 	return (
 		<li class="comment-thread-item">
@@ -360,17 +413,27 @@ function Entry<T>(props: {
 						fallback={
 							<>
 								<TargetLine />
-								<p class="comment-thread-deleted">{text().commentDeleted}</p>
+								<Show when={collapsible() && replyCount() > 0} fallback={<Tombstone />}>
+									<div class="comment-thread-deleted-row">
+										<Tombstone />
+										<CollapseToggle />
+									</div>
+								</Show>
 							</>
 						}
 					>
 						{(item) => {
 							// Memoised so a refresh with the same body never rebuilds it under a text selection.
 							const body = createMemo(() => item().body);
+							const Stamp = () => (
+								<time class="comment-thread-time" datetime={item().time.iso} title={item().time.title}>
+									{item().time.text}
+								</time>
+							);
 							return (
 								<>
 									<header class="comment-thread-meta">
-										<div class="comment-thread-byline">
+										<div class={["comment-thread-byline", collapsible() && "comment-thread-byline-toggles"]}>
 											<span class="comment-thread-author">{item().author}</span>
 											<Show when={item().role}>
 												{(role) => (
@@ -379,9 +442,20 @@ function Entry<T>(props: {
 													</Badge>
 												)}
 											</Show>
-											<time class="comment-thread-time" datetime={item().time.iso} title={item().time.title}>
-												{item().time.text}
-											</time>
+											<Show when={item().time.href} fallback={<Stamp />}>
+												{(href) => (
+													<a
+														class="comment-thread-permalink"
+														href={href()}
+														aria-label={text().permalink(item().author, item().time.text)}
+													>
+														<Stamp />
+													</a>
+												)}
+											</Show>
+											<Show when={collapsible()}>
+												<CollapseToggle />
+											</Show>
 										</div>
 										<div class="comment-thread-controls">
 											<Show when={canReply()}>
@@ -445,13 +519,19 @@ function Entry<T>(props: {
 										</div>
 									</header>
 									<TargetLine />
-									<div class={["comment-thread-body", "prose"]}>{thread.props.renderBody(body(), id())}</div>
+									<div
+										class={["comment-thread-body", "prose"]}
+										id={collapsible() ? thread.domId("body", id()) : undefined}
+										hidden={folded() ? true : undefined}
+									>
+										{thread.props.renderBody(body(), id())}
+									</div>
 								</>
 							);
 						}}
 					</Show>
 					<Show when={replyCount() > 0}>
-						<Show when={section() !== "always"}>
+						<Show when={section() !== "always" && !collapsible()}>
 							<Button
 								variant="ghost"
 								size="sm"
@@ -474,6 +554,7 @@ function Entry<T>(props: {
 								class={["comment-thread-continue", section() === "always" && "comment-thread-continue-always"]}
 								aria-expanded={ariaBool(sectionShown())}
 								aria-controls={thread.domId("replies", id())}
+								hidden={folded() ? true : undefined}
 								onClick={() => {
 									thread.toggle.section(id());
 								}}
@@ -545,6 +626,27 @@ const indexById = <T,>(
 	return index;
 };
 
+/** The parts a closed comment hides with `collapse="comment"`. */
+const FOLDABLE = [".comment-thread-body", ".comment-thread-replies", ".comment-thread-continue"]
+	.map((part) => `${part}[hidden]`)
+	.join(", ");
+
+/** The outermost closed part between `el` and `root`: its comment's toggle is still on screen. */
+const foldedAround = (el: Element | null, root: Element): Element | undefined => {
+	if (el === null || el === root) return undefined;
+	return foldedAround(el.parentElement, root) ?? (el.matches(FOLDABLE) ? el : undefined);
+};
+
+/** Focus left in a part that just closed goes to that comment's toggle, not to <body>. */
+const rescueFocus = (held: Element, root: Element) => {
+	if (document.activeElement !== held && document.activeElement !== document.body) return;
+	// The comment's own toggle comes before its replies' in document order.
+	foldedAround(held, root)
+		?.closest(".comment-thread-item")
+		?.querySelector<HTMLElement>(".comment-thread-toggle")
+		?.focus();
+};
+
 const unsendable = () => Promise.reject(new Error("there is nothing to send this to"));
 
 /** Focus may move after a send only if it never left the box, or fell to the page. */
@@ -568,6 +670,7 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		"onReply",
 		"onDelete",
 		"actions",
+		"collapse",
 		"collapsed",
 		"defaultCollapsed",
 		"onCollapsedChange",
@@ -624,6 +727,18 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		},
 	);
 
+	// The compute reads focus before the parts hide, however the list changed: a toggle or the app.
+	createEffect(
+		() => {
+			collapsed();
+			const active = typeof document === "object" ? document.activeElement : null;
+			return { held: active !== null && root_ref?.contains(active) ? active : undefined };
+		},
+		({ held }) => {
+			if (held !== undefined && root_ref !== undefined) rescueFocus(held, root_ref);
+		},
+	);
+
 	const setCollapsed = (ids: string[]) => {
 		if (props.collapsed === undefined) setInternalCollapsed(ids);
 		props.onCollapsedChange?.(ids);
@@ -641,7 +756,13 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 			setContinued((ids) => [...new Set([...ids, id])]);
 			return;
 		}
+		const opening = !continued().includes(id);
 		setContinued((ids) => (ids.includes(id) ? ids.filter((entry) => entry !== id) : [...ids, id]));
+		// Continuing into a closed comment would land on a lone byline, so it reopens.
+		const first = itemsById().get(id)?.replies?.at(0)?.id;
+		if (opening && props.collapse === "comment" && first !== undefined && collapsed().includes(first)) {
+			toggleBranch(first);
+		}
 	};
 
 	/** Opens every branch and section on the way to a new reply. */

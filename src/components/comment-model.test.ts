@@ -49,6 +49,14 @@ const rowOf = (id: string, parent_id: string | null, author = `author ${id}`): C
 	body: `body ${id}`,
 });
 
+describe("buildComments: permalinks", () => {
+	test("a row's time.href reaches its comment", () => {
+		const time = { ...at(), href: "/item?id=1" };
+		const [item] = buildComments([{ id: "a", parentId: null, author: "Ada", body: "x", time }]);
+		expect(item).toMatchObject({ time: { href: "/item?id=1" } });
+	});
+});
+
 const replyIds = (items: readonly CommentItem<string>[]): Map<string, string[]> => {
 	const map = new Map<string, string[]>();
 	const walk = (list: readonly CommentItem<string>[]): void => {

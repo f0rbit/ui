@@ -875,6 +875,25 @@ Object.assign(cases, {
 			text={{ emptyDescription: "Ask a question about this booking." }}
 		/>
 	),
+	// Permalinks and byline toggles, with a later sibling to catch hydration-key drift.
+	"CommentThread reading": () => (
+		<div>
+			<CommentThread
+				label="Discussion"
+				collapse="comment"
+				items={[
+					{
+						...threadLive("h-ask", "Priya Raman", "A question.", [threadLive("h-answer", "Ana Díaz", "An answer.")]),
+						time: { ...threadTime(), href: "#h-ask" },
+					},
+					threadDeleted("h-gone", [threadLive("h-kid", "Sam Patel", "Still here.")]),
+				]}
+				renderBody={(body: string) => <p>{body}</p>}
+				defaultCollapsed={["h-ask"]}
+			/>
+			<Textarea data-demo="after-reading" value="kept" />
+		</div>
+	),
 	// No handlers: no Reply, no More menu, no Add comment.
 	"CommentThread read-only": () => (
 		<CommentThread
@@ -1401,6 +1420,20 @@ const threadChecks: Partial<Record<string, (root: Element, phase: "server" | "hy
 			emptyTitle?.textContent === "No comments yet" ? "" : "the empty state lost its title",
 			addButton?.textContent === "Add comment" ? "" : "the add button is missing",
 			root.querySelector(".comment-thread-item") === null ? "" : "an empty thread rendered rows",
+		].filter(Boolean);
+	},
+	"CommentThread reading": (root) => {
+		const asked = root.querySelector('article[data-comment-id="h-ask"]');
+		return [
+			asked?.querySelector(".comment-thread-permalink > time")?.textContent === "2h ago" ? "" : "the permalink is lost",
+			asked?.querySelector(".comment-thread-toggle")?.getAttribute("aria-expanded") === "false"
+				? ""
+				: "the closed comment's toggle is not aria-expanded=false",
+			asked?.querySelector(".comment-thread-body")?.hasAttribute("hidden") ? "" : "the closed body is not hidden",
+			root.querySelector(".comment-thread-deleted-row .comment-thread-toggle") === null
+				? "the deleted comment lost its toggle"
+				: "",
+			field(root, "[data-demo='after-reading']")?.value === "kept" ? "" : "the later Textarea lost its value",
 		].filter(Boolean);
 	},
 	"CommentThread read-only": (root) =>

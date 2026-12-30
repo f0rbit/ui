@@ -2137,6 +2137,7 @@ export const components: ComponentMeta[] = [
 			{ name: "onReply", type: "(parent: LiveComment<T>, text: string) => void | Promise<void>", description: "Sends a reply; omit to remove Reply" },
 			{ name: "onDelete", type: "(comment: LiveComment<T>) => void | Promise<void>", description: "Deletes a comment marked canDelete, after a confirm step" },
 			{ name: "actions", type: "(comment: LiveComment<T>) => readonly CommentAction[]", description: "Extra More menu entries, listed above Delete" },
+			{ name: "collapse", type: '"replies" | "comment"', default: '"replies"', description: "What a toggle closes; comment moves it into the byline and hides the body too" },
 			{ name: "collapsed", type: "readonly string[]", description: "Controlled closed branch ids" },
 			{ name: "defaultCollapsed", type: "readonly string[]", description: "Initially closed branch ids" },
 			{ name: "onCollapsedChange", type: "(ids: string[]) => void", description: "Called when a branch opens or closes" },

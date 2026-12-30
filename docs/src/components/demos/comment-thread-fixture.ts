@@ -95,6 +95,85 @@ export const readOnlyItems = (): Items => [
 	}),
 ];
 
+const linked = (
+	id: string,
+	name: string,
+	time: LiveComment<Body>["time"],
+	text: string,
+	extra: Partial<LiveComment<Body>> = {},
+) => comment(id, name, { ...time, href: `#reading-${id}` }, text, extra);
+
+/** A public discussion to read: permalinks, one long comment and a branch that starts closed. */
+export const readingItems = (): Items => [
+	linked(
+		"restore",
+		"Marta Kelly",
+		at("5h ago", "07:00"),
+		"Restore them. A nightly job loads the latest dump into an empty database and counts rows in the five tables we care about. It failed in its first week: the dump user had lost access to one schema months earlier and nobody had noticed.",
+		{
+			replies: [
+				linked("compare", "Dev Souza", at("4h ago", "08:00"), "Do you compare the counts with production?", {
+					replies: [
+						linked(
+							"yesterday",
+							"Marta Kelly",
+							at("4h ago", "08:10"),
+							"With yesterday's restore. Production moves while you count, so we only alert when a table shrinks.",
+							{
+								role: author,
+								replies: [
+									linked("shrink", "Dev Souza", at("3h ago", "09:00"), "What about tables you prune on purpose?", {
+										replies: [
+											linked(
+												"prune",
+												"Marta Kelly",
+												at("3h ago", "09:20"),
+												"Those get a floor instead: fewer rows than last month's lowest day is an alert.",
+											),
+										],
+									}),
+								],
+							},
+						),
+					],
+				}),
+				linked(
+					"story",
+					"Ifeoma Obi",
+					at("3h ago", "09:30"),
+					"We learned this the slow way. Our backups ran every night for two years and reported success every time.\n\nThen a disk failed, and the restore stopped halfway with an encoding error. The dump had been written with one client setting and the new server expected another. Nothing was lost in the end, but it took a weekend of editing a very large text file to prove that.\n\nNow a restore is part of the backup. If the copy can't be loaded and queried, the job is red, however happily the dump exited. It costs a small machine for twenty minutes a night, which is the cheapest thing we run.",
+				),
+			],
+		},
+	),
+	linked(
+		"lock",
+		"Sam Lindqvist",
+		at("4h ago", "08:30"),
+		"Turn on object lock for the bucket. If your own credentials can delete a backup, so can whoever steals them.",
+		{
+			replies: [
+				linked("cost", "Noor Haddad", at("2h ago", "10:00"), "Doesn't that get expensive?", {
+					replies: [
+						linked(
+							"cheap",
+							"Sam Lindqvist",
+							at("2h ago", "10:15"),
+							"Keep thirty days locked and let the rest expire. For a small database it's pennies.",
+						),
+					],
+				}),
+			],
+		},
+	),
+	linked(
+		"calm",
+		"Priya Raman",
+		at("1h ago", "11:00"),
+		"Write the restore steps down while you're calm. Ours start with who to phone.",
+	),
+];
+
 export const posted = (id: string, text: string): LiveComment<Body> =>
 	comment(id, "You", at("just now", "12:00"), text, { canDelete: true });
 

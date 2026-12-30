@@ -103,6 +103,34 @@ In a back-and-forth conversation, where each message replies to the one before, 
 
 Rows aren't windowed, so page very long threads. There is no built-in loading state. Show [Skeleton](/ui/components/skeleton/) until the comments arrive.
 
+## Reading long discussions
+
+The last example above is a read-only discussion, set up for skimming.
+
+```tsx
+<CommentThread
+  label="Discussion about backups"
+  items={items}
+  renderBody={(body) => <p>{body}</p>}
+  collapse="comment"
+  defaultCollapsed={["c4"]}
+/>
+```
+
+With `collapse="comment"` the toggle moves into the byline and shows how many replies there are, counting every level. Closing a comment leaves only its byline, with Reply and More if it has them. The body, the replies and "Continue thread" are hidden. A comment with no replies gets a toggle too, so one long comment can be skipped. A deleted comment with replies has its toggle beside "Comment deleted".
+
+`collapsed`, `defaultCollapsed` and `onCollapsedChange` work as before and hold the ids of closed comments. An open reply box stays on screen with its draft. "Continue thread" also reopens the first reply it leads to, if that one was closed.
+
+Without JavaScript every comment and reply shows, and the toggles are gone.
+
+### Permalinks
+
+Give `time.href` and the time becomes a link to that comment. A screen reader hears "2h ago, comment by Theo West", and `text.permalink` changes that. Keep the time in it, so people who use voice control can say what they see.
+
+```ts
+const time = { text: "2h ago", iso: "2026-12-26T10:00:00Z", href: "/item?id=4021" };
+```
+
 ## Width
 
 The thread measures its own width to choose a layout, so it takes its width from its parent and not from its content. In a parent that shrinks to fit (a flex row, `width: fit-content`, a float, or a column with `align-items: center`), give it a width or it collapses:
@@ -146,6 +174,7 @@ Every link and button is in Tab order, and a screen reader hears lists of articl
 | Delete chosen | Cancel in the dialog |
 | Delete succeeds | The same comment, now "Comment deleted" |
 | Hide or show replies, Continue thread | Stays on the button |
+| A comment closes around the focused element | That comment's toggle |
 | Back to thread at the end of a section | The button that opened it |
 
 A send that finishes after you have moved elsewhere leaves focus where you are.
