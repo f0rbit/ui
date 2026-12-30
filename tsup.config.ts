@@ -51,6 +51,21 @@ const preserved = (name: string): Options => ({
 	external,
 });
 
+/** The docs-kit entries Astro configs and site scripts load in plain Node. Everything else in
+ * src/starlight and src/landing ships as source. */
+const kit: Options = {
+	entry: {
+		"starlight/index": "src/starlight/index.ts",
+		"starlight/check-samples": "src/starlight/check-samples.ts",
+	},
+	outDir: "dist",
+	format: "esm",
+	splitting: false,
+	platform: "node",
+	external: ["astro", "astro/*", "@astrojs/*", "typescript"],
+	dts: true,
+};
+
 /** Widen the d.ts program's rootDir for an entry outside src/ (the spike barrel): its
  * graph pulls in src/ too, so rootDir must cover both spike/ and src/. */
 const dtsOptions = entry.startsWith("spike/") ? { compilerOptions: { rootDir: "." } } : true;
@@ -60,4 +75,5 @@ export default defineConfig([
 	compiled("server", "ssr"),
 	preserved("index"),
 	preserved("server"),
+	kit,
 ]);

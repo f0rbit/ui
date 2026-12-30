@@ -2,7 +2,10 @@
 	"extends": "../tsconfig.json",
 	"compilerOptions": {
 		"rootDir": "..",
-		"noEmit": true
+		"noEmit": true,
+		// Kit components import the built package by name; the gate type checks before it builds.
+		"paths": { "@f0rbit/ui": ["../src/index.tsx"] }
 	},
-	"include": ["./**/*"]
+	"include": ["./**/*", "../src/starlight/*.ts", "../src/starlight/*.tsx", "../src/landing/*.ts"],
+	"exclude": ["./kit/starlight-site", "./kit/plain-site", "./kit/app", "../src/starlight/pages.json.ts"]
 }

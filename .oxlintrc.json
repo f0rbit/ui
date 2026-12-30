@@ -1,4 +1,15 @@
 {
 	"extends": ["./node_modules/@f0rbit/oxlint-config/oxlintrc.json"],
-	"ignorePatterns": ["**/node_modules/**", "**/dist/**", "**/coverage/**", "docs/**", ".plans/**"]
+	"ignorePatterns": [
+		"**/node_modules/**",
+		"**/dist/**",
+		"**/coverage/**",
+		"docs/**",
+		".plans/**",
+		"test/kit/starlight-site/**",
+		"test/kit/plain-site/**",
+		"test/kit/app/**"
+	],
+	// Astro components keep Starlight's PascalCase names: the file name is the override or block name.
+	"overrides": [{ "files": ["**/*.astro"], "rules": { "unicorn/filename-case": "off" } }]
 }

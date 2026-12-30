@@ -49,6 +49,11 @@ CHANGELOG.md           # per-release notes + migration table
 - **Component CSS: one file per component in `src/styles/components/<component>.css`**, plain top-level rules (no `@layer` wrapper, no indentation for it). The build wraps them all in ONE `@layer components { }`, `_base.css` first then alphabetical, and writes `dist/components.css` (the `./styles/components` export) plus the combined `dist/styles.css`. A new component adds its own file — no registration step. Because files concatenate alphabetically, never rely on source order to beat an equal-specificity rule in ANOTHER component's file; raise specificity or co-locate.
 - Build scripts run under **bun**, not node (`build:css`, `build:llm`), because `css-sources.js` imports `tokens.ts` directly. They stay `.js` so the typed ESLint layer (which only covers `ts_files`) doesn't need a scripts tsconfig.
 
+## Docs kit (`src/starlight`, `src/landing`)
+
+- Both ship as source and are excluded from the root `tsc` run (their virtual modules only resolve inside Astro). Their `.ts`/`.tsx` files are typechecked, and typed-linted, through `test/tsconfig.json`; a new `.ts`/`.tsx` file outside its `include` globs is checked by nothing. `.astro` files and `pages.json.ts` are not typechecked by the root.
+- `starlight/index.ts` and `starlight/check-samples.ts` are also built to `dist/starlight/` (Node ESM + types) by the `kit` config in `tsup.config.ts`.
+
 ## 0.4.0 patterns — anchored overlays, row states, touch
 
 - **Anchored overlays use the top layer.** `src/components/anchor.ts` holds a pure `place()` (unit-tested geometry) and `anchorPanel()`, which sets `popover="manual"` _imperatively_ on open, so SSR markup is unchanged. Never use `position: fixed` for anchoring: a transform, filter, `contain` or `container-type` ancestor becomes its containing block (exactly the multi-pane layouts this exists for). Never portal a panel to `body`: Modal's focus trap and Popover's outside-click `contains()` need DOM descent.

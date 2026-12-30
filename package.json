@@ -70,7 +70,21 @@
 		"./styles/components": "./dist/components.css",
 		"./styles/starlight": "./dist/starlight.css",
 		"./styles/prose": "./dist/prose.css",
-		"./tokens.json": "./dist/tokens.json"
+		"./styles/docs-kit": "./dist/docs-kit.css",
+		"./tokens.json": "./dist/tokens.json",
+		"./starlight": {
+			"types": "./dist/starlight/index.d.ts",
+			"import": "./dist/starlight/index.js"
+		},
+		"./starlight/*.astro": "./src/starlight/*.astro",
+		"./starlight/api-table": "./src/starlight/api-table.tsx",
+		"./starlight/pages.json": "./src/starlight/pages.json.ts",
+		"./starlight/check-samples": {
+			"types": "./dist/starlight/check-samples.d.ts",
+			"import": "./dist/starlight/check-samples.js"
+		},
+		"./landing/*.astro": "./src/landing/*.astro",
+		"./landing/href": "./src/landing/href.ts"
 	},
 	"scripts": {
 		"build": "bun --bun tsup && bun run build:css",
@@ -101,9 +115,11 @@
 		"lint:sh": "shellcheck $(git ls-files \"*.sh\")"
 	},
 	"devDependencies": {
+		"@astrojs/starlight": "0.43.3",
 		"@babel/core": "7.28.5",
 		"@babel/preset-typescript": "7.28.5",
 		"@f0rbit/lint": "0.4.0",
+		"@f0rbit/pulse-client": "^0.0.1",
 		"@happy-dom/global-registrator": "21.0.4",
 		"@solidjs/babel-plugin": "2.0.4",
 		"@solidjs/testing-library": "1.0.0-rc.2",
@@ -111,6 +127,7 @@
 		"@testing-library/dom": "10.4.2",
 		"@types/babel__core": "7.20.5",
 		"@types/bun": "^1.3.14",
+		"astro": "7.5.2",
 		"esbuild": "0.27.2",
 		"happy-dom": "21.0.4",
 		"playwright": "1.60.0",
@@ -119,7 +136,29 @@
 		"typescript": "^5.7.2"
 	},
 	"peerDependencies": {
+		"@astrojs/solid-js": "^8.0.0",
+		"@astrojs/starlight": "^0.43.0",
+		"@f0rbit/pulse-client": "^0.0.1",
 		"@solidjs/web": "^2.0.5",
-		"solid-js": "^2.0.5"
+		"astro": "^7.2.10",
+		"solid-js": "^2.0.5",
+		"typescript": "^5.0.0 || ^6.0.0"
+	},
+	"peerDependenciesMeta": {
+		"@astrojs/solid-js": {
+			"optional": true
+		},
+		"@astrojs/starlight": {
+			"optional": true
+		},
+		"@f0rbit/pulse-client": {
+			"optional": true
+		},
+		"astro": {
+			"optional": true
+		},
+		"typescript": {
+			"optional": true
+		}
 	}
 }

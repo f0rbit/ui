@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+No breaking changes.
+
+### Added
+
+- Added `@f0rbit/ui/starlight` (docs kit), `@f0rbit/ui/landing/*` and `@f0rbit/ui/styles/docs-kit`, with optional peers. The starlight and landing entry points may break in minor releases until Starlight reaches 1.0.
+
 ## 1.4.2
 
 CommentThread gains permalinks and whole-comment collapse, and CommandPalette rows gain a second line. No breaking changes.
