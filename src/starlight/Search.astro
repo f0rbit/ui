@@ -2,15 +2,33 @@
 import Default from "@astrojs/starlight/components/Search.astro";
 ---
 
-<button type="button" data-docs-jump disabled aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
-	Jump or search <kbd><span data-docs-modifier>Ctrl</span> K</kbd>
+<button
+	type="button"
+	class="btn btn-secondary btn-sm"
+	data-docs-jump
+	disabled
+	aria-haspopup="dialog"
+	aria-keyshortcuts="Control+K Meta+K"
+>
+	Jump or search <kbd class="kbd"><span data-docs-modifier>Ctrl</span> K</kbd>
 </button>
 
 <Default />
 
 <script>
-	import { bindJump } from "./search-handoff";
+	import { bindJump, openSearch } from "./search-handoff";
 	bindJump(() => import("./page-jump"));
+
+	const editable = (target: EventTarget | undefined) =>
+		target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select") !== null);
+
+	// "/" opens full-text search. Shift is allowed, as some layouts need it to type the character.
+	window.addEventListener("keydown", (event) => {
+		if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+		if (editable(event.composedPath().at(0)) || document.querySelector("dialog[open]")) return;
+		event.preventDefault();
+		openSearch("");
+	});
 </script>
 
 <style is:global>

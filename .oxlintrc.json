@@ -15,7 +15,13 @@
 		{ "files": ["**/*.astro"], "rules": { "unicorn/filename-case": "off" } },
 		// The `virtual:f0rbit-docs/*` declarations are ambient, so a reference is the only way to pull them in.
 		{
-			"files": ["src/starlight/Head.astro", "src/starlight/pages.json.ts"],
+			"files": [
+				"src/starlight/Footer.astro",
+				"src/starlight/Head.astro",
+				"src/starlight/Mark.astro",
+				"src/starlight/SiteTitle.astro",
+				"src/starlight/pages.json.ts"
+			],
 			"rules": { "typescript/triple-slash-reference": "off" }
 		}
 	]

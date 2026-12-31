@@ -8,7 +8,29 @@ const route = Astro.locals.starlightRoute;
 const items = route.toc?.items.flatMap((item) => (item.slug === "_top" ? item.children : [item])) ?? [];
 if (route.toc) route.toc = { ...route.toc, items };
 const outlined = items.length > 0;
+
+// The sidebar group that holds this page, named above the title unless the two read the same.
+type Entries = typeof route.sidebar;
+const groupOf = (entries: Entries, label?: string): string | undefined => {
+	for (const entry of entries) {
+		if (entry.type === "link" && entry.isCurrent) return label;
+		if (entry.type !== "group") continue;
+		const found = groupOf(entry.entries, entry.label);
+		if (found !== undefined) return found;
+	}
+	return undefined;
+};
+const found = groupOf(route.sidebar);
+const group = found === route.entry.data.title ? undefined : found;
 ---
+
+{
+	group !== undefined && (
+		<p class="docs-eyebrow" data-pagefind-ignore>
+			{group}
+		</p>
+	)
+}
 
 <Default />
 
@@ -22,6 +44,13 @@ const outlined = items.length > 0;
 }
 
 <style>
+	.docs-eyebrow {
+		margin: 0 0 var(--space-xs);
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+		color: var(--fg-subtle);
+	}
+
 	/* The summary already says it; the hidden heading still names the nav. */
 	details :global(h2) {
 		display: none;

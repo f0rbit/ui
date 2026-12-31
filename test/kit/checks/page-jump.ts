@@ -212,6 +212,55 @@ const shortcutWhileOpen = async (open: OpenPage, base_url: string) => {
 	);
 };
 
+/** Focus targets where "/" must not open search, added to the page by the check. */
+const PROBES = {
+	input: '<input id="probe">',
+	textarea: '<textarea id="probe"></textarea>',
+	select: '<select id="probe"><option>One</option></select>',
+	contenteditable: '<div id="probe" contenteditable="true">x</div>',
+	dialog: '<dialog><button id="probe">Inside</button></dialog>',
+};
+
+const searchStays = async (page: Page, label: string, key: string) => {
+	await page.keyboard.press(key);
+	await page.waitForTimeout(200);
+	return expect((await page.locator(search).count()) === 0, `${key} ${label} opened search`);
+};
+
+const slashShortcut = async (open: OpenPage, base_url: string) => {
+	const page = await visit(open, base_url);
+	await page.waitForSelector(`${trigger}:enabled`);
+	const ignored = await Object.entries(PROBES).reduce<Promise<readonly string[]>>(async (done, [name, markup]) => {
+		const failures = await done;
+		await page.evaluate((html) => {
+			const host = document.body.appendChild(document.createElement("div"));
+			host.id = "probe-host";
+			host.innerHTML = html;
+			host.querySelector("dialog")?.showModal();
+			document.getElementById("probe")?.focus();
+		}, markup);
+		const found = await searchStays(page, `in ${name}`, "/");
+		await page.evaluate(() => {
+			document.getElementById("probe-host")?.remove();
+		});
+		return [...failures, ...found];
+	}, Promise.resolve([]));
+	const modified = await ["Control+/", "Meta+/", "Alt+/"].reduce<Promise<readonly string[]>>(
+		async (done, key) => [...(await done), ...(await searchStays(page, "on the page", key))],
+		Promise.resolve([]),
+	);
+	await page.keyboard.press("/");
+	await page.waitForSelector(input);
+	await page.waitForTimeout(500);
+	const state = await searchState(page);
+	return [
+		...ignored,
+		...modified,
+		...expect(state.open && state.focused, '"/" did not open search with its input focused'),
+		...expect(state.value === "", `"/" left "${String(state.value)}" in the search input`),
+	];
+};
+
 const attempt = (name: string, run: Promise<readonly string[]>) =>
 	run.then(
 		(failures) => failures.map((failure) => `${name}: ${failure}`),
@@ -228,6 +277,7 @@ const check: Check = async (open, base_url) => {
 		attempt("late click", latePagefind(open, base_url, "click")),
 		attempt("no Pagefind", noPagefind(open, base_url)),
 		attempt("shortcut while open", shortcutWhileOpen(open, base_url)),
+		attempt("slash", slashShortcut(open, base_url)),
 	]);
 	return results.flat();
 };

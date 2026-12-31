@@ -10,6 +10,7 @@ export default defineConfig({
 		solidJs(),
 		starlight({
 			title: "Kit Fixture",
+			social: [{ icon: "github", label: "GitHub", href: "https://github.com/f0rbit/ui" }],
 			plugins: [
 				docsKit({
 					name: "Kit Fixture",

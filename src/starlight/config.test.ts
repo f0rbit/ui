@@ -12,6 +12,13 @@ describe("resolveConfig", () => {
 		expect(manifest).toHaveProperty("version", resolved.ok ? resolved.value.version : resolved.error);
 	});
 
+	test("takes the licence from the package, when it has one", async () => {
+		const licensed = await resolveConfig(config, root);
+		const bare = await resolveConfig({ ...config, package: "test/kit/plain-site/package.json" }, root);
+		expect(licensed.ok && licensed.value.license).toBe("MIT");
+		expect(bare.ok && bare.value.license === undefined).toBe(true);
+	});
+
 	test("names every file it cannot read", async () => {
 		const resolved = await resolveConfig({ ...config, mark: "no.svg", package: "no.json" }, root);
 		expect(resolved).toEqual({

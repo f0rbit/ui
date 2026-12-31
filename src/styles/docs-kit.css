@@ -1,3 +1,465 @@
-/* Shared docs-site styles. May break in minor releases until Starlight reaches 1.0. */
+/* Shared docs-site styles. May break in minor releases until Starlight reaches 1.0.
+   The components layer sits above every Starlight layer, so none of this needs extra specificity. */
 @layer components {
+	/* Starlight's variables, from the library's tokens */
+	:root,
+	::backdrop {
+		--sl-color-bg: var(--bg);
+		--sl-color-bg-nav: var(--bg);
+		--sl-color-bg-sidebar: var(--bg);
+		--sl-color-bg-inline-code: var(--code-bg);
+		--sl-color-text: var(--fg-muted);
+		--sl-color-text-accent: var(--accent);
+		--sl-color-text-invert: var(--bg);
+		--sl-color-hairline: var(--border);
+		--sl-color-hairline-light: var(--border);
+		--sl-color-hairline-shade: var(--border-card);
+		--sl-color-backdrop-overlay: var(--scrim);
+		--sl-color-accent-low: var(--bg-alt);
+		--sl-color-accent: var(--accent);
+		--sl-color-accent-high: var(--fg);
+		--sl-color-white: var(--fg);
+		--sl-color-gray-1: var(--fg-muted);
+		--sl-color-gray-2: var(--fg-subtle);
+		--sl-color-gray-3: var(--fg-faint);
+		--sl-color-gray-4: var(--border);
+		--sl-color-gray-5: var(--bg-alt);
+		--sl-color-gray-6: var(--bg);
+		--sl-color-black: var(--bg);
+
+		--sl-font: var(--font);
+		--sl-font-system: var(--font);
+		--sl-font-mono: var(--font-mono);
+		--sl-text-body: var(--text-sm);
+		--sl-text-code: var(--text-xs);
+		--sl-text-h1: var(--text-3xl);
+		--sl-text-h2: var(--text-xl);
+		--sl-text-h3: var(--text-base);
+		--sl-text-h4: var(--text-sm);
+		--sl-text-h5: var(--text-sm);
+
+		--sl-nav-height: 3.5rem;
+		--sl-nav-pad-y: var(--space-md);
+		--sl-nav-pad-x: var(--space-lg);
+		--sl-sidebar-width: calc(14rem + var(--space-lg));
+	}
+
+	:root[data-has-sidebar] {
+		--sl-content-width: 52rem;
+	}
+
+	/* Header: one rule, the title at the start and every control at the end */
+	header.header {
+		border-bottom: 1px solid var(--border-card);
+		padding-inline: max(var(--space-lg), calc((100% - 76rem) / 2 + var(--space-lg)));
+	}
+
+	header.header > .header {
+		display: flex;
+		align-items: center;
+		gap: var(--space-md);
+	}
+
+	header.header .title-wrapper {
+		margin-inline-end: auto;
+	}
+
+	header.header .right-group {
+		gap: var(--space-md);
+	}
+
+	header.header .social-icons {
+		gap: var(--space-md);
+	}
+
+	header.header .social-icons::after {
+		content: none;
+	}
+
+	/* A GitHub link reads "GitHub ↗"; its label, hidden by Starlight, becomes the text */
+	header.header .social-icons a[href^="https://github.com/"] {
+		display: flex;
+		align-items: center;
+		gap: var(--space-xs);
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+		color: var(--fg-muted);
+		text-decoration: none;
+	}
+
+	header.header .social-icons a[href^="https://github.com/"]:hover {
+		color: var(--fg);
+		text-decoration: underline;
+	}
+
+	header.header .social-icons a[href^="https://github.com/"] svg {
+		display: none;
+	}
+
+	header.header .social-icons a[href^="https://github.com/"]::after {
+		content: "↗" / "";
+	}
+
+	[data-docs-jump] {
+		gap: var(--space-ms);
+	}
+
+	/* A rule above the page jump's full-text row, found by the id page-jump.tsx gives it */
+	.command-palette-option[id$="-docs-kit:full-text"] {
+		border-top: 1px solid var(--border-card);
+	}
+
+	docs-theme-select .select {
+		padding: var(--space-xs) var(--space-lg) var(--space-xs) var(--space-ms);
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+	}
+
+	docs-theme-select .select:focus-visible {
+		box-shadow: var(--focus-ring);
+	}
+
+	/* The header holds the only theme control; the menu's footer is left for social links */
+	.mobile-preferences docs-theme-select,
+	.mobile-preferences:not(:has(.social-icons a)) {
+		display: none;
+	}
+
+	/* Sidebar */
+	.sidebar-pane {
+		border-inline-end: 0;
+	}
+
+	.sidebar-content summary .large {
+		text-transform: none;
+		letter-spacing: normal;
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+		font-weight: var(--font-semibold);
+	}
+
+	.sidebar-content ul ul li {
+		border-inline-start: 0;
+	}
+
+	.sidebar-content a {
+		padding: var(--space-xs) var(--space-md);
+		border-radius: var(--radius);
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-lh);
+		font-weight: 400;
+		color: var(--fg-muted);
+	}
+
+	.sidebar-content a:hover {
+		background: var(--bg-alt);
+		color: var(--fg);
+	}
+
+	.sidebar-content a:focus-visible {
+		outline-offset: -2px;
+	}
+
+	.sidebar-content a[aria-current="page"],
+	.sidebar-content a[aria-current="page"]:hover,
+	.sidebar-content a[aria-current="page"]:focus {
+		background: var(--primary-tint-active);
+		color: var(--fg);
+		font-weight: var(--font-semibold);
+	}
+
+	/* Article column */
+	.content-panel {
+		padding: var(--space-lg) var(--space-lg) 0;
+	}
+
+	.content-panel + .content-panel {
+		border-top: 0;
+		padding-block: var(--space-ml) var(--space-lg);
+	}
+
+	:root[data-has-sidebar] .content-panel > .sl-container {
+		margin-inline: auto;
+	}
+
+	/* Reading measure: prose stops at 70ch; code, tables and demos take the whole column */
+	.sl-markdown-content {
+		line-height: var(--text-sm-lh);
+	}
+
+	.sl-markdown-content > :is(p, ul, ol, dl, blockquote) {
+		max-width: 70ch;
+	}
+
+	.sl-markdown-content > p:first-child {
+		font-size: var(--text-base);
+		line-height: var(--text-base-lh);
+	}
+
+	/* The library reset takes list markers and link underlines away */
+	.sl-markdown-content ul:not([class], [role], :where(.not-content *)) {
+		list-style-type: disc;
+		padding-inline-start: var(--space-lg);
+	}
+
+	.sl-markdown-content ol:not([class], [role], :where(.not-content *)) {
+		list-style-type: decimal;
+		padding-inline-start: var(--space-lg);
+	}
+
+	.sl-markdown-content a:not([class], :where(.not-content *)) {
+		text-decoration: underline;
+		text-underline-offset: var(--space-2xs);
+	}
+
+	/* Outline under the title */
+	.sl-container > [data-docs-outline] {
+		margin-top: var(--space-ms);
+		padding-block: var(--space-ms);
+		border-block: 1px solid var(--border-card);
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-lh);
+	}
+
+	[data-docs-outline] summary {
+		font-weight: var(--font-semibold);
+		color: var(--fg);
+		cursor: pointer;
+	}
+
+	[data-docs-outline] nav > ul {
+		display: grid;
+		gap: var(--space-2xs);
+		margin-top: var(--space-ms);
+	}
+
+	[data-docs-outline] a {
+		display: block;
+		width: fit-content;
+		padding: var(--space-xs) var(--space-ms);
+		border-radius: var(--radius);
+		line-height: var(--text-sm-lh);
+		color: var(--fg-muted);
+		text-decoration: none;
+	}
+
+	[data-docs-outline] ul ul a {
+		padding-inline-start: var(--space-lg);
+		font-size: var(--text-xs);
+		color: var(--fg-subtle);
+	}
+
+	[data-docs-outline] a:hover {
+		background: var(--bg-alt);
+		color: var(--fg);
+	}
+
+	[data-docs-outline] a[aria-current="true"] {
+		background: var(--primary-tint-active);
+		color: var(--fg);
+		font-weight: var(--font-semibold);
+	}
+
+	/* Previous and next */
+	.pagination-links {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--space-ms);
+		padding-block: var(--space-ml);
+		border-top: 1px solid var(--border-card);
+	}
+
+	.pagination-links a {
+		padding: 0;
+		border: 0;
+		box-shadow: none;
+		color: var(--fg-subtle);
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+	}
+
+	.pagination-links a[rel="next"] {
+		grid-column: 2;
+		justify-content: flex-start;
+		flex-direction: row-reverse;
+	}
+
+	.pagination-links svg,
+	.pagination-links br {
+		display: none;
+	}
+
+	/* "← Previous" or "Next →" above the page title */
+	.pagination-links a > span {
+		display: grid;
+		grid-template-columns: auto auto;
+		gap: var(--space-xs);
+	}
+
+	.pagination-links a[rel="prev"] > span {
+		justify-content: start;
+	}
+
+	.pagination-links a[rel="next"] > span {
+		justify-content: end;
+	}
+
+	.pagination-links a[rel="prev"] > span::before {
+		content: "←" / "";
+	}
+
+	.pagination-links a[rel="next"] > span::after {
+		content: "→" / "";
+		grid-area: 1 / 2;
+	}
+
+	.pagination-links .link-title {
+		grid-column: 1 / -1;
+		grid-row: 2;
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-lh);
+		font-weight: var(--font-semibold);
+		color: var(--fg);
+	}
+
+	.pagination-links a:hover .link-title {
+		text-decoration: underline;
+	}
+
+	@media (min-width: 50rem) {
+		/* The sidebar and article centre together in a 76rem shell */
+		.sidebar-pane {
+			inset-inline-start: max(0px, calc((100% - 76rem) / 2));
+		}
+
+		:root[data-has-sidebar] .main-frame {
+			padding-inline-start: calc(max(0px, (100% - 76rem) / 2) + var(--sl-sidebar-width));
+			padding-inline-end: max(0px, calc((100% - 76rem) / 2));
+		}
+
+		.sidebar-content {
+			padding: var(--space-lg) var(--space-md) 0 var(--space-lg);
+		}
+
+		:root[data-has-sidebar] .content-panel {
+			padding-inline-start: var(--space-xl);
+		}
+	}
+
+	@media (max-width: 49.99rem) {
+		header.header,
+		:root[data-has-sidebar] header.header {
+			padding-inline: var(--space-md);
+		}
+
+		/* Room for Menu, which is fixed over the start of the header */
+		:root[data-has-sidebar] header.header {
+			padding-inline-start: calc(var(--space-md) + 3rem + var(--space-xs));
+		}
+
+		header.header > .header,
+		header.header .right-group {
+			gap: var(--space-xs);
+		}
+
+		header.header .right-group {
+			display: flex;
+		}
+
+		header.header .social-icons {
+			display: none;
+		}
+
+		[data-docs-jump] {
+			padding-inline: var(--space-ms);
+		}
+
+		[data-docs-jump] kbd {
+			display: none;
+		}
+
+		.sl-menu-button {
+			inset-inline: var(--space-md) auto;
+			width: 3rem;
+			padding: var(--space-xs);
+			justify-content: center;
+			border-radius: var(--radius);
+			font-size: var(--text-xs);
+			font-weight: 500;
+		}
+
+		.sl-menu-button,
+		:root[data-theme="light"] .sl-menu-button {
+			background: transparent;
+			color: var(--fg-muted);
+			box-shadow: none;
+		}
+
+		.sl-menu-button:has(~ :popover-open),
+		:root[data-theme="light"] .sl-menu-button:has(~ :popover-open) {
+			background: var(--bg-alt);
+			color: var(--fg);
+		}
+
+		/* The word rather than Starlight's icons */
+		.sl-menu-button svg {
+			display: none;
+		}
+
+		.sl-menu-button:has(~ :popover-open)::after {
+			content: "Close";
+		}
+
+		.sidebar-content {
+			padding: var(--space-ml) var(--space-ml) 0;
+		}
+	}
+
+	@media (max-width: 37.5rem) {
+		:root,
+		::backdrop {
+			--sl-text-h1: var(--text-2xl);
+			--sl-text-h2: var(--text-lg);
+		}
+
+		.content-panel,
+		:root[data-has-sidebar] .content-panel {
+			padding-inline: var(--space-md);
+		}
+
+		.sl-markdown-content > p:first-child {
+			font-size: var(--text-sm);
+			line-height: var(--text-sm-lh);
+		}
+	}
+}
+
+/* Words that Starlight hides from view and this look shows. The library's `.sr-only` is in the
+   utilities layer, which outranks the components layer above. */
+@layer utilities {
+	header.header .social-icons a[href^="https://github.com/"] .sr-only {
+		position: static;
+		width: auto;
+		height: auto;
+		margin: 0;
+		overflow: visible;
+		clip: auto;
+		clip-path: none;
+	}
+
+	@media (max-width: 49.99rem) {
+		.sl-menu-button .sr-only {
+			position: static;
+			width: auto;
+			height: auto;
+			margin: 0;
+			overflow: visible;
+			clip: auto;
+			clip-path: none;
+		}
+
+		/* Open, the word and the accessible name are both "Close"; the popover reports the state */
+		.sl-menu-button:has(~ :popover-open) .sr-only {
+			display: none;
+		}
+	}
 }

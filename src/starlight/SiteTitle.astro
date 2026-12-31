@@ -1,5 +1,55 @@
 ---
-import Default from "@astrojs/starlight/components/SiteTitle.astro";
+/// <reference path="./virtual.d.ts" />
+import config from "virtual:f0rbit-docs/config";
+import Mark from "./Mark.astro";
+
+// Starlight has already applied the base path, and the locale, to this link.
+const { siteTitleHref } = Astro.locals.starlightRoute;
+// A package scope is dropped from view on small screens.
+const [, scope = "", name = config.name] = /^(@[^/]+\/)(.+)$/.exec(config.name) ?? [];
 ---
 
-<Default />
+<a href={siteTitleHref} class="site-title" data-docs-title>
+	<Mark />
+	<span class="name" translate="no"><span class="scope">{scope}</span>{name}</span>
+</a>
+
+<style>
+	.site-title {
+		display: flex;
+		align-items: center;
+		gap: var(--space-ms);
+		min-width: 0;
+		font-size: var(--text-sm);
+		font-weight: var(--font-semibold);
+		color: var(--fg);
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.site-title :global(.docs-mark) {
+		width: 1.4rem;
+		height: 1.4rem;
+	}
+
+	.name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	@media (max-width: 49.99rem) {
+		.site-title {
+			gap: var(--space-xs);
+			font-size: var(--text-xs);
+		}
+
+		.site-title :global(.docs-mark) {
+			width: 1.2rem;
+			height: 1.2rem;
+		}
+
+		.scope {
+			display: none;
+		}
+	}
+</style>

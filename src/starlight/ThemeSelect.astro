@@ -1,5 +1,54 @@
 ---
-import Default from "@astrojs/starlight/components/ThemeSelect.astro";
+// Starlight's theme behaviour and storage key, on the library's Select.
+const themes = ["auto", "light", "dark"] as const;
 ---
 
-<Default />
+<docs-theme-select class="select-wrap">
+	<select class="select" autocomplete="off" aria-label={Astro.locals.t("themeSelect.accessibleLabel")}>
+		{themes.map((theme) => <option value={theme}>{Astro.locals.t(`themeSelect.${theme}`)}</option>)}
+	</select>
+</docs-theme-select>
+
+{/* Inline, so that the stored choice shows from the first paint. */}
+<script
+	is:inline
+	set:html={`(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('docs-theme-select select').forEach((s) => { s.value = theme; });
+	})();`}
+/>
+
+<script>
+	type Theme = "auto" | "light" | "dark";
+
+	const key = "starlight-theme";
+	const light = matchMedia("(prefers-color-scheme: light)");
+
+	const parse = (value: unknown): Theme => (value === "light" || value === "dark" ? value : "auto");
+	const stored = () => parse(localStorage.getItem(key));
+	const system = () => (light.matches ? "light" : "dark");
+
+	const apply = (theme: Theme) => {
+		document.querySelectorAll<HTMLSelectElement>("docs-theme-select select").forEach((select) => {
+			select.value = theme;
+		});
+		document.documentElement.dataset.theme = theme === "auto" ? system() : theme;
+		localStorage.setItem(key, theme === "auto" ? "" : theme);
+	};
+
+	light.addEventListener("change", () => {
+		if (stored() === "auto") apply("auto");
+	});
+
+	class DocsThemeSelect extends HTMLElement {
+		constructor() {
+			super();
+			apply(stored());
+			this.querySelector("select")?.addEventListener("change", (event) => {
+				if (event.currentTarget instanceof HTMLSelectElement) apply(parse(event.currentTarget.value));
+			});
+		}
+	}
+
+	customElements.define("docs-theme-select", DocsThemeSelect);
+</script>

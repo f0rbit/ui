@@ -2,6 +2,7 @@
 	"name": "kit-fixture",
 	"version": "9.8.7",
 	"private": true,
+	"license": "MIT",
 	"type": "module",
 	"scripts": {
 		"build": "astro build",
