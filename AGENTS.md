@@ -53,15 +53,16 @@ CHANGELOG.md           # per-release notes + migration table
 
 - Both ship as source and are excluded from the root `tsc` run (their virtual modules only resolve inside Astro). Their `.ts`/`.tsx` files are typechecked, and typed-linted, through `test/tsconfig.json`; a new `.ts`/`.tsx` file outside its `include` globs is checked by nothing. `.astro` files and `pages.json.ts` are not typechecked by the root.
 - `starlight/index.ts` and `starlight/check-samples.ts` are also built to `dist/starlight/` (Node ESM + types) by the `kit` config in `tsup.config.ts`.
-- **Fixture sites (`bun test/kit/run.ts`, in the gate after `build`):** run `bun run build` first, because each fixture in `test/kit/` installs the packed tarball in a temp copy. `--only starlight|plain|app|<check>` narrows it, `--keep` keeps the copies. It needs Playwright's Chromium.
+- **Fixture sites (`bun test/kit/run.ts`, in the gate after `build`):** run `bun run build` first, because each fixture in `test/kit/` installs the packed tarball in a temp copy. `--only starlight|plain|app|<check>` narrows it, `--keep` keeps the copies. The checks run in Chromium then WebKit, so both must be installed (`bunx playwright install chromium webkit`); `--browser` picks one. Firefox 150 hangs at launch on the Mac (sandbox errors), so it isn't a default.
 - `astro check` skips `node_modules`, so `run.ts` copies the kit sources into each site to type check them.
 - The link check runs in `astro:build:done`, before `@astrojs/sitemap` writes its files, so `rel="sitemap"` links are not checked.
 - `check_samples` doesn't fail on blocks that don't parse: read its `unparsed` count.
 - The plugin adds `@f0rbit/ui/styles` to `customCss`: the page jump palette is a library component and is unusable unstyled.
 - `docs-kit.css` is in the `components` layer, which the library's `utilities` outrank: undoing a utility (Starlight's `.sr-only` words) has to sit in `@layer utilities`.
 - Give grouped `ApiTable`s `client:load`. A `client:visible` one shows unfiltered rows until scrolled to, then shrinks, which leaves outline jumps short.
-- The browser checks assume Chromium. In Playwright WebKit, Safari's defaults fail the Tab, sort-by-Tab and pointer-menu focus steps (use Alt+Tab to verify).
-- The search handoff clicks Starlight's button and fills Pagefind's input synchronously (the palette has closed and flushed first). Verified in Chromium only.
+- WebKit's default Tab reaches only selects, inputs and summaries, not links or buttons: walk those with Alt+Tab. It doesn't focus a clicked button either, so there is no focus to give back after a pointer-opened menu.
+- `DataTable` redraws every row for a new `rows` array, even with the same entries. In WebKit that moves a scrolled page, so keep the array stable across hydration.
+- The search handoff clicks Starlight's button and fills Pagefind's input synchronously (the palette has closed and flushed first). Verified in Chromium and WebKit.
 
 ## 0.4.0 patterns — anchored overlays, row states, touch
 

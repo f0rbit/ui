@@ -1,15 +1,16 @@
 /**
- * `bun test/kit/run.ts [--only <fixture|check>] [--keep]`: packs the built library, installs the tarball
- * into a temp copy of each fixture as a real site would, then builds, type checks and drives them.
- * Run `bun run build` first. `--only starlight|plain|app` runs one fixture; `--only <check>` builds the
- * Starlight fixture and runs that file of `checks/`.
+ * `bun test/kit/run.ts [--only <fixture|check>] [--browser <name>] [--keep]`: packs the built library,
+ * installs the tarball into a temp copy of each fixture as a real site would, then builds, type checks and
+ * drives them. Run `bun run build` first. `--only starlight|plain|app` runs one fixture; `--only <check>`
+ * builds the Starlight fixture and runs that file of `checks/`. The checks run in Chromium then WebKit;
+ * `--browser chromium|webkit|firefox` picks one.
  */
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { type Browser, type BrowserContext, chromium } from "playwright";
+import { type Browser, type BrowserContext, chromium, firefox, webkit } from "playwright";
 import { serveDist } from "../../scripts/site-shots";
-import type { Check, OpenPage } from "./check";
+import type { BrowserName, Check, OpenPage } from "./check";
 
 type Failures = readonly string[];
 type Step = () => Promise<Failures>;
@@ -20,6 +21,10 @@ const CHECKS = join(HERE, "checks");
 const BASE = "/kit-fixture/";
 const FIXTURES = { starlight: "starlight-site", plain: "plain-site", app: "app" };
 type Fixture = keyof typeof FIXTURES;
+const ENGINES = { chromium, webkit, firefox };
+const DEFAULT_BROWSERS: readonly BrowserName[] = ["chromium", "webkit"];
+const LAUNCH_TIMEOUT = 20_000;
+type Launched = { name: BrowserName; browser: Browser };
 
 const log = (line: string) => process.stdout.write(`${line}\n`);
 
@@ -115,12 +120,17 @@ const verify: Record<Fixture, (dir: string, types: boolean) => Promise<Failures>
 
 const isCheck = (value: unknown): value is Check => typeof value === "function";
 
-const runCheck = async (browser: Browser, url: string, name: string): Promise<Failures> => {
+/** `missing` is a fixture page that answered 404, which ends the run. */
+type Result = { failures: Failures; missing?: string };
+
+const runCheck = async ({ name: engine, browser }: Launched, url: string, name: string): Promise<Result> => {
+	const label = (failure: string) => `[${engine}] ${name}: ${failure}`;
 	const loaded = (await import(join(CHECKS, `${name}.ts`))) as { default?: unknown };
 	const check = loaded.default;
-	if (!isCheck(check)) return [`checks/${name}.ts has no default export`];
+	if (!isCheck(check)) return { failures: [label("has no default export")] };
 	const contexts: BrowserContext[] = [];
 	const errors: string[] = [];
+	const missing: string[] = [];
 	const open: OpenPage = async (options) => {
 		const context = await browser.newContext(options);
 		contexts.push(context);
@@ -129,33 +139,65 @@ const runCheck = async (browser: Browser, url: string, name: string): Promise<Fa
 		page.on("console", (message) => {
 			if (message.type() === "error") errors.push(`console: ${message.text()}`);
 		});
+		page.on("response", (response) => {
+			if (response.status() !== 404 || !response.request().isNavigationRequest()) return;
+			missing.push(response.url());
+			// Fails everything still waiting on this page, instead of letting each wait time out.
+			void browser.close();
+		});
 		return page;
 	};
-	const failures = await check(open, url).then(
+	const failures = await check(open, url, engine).then(
 		(found) => found,
 		(error: unknown) => [`crashed: ${String(error)}`],
 	);
 	await Promise.all(contexts.map((context) => context.close()));
-	return [...failures, ...errors].map((failure) => `${name}: ${failure}`);
+	const gone = missing.at(0);
+	if (gone === undefined) return { failures: [...failures, ...errors].map(label) };
+	return { failures: [label(`${gone} returned 404; stopped`)], missing: gone };
 };
 
-const runChecks = async (dist: string, names: readonly string[]): Promise<Failures> => {
-	if (names.length === 0) return [];
+const runChecks = async (dist: string, browsers: readonly Launched[], names: readonly string[]): Promise<Failures> => {
 	const server = serveDist(dist, BASE, { strict: true });
-	const browser = await chromium.launch();
+	const runs = browsers.flatMap((launched) => names.map((name) => ({ launched, name })));
 	// One at a time: the checks measure focus and timing, which parallel pages disturb.
-	const failures = await names.reduce<Promise<Failures>>(
-		async (done, name) => [...(await done), ...(await runCheck(browser, server.url, name))],
-		Promise.resolve([]),
+	const result = await runs.reduce<Promise<Result>>(
+		async (done, { launched, name }) => {
+			const before = await done;
+			if (before.missing !== undefined) return before;
+			const next = await runCheck(launched, server.url, name);
+			return { failures: [...before.failures, ...next.failures], missing: next.missing };
+		},
+		Promise.resolve({ failures: [] }),
 	);
-	await browser.close();
 	await server.stop();
-	return failures;
+	return result.failures;
 };
+
+const launch = (name: BrowserName): Promise<Launched | string> =>
+	ENGINES[name].launch({ timeout: LAUNCH_TIMEOUT }).then(
+		(browser) => ({ name, browser }),
+		(error: unknown) =>
+			`${name} did not launch within ${String(LAUNCH_TIMEOUT / 1000)}s. If it isn't installed, run ` +
+			`\`bunx playwright install ${name}\`.\n${String(error)}`,
+	);
+
+const closeAll = (browsers: readonly Launched[]) => Promise.all(browsers.map(({ browser }) => browser.close()));
+
+const valueOf = (args: readonly string[], name: string) => {
+	const flag = args.indexOf(name);
+	return flag === -1 ? undefined : (args.at(flag + 1) ?? "");
+};
+
+const isBrowserName = (name: string): name is BrowserName => Object.hasOwn(ENGINES, name);
 
 const main = async (args: readonly string[]): Promise<number> => {
-	const flag = args.indexOf("--only");
-	const only = flag === -1 ? undefined : (args.at(flag + 1) ?? "");
+	const only = valueOf(args, "--only");
+	const asked = valueOf(args, "--browser");
+	if (asked !== undefined && !isBrowserName(asked)) {
+		log(`unknown --browser "${asked}"; one of: ${Object.keys(ENGINES).join(", ")}`);
+		return 1;
+	}
 	const checks = existsSync(CHECKS)
 		? readdirSync(CHECKS)
 				.filter((file) => file.endsWith(".ts"))
@@ -176,6 +218,16 @@ const main = async (args: readonly string[]): Promise<number> => {
 
 	const wanted: Fixture[] = only === undefined ? fixtures : [fixture ?? "starlight"];
 	const selected = only === undefined || fixture === "starlight" ? checks : check ? [check] : [];
+	// Launched before the builds, so that a browser that can't run fails at once.
+	const names = selected.length === 0 ? [] : asked === undefined ? DEFAULT_BROWSERS : [asked];
+	const launched = await Promise.all(names.map(launch));
+	const browsers = launched.filter((result) => typeof result !== "string");
+	const unlaunched = launched.filter((result) => typeof result === "string");
+	if (unlaunched.length > 0) {
+		unlaunched.forEach(log);
+		await closeAll(browsers);
+		return 1;
+	}
 	// Resolved because macOS's temp directory is a symlink, which Vite would see as two paths.
 	const temp = realpathSync(mkdtempSync(join(tmpdir(), "ui-kit-")));
 	const dirOf = (name: Fixture) => join(temp, FIXTURES[name]);
@@ -204,13 +256,15 @@ const main = async (args: readonly string[]): Promise<number> => {
 	const failures =
 		built.length > 0 || !wanted.includes("starlight")
 			? built
-			: await runChecks(join(dirOf("starlight"), "dist"), selected);
+			: await runChecks(join(dirOf("starlight"), "dist"), browsers, selected);
+	await closeAll(browsers);
 
 	failures.forEach(log);
 	if (args.includes("--keep")) log(`kept ${temp}`);
 	else rmSync(temp, { recursive: true, force: true });
 	const ran = failures === built && built.length > 0 ? 0 : selected.length;
-	log(`fixtures: ${wanted.join(", ")}; browser checks: ${String(ran)}; failures: ${String(failures.length)}`);
+	const engines = ran === 0 ? "" : ` in ${names.join(" and ")}`;
+	log(`fixtures: ${wanted.join(", ")}; browser checks: ${String(ran)}${engines}; failures: ${String(failures.length)}`);
 	return failures.length === 0 ? 0 : 1;
 };
 

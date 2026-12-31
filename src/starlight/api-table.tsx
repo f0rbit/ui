@@ -3,7 +3,7 @@
  */
 import { Badge, Button, DataTable, Empty, Input, Select, type DataTableColumn } from "@f0rbit/ui";
 import type { JSX } from "@solidjs/web";
-import { For, Show, createMemo, createSignal, onSettled } from "solid-js";
+import { For, Show, createMemo, createSignal, flush, onSettled } from "solid-js";
 import type { ApiEntry } from "./api-types";
 
 export type { ApiEntry, ApiKind } from "./api-types";
@@ -12,7 +12,7 @@ export type { ApiEntry, ApiKind } from "./api-types";
 type Listed = { name: string; kind: string; signature?: string; description: string };
 type Filter = { query: string; kind: string };
 type PageFilter = Filter & { group: string };
-type Group = { name: string; entries: readonly Listed[] };
+type Group = { name: string; table: Element; entries: readonly Listed[] };
 
 // `ApiFilter` and every grouped `ApiTable` are separate islands of this one module, so they share
 // these. Only browser events write them: the server renders every page from the empty filter.
@@ -36,6 +36,9 @@ const matching = <T extends Listed>(entries: readonly T[], filter: Filter): T[] 
 const inGroup = <T extends Listed>(entries: readonly T[], group: string, filter: PageFilter): T[] =>
 	filter.group === "" || filter.group === group ? matching(entries, filter) : [];
 
+const sameEntries = <T,>(a: readonly T[], b: readonly T[]) =>
+	a.length === b.length && a.every((entry, index) => entry === b[index]);
+
 const kindsOf = (entries: readonly Listed[]) => [...new Set(entries.map((entry) => entry.kind))].toSorted();
 
 const tally = (shown: number, total: number) =>
@@ -56,8 +59,65 @@ const readRow = (row: Element): Listed => ({
 const readGroups = (): Group[] =>
 	[...document.querySelectorAll("[data-api-group]")].map((table) => ({
 		name: table.getAttribute("data-api-group") ?? "",
+		table,
 		entries: [...table.querySelectorAll("tbody tr:has(.docs-api-name)")].map(readRow),
 	}));
+
+const resetPageFilter = () => {
+	setPageQuery("");
+	setPageKind("");
+	setPageGroup("");
+};
+
+const levelOf = (node: Element) => (/^H[2-6]$/.test(node.tagName) ? Number(node.tagName.slice(1)) : undefined);
+
+// Compared as URLs, so that a percent-encoded hash needs no decoding.
+const headingOf = (hash: string) =>
+	[...document.querySelectorAll(":is(h2, h3, h4, h5, h6)[id]")].find(
+		(heading) => new URL(`#${heading.id}`, window.location.href).hash === hash,
+	);
+
+/** The group tables between a heading and the next one of its level or higher. */
+const tablesUnder = (heading: Element): Element[] => {
+	const nodes = [...document.querySelectorAll("h2, h3, h4, h5, h6, [data-api-group]")];
+	const rest = nodes.slice(nodes.indexOf(heading) + 1);
+	const depth = levelOf(heading) ?? 0;
+	const end = rest.findIndex((node) => (levelOf(node) ?? Infinity) <= depth);
+	return rest.slice(0, end === -1 ? rest.length : end).filter((node) => levelOf(node) === undefined);
+};
+
+/** Whether the page filter leaves no row under the heading that would otherwise have some. */
+const filteredAway = (heading: Element, groups: readonly Group[]) => {
+	const tables = tablesUnder(heading);
+	const under = groups.filter((group) => tables.includes(group.table));
+	const filter = pageFilter();
+	return (
+		under.some((group) => group.entries.length > 0) &&
+		under.every((group) => inGroup(group.entries, group.name, filter).length === 0)
+	);
+};
+
+/** Clears the page filter if it hides the group at `hash`, and returns that group's heading. */
+const reveal = (hash: string, groups: readonly Group[]) => {
+	const heading = headingOf(hash);
+	if (!heading || !filteredAway(heading, groups)) return undefined;
+	resetPageFilter();
+	// The rows must be back before anything scrolls to the heading.
+	flush();
+	return heading;
+};
+
+/** The hash of a click that is about to move within this page. */
+const followedHash = (event: MouseEvent): string | undefined => {
+	const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+	if (event.defaultPrevented || event.button !== 0 || modified || !(event.target instanceof Element)) return undefined;
+	const link = event.target.closest<HTMLAnchorElement>("a[href]");
+	if (!link || link.target === "_blank" || link.hasAttribute("download")) return undefined;
+	const url = new URL(link.href);
+	const here = window.location;
+	const same = url.origin === here.origin && url.pathname === here.pathname && url.search === here.search;
+	return same && url.hash !== "" ? url.hash : undefined;
+};
 
 // The empty `label`s drop the per-value captions when rows stack into cards.
 const columns: DataTableColumn<ApiEntry>[] = [
@@ -231,7 +291,11 @@ function GroupedTable(props: { entries: readonly ApiEntry[]; group: string }) {
 	onSettled(() => {
 		setLive(true);
 	});
-	const rows = createMemo(() => (live() ? inGroup(props.entries, props.group, pageFilter()) : [...props.entries]));
+	// `DataTable` redraws every row for a new array, even of the same entries. Redrawing as this island
+	// hydrates moves a WebKit page that has been scrolled to the table.
+	const rows = createMemo(() => (live() ? inGroup(props.entries, props.group, pageFilter()) : [...props.entries]), {
+		equals: sameEntries,
+	});
 
 	return (
 		<div class="docs-api not-content" data-api-group={props.group}>
@@ -256,6 +320,22 @@ export function ApiFilter() {
 		// The tables below may not be parsed yet.
 		if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", read, { once: true });
 		else read();
+
+		// Before the browser follows the link, so that it scrolls to where the heading ends up.
+		const onClick = (event: MouseEvent) => {
+			const hash = followedHash(event);
+			if (hash !== undefined) reveal(hash, groups());
+		};
+		// Back, forward and scripted moves have already scrolled by now.
+		const onHashChange = () => {
+			reveal(window.location.hash, groups())?.scrollIntoView();
+		};
+		document.addEventListener("click", onClick);
+		window.addEventListener("hashchange", onHashChange);
+		return () => {
+			document.removeEventListener("click", onClick);
+			window.removeEventListener("hashchange", onHashChange);
+		};
 	});
 
 	// Disabled until the tables are read, so that no table is filtered before it has been.
@@ -268,9 +348,7 @@ export function ApiFilter() {
 		return groups().flatMap((group) => inGroup(group.entries, group.name, filter)).length;
 	});
 	const clear = () => {
-		setPageQuery("");
-		setPageKind("");
-		setPageGroup("");
+		resetPageFilter();
 		input_ref?.focus();
 	};
 

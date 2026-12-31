@@ -3,7 +3,7 @@
  * `ApiFilter` over three grouped tables; the last is `client:visible` and more than a screen below.
  */
 import type { Locator, Page } from "playwright";
-import type { Check, OpenPage } from "../check";
+import type { BrowserName, Check, OpenPage } from "../check";
 
 const OWN = "reference/api/";
 const GROUPED = "reference/groups/";
@@ -195,21 +195,89 @@ const acrossGroups = async (open: OpenPage, base_url: string) => {
 	];
 };
 
-const outlineLink = async (open: OpenPage, base_url: string) => {
-	const page = await visitGroups(open, base_url);
-	await bar(page).getByRole("searchbox").fill("light");
-	await settle(page);
-	await page.click("details[data-docs-outline] summary");
-	await page.locator("details[data-docs-outline] a", { hasText: "Tiles" }).click();
+const outline = (page: Page, text: string) => page.locator("details[data-docs-outline] a", { hasText: text });
+
+/** The filter's text, whether the page reached the heading and the rows under it, once still. */
+const arrival = async (page: Page, heading: string) => {
 	await hydrated(page);
 	await page.waitForTimeout(1000);
-	const top = await page
-		.getByRole("heading", { name: "Tiles", exact: true })
-		.evaluate((node) => node.getBoundingClientRect().top);
+	// Just below the header, or lower down when the page ends first.
+	const landed = await page.getByRole("heading", { name: heading, exact: true }).evaluate((node) => {
+		const top = node.getBoundingClientRect().top;
+		const gap = top - (document.querySelector("header")?.getBoundingClientRect().bottom ?? Number.NaN);
+		const ended = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+		return gap >= 0 && top < window.innerHeight && (gap <= 48 || ended);
+	});
+	return {
+		query: await bar(page).getByRole("searchbox").inputValue(),
+		landed,
+		rows: await names(under(page, heading)),
+		stole: await focused(bar(page).getByRole("searchbox")),
+	};
+};
+
+const revealed = (query = "") => ({ query, landed: true, rows: TILES, stole: false });
+
+/** A filtered page with the outline open. `light` hides every row under Tiles, and `tile` none. */
+const narrowed = async (open: OpenPage, base_url: string, query: string) => {
+	const page = await visitGroups(open, base_url);
+	await bar(page).getByRole("searchbox").fill(query);
+	await settle(page);
+	await page.click("details[data-docs-outline] summary");
+	return page;
+};
+
+const clickedLink = async (open: OpenPage, base_url: string) => {
+	const page = await narrowed(open, base_url, "light");
+	await outline(page, "Tiles").click();
+	const first = await arrival(page, "Tiles");
+	// The hash is unchanged the second time, so only the click can clear the filter.
+	await bar(page).getByRole("searchbox").fill("light");
+	await settle(page);
+	await outline(page, "Tiles").click();
+	const second = await arrival(page, "Tiles");
+	return [...same("outline link", first, revealed()), ...same("the same outline link again", second, revealed())];
+};
+
+const pressedLink = async (open: OpenPage, base_url: string) => {
+	const page = await narrowed(open, base_url, "light");
+	await outline(page, "Tiles").press("Enter");
+	return same("outline link by keyboard", await arrival(page, "Tiles"), revealed());
+};
+
+const keptFilter = async (open: OpenPage, base_url: string) => {
+	const page = await narrowed(open, base_url, "tile");
+	await outline(page, "Tiles").click();
+	return same("link to a group with matches", await arrival(page, "Tiles"), revealed("tile"));
+};
+
+const traversed = async (open: OpenPage, base_url: string) => {
+	const page = await visitGroups(open, base_url);
+	await page.click("details[data-docs-outline] summary");
+	await outline(page, "Tiles").click();
+	await outline(page, "Root").click();
+	await bar(page).getByRole("searchbox").fill("light");
+	await settle(page);
+	await page.goBack();
+	const back = await arrival(page, "Tiles");
+	await outline(page, "Light").click();
+	await outline(page, "Root").click();
+	await page.goBack();
+	await bar(page).getByRole("searchbox").fill("tile");
+	await settle(page);
+	// So that only the page itself could put focus back there.
+	await bar(page).getByRole("searchbox").blur();
+	await page.goForward();
+	const forward = await arrival(page, "Root");
 	return [
-		...expect(top >= 0 && top < 800, `the outline link left its heading at ${String(top)}px`),
-		...expect((await under(page, "Tiles").innerText()).includes(EMPTY), "the linked group has no empty line"),
+		...same("back to a hidden group", back, revealed()),
+		...same("forward to a hidden group", forward, { query: "", landed: true, rows: ROOT, stole: false }),
 	];
+};
+
+const directLink = async (open: OpenPage, base_url: string) => {
+	const page = await visit(open, address(base_url, `${GROUPED}#tiles`), sized(1280, true));
+	return same("a link loaded with a hash", await arrival(page, "Tiles"), revealed());
 };
 
 const filtering = async (open: OpenPage, base_url: string) => {
@@ -259,7 +327,7 @@ const filtering = async (open: OpenPage, base_url: string) => {
 	];
 };
 
-const sorting = async (open: OpenPage, base_url: string, width: number) => {
+const sorting = async (open: OpenPage, base_url: string, width: number, browser: BrowserName) => {
 	const page = await visit(open, address(base_url, OWN), sized(width, true));
 	await hydrated(page);
 	const first = under(page, "Functions");
@@ -270,7 +338,8 @@ const sorting = async (open: OpenPage, base_url: string, width: number) => {
 	await settle(page);
 	const reversed = await names(first);
 	const descending = await headers();
-	await page.keyboard.press("Tab");
+	// Safari's default Tab passes the next header by; Option+Tab reaches it.
+	await page.keyboard.press(browser === "webkit" ? "Alt+Tab" : "Tab");
 	await page.keyboard.press("Space");
 	await settle(page);
 	const byKind = await names(first);
@@ -312,7 +381,7 @@ const attempt = (name: string, run: Promise<readonly string[]>) =>
 		(error: unknown) => [`${name}: ${String(error)}`],
 	);
 
-const check: Check = async (open, base_url) => {
+const check: Check = async (open, base_url, browser) => {
 	const pages = [1280, 390].flatMap((width) =>
 		[true, false].flatMap((script) => [
 			attempt(described(width, script), served(open, base_url, width, script)),
@@ -324,10 +393,14 @@ const check: Check = async (open, base_url) => {
 		attempt("shared state", shared(open, base_url)),
 		attempt("late table", lateTable(open, base_url)),
 		attempt("across groups", acrossGroups(open, base_url)),
-		attempt("outline link", outlineLink(open, base_url)),
+		attempt("outline link", clickedLink(open, base_url)),
+		attempt("outline link by keyboard", pressedLink(open, base_url)),
+		attempt("kept filter", keptFilter(open, base_url)),
+		attempt("back and forward", traversed(open, base_url)),
+		attempt("direct link", directLink(open, base_url)),
 		attempt("filtering", filtering(open, base_url)),
-		attempt("sorting at 1280px", sorting(open, base_url, 1280)),
-		attempt("sorting at 390px", sorting(open, base_url, 390)),
+		attempt("sorting at 1280px", sorting(open, base_url, 1280, browser)),
+		attempt("sorting at 390px", sorting(open, base_url, 390, browser)),
 		attempt("search index", indexed(open, base_url)),
 	]);
 	return results.flat();

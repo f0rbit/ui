@@ -2,7 +2,7 @@
  * The header, footer, theme choice and sidebar. Fixture needs are listed in FIXTURE below.
  */
 import type { Page } from "playwright";
-import type { Check, OpenPage } from "../check";
+import type { BrowserName, Check, OpenPage } from "../check";
 
 const FIXTURE = {
 	/** A docs page with sidebar, header and footer. */
@@ -170,8 +170,26 @@ const measure = async (open: OpenPage, base_url: string) => {
 	];
 };
 
-/** Tabs through the page and reports header controls that are skipped or show no focus. */
-const focus = async (open: OpenPage, base_url: string, viewport: typeof PHONE) => {
+/** Presses `key` through the page; lists the marked header controls it landed on. */
+const tabThrough = (page: Page, key: string) =>
+	Array.from({ length: 25 }).reduce<Promise<{ index: string; ring: boolean }[]>>(async (done) => {
+		const found = await done;
+		await page.keyboard.press(key);
+		const current = await page.evaluate(() => {
+			const element = document.activeElement;
+			if (!(element instanceof HTMLElement) || element.dataset.kitControl === undefined) return null;
+			const style = getComputedStyle(element);
+			const outline = style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) > 0;
+			return {
+				index: element.dataset.kitControl,
+				ring: outline || style.boxShadow !== "none",
+			};
+		});
+		return current ? [...found, current] : found;
+	}, Promise.resolve([]));
+
+/** A fresh page with its visible header controls marked, so that Tab starts from the top. */
+const marked = async (open: OpenPage, base_url: string, viewport: typeof PHONE) => {
 	const page = await visit(open, address(base_url, FIXTURE.start), { viewport });
 	await page.waitForSelector("button[data-docs-jump]:enabled");
 	const names = await page.evaluate(
@@ -184,20 +202,26 @@ const focus = async (open: OpenPage, base_url: string, viewport: typeof PHONE) =
 				}),
 		`${header} :is(a[href], button, select), ${menu}`,
 	);
-	const visited = await Array.from({ length: 25 }).reduce<Promise<{ index: string; ring: boolean }[]>>(async (done) => {
-		const found = await done;
-		await page.keyboard.press("Tab");
-		const current = await page.evaluate(() => {
-			const element = document.activeElement;
-			if (!(element instanceof HTMLElement) || element.dataset.kitControl === undefined) return null;
-			const style = getComputedStyle(element);
-			const outline = style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) > 0;
-			return { index: element.dataset.kitControl, ring: outline || style.boxShadow !== "none" };
-		});
-		return current ? [...found, current] : found;
-	}, Promise.resolve([]));
+	const selects = await page.evaluate(() =>
+		[...document.querySelectorAll<HTMLElement>("select[data-kit-control]")].map((el) => el.dataset.kitControl),
+	);
+	return { page, names, selects };
+};
+
+/** Tabs through the page and reports header controls that are skipped or show no focus. */
+const focus = async (open: OpenPage, base_url: string, viewport: typeof PHONE, browser: BrowserName) => {
+	const { page, names, selects } = await marked(open, base_url, viewport);
 	const label = `${String(viewport.width)}px`;
+	// Safari's default: Tab passes links and buttons by, and Option+Tab reaches them.
+	const safari = browser === "webkit";
+	const visited = await tabThrough(page, safari ? "Alt+Tab" : "Tab");
+	const plain = safari ? await tabThrough((await marked(open, base_url, viewport)).page, "Tab") : [];
+	const reached = [...new Set(plain.map((entry) => entry.index))];
 	return [
+		...expect(
+			!safari || reached.toSorted().join() === selects.toSorted().join(),
+			`${label}: Safari's Tab reached header controls [${reached.join(", ")}], expected only the selects [${selects.join(", ")}]`,
+		),
 		...expect(names.length >= 3, `${label}: only ${String(names.length)} header controls (${names.join(", ")})`),
 		...names.flatMap((name, index) => {
 			const seen = visited.find((entry) => entry.index === String(index));
@@ -220,7 +244,7 @@ const overlaps = (page: Page) =>
 		).length;
 	}, `${title}, button[data-docs-jump], ${themeSelect}, ${menu}`);
 
-const drawer = async (open: OpenPage, base_url: string) => {
+const drawer = async (open: OpenPage, base_url: string, browser: BrowserName) => {
 	const page = await visit(open, address(base_url, FIXTURE.start), { viewport: PHONE });
 	const current = `${sidebar} a[aria-current="page"]`;
 	const closed = await page.isVisible(current);
@@ -239,16 +263,27 @@ const drawer = async (open: OpenPage, base_url: string) => {
 		{ header, sidebar },
 	);
 	const opened = await overflow(page, "390px, sidebar open");
-	await page.keyboard.press("Escape");
-	await page.waitForSelector(current, { state: "hidden" });
-	const focused = await page.evaluate((selector) => document.activeElement?.matches(selector) === true, menu);
+	const escape = async () => {
+		await page.keyboard.press("Escape");
+		await page.waitForSelector(current, { state: "hidden" });
+		return page.evaluate((selector) => document.activeElement?.matches(selector) === true, menu);
+	};
+	const focused = await escape();
+	// Safari doesn't focus a button that is clicked, so only a keyboard open has focus to give back.
+	const safari = browser === "webkit";
+	if (safari) {
+		await page.locator(menu).press("Enter");
+		await page.waitForSelector(current);
+	}
+	const returned = safari ? await escape() : focused;
 	return [
 		...expect(!closed, "390px: the sidebar shows before Menu is pressed"),
 		...expect(!controls.includes(false), "390px: the header lacks the title, theme control or Menu"),
 		...expect(crossed === 0, `390px: ${String(crossed)} pairs of header controls overlap`),
 		...expect(Math.abs(gap) <= 1, `390px: the open sidebar starts ${String(gap)}px from the header`),
 		...expect(!spare, "390px: the open sidebar has a second theme control"),
-		...expect(focused, "390px: Escape did not return focus to Menu"),
+		...expect(returned, "390px: Escape did not return focus to Menu"),
+		...expect(focused !== safari, `390px: after a click and Escape, focus was ${focused ? "" : "not "}on Menu`),
 		...shut,
 		...opened,
 	];
@@ -260,7 +295,7 @@ const attempt = (name: string, run: Promise<readonly string[]>) =>
 		(error: unknown) => [`${name}: ${String(error)}`],
 	);
 
-const check: Check = async (open, base_url) => {
+const check: Check = async (open, base_url, browser) => {
 	const results = await Promise.all([
 		attempt("links", links(open, base_url)),
 		attempt("words", words(open, base_url)),
@@ -268,11 +303,11 @@ const check: Check = async (open, base_url) => {
 		attempt("dark theme", theme(open, base_url, "dark")),
 		attempt("narrow", narrow(open, base_url)),
 		attempt("measure", measure(open, base_url)),
-		attempt("drawer", drawer(open, base_url)),
+		attempt("drawer", drawer(open, base_url, browser)),
 	]);
 	// Alone: focus belongs to one page at a time.
-	const desktop = await attempt("desktop focus", focus(open, base_url, DESKTOP));
-	const phone = await attempt("phone focus", focus(open, base_url, PHONE));
+	const desktop = await attempt("desktop focus", focus(open, base_url, DESKTOP, browser));
+	const phone = await attempt("phone focus", focus(open, base_url, PHONE, browser));
 	return [...results.flat(), ...desktop, ...phone];
 };
 
