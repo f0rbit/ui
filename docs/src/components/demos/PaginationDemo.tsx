@@ -12,7 +12,13 @@ export function PaginationDemo() {
 			</div>
 
 			<div class="demo-section">
-				<h4>links</h4>
+				<h4>
+					links
+					{/* Targets for the demo's links */}
+					{[1, 2, 3, 4, 5].map((n) => (
+						<span id={`page-${String(n)}`} />
+					))}
+				</h4>
 				<Pagination page={2} pageCount={5} hrefFor={(n) => `#page-${String(n)}`} />
 			</div>
 		</DemoContainer>

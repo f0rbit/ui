@@ -1,0 +1,180 @@
+---
+title: Docs kit
+description: The layout, API table and checks this site is built with, for your own Starlight site
+---
+
+import ApiTable, { ApiFilter } from "@f0rbit/ui/starlight/api-table";
+
+The docs kit gives a Starlight site the header, outline, footer, page jump and theme control of this one. It ships inside `@f0rbit/ui`, from 1.5.0.
+
+The `@f0rbit/ui/starlight/*` and `@f0rbit/ui/landing/*` entry points may break in minor releases. They depend on Starlight's markup, and Starlight has not reached 1.0.
+
+## Setup
+
+The kit needs Astro `^7.2.10`, Starlight `^0.43.0` and `@astrojs/solid-js` `^8.0.0`.
+
+```sh
+bun add @f0rbit/ui solid-js @solidjs/web astro @astrojs/starlight @astrojs/solid-js
+```
+
+Then add the plugin to Starlight:
+
+```ts
+import { defineConfig } from "astro/config";
+import starlight from "@astrojs/starlight";
+import solidJs from "@astrojs/solid-js";
+import { docsKit } from "@f0rbit/ui/starlight";
+
+export default defineConfig({
+  integrations: [
+    solidJs(),
+    starlight({
+      title: "acme",
+      social: [{ icon: "github", label: "GitHub", href: "https://github.com/acme/acme" }],
+      plugins: [
+        docsKit({
+          name: "acme",
+          mark: "./src/assets/mark.svg",
+          package: "../package.json",
+          links: [
+            { label: "GitHub", href: "https://github.com/acme/acme" },
+            { label: "Docs", href: "/getting-started/" },
+          ],
+        }),
+      ],
+    }),
+  ],
+});
+```
+
+- `mark` and `package` are paths from the docs root. The footer reads the licence from that `package.json`.
+- Write internal footer links without the site's `base`. The kit adds it.
+- The plugin adds `@f0rbit/ui/styles` and `@f0rbit/ui/styles/docs-kit`. Don't import either in your own CSS, or they override the kit.
+- Your own `components` entries win over the kit's.
+- For analytics, pass `analytics: { project, key }` and install `@f0rbit/pulse-client`.
+
+## Checks
+
+Every build checks internal links and anchors, and fails on one that doesn't resolve.
+
+To type check the `ts` and `tsx` blocks in your pages, install `typescript` and run a script like this from the docs gate. Mark a block `nocheck` to skip it.
+
+```ts
+import { check_samples } from "@f0rbit/ui/starlight/check-samples";
+
+const report = await check_samples({
+  docs: "docs/src/content/docs",
+  paths: { acme: ["./src/index.ts"] },
+});
+
+report.findings.forEach(({ file, line, message }) => console.error(`${file}:${line} ${message}`));
+console.log(`${report.checked} checked, ${report.unparsed.length} unparsed`);
+if (report.findings.length > 0) process.exit(1);
+```
+
+A block that doesn't parse on its own is counted in `unparsed` and does not fail the check.
+
+## Exports
+
+`ApiTable` renders a list of exports. Give each table a `group` and put one `ApiFilter` above them to filter them all. Use `client:load` on each.
+
+<ApiFilter client:load />
+
+### starlight
+
+<ApiTable
+	client:load
+	group="starlight"
+	entries={[
+		{ name: "docsKit", kind: "function", signature: "docsKit(config: DocsKitConfig): StarlightPlugin", description: "The Starlight plugin." },
+		{ name: "DocsKitConfig", kind: "type", signature: "{ name, mark, package, links, analytics? }", description: "The plugin's settings." },
+		{ name: "DocsLink", kind: "type", signature: "{ label: string; href: string }", description: "One footer link." },
+	]}
+/>
+
+### starlight/*.astro
+
+The plugin sets these up. Import one only to wrap it in your own override.
+
+<ApiTable
+	client:load
+	group="starlight/*.astro"
+	entries={[
+		{ name: "Head", kind: "component", description: "Starlight's head, plus the layer order and analytics." },
+		{ name: "SiteTitle", kind: "component", description: "The mark and name in the header." },
+		{ name: "Search", kind: "component", description: "Search, with the page jump." },
+		{ name: "ThemeSelect", kind: "component", description: "The theme control." },
+		{ name: "PageTitle", kind: "component", description: "The page heading." },
+		{ name: "TwoColumnContent", kind: "component", description: "The page frame." },
+		{ name: "PageSidebar", kind: "component", description: "The page outline." },
+		{ name: "Footer", kind: "component", description: "Footer links and licence." },
+		{ name: "Mark", kind: "component", description: "The mark, drawn from your SVG." },
+	]}
+/>
+
+### starlight/pages.json
+
+<ApiTable
+	client:load
+	group="starlight/pages.json"
+	entries={[
+		{ name: "GET", kind: "function", description: "The route behind the page jump. The plugin serves it at /docs-kit/pages.json." },
+	]}
+/>
+
+### styles/docs-kit
+
+<ApiTable
+	client:load
+	group="styles/docs-kit"
+	entries={[
+		{ name: "@f0rbit/ui/styles/docs-kit", kind: "constant", description: "The layout's stylesheet. The plugin adds it." },
+	]}
+/>
+
+### starlight/api-table
+
+<ApiTable
+	client:load
+	group="starlight/api-table"
+	entries={[
+		{ name: "ApiTable", kind: "component", signature: "ApiTable({ entries, group? })", description: "A sortable table of exports. The default export." },
+		{ name: "ApiFilter", kind: "component", signature: "ApiFilter()", description: "One filter for every table on the page that has a group." },
+		{ name: "ApiEntry", kind: "type", signature: "{ name, kind, signature?, description }", description: "One row." },
+		{ name: "ApiKind", kind: "type", signature: '"function" | "type" | "constant" | "component" | "factory" | "namespace" | "schema"', description: "What an export is." },
+	]}
+/>
+
+### starlight/check-samples
+
+<ApiTable
+	client:load
+	group="starlight/check-samples"
+	entries={[
+		{ name: "check_samples", kind: "function", signature: "check_samples(options: SampleOptions): Promise<SampleReport>", description: "Type checks the samples in a site's pages." },
+		{ name: "SampleOptions", kind: "type", signature: "{ docs: string; paths: Record<string, string[]> }", description: "Where the pages and the source are." },
+		{ name: "SampleReport", kind: "type", signature: "{ samples, checked, skipped, unparsed, findings }", description: "Counts and findings. Any finding should fail the gate." },
+		{ name: "SampleFinding", kind: "type", signature: "{ file: string; line: number; message: string }", description: "One problem in one sample." },
+	]}
+/>
+
+### landing/*.astro
+
+<ApiTable
+	client:load
+	group="landing/*.astro"
+	entries={[
+		{ name: "Section", kind: "component", description: "A landing page section." },
+	]}
+/>
+
+### landing/href
+
+<ApiTable
+	client:load
+	group="landing/href"
+	entries={[
+		{ name: "href", kind: "function", signature: "href(path: string): string", description: "An internal link with the site's base." },
+		{ name: "join_base", kind: "function", signature: "join_base(base: string, path: string): string", description: "The same, with the base passed in. Leaves external and hash links alone." },
+	]}
+/>

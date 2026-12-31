@@ -344,16 +344,20 @@ import { Status } from "@f0rbit/ui";
 ```
 
 ```tsx
-<Status state="active" />   {/* Green */}
-<Status state="inactive" /> {/* Gray */}
-<Status state="error" />    {/* Red */}
-<Status state="pending" />  {/* Yellow */}
+<>
+  <Status state="active" />   {/* Green */}
+  <Status state="inactive" /> {/* Gray */}
+  <Status state="error" />    {/* Red */}
+  <Status state="pending" />  {/* Yellow */}
+</>
 ```
 
 ```tsx
-<Status state="active" />                  {/* pill: dot + "Active" */}
-<Status state="error" variant="dot" />     {/* bare dot, aria-label="Error" */}
-<Status state="error" variant="dot" label="Feed failing" />
+<>
+  <Status state="active" />                  {/* pill: dot + "Active" */}
+  <Status state="error" variant="dot" />     {/* bare dot, aria-label="Error" */}
+  <Status state="error" variant="dot" label="Feed failing" />
+</>
 ```
 
 ```tsx
@@ -508,7 +512,7 @@ import { Spinner } from "@f0rbit/ui";
 ```
 
 ```tsx
-<span style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+<span style={{ display: "flex", "align-items": "center", gap: "0.5rem" }}>
   <Spinner size="sm" />
   Loading...
 </span>
@@ -966,7 +970,7 @@ const [sort, setSort] = createSignal("date");
 ```
 
 ```tsx
-<Dropdown trigger={(p) => <Button variant="ghost" {...p}><Avatar src={user.avatar} /></Button>}>
+<Dropdown trigger={(p) => <Button variant="ghost" {...p}><Avatar name={user.name} src={user.avatar} /></Button>}>
   <DropdownMenu>
     <DropdownItem onClick={() => navigate("/profile")}>Profile</DropdownItem>
     <DropdownItem onClick={() => navigate("/settings")}>Settings</DropdownItem>
@@ -1115,7 +1119,7 @@ const [open, setOpen] = createSignal<string | null>(null);
 ```
 
 ```tsx
-<Accordion headingLevel={2}>…</Accordion>
+<Accordion type="single" headingLevel={2}>…</Accordion>
 ```
 
 ---
@@ -1635,7 +1639,7 @@ A compact choose-files row that boxes itself only while a file is dragged over i
 ```tsx
 import { FileDrop } from "@f0rbit/ui";
 
-<FileDrop accept=".csv" maxSize={10 * 1024 * 1024} onFiles={(accepted, rejected) => import(accepted)} />
+<FileDrop accept=".csv" maxSize={10 * 1024 * 1024} onFiles={(accepted) => importFiles(accepted)} />
 ```
 
 ```tsx
@@ -1644,7 +1648,7 @@ import { FileDrop } from "@f0rbit/ui";
   maxSize={2_000_000}
   maxFiles={5}
   onFiles={(accepted, rejected) => {
-    if (rejected.length > 0) toast(`${rejected.length} files rejected`);
+    if (rejected.length > 0) toast({ tone: "warning", title: `${rejected.length} files rejected` });
     upload(accepted);
   }}
 />
@@ -1924,12 +1928,14 @@ const onRowKey = (id: string, event: KeyboardEvent) => {
 ```tsx
 import type { TreeNodeState } from "@f0rbit/ui";
 
-<Tree
+type Post = { text: string };
+
+<Tree<Post>
   nodes={posts}
   renderNode={(node, depth, state) => <span>{node.label}</span>}
   renderBody={(node, depth, state) => (
     <div>
-      <p>{node.data.text}</p>
+      <p>{node.data?.text}</p>
       {!state.expanded && state.childCount > 0 && (
         <p>{state.childCount} replies hidden</p>
       )}
@@ -2082,7 +2088,7 @@ const options: MultiSelectOption[] = [
   onChange={setSelected}
   renderOption={(opt) => (
     <div class="row">
-      <Avatar src={opt.data.avatar} />
+      <Avatar name={opt.label} src={avatarUrl(opt.value)} />
       <span>{opt.label}</span>
     </div>
   )}
@@ -2755,7 +2761,9 @@ A typed table with aligned numeric columns, sortable headers, row selection, vir
 ```tsx
 import { DataTable } from "@f0rbit/ui";
 
-<DataTable
+type Run = { id: string; duration: number; durationMs: number; status: string };
+
+<DataTable<Run>
   label="Runs"
   rows={runs()}
   rowKey={(run) => run.id}
@@ -2767,7 +2775,7 @@ import { DataTable } from "@f0rbit/ui";
 ```
 
 ```tsx
-<DataTable
+<DataTable<Run>
   label="Runs"
   rows={runs()}
   rowKey={(run) => run.id}
@@ -2781,7 +2789,7 @@ import { DataTable } from "@f0rbit/ui";
 ```
 
 ```tsx
-<DataTable
+<DataTable<Run>
   label="Runs"
   rows={runs()}
   rowKey={(run) => run.id}
@@ -2795,7 +2803,7 @@ import { DataTable } from "@f0rbit/ui";
 ```
 
 ```tsx
-<DataTable
+<DataTable<Run>
   label="Runs"
   rows={tenThousandRuns()}
   rowKey={(run) => run.id}
@@ -3035,9 +3043,9 @@ A windowed log tail on --code-bg with fixed-height virtual rows, follow-to-botto
 **Examples:**
 
 ```tsx
-import { LogViewer } from "@f0rbit/ui";
+import { LogViewer, type LogLine } from "@f0rbit/ui";
 
-const lines = [
+const lines: LogLine[] = [
   { id: "log-1", time: "12:04:01.112", level: "info", text: "pipeline run r_9f2c started" },
   { id: "log-2", time: "12:04:03.880", level: "warn", text: "pulse /summary slow: 1840 ms" },
   { id: "log-3", time: "12:04:05.551", level: "error", text: "vault messages.create → 529 overloaded" },
@@ -3064,9 +3072,9 @@ A span/timing treegrid with Tree guides, accent-tinted CSS-placed bars, the dura
 **Examples:**
 
 ```tsx
-import { Waterfall } from "@f0rbit/ui";
+import { Waterfall, type WaterfallSpan } from "@f0rbit/ui";
 
-const spans = [
+const spans: WaterfallSpan[] = [
   {
     id: "root", label: "POST /runs", start: 0, duration: 920,
     children: [
@@ -3300,7 +3308,7 @@ import { CommentThread, buildComments } from "@f0rbit/ui";
 
 <CommentThread
   label="Booking conversation"
-  items={buildComments(rows)}
+  items={buildComments<string>(rows)}
   renderBody={(body) => <p>{body}</p>}
   onReply={(parent, text) => api.reply(parent.id, text)}
   onComment={(text) => api.comment(text)}
@@ -3309,7 +3317,9 @@ import { CommentThread, buildComments } from "@f0rbit/ui";
 
 ```tsx
 <CommentThread
-  // ...
+  label="Booking conversation"
+  items={buildComments<string>(rows)}
+  renderBody={(body) => <p>{body}</p>}
   actions={(comment) => [
     { label: "Quote in reply", onSelect: (reply) => reply(`> ${comment.body}\n\n`) },
   ]}
@@ -3319,7 +3329,7 @@ import { CommentThread, buildComments } from "@f0rbit/ui";
 ```tsx
 <CommentThread
   label="Discussion about backups"
-  items={items}
+  items={buildComments<string>(rows)}
   renderBody={(body) => <p>{body}</p>}
   collapse="comment"
   defaultCollapsed={["c4"]}
@@ -3328,7 +3338,9 @@ import { CommentThread, buildComments } from "@f0rbit/ui";
 
 ```tsx
 <CommentThread
-  // ...
+  label="Booking conversation"
+  items={buildComments<string>(rows)}
+  renderBody={(body) => <p>{body}</p>}
   text={{
     addComment: "Ask a question",
     replyingTo: (author) => `In reply to ${author}`,

@@ -12,9 +12,9 @@ import { getComponent } from '../../../data/components';
 ## Usage
 
 ```tsx
-import { Waterfall } from "@f0rbit/ui";
+import { Waterfall, type WaterfallSpan } from "@f0rbit/ui";
 
-const spans = [
+const spans: WaterfallSpan[] = [
   {
     id: "root", label: "POST /runs", start: 0, duration: 920,
     children: [

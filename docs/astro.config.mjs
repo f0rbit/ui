@@ -1,30 +1,36 @@
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 import solidJs from "@astrojs/solid-js";
+import { docsKit } from "@f0rbit/ui/starlight";
+
+const github = "https://github.com/f0rbit/ui";
 
 export default defineConfig({
 	site: "https://f0rbit.github.io",
 	base: "/ui",
-	// Astro 7 flipped the compressHTML default to "jsx" (React-style whitespace
-	// stripping between inline elements). Keep the HTML-aware behaviour the site's
-	// inline-element markup was written against.
-	compressHTML: true,
-	// Starlight 0.43 no longer forces the "where" scoped-style strategy. Keep it so
-	// the relative specificity of these scoped styles vs the library CSS is unchanged.
-	scopedStyleStrategy: "where",
 	integrations: [
 		solidJs(),
 		starlight({
 			title: "@f0rbit/ui",
+			plugins: [
+				docsKit({
+					name: "@f0rbit/ui",
+					mark: "./src/assets/mark.svg",
+					package: "../package.json",
+					links: [
+						{ label: "GitHub", href: github },
+						{ label: "Docs", href: "/getting-started/installation" },
+						{ label: "Components", href: "/components/button" },
+					],
+					// A static GitHub Pages build has no runtime env; pk_* ingest keys are write-only.
+					analytics: {
+						project: "project_09c20ae3-116d-479c-b762-0f6c9d62aedb",
+						key: "pk_project0_16173ef4ce5e1cb5e6788116",
+					},
+				}),
+			],
 			customCss: ["./src/styles/custom.css"],
-			components: {
-				ThemeSelect: "./src/components/ThemeSelect.astro",
-				PageTitle: "./src/components/PageTitle.astro",
-				SiteTitle: "./src/components/SiteTitle.astro",
-				Footer: "./src/components/Footer.astro",
-				Head: "./src/components/Head.astro",
-			},
-			social: [{ icon: "github", label: "GitHub", href: "https://github.com/f0rbit/ui" }],
+			social: [{ icon: "github", label: "GitHub", href: github }],
 			head: [
 				{
 					tag: "meta",
@@ -59,7 +65,10 @@ export default defineConfig({
 				},
 				{
 					label: "Guides",
-					items: [{ label: "Forms", slug: "guides/forms" }],
+					items: [
+						{ label: "Forms", slug: "guides/forms" },
+						{ label: "Docs kit", slug: "guides/docs-kit" },
+					],
 				},
 				{
 					label: "Patterns",

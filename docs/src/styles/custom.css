@@ -1,295 +1,389 @@
-@import "../../../dist/styles.css";
-@import "../../../dist/starlight.css";
+/* docsKit adds @f0rbit/ui/styles and the shared docs styles itself: don't import either here. */
 @import "../../../dist/prose.css";
 @import "./landing.css";
 
-/* Fix text alignment in row layouts (not spinners: a fixed height made them ovals) */
-.row > span:not(.spinner) {
-	height: 1.1rem;
-}
-
-/* Demo containers for component documentation */
-/* No overflow clipping: tooltips and popover panels must escape the demo box. */
-.demo-container {
-	border: 1px solid var(--border);
-	border-radius: var(--radius-lg);
-	margin: var(--space-md) 0;
-}
-
-.demo-header {
-	padding: var(--space-sm) var(--space-md);
-	border-bottom: 1px solid var(--border);
-}
-
-.demo-title {
-	font-size: var(--text-sm);
-	font-weight: 500;
-	color: var(--fg-muted);
-}
-
-.demo-preview {
-	border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-	padding: var(--space-lg);
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-md);
-	align-items: stretch;
-	background: var(--bg);
-}
-
-.demo-section {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-sm);
-	width: 100%;
-	text-align: left;
-}
-
-.demo-section h4 {
-	font-size: var(--text-sm);
-	font-weight: 600;
-	color: var(--fg);
-	margin: 0 0 var(--space-xs) 0;
-}
-
-.demo-section + .demo-section {
-	margin-top: var(--space-md);
-	padding-top: var(--space-md);
-	border-top: 1px solid var(--border);
-}
-
-.demo-hint {
-	font-size: var(--text-sm);
-	color: var(--fg-subtle);
-	margin: 0;
-}
-
-/* Code blocks */
-.code-block {
-	border: 1px solid var(--border);
-	border-radius: var(--radius);
-	overflow: hidden;
-	margin: var(--space-sm) 0;
-}
-
-.code-header {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	padding: var(--space-xs) var(--space-sm);
-	border-bottom: 1px solid var(--border);
-}
-
-.code-lang {
-	font-size: var(--text-xs);
-	color: var(--fg-faint);
-	font-family: var(--font-mono);
-}
-
-.code-copy {
-	font-size: var(--text-xs);
-	padding: 2px 8px;
-	background: transparent;
-	border: 1px solid var(--border);
-	border-radius: var(--radius);
-	cursor: pointer;
-	color: var(--fg-muted);
-	transition: border-color var(--transition), color var(--transition);
-}
-
-.code-copy:hover {
-	border-color: var(--fg-faint);
-	color: var(--fg);
-}
-
-.code-content {
-	margin: 0;
-	padding: var(--space-md);
-	overflow-x: auto;
-	font-size: var(--text-sm);
-	background: var(--code-background);
-}
-
-/* Props table for component documentation */
-.props-table-wrapper {
-	container-type: inline-size;
-	overflow-x: auto;
-	margin: var(--space-md) 0;
-}
-
-.props-table {
-	width: 100%;
-	border-collapse: collapse;
-	font-size: var(--text-sm);
-}
-
-.props-table th,
-.props-table td {
-	padding: var(--space-sm);
-	text-align: left;
-	border-bottom: 1px solid var(--border);
-}
-
-.props-table th {
-	font-weight: 500;
-	color: var(--fg);
-}
-
-.props-table code {
-	font-size: 0.8em;
-	padding: 2px 6px;
-	background: var(--bg-alt);
-	border-radius: var(--radius);
-}
-
-/* Token swatches (css/tokens): one panel per theme, values from the exported tokens */
-.token-themes {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-	gap: var(--space-md);
-	margin: var(--space-md) 0;
-}
-
-.token-panel {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-sm);
-	padding: var(--space-md);
-	border: 1px solid var(--border);
-	border-radius: var(--radius-lg);
-}
-
-.token-theme-label {
-	font-size: var(--text-xs);
-	font-weight: 500;
-	color: var(--fg-faint);
-}
-
-.token-swatch {
-	display: grid;
-	grid-template-columns: 1.75rem auto 1fr;
-	align-items: center;
-	gap: var(--space-sm);
-	font-size: var(--text-xs);
-}
-
-.token-chip {
-	width: 1.75rem;
-	height: 1.75rem;
-	border-radius: var(--radius);
-	border: 1px solid var(--border);
-}
-
-.token-chip-sm {
-	width: 0.875rem;
-	height: 0.875rem;
-	border-radius: var(--radius-sm);
-}
-
-.token-name {
-	color: var(--fg);
-	font-size: var(--text-xs);
-}
-
-.token-value {
-	color: var(--fg-faint);
-	font-family: var(--font-mono);
-	font-size: var(--text-2xs);
-	text-align: right;
-	overflow-wrap: anywhere;
-}
-
-.token-tone {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-sm);
-}
-
-.token-tone-chip {
-	padding: 0 var(--space-ms);
-	border-radius: var(--radius-full);
-	font-size: var(--text-xs);
-	line-height: 1.25rem;
-	font-weight: 500;
-}
-
-.token-tone-parts {
-	display: flex;
-	gap: var(--space-ms);
-	font-size: var(--text-2xs);
-	color: var(--fg-faint);
-}
-
-.token-tone-part {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-2xs);
-}
-
-/* Narrow: each prop stacks — name and type on one line, default and description underneath */
-@container (max-width: 600px) {
-	.props-table,
-	.props-table tbody {
-		display: block;
+@layer components {
+	:root {
+		--code-background: oklch(from var(--bg) calc(l - 0.03) c h);
 	}
 
-	.props-table thead {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
+	/* Fix text alignment in row layouts (not spinners: a fixed height made them ovals) */
+	.row > span:not(.spinner) {
+		height: 1.1rem;
 	}
 
-	.props-table tr {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--space-xs) var(--space-sm);
-		padding: var(--space-sm) 0;
+	/* Demo containers for component documentation */
+	/* No overflow clipping: tooltips and popover panels must escape the demo box. */
+	.demo-container {
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+		margin: var(--space-md) 0;
+		/* Components inherit this. Without it they would take the kit's tighter article text. */
+		line-height: 1.75;
+	}
+
+	.demo-header {
+		padding: var(--space-sm) var(--space-md);
 		border-bottom: 1px solid var(--border);
 	}
 
-	.props-table td {
-		padding: 0;
-		border-bottom: none;
+	.demo-title {
+		font-size: var(--text-sm);
+		font-weight: 500;
+		color: var(--fg-muted);
 	}
 
-	.props-table .props-type {
+	.demo-preview {
+		border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+		padding: var(--space-lg);
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-md);
+		align-items: stretch;
+		background: var(--bg);
+	}
+
+	.demo-section {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-sm);
+		width: 100%;
+		text-align: left;
+	}
+
+	.demo-section h4 {
+		font-size: var(--text-sm);
+		font-weight: 600;
+		color: var(--fg);
+		margin: 0 0 var(--space-xs) 0;
+	}
+
+	.demo-section + .demo-section {
+		margin-top: var(--space-md);
+		padding-top: var(--space-md);
+		border-top: 1px solid var(--border);
+	}
+
+	.demo-hint {
+		font-size: var(--text-sm);
 		color: var(--fg-subtle);
-		min-width: 0;
-		overflow-wrap: anywhere;
+		margin: 0;
 	}
 
-	.props-table .props-default {
-		order: 2;
-		flex-basis: 100%;
+	/* Code blocks */
+	.code-block {
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		overflow: hidden;
+		margin: var(--space-sm) 0;
+	}
+
+	.code-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding: var(--space-xs) var(--space-sm);
+		border-bottom: 1px solid var(--border);
+	}
+
+	.code-lang {
 		font-size: var(--text-xs);
+		color: var(--fg-faint);
+		font-family: var(--font-mono);
+	}
+
+	.code-copy {
+		font-size: var(--text-xs);
+		padding: 2px 8px;
+		background: transparent;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		cursor: pointer;
+		color: var(--fg-muted);
+		transition:
+			border-color var(--transition),
+			color var(--transition);
+	}
+
+	.code-copy:hover {
+		border-color: var(--fg-faint);
+		color: var(--fg);
+	}
+
+	.code-content {
+		margin: 0;
+		padding: var(--space-md);
+		overflow-x: auto;
+		font-size: var(--text-sm);
+		background: var(--code-background);
+	}
+
+	/* Props table for component documentation */
+	.props-table-wrapper {
+		container-type: inline-size;
+		overflow-x: auto;
+		margin: var(--space-md) 0;
+	}
+
+	.props-table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: var(--text-sm);
+	}
+
+	.props-table th,
+	.props-table td {
+		padding: var(--space-sm);
+		text-align: left;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.props-table th {
+		font-weight: 500;
+		color: var(--fg);
+	}
+
+	.props-table code {
+		font-size: 0.8em;
+		padding: 2px 6px;
+		background: var(--bg-alt);
+		border-radius: var(--radius);
+	}
+
+	/* Token swatches (css/tokens): one panel per theme, values from the exported tokens */
+	.token-themes {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+		gap: var(--space-md);
+		margin: var(--space-md) 0;
+	}
+
+	.token-panel {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-sm);
+		padding: var(--space-md);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+	}
+
+	.token-theme-label {
+		font-size: var(--text-xs);
+		font-weight: 500;
 		color: var(--fg-faint);
 	}
 
-	.props-table .props-default::before {
-		content: "default ";
+	.token-swatch {
+		display: grid;
+		grid-template-columns: 1.75rem auto 1fr;
+		align-items: center;
+		gap: var(--space-sm);
+		font-size: var(--text-xs);
 	}
 
-	.props-table .props-default-none {
-		display: none;
+	.token-chip {
+		width: 1.75rem;
+		height: 1.75rem;
+		border-radius: var(--radius);
+		border: 1px solid var(--border);
 	}
 
-	.props-table .props-description {
-		order: 1;
-		flex-basis: 100%;
-		color: var(--fg-muted);
+	.token-chip-sm {
+		width: 0.875rem;
+		height: 0.875rem;
+		border-radius: var(--radius-sm);
+	}
+
+	.token-name {
+		color: var(--fg);
+		font-size: var(--text-xs);
+	}
+
+	.token-value {
+		color: var(--fg-faint);
+		font-family: var(--font-mono);
+		font-size: var(--text-2xs);
+		text-align: right;
+		overflow-wrap: anywhere;
+	}
+
+	.token-tone {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-sm);
+	}
+
+	.token-tone-chip {
+		padding: 0 var(--space-ms);
+		border-radius: var(--radius-full);
+		font-size: var(--text-xs);
+		line-height: 1.25rem;
+		font-weight: 500;
+	}
+
+	.token-tone-parts {
+		display: flex;
+		gap: var(--space-ms);
+		font-size: var(--text-2xs);
+		color: var(--fg-faint);
+	}
+
+	.token-tone-part {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2xs);
+	}
+
+	/* Narrow: each prop stacks — name and type on one line, default and description underneath */
+	@container (max-width: 600px) {
+		.props-table,
+		.props-table tbody {
+			display: block;
+		}
+
+		.props-table thead {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+
+		.props-table tr {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: baseline;
+			gap: var(--space-xs) var(--space-sm);
+			padding: var(--space-sm) 0;
+			border-bottom: 1px solid var(--border);
+		}
+
+		.props-table td {
+			padding: 0;
+			border-bottom: none;
+		}
+
+		.props-table .props-type {
+			color: var(--fg-subtle);
+			min-width: 0;
+			overflow-wrap: anywhere;
+		}
+
+		.props-table .props-default {
+			order: 2;
+			flex-basis: 100%;
+			font-size: var(--text-xs);
+			color: var(--fg-faint);
+		}
+
+		.props-table .props-default::before {
+			content: "default ";
+		}
+
+		.props-table .props-default-none {
+			display: none;
+		}
+
+		.props-table .props-description {
+			order: 1;
+			flex-basis: 100%;
+			color: var(--fg-muted);
+		}
+	}
+
+	/* Threaded-discussion demo bodies (tree.mdx, TreeThreadDemo) */
+	.tree-thread p {
+		margin: 0 0 var(--space-2xs) 0;
+	}
+
+	.tree-thread-hidden {
+		color: var(--fg-subtle);
 	}
 }
 
-/* Threaded-discussion demo bodies (tree.mdx, TreeThreadDemo) */
-.tree-thread p {
-	margin: 0 0 var(--space-2xs) 0;
+/* Everything below serves the old landing page only (splash pages have no sidebar), and goes with it.
+   Its components were written against these rules, which used to come from dist/starlight.css. */
+@layer components {
+	/* Starlight's content margins would push apart every sibling in the landing's grids and rows */
+	:root:not([data-has-sidebar])
+		.sl-markdown-content
+		:not(h1, h2, h3, h4, h5, h6)
+		+ :is(h1, h2, h3, h4, h5, h6):not(:where(.not-content, .not-content *, .sl-steps *)) {
+		margin-top: 0 !important;
+	}
+
+	:root:not([data-has-sidebar])
+		.sl-markdown-content
+		:not(a, strong, em, del, span, input, code, br)
+		+ :not(a, strong, em, del, span, input, code, br, :where(.not-content, .not-content *, .sl-steps *)) {
+		margin-top: 0 !important;
+	}
+
+	/* The page title is there for the skip link; the hero draws its own */
+	:root:not([data-has-sidebar]) .content-panel:has(h1#_top) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
 }
 
-.tree-thread-hidden {
-	color: var(--fg-subtle);
+/* Unlayered on purpose: these have to beat the landing components' own scoped styles, as before. */
+:root:not([data-has-sidebar]) .main-pane .sl-container {
+	max-width: unset;
+}
+
+:root:not([data-has-sidebar]) .sl-markdown-content {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-md);
+	line-height: var(--sl-line-height);
+}
+
+:root:not([data-has-sidebar]) .sl-markdown-content > * {
+	min-width: 0;
+}
+
+:root:not([data-has-sidebar]) .sl-markdown-content h1:not(:where(.not-content *)) {
+	font-size: 1.5rem;
+}
+
+:root:not([data-has-sidebar]) .sl-markdown-content h2:not(:where(.not-content *)) {
+	font-size: 1.25rem;
+}
+
+:root:not([data-has-sidebar]) .sl-markdown-content h3:not(:where(.not-content *)) {
+	font-size: 1.125rem;
+}
+
+:root:not([data-has-sidebar]) .sl-markdown-content h4:not(:where(.not-content *)) {
+	font-size: 1rem;
+}
+
+:root:not([data-has-sidebar]) .sl-markdown-content ul:not(:where(.not-content *)) {
+	padding-left: var(--space-lg);
+	list-style-type: disc;
+}
+
+:root:not([data-has-sidebar]) .sl-markdown-content li:not(:where(.not-content *)) {
+	position: relative;
+	padding-left: var(--space-sm);
+	margin-bottom: var(--space-xs);
+}
+
+:root:not([data-has-sidebar]) .sl-markdown-content li:last-child:not(:where(.not-content *)) {
+	margin-bottom: 0;
+}
+
+:root:not([data-has-sidebar]) .sl-markdown-content li:not(:where(.not-content *))::marker {
+	color: var(--fg-faint);
+}
+
+:root:not([data-has-sidebar]) .expressive-code :is(pre, code, .frame),
+:root:not([data-has-sidebar]) .expressive-code {
+	background: var(--code-background);
 }

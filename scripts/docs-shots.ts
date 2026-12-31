@@ -2890,22 +2890,23 @@ const hoverCardChecks: Check[] = [
 const CHECKS: Check[] = [
 	{
 		// Starlight's chrome relies on its own reset winning over the library reset (critic pass 2 regression).
-		// Starlight 0.42 dropped the <starlight-menu-button> custom element: the mobile toggle is now a
-		// plain .sl-menu-button button holding an open-menu and a close-menu icon, one of which is
-		// display:none per state (open state = sl-sidebar-pane:popover-open).
+		// The docs kit shows the word "Menu" in place of Starlight's icons (open state =
+		// sl-sidebar-pane:popover-open).
 		name: "header-390",
 		route: `${BASE}/components/button/`,
 		viewport: MOBILE,
 		measure: (page) =>
 			page.evaluate(() => {
 				const menuIcons = [...document.querySelectorAll(".sl-menu-button svg")].filter(
-					(el) => getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0,
+					(el) => getComputedStyle(el).display !== "none",
 				).length;
+				const word = document.querySelector<HTMLElement>(".sl-menu-button")?.innerText.trim() ?? null;
 				const search = document.querySelector("site-search button svg");
-				return { menuIcons, searchIcon: search ? getComputedStyle(search).width : null };
+				return { menuIcons, word, searchIcon: search ? getComputedStyle(search).width : null };
 			}),
 		failures: (seen) => [
-			...expectEqual("visible menu icons", seen.menuIcons, 1),
+			...expectEqual("visible menu icons", seen.menuIcons, 0),
+			...expectEqual("menu button's words", seen.word, "Menu"),
 			...expectEqual("search icon width", seen.searchIcon, "20px"),
 		],
 	},

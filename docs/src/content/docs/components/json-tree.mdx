@@ -75,7 +75,7 @@ Every row carries "Copy value" / "Copy path" ghost buttons (`copy={false}` to re
 
 ## Accessibility
 
-- Built on the [Tree](/components/tree/) component: `role="tree"`/`treeitem` semantics, arrow-key roving focus, `Home`/`End`, `aria-expanded` — all inherited.
+- Built on the [Tree](/ui/components/tree/) component: `role="tree"`/`treeitem` semantics, arrow-key roving focus, `Home`/`End`, `aria-expanded` — all inherited.
 - Each row's accessible name is a concise `key: value` / `key, array, N items` label (`itemLabel` under the hood), never the raw 60-character preview.
 - The preview is `aria-hidden`; screen readers hear the concise label instead.
 - Copy buttons are `tabindex={-1}`: rows are reached with arrow keys, and the buttons stay pointer-only affordances.

@@ -34,11 +34,14 @@ step "hydration" bun run test:hydration
 # (oven-sh/bun#7789), so the per-test default must come from the CLI flag.
 step "test" bun test --timeout 20000
 step "build" bun run build
-# installs the packed tarball into temp copies of test/kit's sites; needs playwright's chromium
+# installs the packed tarball into temp copies of test/kit's sites; needs playwright's chromium and webkit
 step "kit fixtures" bun test/kit/run.ts
 step "docs install" docs_install
-# generates docs/.astro/types.d.ts (the astro:content types), absent in a fresh checkout
-step "docs types" bun run --cwd docs astro sync
+# astro check, which also generates the astro:content types a fresh checkout lacks
 step "typecheck docs" bun run typecheck:docs
+# after the install: samples resolve the site's dependencies from docs/node_modules
+step "docs samples" bun scripts/check-docs-samples.ts
+# fails on any internal link or anchor that doesn't resolve
+step "docs build" bun run --cwd docs build
 
 echo "── gate: passed in $((SECONDS - started))s"

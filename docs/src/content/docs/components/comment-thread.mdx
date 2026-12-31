@@ -16,7 +16,7 @@ import { CommentThread, buildComments } from "@f0rbit/ui";
 
 <CommentThread
   label="Booking conversation"
-  items={buildComments(rows)}
+  items={buildComments<string>(rows)}
   renderBody={(body) => <p>{body}</p>}
   onReply={(parent, text) => api.reply(parent.id, text)}
   onComment={(text) => api.comment(text)}
@@ -74,7 +74,9 @@ An action receives `reply`, which opens the reply box and can insert text before
 
 ```tsx
 <CommentThread
-  // ...
+  label="Booking conversation"
+  items={buildComments<string>(rows)}
+  renderBody={(body) => <p>{body}</p>}
   actions={(comment) => [
     { label: "Quote in reply", onSelect: (reply) => reply(`> ${comment.body}\n\n`) },
   ]}
@@ -110,7 +112,7 @@ The last example above is a read-only discussion, set up for skimming.
 ```tsx
 <CommentThread
   label="Discussion about backups"
-  items={items}
+  items={buildComments<string>(rows)}
   renderBody={(body) => <p>{body}</p>}
   collapse="comment"
   defaultCollapsed={["c4"]}
@@ -151,7 +153,9 @@ Pass the class as `class="comments"`. If the parent itself shrinks to fit, set t
 
 ```tsx
 <CommentThread
-  // ...
+  label="Booking conversation"
+  items={buildComments<string>(rows)}
+  renderBody={(body) => <p>{body}</p>}
   text={{
     addComment: "Ask a question",
     replyingTo: (author) => `In reply to ${author}`,

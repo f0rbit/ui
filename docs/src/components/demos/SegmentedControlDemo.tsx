@@ -17,7 +17,13 @@ export function SegmentedControlDemo() {
 			</div>
 
 			<div class="demo-section">
-				<h4>links (every item has an href)</h4>
+				<h4>
+					links (every item has an href)
+					{/* Targets for the demo's links */}
+					<span id="runs" />
+					<span id="approvals" />
+					<span id="dashboard" />
+				</h4>
 				<p class="demo-hint">Renders a nav of links with aria-current, so tabs deep-link and work without JavaScript.</p>
 				<SegmentedControl
 					label="pipeline sections"

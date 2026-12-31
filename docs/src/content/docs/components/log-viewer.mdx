@@ -12,9 +12,9 @@ import { getComponent } from '../../../data/components';
 ## Usage
 
 ```tsx
-import { LogViewer } from "@f0rbit/ui";
+import { LogViewer, type LogLine } from "@f0rbit/ui";
 
-const lines = [
+const lines: LogLine[] = [
   { id: "log-1", time: "12:04:01.112", level: "info", text: "pipeline run r_9f2c started" },
   { id: "log-2", time: "12:04:03.880", level: "warn", text: "pulse /summary slow: 1840 ms" },
   { id: "log-3", time: "12:04:05.551", level: "error", text: "vault messages.create → 529 overloaded" },

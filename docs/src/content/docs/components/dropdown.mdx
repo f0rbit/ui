@@ -71,7 +71,7 @@ import { ContextMenu, DropdownMenu, DropdownItem } from "@f0rbit/ui";
 </ContextMenu>
 ```
 
-It opens at a virtual anchor at the pointer, re-anchors on a second right-click, and closes with focus returning to the element the menu was opened from — see [ContextMenu](/components/context-menu).
+It opens at a virtual anchor at the pointer, re-anchors on a second right-click, and closes with focus returning to the element the menu was opened from — see [ContextMenu](/ui/components/context-menu/).
 
 ## Active Items
 
@@ -159,7 +159,7 @@ const [sort, setSort] = createSignal("date");
 ### User Menu
 
 ```tsx
-<Dropdown trigger={(p) => <Button variant="ghost" {...p}><Avatar src={user.avatar} /></Button>}>
+<Dropdown trigger={(p) => <Button variant="ghost" {...p}><Avatar name={user.name} src={user.avatar} /></Button>}>
   <DropdownMenu>
     <DropdownItem onClick={() => navigate("/profile")}>Profile</DropdownItem>
     <DropdownItem onClick={() => navigate("/settings")}>Settings</DropdownItem>
