@@ -3,7 +3,7 @@ import { arrow, href, type DocsLink } from "./href";
 
 type Props = {
 	/** A card with an `href` can be played; one without is coming soon. */
-	cards: readonly { title: string; detail: string; href?: string; guide?: DocsLink }[];
+	cards: readonly { title: string; note?: string; detail: string; href?: string; guide?: DocsLink }[];
 };
 
 const { cards } = Astro.props;
@@ -17,7 +17,10 @@ const first = cards.findIndex((card) => card.href !== undefined);
 			<article class="card card-outline">
 				<div class="card-header">
 					<div class="site-card-head">
-						<h3 class="card-title">{card.title}</h3>
+						<h3 class="card-title">
+							{card.title}
+							{card.note && <small class="site-card-note">· {card.note}</small>}
+						</h3>
 						<span class:list={["badge", "badge-sm", card.href === undefined ? "badge-neutral" : "badge-success"]}>
 							{card.href === undefined ? "coming soon" : "live"}
 						</span>
@@ -33,7 +36,7 @@ const first = cards.findIndex((card) => card.href !== undefined);
 						)}
 						{card.href !== undefined && (
 							<a
-								class:list={["btn", index === first ? "btn-primary" : "btn-secondary", "btn-sm"]}
+								class:list={["btn", index === first ? "btn-primary" : "btn-secondary"]}
 								href={href(card.href)}
 								aria-label={`Play ${card.title}`}
 							>
@@ -80,6 +83,13 @@ const first = cards.findIndex((card) => card.href !== undefined);
 
 	.card-title {
 		font-weight: var(--font-semibold);
+	}
+
+	.site-card-note {
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+		font-weight: 400;
+		color: var(--fg-subtle);
 	}
 
 	.card-description {

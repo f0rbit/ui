@@ -123,6 +123,7 @@ const verify: Record<Fixture, (dir: string, types: boolean) => Promise<Failures>
 			() => Promise.resolve(absent(dir, ["@astrojs/starlight", "@astrojs/solid-js"])),
 			build(dir),
 			() => emits(join(dir, "dist/index.html"), `href="${BASE}about/"`),
+			() => emits(join(dir, "dist/index.html"), "· full game</small>"),
 			() => copyKit(dir, ["landing"]),
 			typeCheck(dir),
 		),
