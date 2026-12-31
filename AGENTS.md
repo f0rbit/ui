@@ -329,6 +329,7 @@ Bumped `@f0rbit/lint` 0.1.4 → 0.3.0 (spans the 0.2.0 and 0.3.0 rule waves in o
 
 ## Docs
 
+- **The home page** (`docs/src/content/docs/index.mdx`) is built from the landing blocks. Live components on it need `line-height: 1.75` around them, as `.demo-container` has, and `scripts/site-content/ui.json` must account for any old text or link a change drops.
 - `docs/` is a separate Astro/Starlight project with its own `bun install`. It resolves `@f0rbit/ui` through the `file:..` dependency, a COPY made at install time — `docs:sync` refreshes it before every docs run (never alias it to `../src`; see Scripts). Styles come from `../dist/*.css`, so `docs:build` runs `bun run build` first.
 - Every Button in docs/demos must pass `variant` (it's required); destructive = `variant="secondary" tone="error"`; a raw primary is `class="btn btn-primary"`.
 - Light/dark: demos render inside `DemoContainer` and follow the site's theme toggle (`data-theme`).

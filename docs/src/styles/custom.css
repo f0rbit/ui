@@ -1,6 +1,5 @@
 /* docsKit adds @f0rbit/ui/styles and the shared docs styles itself: don't import either here. */
 @import "../../../dist/prose.css";
-@import "./landing.css";
 
 @layer components {
 	:root {
@@ -301,89 +300,4 @@
 	.tree-thread-hidden {
 		color: var(--fg-subtle);
 	}
-}
-
-/* Everything below serves the old landing page only (splash pages have no sidebar), and goes with it.
-   Its components were written against these rules, which used to come from dist/starlight.css. */
-@layer components {
-	/* Starlight's content margins would push apart every sibling in the landing's grids and rows */
-	:root:not([data-has-sidebar])
-		.sl-markdown-content
-		:not(h1, h2, h3, h4, h5, h6)
-		+ :is(h1, h2, h3, h4, h5, h6):not(:where(.not-content, .not-content *, .sl-steps *)) {
-		margin-top: 0 !important;
-	}
-
-	:root:not([data-has-sidebar])
-		.sl-markdown-content
-		:not(a, strong, em, del, span, input, code, br)
-		+ :not(a, strong, em, del, span, input, code, br, :where(.not-content, .not-content *, .sl-steps *)) {
-		margin-top: 0 !important;
-	}
-
-	/* The page title is there for the skip link; the hero draws its own */
-	:root:not([data-has-sidebar]) .content-panel:has(h1#_top) {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		overflow: hidden;
-		clip-path: inset(50%);
-	}
-}
-
-/* Unlayered on purpose: these have to beat the landing components' own scoped styles, as before. */
-:root:not([data-has-sidebar]) .main-pane .sl-container {
-	max-width: unset;
-}
-
-:root:not([data-has-sidebar]) .sl-markdown-content {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-md);
-	line-height: var(--sl-line-height);
-}
-
-:root:not([data-has-sidebar]) .sl-markdown-content > * {
-	min-width: 0;
-}
-
-:root:not([data-has-sidebar]) .sl-markdown-content h1:not(:where(.not-content *)) {
-	font-size: 1.5rem;
-}
-
-:root:not([data-has-sidebar]) .sl-markdown-content h2:not(:where(.not-content *)) {
-	font-size: 1.25rem;
-}
-
-:root:not([data-has-sidebar]) .sl-markdown-content h3:not(:where(.not-content *)) {
-	font-size: 1.125rem;
-}
-
-:root:not([data-has-sidebar]) .sl-markdown-content h4:not(:where(.not-content *)) {
-	font-size: 1rem;
-}
-
-:root:not([data-has-sidebar]) .sl-markdown-content ul:not(:where(.not-content *)) {
-	padding-left: var(--space-lg);
-	list-style-type: disc;
-}
-
-:root:not([data-has-sidebar]) .sl-markdown-content li:not(:where(.not-content *)) {
-	position: relative;
-	padding-left: var(--space-sm);
-	margin-bottom: var(--space-xs);
-}
-
-:root:not([data-has-sidebar]) .sl-markdown-content li:last-child:not(:where(.not-content *)) {
-	margin-bottom: 0;
-}
-
-:root:not([data-has-sidebar]) .sl-markdown-content li:not(:where(.not-content *))::marker {
-	color: var(--fg-faint);
-}
-
-:root:not([data-has-sidebar]) .expressive-code :is(pre, code, .frame),
-:root:not([data-has-sidebar]) .expressive-code {
-	background: var(--code-background);
 }
