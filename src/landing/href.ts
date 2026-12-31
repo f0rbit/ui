@@ -13,3 +13,14 @@ const joinBase = (base: string, path: string): string => {
 export { joinBase as join_base };
 
 export const href = (path: string): string => joinBase(import.meta.env.BASE_URL ?? "/", path);
+
+export type DocsLink = { readonly label: string; readonly href: string };
+
+/** True for a link that leaves the site: one with a scheme, or protocol-relative. */
+export const external = (link: string): boolean => /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(link);
+
+/** ↓ within the page, ↗ out of the site, → anywhere else in it. */
+export const arrow = (link: string): "↓" | "↗" | "→" => {
+	if (link.startsWith("#")) return "↓";
+	return external(link) ? "↗" : "→";
+};

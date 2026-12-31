@@ -78,6 +78,17 @@ const rejectsMisspeltProp = async (dir: string): Promise<Failures> => {
 	return [`astro check did not reject the misspelt prop \`entires\`:\n${output}`];
 };
 
+/** Built into its own directory, so that the site's `dist` is left for the browser checks. */
+const rejectsMissingSlot = async (dir: string): Promise<Failures> => {
+	const file = join(dir, "src/content/docs/landing.mdx");
+	const source = await Bun.file(file).text();
+	await Bun.write(file, source.replace(/<Section slot="why"[\s\S]*?<\/Section>/, ""));
+	const { code, output } = await exec(dir, ["bun", "run", "build", "--outDir", "broken-dist"]);
+	await Bun.write(file, source);
+	if (code !== 0 && output.includes('missing required slot "why"')) return [];
+	return [`the build did not reject a landing page without its \`why\` slot:\n${output}`];
+};
+
 const emits = async (file: string, text: string): Promise<Failures> => {
 	const found = existsSync(file) && (await Bun.file(file).text()).includes(text);
 	return found ? [] : [`${file} does not contain ${text}`];
@@ -102,6 +113,7 @@ const verify: Record<Fixture, (dir: string, types: boolean) => Promise<Failures>
 						() => run(dir, "bun", "add", "@f0rbit/pulse-client@^0.0.1"),
 						typeCheck(dir),
 						() => rejectsMisspeltProp(dir),
+						() => rejectsMissingSlot(dir),
 					]
 				: []),
 		),

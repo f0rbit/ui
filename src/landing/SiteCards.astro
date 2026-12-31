@@ -1,0 +1,177 @@
+---
+import { arrow, href, type DocsLink } from "./href";
+
+type Props = {
+	/** A card with an `href` can be played; one without is coming soon. */
+	cards: readonly { title: string; detail: string; href?: string; guide?: DocsLink }[];
+};
+
+const { cards } = Astro.props;
+const live = cards.some((card) => card.href !== undefined);
+const first = cards.findIndex((card) => card.href !== undefined);
+---
+
+<div class:list={["site-cards", live ? "site-cards-live" : "site-cards-soon"]}>
+	{
+		cards.map((card, index) => (
+			<article class="card card-outline">
+				<div class="card-header">
+					<div class="site-card-head">
+						<h3 class="card-title">{card.title}</h3>
+						<span class:list={["badge", "badge-sm", card.href === undefined ? "badge-neutral" : "badge-success"]}>
+							{card.href === undefined ? "coming soon" : "live"}
+						</span>
+					</div>
+					<p class="card-description">{card.detail}</p>
+				</div>
+				{(card.href !== undefined || card.guide) && (
+					<div class="card-footer">
+						{card.guide && (
+							<a class="site-card-guide" href={href(card.guide.href)}>
+								{card.guide.label} <span aria-hidden="true">{arrow(card.guide.href)}</span>
+							</a>
+						)}
+						{card.href !== undefined && (
+							<a
+								class:list={["btn", index === first ? "btn-primary" : "btn-secondary", "btn-sm"]}
+								href={href(card.href)}
+								aria-label={`Play ${card.title}`}
+							>
+								Play <span aria-hidden="true">{arrow(card.href)}</span>
+							</a>
+						)}
+					</div>
+				)}
+			</article>
+		))
+	}
+</div>
+
+<style>
+	.site-cards {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--space-md);
+	}
+
+	article {
+		min-width: 0;
+		margin: 0;
+		padding: var(--space-ml);
+		gap: var(--space-md);
+	}
+
+	.card-header {
+		gap: var(--space-ms);
+	}
+
+	.site-card-head {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: center;
+		gap: var(--space-ms);
+	}
+
+	h3,
+	p {
+		margin: 0;
+	}
+
+	.card-title {
+		font-weight: var(--font-semibold);
+	}
+
+	.card-description {
+		color: var(--fg-muted);
+		overflow-wrap: anywhere;
+	}
+
+	.card-footer {
+		flex-wrap: wrap;
+		margin-top: auto;
+		gap: var(--space-ms);
+	}
+
+	.site-card-guide {
+		color: var(--fg-muted);
+		font-size: var(--text-xs);
+		text-underline-offset: var(--space-2xs);
+	}
+
+	.site-card-guide:hover {
+		color: var(--fg);
+		text-decoration: underline;
+	}
+
+	.btn {
+		min-width: 4.5rem;
+		margin-inline-start: auto;
+		text-decoration: none;
+	}
+
+	/* The first game that can be played takes the whole width. */
+	.site-cards-live > article:first-child {
+		grid-column: 1 / -1;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: var(--space-lg);
+	}
+
+	.site-cards-live > article:first-child .site-card-head {
+		justify-content: start;
+	}
+
+	.site-cards-live > article:first-child .card-footer {
+		margin: 0;
+		padding: 0;
+		border: 0;
+		gap: var(--space-md);
+	}
+
+	.site-cards-live > article:first-child .btn {
+		min-width: 6rem;
+	}
+
+	.site-cards-soon {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: var(--space-lg);
+	}
+
+	.site-cards-soon > article {
+		padding: var(--space-md) 0 0;
+		border: 0;
+		border-top: 1px solid var(--border-card);
+		border-radius: 0;
+	}
+
+	.site-cards-soon .card-description {
+		color: var(--fg-subtle);
+	}
+
+	@media (max-width: 55rem) {
+		.site-cards {
+			grid-template-columns: minmax(0, 1fr);
+			gap: var(--space-md);
+		}
+
+		article {
+			padding: var(--space-md);
+		}
+
+		.site-cards-live > article:first-child {
+			grid-template-columns: minmax(0, 1fr);
+			gap: var(--space-md);
+		}
+
+		.site-cards-live > article:first-child .site-card-head {
+			justify-content: space-between;
+		}
+
+		.site-cards-live > article:first-child .card-footer {
+			padding-top: var(--space-ms);
+			border-top: 1px solid var(--border);
+		}
+	}
+</style>

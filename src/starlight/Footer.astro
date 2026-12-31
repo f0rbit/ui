@@ -2,66 +2,12 @@
 /// <reference path="./virtual.d.ts" />
 import Default from "@astrojs/starlight/components/Footer.astro";
 import config from "virtual:f0rbit-docs/config";
-import { href } from "../landing/href";
+import Footer from "../landing/Footer.astro";
 
-const external = (link: string) => /^https?:/.test(link);
-// The year is the year of the build.
-const licence = config.license && `${config.license} License · ${new Date().getFullYear()}`;
+// The year is the year of the build, and goes with the licence.
+const year = config.license ? new Date().getFullYear() : undefined;
 ---
 
 <Default><slot /></Default>
 
-<div class="docs-footer" data-pagefind-ignore>
-	<p>
-		<span translate="no">{config.name}</span>
-		{licence && <span class="licence">· {licence}</span>}
-	</p>
-	<nav aria-label="Footer">
-		{
-			config.links.map((link) => (
-				<a href={href(link.href)}>
-					{link.label}
-					{external(link.href) && <span aria-hidden="true"> ↗</span>}
-				</a>
-			))
-		}
-	</nav>
-</div>
-
-<style>
-	.docs-footer {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: space-between;
-		gap: var(--space-ms) var(--space-ml);
-		margin-top: var(--space-lg);
-		padding-block: var(--space-ml);
-		border-top: 1px solid var(--border-card);
-		font-size: var(--text-xs);
-		line-height: var(--text-xs-lh);
-		color: var(--fg-subtle);
-	}
-
-	p {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-xs);
-		margin: 0;
-	}
-
-	nav {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-ml);
-	}
-
-	a {
-		color: var(--fg-muted);
-		text-decoration: none;
-	}
-
-	a:hover {
-		color: var(--fg);
-		text-decoration: underline;
-	}
-</style>
+<Footer name={config.name} license={config.license} year={year} links={config.links} />

@@ -1,0 +1,94 @@
+---
+import { arrow, href } from "./href";
+
+type Props = { rows: readonly { title: string; href: string; detail: string }[] };
+
+const { rows } = Astro.props;
+
+// A row is one link, so its detail can hold `code` (in backticks) but no links of its own.
+const parts = (text: string) => text.split("`").map((value, index) => ({ value, code: index % 2 === 1 }));
+---
+
+<ul class="link-rows" role="list">
+	{
+		rows.map((row) => (
+			<li>
+				<a href={href(row.href)}>
+					<span class="link-row-title">{row.title}</span>
+					<span class="link-row-detail">
+						{parts(row.detail).map((part) => (part.code ? <code>{part.value}</code> : part.value))}
+					</span>
+					<span class="link-row-arrow" aria-hidden="true">
+						{arrow(row.href)}
+					</span>
+				</a>
+			</li>
+		))
+	}
+</ul>
+<slot />
+
+<style>
+	ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li {
+		margin: 0;
+		padding: 0;
+		border-top: 1px solid var(--border);
+	}
+
+	a {
+		display: grid;
+		grid-template-columns: 12rem minmax(0, 1fr) auto;
+		align-items: baseline;
+		gap: var(--space-md);
+		padding-block: var(--space-ms);
+		color: var(--fg-muted);
+		text-decoration: none;
+		overflow-wrap: anywhere;
+	}
+
+	a:hover {
+		background: var(--bg-alt);
+		filter: none;
+	}
+
+	a:focus-visible {
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
+	}
+
+	a:hover .link-row-title {
+		text-decoration: underline;
+	}
+
+	.link-row-title {
+		font-weight: var(--font-semibold);
+		color: var(--fg);
+	}
+
+	code {
+		font: var(--text-xs) / var(--text-sm-lh) var(--font-mono);
+	}
+
+	@media (max-width: 37.5rem) {
+		a {
+			grid-template-columns: minmax(0, 1fr) auto;
+			gap: var(--space-2xs) var(--space-md);
+		}
+
+		.link-row-detail {
+			grid-area: 2 / 1;
+			font-size: var(--text-xs);
+			line-height: var(--text-xs-lh);
+		}
+
+		.link-row-arrow {
+			grid-area: 1 / 2;
+		}
+	}
+</style>

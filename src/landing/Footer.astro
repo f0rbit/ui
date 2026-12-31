@@ -1,0 +1,63 @@
+---
+import { external, href, type DocsLink } from "./href";
+
+type Props = { name: string; license?: string; year?: number; links: readonly DocsLink[] };
+
+const { name, license, year, links } = Astro.props;
+const notice = [license && `${license} License`, year].filter(Boolean).join(" · ");
+---
+
+<footer class="docs-footer" data-pagefind-ignore>
+	<p>
+		<span translate="no">{name}</span>
+		{notice && <span class="licence">· {notice}</span>}
+	</p>
+	<nav aria-label="Footer">
+		{
+			links.map((link) => (
+				<a href={href(link.href)}>
+					{link.label}
+					{external(link.href) && <span aria-hidden="true"> ↗</span>}
+				</a>
+			))
+		}
+	</nav>
+</footer>
+
+<style>
+	.docs-footer {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: var(--space-ms) var(--space-ml);
+		margin-top: var(--space-lg);
+		padding-block: var(--space-ml);
+		border-top: 1px solid var(--border-card);
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+		color: var(--fg-subtle);
+	}
+
+	p {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-xs);
+		margin: 0;
+	}
+
+	nav {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-ml);
+	}
+
+	a {
+		color: var(--fg-muted);
+		text-decoration: none;
+	}
+
+	a:hover {
+		color: var(--fg);
+		text-decoration: underline;
+	}
+</style>

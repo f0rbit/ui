@@ -1,0 +1,35 @@
+---
+import { arrow, href, type DocsLink } from "./href";
+
+type Props = { guide: DocsLink };
+
+const { guide } = Astro.props;
+---
+
+<ol class="stepper stepper-vertical" role="list">
+	<slot />
+</ol>
+<a class="walkthrough-guide" href={href(guide.href)}>{guide.label} <span aria-hidden="true">{arrow(guide.href)}</span></a>
+
+<style>
+	ol {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		counter-reset: walkthrough;
+		min-width: 0;
+	}
+
+	.walkthrough-guide {
+		justify-self: start;
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-lh);
+		color: var(--fg-muted);
+		text-decoration: underline;
+		text-underline-offset: var(--space-2xs);
+	}
+
+	.walkthrough-guide:hover {
+		color: var(--fg);
+	}
+</style>

@@ -1,5 +1,26 @@
 import { describe, expect, test } from "bun:test";
-import { href, join_base } from "./href";
+import { arrow, external, href, join_base } from "./href";
+
+describe("external", () => {
+	test("is true for links with a scheme and protocol-relative links", () => {
+		const links = ["https://example.com", "HTTP://example.com", "//cdn.example.com", "mailto:a@example.com"];
+		for (const link of links) expect(external(link)).toBe(true);
+	});
+
+	test("is false for paths, hashes, queries and relative links", () => {
+		const links = ["", "/", "guides/forms", "/ui/guides", "#install", "?tab=2", "./a", "../b", "a/b:c"];
+		for (const link of links) expect(external(link)).toBe(false);
+	});
+});
+
+describe("arrow", () => {
+	test("points down within the page, out of the site, or onward inside it", () => {
+		expect(arrow("#first-run")).toBe("↓");
+		expect(arrow("https://github.com/f0rbit/ui")).toBe("↗");
+		expect(arrow("guides/forms#top")).toBe("→");
+		expect(arrow("")).toBe("→");
+	});
+});
 
 describe("join_base", () => {
 	test.each(["/ui", "/ui/"])("prefixes base %s with or without a leading slash", (base) => {

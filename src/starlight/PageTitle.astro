@@ -1,8 +1,11 @@
 ---
 import Default from "@astrojs/starlight/components/PageTitle.astro";
 import TableOfContents from "@astrojs/starlight/components/TableOfContents.astro";
+import { rendersLanding } from "./landing-page";
 
 const route = Astro.locals.starlightRoute;
+// A landing page's title is its Hero.
+const landing = rendersLanding(route.entry.body ?? "");
 // Starlight also lists the title, as `_top`, which sits just above the outline. TableOfContents reads the
 // route itself, so the entry is taken out there; its children are h3s that come before the first h2.
 const items = route.toc?.items.flatMap((item) => (item.slug === "_top" ? item.children : [item])) ?? [];
@@ -32,7 +35,7 @@ const group = found === route.entry.data.title ? undefined : found;
 	)
 }
 
-<Default />
+{!landing && <Default />}
 
 {
 	outlined && (
