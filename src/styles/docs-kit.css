@@ -431,6 +431,63 @@
 			line-height: var(--text-sm-lh);
 		}
 	}
+
+	/* API table */
+	.docs-api .data-table-table {
+		table-layout: fixed;
+	}
+
+	.docs-api .data-table:not([data-virtual]) .data-table-table td {
+		vertical-align: top;
+		text-align: left;
+		overflow-wrap: anywhere;
+	}
+
+	.docs-api .data-table-table td > * {
+		min-width: 0;
+	}
+
+	.docs-api-signature {
+		white-space: pre-wrap;
+		padding: 0;
+		background: none;
+	}
+
+	.docs-api-filters .input {
+		flex: 1 1 12rem;
+		width: auto;
+		max-width: 22rem;
+	}
+
+	.docs-api-filters .select-wrap,
+	.docs-api-filters .select {
+		max-width: 100%;
+	}
+
+	@media (max-width: 37.5rem) {
+		.docs-api-filters .input {
+			flex-basis: 100%;
+			max-width: 100%;
+		}
+	}
+
+	@media (scripting: none) {
+		.docs-api-controls {
+			display: none;
+		}
+
+		.docs-api .data-table-sort {
+			pointer-events: none;
+		}
+
+		.docs-api .data-table-sort-icons {
+			display: none;
+		}
+
+		.docs-api .data-table:not([data-virtual]) .data-table-table[data-card-toolbar] thead {
+			display: none;
+		}
+	}
 }
 
 /* Words that Starlight hides from view and this look shows. The library's `.sr-only` is in the

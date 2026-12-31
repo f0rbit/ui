@@ -58,6 +58,9 @@ CHANGELOG.md           # per-release notes + migration table
 - The link check runs in `astro:build:done`, before `@astrojs/sitemap` writes its files, so `rel="sitemap"` links are not checked.
 - `check_samples` doesn't fail on blocks that don't parse: read its `unparsed` count.
 - The plugin adds `@f0rbit/ui/styles` to `customCss`: the page jump palette is a library component and is unusable unstyled.
+- `docs-kit.css` is in the `components` layer, which the library's `utilities` outrank: undoing a utility (Starlight's `.sr-only` words) has to sit in `@layer utilities`.
+- Give grouped `ApiTable`s `client:load`. A `client:visible` one shows unfiltered rows until scrolled to, then shrinks, which leaves outline jumps short.
+- The browser checks assume Chromium. In Playwright WebKit, Safari's defaults fail the Tab, sort-by-Tab and pointer-menu focus steps (use Alt+Tab to verify).
 - The search handoff clicks Starlight's button and fills Pagefind's input synchronously (the palette has closed and flushed first). Verified in Chromium only.
 
 ## 0.4.0 patterns — anchored overlays, row states, touch

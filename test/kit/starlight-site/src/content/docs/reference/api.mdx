@@ -20,3 +20,13 @@ import ApiTable from "@f0rbit/ui/starlight/api-table";
 ## Nothing yet
 
 <ApiTable client:load entries={[]} />
+
+## Long signatures
+
+<ApiTable
+	client:load
+	entries={[
+		{ name: "makeSystem", kind: "factory", signature: '(grid: Grid, resolve: (cell: Cell) => boolean | null, opts?: Record<"wall" | "floor", Array<string>>) => System', description: "Quotes and angle brackets." },
+		{ name: "averyveryveryveryveryveryveryveryveryveryveryverylongexportname", kind: "type", signature: "Readonly<Record<AVeryLongTypeNameWithoutAnySpacesAtAllThatCannotWrapNaturally,ReadonlyArray<AnotherVeryLongTypeName>>>", description: "No place to break." },
+	]}
+/>

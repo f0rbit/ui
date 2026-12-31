@@ -1,0 +1,48 @@
+---
+title: API subpaths
+description: One filter over a table for each import path.
+---
+
+import ApiTable, { ApiFilter } from "@f0rbit/ui/starlight/api-table";
+
+{/* The filter hydrates after the first two tables, and before the third, which is far below. */}
+
+<ApiFilter client:idle />
+
+## Root
+
+<ApiTable
+	client:load
+	group="kit"
+	entries={[
+		{ name: "startEngine", kind: "function", signature: "startEngine(opts: Options): Engine", description: "Starts the engine." },
+		{ name: "Engine", kind: "type", description: "A running engine." },
+		{ name: "maxEntities", kind: "constant", signature: "maxEntities: 4096", description: "The entity limit." },
+	]}
+/>
+
+## Light
+
+<ApiTable
+	client:load
+	group="kit/light"
+	entries={[
+		{ name: "makeLight", kind: "factory", signature: "(grid: Grid) => Light", description: "Builds one light." },
+		{ name: "LightOptions", kind: "type", signature: "{ radius: number }", description: "How a light looks." },
+		{ name: "dimLight", kind: "function", signature: "dimLight(light: Light): void", description: "Halves the radius." },
+	]}
+/>
+
+<div style="height: 200vh"></div>
+
+## Tiles
+
+<ApiTable
+	client:visible
+	group="kit/tiles"
+	entries={[
+		{ name: "autotile", kind: "function", signature: "autotile(world: World): void", description: "Frames every wall." },
+		{ name: "TileOptions", kind: "type", signature: "{ grid: Grid }", description: "Which tiles to use." },
+		{ name: "makeTileSystem", kind: "factory", signature: "(opts: TileOptions) => System", description: "Wraps autotile." },
+	]}
+/>
