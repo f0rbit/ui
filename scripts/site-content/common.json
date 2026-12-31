@@ -1,0 +1,10 @@
+[
+	{ "item": "Header · theme choices", "status": "kept", "was": ["Auto", "Light", "Dark"], "in": ["header"] },
+	{
+		"item": "Header · Jump or search",
+		"status": "added",
+		"reason": "One Jump or search button replaces Starlight's search button",
+		"now": ["Jump or search"],
+		"in": ["header"]
+	}
+]

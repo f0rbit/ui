@@ -1,0 +1,303 @@
+[
+	{
+		"item": "Header · brand",
+		"status": "moved",
+		"reason": "The footer name is now part of the footer licence line",
+		"was": ["@f0rbit/runbook"],
+		"links": ["/runbook/"],
+		"in": ["header"]
+	},
+	{
+		"item": "Header · GitHub",
+		"status": "moved",
+		"reason": "The hero GitHub button is dropped: GitHub stays in the header and footer",
+		"links": ["https://github.com/f0rbit/runbook"],
+		"in": ["header"]
+	},
+	{ "item": "Layout · title", "status": "kept", "was": ["runbook"] },
+	{
+		"item": "Layout · hero actions",
+		"status": "corrected",
+		"reason": "Get started goes to First run; installation stays beside it as Documentation",
+		"was": ["Get Started GitHub"],
+		"now": ["Get started", "Documentation", "Core features", "Step types and providers"],
+		"links": ["/runbook/getting-started/installation/"]
+	},
+	{
+		"item": "Hero · TypeScript, Bun, MIT",
+		"status": "merged",
+		"reason": "Pills move into the intro and footer",
+		"was": [
+			"TypeScriptBunMIT License",
+			"Typed workflow engine for orchestrating AI agents, shell commands, and human checkpoints."
+		],
+		"now": [
+			"Typed workflow engine for orchestrating AI agents, shell commands and human checkpoints.",
+			"Write TypeScript and run it with Bun.",
+			"Traces",
+			"MIT License"
+		],
+		"links": ["/runbook/concepts/traces/"],
+		"in": ["main", "footer"]
+	},
+	{
+		"item": "Zod schemas",
+		"status": "merged",
+		"reason": "Stat merges with Type safety and the example",
+		"was": ["Zod", "Schemas"],
+		"now": ["Zod schemas at every step boundary.", "z.object("]
+	},
+	{
+		"item": "15 trace events",
+		"status": "corrected",
+		"reason": "15 event types, not a number per run",
+		"was": ["15", "Trace events"],
+		"now": ["15 typed event variants"]
+	},
+	{
+		"item": "Zero exceptions",
+		"status": "corrected",
+		"reason": "The guarantee covers failed schema checks, not arbitrary user code",
+		"was": ["Zero", "Exceptions"],
+		"now": ["returns a typed error rather than throwing"]
+	},
+	{
+		"item": "Install from a clone",
+		"status": "corrected",
+		"reason": "Split into cloning and linking steps",
+		"was": [
+			"Install from a clone",
+			"git clone https://github.com/f0rbit/runbook && cd runbook && bun install for p in core server git-store cli; do (cd packages/$p && bun link); done mkdir ../my-workflows && cd ../my-workflows # your own project bun add \"zod@^3\" \"@f0rbit/corpus@^0.3\" && bun link --save @f0rbit/runbook @f0rbit/runbook-server"
+		],
+		"now": [
+			"Install from a clone",
+			"git clone https://github.com/f0rbit/runbook && cd runbook && bun install",
+			"Link the local packages",
+			"keep it in place",
+			"for p in core server git-store cli; do (cd packages/$p && bun link); done",
+			"mkdir ../my-workflows && cd ../my-workflows",
+			"bun add \"zod@^3\" \"@f0rbit/corpus@^0.3\" && bun link --save @f0rbit/runbook @f0rbit/runbook-server"
+		]
+	},
+	{
+		"item": "Define a workflow",
+		"status": "corrected",
+		"reason": "Schemas are named once and reused",
+		"was": [
+			"Define a workflow",
+			"import { agent, defineWorkflow } from \"@f0rbit/runbook\"; import { z } from \"zod\"; const analyze = agent({ id: \"analyze\", input: z.object({ code: z.string() }), output: z.object({ issues: z.array(z.string()), severity: z.enum([\"low\", \"medium\", \"high\"]) }), prompt: (input) => `Analyze this code:\\n${input.code}`, }); const workflow = defineWorkflow(z.object({ code: z.string() })) .pipe(analyze, (wf) => ({ code: wf.code })) .done(\"code-review\", z.object({ issues: z.array(z.string()), severity: z.enum([\"low\", \"medium\", \"high\"]) }));"
+		],
+		"now": [
+			"Define a review step",
+			"const input = z.object({ code: z.string() })",
+			"issues: z.array(z.string()), severity: z.enum([\"low\", \"medium\", \"high\"])",
+			"id: \"analyze\"",
+			".done(\"code-review\", output)"
+		]
+	},
+	{
+		"item": "Run with the engine",
+		"status": "corrected",
+		"reason": "Approved wording",
+		"was": [
+			"Run with the engine",
+			"// Same file. A scripted agent stands in for a real model, so no API key is needed. import { InMemoryAgentExecutor } from \"@f0rbit/runbook/test\"; import { createEngine } from \"@f0rbit/runbook-server\"; const agent_executor = new InMemoryAgentExecutor(); agent_executor.on(/Analyze/, { text: '{\"issues\": [], \"severity\": \"low\"}' }); const engine = createEngine({ providers: { agent: agent_executor } }); const result = await engine.run(workflow, { code: \"function add(a, b) { return a + b }\" }); if (result.ok) { console.log(result.value.output); // { issues: [], severity: \"low\" } }"
+		],
+		"now": [
+			"Run the workflow",
+			"InMemoryAgentExecutor returns a scripted review. No API key is needed.",
+			"new InMemoryAgentExecutor()",
+			"createEngine({ providers: { agent: agent_executor } })",
+			"function add(a, b) { return a + b }",
+			"if (result.ok) console.log(result.value.output)",
+			"{ issues: [], severity: \"low\" }"
+		]
+	},
+	{
+		"item": "Type Safety",
+		"status": "corrected",
+		"reason": "Runtime validation is described under Why",
+		"was": [
+			"Type Safety",
+			"Zod schemas at every step boundary. Mis-wired pipelines fail at compile time, not runtime."
+		],
+		"now": ["Type safety", "Miswired pipelines fail at compile time."]
+	},
+	{
+		"item": "Agent Steps",
+		"status": "corrected",
+		"reason": "Approved wording",
+		"was": [
+			"Agent Steps",
+			"AI agents as first-class workflow steps with typed I/O. Analyze mode for JSON output, build mode for code generation."
+		],
+		"now": [
+			"Agent steps",
+			"AI agents are first-class workflow steps with typed inputs and outputs. Use analyze mode for JSON or build mode for code generation."
+		]
+	},
+	{
+		"item": "Testable",
+		"status": "corrected",
+		"reason": "Approved wording",
+		"was": [
+			"Testable",
+			"In-memory providers for instant, deterministic tests. No mocking, no network calls, no API costs."
+		],
+		"now": ["Testable", "In-memory providers for instant, deterministic tests. No mocking, network calls or API costs."]
+	},
+	{
+		"item": "Git Store",
+		"status": "corrected",
+		"reason": "Approved wording",
+		"was": [
+			"Git Store",
+			"Every prompt, response, and tool call stored in git refs. Invisible to git log, pushable/pullable."
+		],
+		"now": [
+			"Git store",
+			"Keep prompts, responses and tool calls in Git refs. Push and pull them without adding commits to git log."
+		]
+	},
+	{
+		"item": "Checkpoints",
+		"status": "corrected",
+		"reason": "Approved wording",
+		"was": [
+			"Checkpoints",
+			"Human-in-the-loop approval steps. Pause execution, prompt for input, resume with typed responses."
+		],
+		"now": ["Checkpoints", "Pause for human approval, prompt for input and resume with a typed response."]
+	},
+	{
+		"item": "Composable",
+		"status": "corrected",
+		"reason": "Approved wording; the inventory links this row to Workflows",
+		"was": ["Composable", "pipe(), parallel(), asStep(). Build complex workflows from simple, reusable pieces."],
+		"now": ["Composable", "Build reusable workflows with pipe(), parallel() and asStep()."],
+		"links": ["/runbook/concepts/workflows/"]
+	},
+	{
+		"item": "Added · Typed failures",
+		"status": "added",
+		"reason": "New Why section",
+		"now": [
+			"Why runbook?",
+			"Typed failures",
+			"If a value fails a schema check at runtime, the engine returns a typed error rather than throwing."
+		],
+		"links": ["/runbook/concepts/steps/"],
+		"in": ["main"]
+	},
+	{
+		"item": "Added · Replaceable I/O",
+		"status": "added",
+		"reason": "New Why section",
+		"now": [
+			"Replaceable I/O",
+			"The engine delegates processes, model calls and approval prompts to providers. Swap them without rewriting the workflow."
+		],
+		"links": ["/runbook/concepts/providers/"],
+		"in": ["main"]
+	},
+	{
+		"item": "Added · Structured traces",
+		"status": "added",
+		"reason": "New Why section",
+		"now": [
+			"Structured traces",
+			"Query, diff, store or replay 15 typed event variants instead of parsing log strings."
+		],
+		"links": ["/runbook/concepts/traces/"],
+		"in": ["main"]
+	},
+	{
+		"item": "Added · Run history",
+		"status": "added",
+		"reason": "New Why section",
+		"now": ["Run history", "Inspect the trace and step inputs and outputs together under refs/runbook/runs/<run-id>."],
+		"links": ["/runbook/guides/git-artifact-store/"],
+		"in": ["main"]
+	},
+	{
+		"item": "Added · step types and providers",
+		"status": "added",
+		"reason": "New reference table",
+		"now": [
+			"Step types and providers",
+			"Import these builders from @f0rbit/runbook.",
+			"fn()",
+			"Pure TypeScript",
+			"shell()",
+			"ShellProvider",
+			"agent()",
+			"AgentExecutor",
+			"checkpoint()",
+			"CheckpointProvider"
+		],
+		"links": ["/runbook/concepts/steps/", "/runbook/concepts/providers/"],
+		"in": ["main"]
+	},
+	{
+		"item": "Installation",
+		"status": "corrected",
+		"reason": "Card becomes a link row; the walkthrough links to Quick start",
+		"was": ["Installation", "Set up your first runbook project"],
+		"now": ["Installation", "Set up your first runbook project."],
+		"links": ["/runbook/getting-started/installation/", "/runbook/getting-started/quick-start/"]
+	},
+	{
+		"item": "Concepts",
+		"status": "corrected",
+		"reason": "Card becomes a link row",
+		"was": ["Concepts", "Learn about steps, workflows, and providers"],
+		"now": ["Concepts", "Learn about steps, workflows and providers."],
+		"links": ["/runbook/concepts/steps/"]
+	},
+	{
+		"item": "Agent Steps · next step",
+		"status": "corrected",
+		"reason": "Card becomes a link row",
+		"was": ["Configure AI agents in your workflows"],
+		"now": ["Agent steps", "Configure AI agents in your workflows."],
+		"links": ["/runbook/guides/agent-steps/"]
+	},
+	{
+		"item": "API Reference",
+		"status": "corrected",
+		"reason": "Card becomes a link row in sentence case",
+		"was": ["API Reference", "Full package documentation"],
+		"now": ["API reference", "Full package documentation."],
+		"links": ["/runbook/packages/core/"]
+	},
+	{
+		"item": "Footer",
+		"status": "merged",
+		"reason": "Kit footer joins the name and licence",
+		"was": ["MIT License", "GitHub Docs Getting Started"],
+		"now": ["@f0rbit/runbook · MIT License", "GitHub", "Docs", "Getting started"],
+		"links": ["https://github.com/f0rbit/runbook", "/runbook/", "/runbook/getting-started/installation/"],
+		"in": ["footer"]
+	},
+	{
+		"item": "Layout · Core Features heading",
+		"status": "corrected",
+		"reason": "Sentence case",
+		"was": ["Core Features"],
+		"now": ["Core features"]
+	},
+	{
+		"item": "Layout · Quick Start heading",
+		"status": "corrected",
+		"reason": "Quick Start becomes First run on every site",
+		"was": ["Quick Start"],
+		"now": ["First run", "Read the full walkthrough"]
+	},
+	{
+		"item": "Layout · Next Steps heading",
+		"status": "corrected",
+		"reason": "Sentence case",
+		"was": ["Next Steps"],
+		"now": ["Next steps"]
+	}
+]

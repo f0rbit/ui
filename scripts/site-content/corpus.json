@@ -1,0 +1,290 @@
+[
+	{ "item": "Header · brand", "status": "kept", "was": ["@f0rbit/corpus"], "links": ["/corpus/"], "in": ["header"] },
+	{
+		"item": "Header · GitHub",
+		"status": "moved",
+		"reason": "The hero GitHub button is dropped: GitHub stays in the header and footer",
+		"links": ["https://github.com/f0rbit/corpus"],
+		"in": ["header"]
+	},
+	{ "item": "Layout · title", "status": "kept", "was": ["corpus"] },
+	{
+		"item": "Layout · hero actions",
+		"status": "corrected",
+		"reason": "Get started goes to First run; the getting-started guide stays beside it as Documentation",
+		"was": ["Get Started GitHub"],
+		"now": ["Get started", "Documentation", "Core features", "Backend comparison"],
+		"links": ["/corpus/getting-started/"]
+	},
+	{
+		"item": "Hero · TypeScript, Functional, MIT",
+		"status": "merged",
+		"reason": "Pills move into the intro, Why and the footer",
+		"was": [
+			"TypeScriptFunctionalMIT License",
+			"The versioned data store for TypeScript. Track lineage, deduplicate content, extract structured observations."
+		],
+		"now": [
+			"The versioned data store for TypeScript. Track lineage, deduplicate content, extract structured observations.",
+			"Functional composition",
+			"MIT License",
+			"Version sets"
+		],
+		"links": ["/corpus/guides/version-sets/"],
+		"in": ["main", "footer"]
+	},
+	{
+		"item": "4 backends",
+		"status": "merged",
+		"reason": "The stat becomes a sentence in Why, the comparison table and the remote adapter note",
+		"was": ["4", "Backends"],
+		"now": [
+			"See the four backend choices below.",
+			"Access Cloudflare from Bun with the remote D1 and R2 adapter.",
+			"CLI configuration"
+		],
+		"links": ["/corpus/cli/configuration/"]
+	},
+	{
+		"item": "Zod schemas",
+		"status": "merged",
+		"reason": "The stat merges with the schema in First run and type-safe stores",
+		"was": ["Zod", "Schemas"],
+		"now": ["const PostSchema = z.object(", "Define stores with Zod schemas."]
+	},
+	{
+		"item": "Zero exceptions",
+		"status": "corrected",
+		"reason": "Scoped to store operations: a missing backend can still throw at builder setup",
+		"was": ["Zero", "Exceptions"],
+		"now": ["instead of catching exceptions"]
+	},
+	{
+		"item": "Install package",
+		"status": "corrected",
+		"reason": "Zod 4 range from the getting-started guide",
+		"was": ["Install the package", "bun add @f0rbit/corpus zod"],
+		"now": [
+			"Install corpus and Zod",
+			"Start with the in-memory backend. It needs no credentials.",
+			"bun add @f0rbit/corpus zod@^4"
+		]
+	},
+	{
+		"item": "Schema + create corpus",
+		"status": "corrected",
+		"reason": "Article becomes Post to match the guide, and the example is split into two steps",
+		"was": [
+			"Define a schema and create a corpus",
+			"import { z } from 'zod' import { create_corpus, create_memory_backend, define_store, json_codec } from '@f0rbit/corpus' const ArticleSchema = z.object({ title: z.string(), body: z.string(), tags: z.array(z.string()), }) const corpus = create_corpus() .with_backend(create_memory_backend()) .with_store(define_store('articles', json_codec(ArticleSchema))) .build()"
+		],
+		"now": [
+			"Define the post schema",
+			"Register the posts store",
+			"title: z.string(), body: z.string(), published: z.boolean()",
+			"tags: z.array(z.string()).optional()",
+			".with_backend(create_memory_backend())",
+			"define_store(\"posts\", json_codec(PostSchema))",
+			".build()"
+		]
+	},
+	{
+		"item": "Store versioned data",
+		"status": "corrected",
+		"reason": "Tagged post instead of article, with the command that runs it",
+		"was": [
+			"Store versioned data",
+			"const result = await corpus.stores.articles.put({ title: 'Hello World', body: 'My first article.', tags: ['intro', 'getting-started'], }) if (result.ok) { console.log(`Version: ${result.value.version}`) console.log(`Hash: ${result.value.content_hash}`) }"
+		],
+		"now": [
+			"Save a snapshot",
+			"corpus.stores.posts.put(",
+			"title: \"Hello World\"",
+			"tags: [\"intro\", \"getting-started\"]",
+			"if (result.ok) console.log(result.value.version, result.value.content_hash)",
+			"Run bun posts.ts to print the new version and content hash."
+		]
+	},
+	{
+		"item": "Type-Safe Stores",
+		"status": "corrected",
+		"reason": "Validation happens on decode only",
+		"was": [
+			"Type-Safe Stores",
+			"Define stores with Zod schemas. Full TypeScript inference with validation on encode and decode."
+		],
+		"now": ["Type-safe stores", "TypeScript infers the write type, and the JSON codec validates data on decode."]
+	},
+	{
+		"item": "Content Deduplication",
+		"status": "corrected",
+		"reason": "Only the bytes are deduplicated; metadata is not free",
+		"was": ["Content Deduplication", "Automatic SHA-256 hashing. Store the same data twice, pay for one copy."],
+		"now": ["Content deduplication", "Store the same data twice and keep one copy of the bytes."]
+	},
+	{
+		"item": "Lineage Tracking",
+		"status": "corrected",
+		"reason": "Sentence-case title, and the hero demo shows promoted_from",
+		"was": ["Lineage Tracking", "Link snapshots with parent references. Build complete data provenance graphs."],
+		"now": [
+			"Lineage tracking",
+			"Link snapshots with parent references. Build complete data provenance graphs.",
+			"promoted_from"
+		]
+	},
+	{
+		"item": "Observations",
+		"status": "corrected",
+		"reason": "Staleness is checked with is_stale, not by a background process",
+		"was": [
+			"Observations",
+			"Extract structured facts from documents with automatic staleness detection and provenance tracking."
+		],
+		"now": ["Observations", "Track their sources and check for stale observations with is_stale."]
+	},
+	{
+		"item": "Errors as Values",
+		"status": "corrected",
+		"reason": "Merged with the exception claim and scoped to store reads and writes",
+		"was": [
+			"Errors as Values",
+			"No thrown exceptions. Every operation returns a Result<T, CorpusError> that you can pattern match on. Predictable, type-safe error handling."
+		],
+		"now": ["Errors as values", "Store reads and writes return Result<T, CorpusError>."]
+	},
+	{
+		"item": "Functional Composition",
+		"status": "corrected",
+		"reason": "Approved wording names the immutable builder",
+		"was": [
+			"Functional Composition",
+			"Builder pattern for setup, pure functions for operations. No hidden state, no surprises. Compose backends, stores, and observations."
+		],
+		"now": [
+			"Functional composition",
+			"Use an immutable builder for setup and pure functions for operations.",
+			"Compose backends, stores and observations without shared builder state."
+		]
+	},
+	{
+		"item": "Local-First Ready",
+		"status": "corrected",
+		"reason": "Approved wording",
+		"was": [
+			"Local-First Ready",
+			"Start with memory backend for development, file for persistence, Cloudflare for production. Same API everywhere."
+		],
+		"now": [
+			"Local-first storage",
+			"Start in memory, persist to disk, then move to Cloudflare. The store API stays the same."
+		]
+	},
+	{
+		"item": "Pluggable Backends",
+		"status": "merged",
+		"reason": "The repeated per-backend use cases move to the comparison table",
+		"was": [
+			"Pluggable Backends",
+			"Memory for testing, filesystem for local dev, Cloudflare for production. Combine them with the layered backend for caching and replication."
+		],
+		"now": ["Pluggable backends", "Combine storage layers for caching and replication."]
+	},
+	{
+		"item": "Memory",
+		"status": "merged",
+		"reason": "Card becomes a comparison table row",
+		"was": ["Memory", "Storage In-memory", "Best for Testing, prototyping"],
+		"now": ["Memory", "In-memory", "Testing, prototyping"]
+	},
+	{
+		"item": "File",
+		"status": "merged",
+		"reason": "Card becomes a comparison table row",
+		"was": ["File", "Storage Local disk", "Best for Development, desktop apps"],
+		"now": ["File", "Local disk", "Development, desktop apps"]
+	},
+	{
+		"item": "Cloudflare",
+		"status": "merged",
+		"reason": "Card becomes a comparison table row",
+		"was": ["Cloudflare", "Storage D1 + R2", "Best for Production, global distribution"],
+		"now": ["Cloudflare", "D1 + R2", "Production, global distribution"]
+	},
+	{
+		"item": "Layered",
+		"status": "merged",
+		"reason": "Card becomes a comparison table row",
+		"was": ["Layered", "Storage Composite", "Best for Caching, replication, migration"],
+		"now": ["Layered", "Composite", "Caching, replication, migration"]
+	},
+	{
+		"item": "Getting Started",
+		"status": "corrected",
+		"reason": "Card becomes a link row in sentence case",
+		"was": ["Getting Started", "Set up your first Corpus project"],
+		"now": ["Getting started", "Set up your first Corpus project."],
+		"links": ["/corpus/getting-started/"]
+	},
+	{
+		"item": "Storage Backends",
+		"status": "merged",
+		"reason": "Link row absorbs the identical comparison intro",
+		"was": ["Storage Backends", "Choose the right backend for your use case"],
+		"now": ["Storage backends", "Choose the right backend for your use case."],
+		"links": ["/corpus/guides/backends/"]
+	},
+	{
+		"item": "Observations Guide",
+		"status": "corrected",
+		"reason": "Card becomes a link row in sentence case",
+		"was": ["Observations Guide", "Extract structured facts from your data"],
+		"now": ["Observations guide", "Extract structured facts from your data."],
+		"links": ["/corpus/guides/observations/"]
+	},
+	{
+		"item": "API Reference",
+		"status": "corrected",
+		"reason": "Card becomes a link row in sentence case",
+		"was": ["API Reference", "Full API documentation"],
+		"now": ["API reference", "Full API documentation."],
+		"links": ["/corpus/api/core/create-corpus/"]
+	},
+	{
+		"item": "Layout · Core Features heading",
+		"status": "corrected",
+		"reason": "Sentence case",
+		"was": ["Core Features"],
+		"now": ["Core features"]
+	},
+	{
+		"item": "Layout · Quick Start heading",
+		"status": "corrected",
+		"reason": "Quick Start becomes First run on every site",
+		"was": ["Quick Start"],
+		"now": ["First run", "Read the full walkthrough"]
+	},
+	{ "item": "Layout · Why heading", "status": "kept", "was": ["Why Corpus?"] },
+	{
+		"item": "Layout · Backend Comparison heading",
+		"status": "corrected",
+		"reason": "Sentence case, with table headings",
+		"was": ["Backend Comparison"],
+		"now": ["Backend comparison", "Best for"]
+	},
+	{
+		"item": "Layout · Next Steps heading",
+		"status": "corrected",
+		"reason": "Sentence case",
+		"was": ["Next Steps"],
+		"now": ["Next steps"]
+	},
+	{
+		"item": "Layout · footer",
+		"status": "added",
+		"reason": "The live page has no footer; the kit adds one",
+		"now": ["@f0rbit/corpus · MIT License", "GitHub", "Docs"],
+		"links": ["https://github.com/f0rbit/corpus", "/corpus/getting-started/"],
+		"in": ["footer"]
+	}
+]

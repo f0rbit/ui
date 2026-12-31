@@ -1,0 +1,351 @@
+[
+	{
+		"item": "Header · brand",
+		"status": "added",
+		"reason": "The masthead shows the package scope",
+		"now": ["@f0rbit/forge"],
+		"links": ["/forge/"],
+		"in": ["header"]
+	},
+	{
+		"item": "Header · GitHub",
+		"status": "moved",
+		"reason": "The hero GitHub button is dropped: GitHub stays in the header and footer",
+		"links": ["https://github.com/f0rbit/forge"],
+		"in": ["header"]
+	},
+	{ "item": "Layout · title", "status": "kept", "was": ["forge"], "in": ["main"] },
+	{
+		"item": "Layout · hero actions",
+		"status": "corrected",
+		"reason": "Quick start becomes Get started, with the guide beside it as Documentation",
+		"was": ["Quick start GitHub"],
+		"now": ["Get started", "Documentation", "Core features", "Determinism contract"],
+		"links": ["/forge/#quick-start", "/forge/quick-start/"]
+	},
+	{
+		"item": "Hero · TypeScript, Deterministic, PIXI v8, MIT",
+		"status": "merged",
+		"reason": "Pills move into the intro and footer; the byte-identity claim moves to the contract",
+		"was": [
+			"TypeScriptDeterministicPIXI v8MIT",
+			"TypeScript game engine on PIXI. Functional, composition-first, deterministic by construction. Replays are byte-identical. Tests run headless under bun test."
+		],
+		"now": [
+			"TypeScript game engine on PIXI v8. Functional, composition-first, deterministic by construction.",
+			"Replay recorded actions or run tests headless under bun test.",
+			"Replay format",
+			"byte-identical world hash"
+		],
+		"links": ["/forge/replay/format/"]
+	},
+	{
+		"item": "8 subpath exports",
+		"status": "merged",
+		"reason": "Stat merges with the curated path list",
+		"was": ["8", "Subpath exports"],
+		"now": ["eight public paths"]
+	},
+	{
+		"item": "Zero throws",
+		"status": "corrected",
+		"reason": "Scoped to engine boundaries",
+		"was": ["Zero", "Throws"],
+		"now": ["instead of throwing"]
+	},
+	{
+		"item": "60Hz fixed tick",
+		"status": "corrected",
+		"reason": "60 Hz is the default, not a fixed rate",
+		"was": ["60Hz", "Fixed-tick"],
+		"now": ["Integer ticks at 60 Hz by default"]
+	},
+	{
+		"item": "Install",
+		"status": "corrected",
+		"reason": "PIXI v8 peer is shown separately",
+		"was": ["Install", "bun add @f0rbit/forge bun add pixi.js # only for /pixi, /light, /autotile"],
+		"now": [
+			"Install forge and PIXI",
+			"bun add @f0rbit/forge",
+			"bun add pixi.js@^8",
+			"Only /pixi, /light and /autotile need pixi.js."
+		]
+	},
+	{
+		"item": "Boot",
+		"status": "corrected",
+		"reason": "Stale movement2d replaced by presets.movement_2d",
+		"was": [
+			"Boot",
+			"import { component, pos_c } from \"@f0rbit/forge\"; import { boot, sprite_c } from \"@f0rbit/forge/pixi\"; import { presets } from \"@f0rbit/forge/presets\"; const player_c = component<true>(\"player\"); const r = await boot({ mount: \"#root\", window: { width: globalThis.innerWidth, height: globalThis.innerHeight }, camera: { design: { width: 320, height: 180 }, mode: \"letterbox\" }, bindings: presets.movement2d, }); if (!r.ok) throw new Error(`boot failed: ${r.error.kind}`); const app = r.value;"
+		],
+		"now": [
+			"Boot the renderer",
+			"component<true>(\"player\")",
+			"mount: \"#root\"",
+			"camera: { design: { width: 320, height: 180 }, mode: \"letterbox\" }",
+			"bindings: presets.movement_2d",
+			"if (!r.ok) throw new Error(r.error.kind)"
+		]
+	},
+	{
+		"item": "Play",
+		"status": "corrected",
+		"reason": "Split into spawning and movement steps",
+		"was": [
+			"Play",
+			"app.world.spawn( [pos_c, { x: 160, y: 90 }], [player_c, true], [sprite_c, { texture: \"__default__\", frame: \"__default_0__\", anchor: { x: 0.5, y: 0.5 } }], ); app.schedule.add(\"update\", (w, ctx) => { const [dx, dy] = ctx.input.vector(\"move.x\", \"move.y\"); for (const [, p] of w.query([pos_c, player_c] as const)) { p.x += dx * 60 * ctx.time.fixed_dt; p.y += dy * 60 * ctx.time.fixed_dt; } }, \"player.move\"); app.start();"
+		],
+		"now": [
+			"Spawn the player",
+			"app.world.spawn(",
+			"Move with the arrow keys",
+			"ctx.input.vector(\"move.x\", \"move.y\")",
+			"w.query([pos_c, player_c] as const)",
+			"\"player.move\")",
+			"app.start()"
+		]
+	},
+	{
+		"item": "Functional ECS",
+		"status": "corrected",
+		"reason": "Approved wording",
+		"was": [
+			"Functional ECS",
+			"Composition over inheritance. Factory functions return records of methods that close over local state. No this, no classes."
+		],
+		"now": ["Functional ECS", "Factories return records of methods over local state. No this, no classes."]
+	},
+	{
+		"item": "Deterministic",
+		"status": "corrected",
+		"reason": "The byte-identity conditions live in the contract",
+		"was": [
+			"Deterministic",
+			"Integer-tick time, seeded mulberry32 RNG, sorted iteration. Same seed plus same actions equals byte-identical replays."
+		],
+		"now": [
+			"Integer ticks at 60 Hz by default, seeded mulberry32 and sorted iteration.",
+			"See the replay guarantee below."
+		]
+	},
+	{
+		"item": "Pixel-perfect",
+		"status": "corrected",
+		"reason": "Camera modes corrected: extend-x and extend-y, not expand and stretch",
+		"was": [
+			"Pixel-perfect",
+			"Two-stage rendering on a logical canvas. Five camera modes — letterbox, fit, extend, expand, stretch — and one-pixel scaling."
+		],
+		"now": ["Pixel-perfect", "five camera modes: letterbox, fit, extend, extend-x and extend-y"]
+	},
+	{
+		"item": "Headless-testable",
+		"status": "corrected",
+		"reason": "Approved wording",
+		"was": [
+			"Headless-testable",
+			"bun test against harness(). No DOM, no canvas, no browser. Replay JSON files double as integration fixtures."
+		],
+		"now": [
+			"Headless tests",
+			"Run bun test against harness(). No DOM, canvas or browser.",
+			"Replay JSON doubles as an integration fixture."
+		]
+	},
+	{
+		"item": "Action-first input",
+		"status": "corrected",
+		"reason": "Approved wording",
+		"was": [
+			"Action-first input",
+			"Keyboard, mouse, gamepad unified through bindings. Replays portable across rebindings — actions are the recording, not keys."
+		],
+		"now": [
+			"Action-first input",
+			"Bindings unify keyboard, mouse and gamepad. Record actions, not keys, so replays work across rebindings."
+		]
+	},
+	{
+		"item": "Result-typed",
+		"status": "corrected",
+		"reason": "Removes the wrong try_catch helper name",
+		"was": [
+			"Result-typed",
+			"@f0rbit/corpus Result<T, E> at every fallible boundary. Zero throws in engine code. The renderer edge wraps PIXI in try_catch."
+		],
+		"now": [
+			"Typed results",
+			"Fallible engine operations return @f0rbit/corpus Result values instead of throwing.",
+			"The renderer catches PIXI initialisation errors at the boundary."
+		]
+	},
+	{
+		"item": "Orchestrator-friendly",
+		"status": "corrected",
+		"reason": "Approved wording",
+		"was": [
+			"Orchestrator-friendly",
+			"The schedule is a flat record of insertion-ordered systems. Plugins are install functions over (world, schedule). Composition all the way down — easy to reason about, easy to test."
+		],
+		"now": [
+			"Orchestrator-friendly",
+			"The schedule is a flat record of insertion-ordered systems.",
+			"Plugins install over (world, schedule), so you can compose and test them independently."
+		]
+	},
+	{
+		"item": "Single shipped package",
+		"status": "corrected",
+		"reason": "Approved wording with the curated path list",
+		"was": [
+			"Single shipped package",
+			"One npm install gets the whole engine. 8 subpath exports keep the surface curated: core, pixi, debug, storage, grid, presets, light, autotile. Nothing leaks accidentally."
+		],
+		"now": [
+			"One package",
+			"One install exposes eight public paths: core, pixi, debug, storage, grid, presets, light and autotile.",
+			"Nothing leaks accidentally."
+		]
+	},
+	{
+		"item": "Terminal-first dev",
+		"status": "corrected",
+		"reason": "Test commands already appear under Core features",
+		"was": [
+			"Terminal-first dev",
+			"No GUI editor, no node-graph, no scripting language. Vim plus the in-game palette. bun test plus replay JSON. Edit TypeScript, restart, replay."
+		],
+		"now": [
+			"Terminal-first development",
+			"No GUI editor, node graph or scripting language. Use Vim and the in-game palette. Edit TypeScript, restart, replay."
+		]
+	},
+	{
+		"item": "Replay as fixture",
+		"status": "merged",
+		"reason": "Absorbs the repeated prose under the determinism contract",
+		"was": [
+			"Replay as fixture",
+			"Action streams are the recording, not raw events. Save a winning run once, replay it on every CI. Bug repros become 12-second JSON files.",
+			"This is the engine's hard guarantee and the foundation of replay-as-fixture testing. Replay tests are cheap regression coverage — record a winning run once, replay it on every CI. Save/load round-trips are bit-exact. Bug repros become \"run this 12-second JSON against the latest code\" instead of \"WASD a bunch and see if the player gets stuck\"."
+		],
+		"now": [
+			"Replay as fixture",
+			"Save a winning run once and replay it on every CI run.",
+			"Send a 12-second JSON file to reproduce a bug instead of describing the keystrokes."
+		]
+	},
+	{
+		"item": "Determinism contract",
+		"status": "corrected",
+		"reason": "Approved wording",
+		"was": [
+			"Determinism contract",
+			"Same seed plus same fixed_dt plus same recorded action stream plus same code equals byte-identical world hash on every run."
+		],
+		"now": [
+			"Determinism contract",
+			"The same seed, fixed_dt, recorded action stream and code produce a byte-identical world hash on every run.",
+			"This is the engine's hard guarantee and the foundation of replay-as-fixture testing.",
+			"Save/load round-trips are bit-exact.",
+			"replay tests cheap regression coverage"
+		]
+	},
+	{
+		"item": "Guaranteed 1–5",
+		"status": "corrected",
+		"reason": "Left column of the table; events are named raw events",
+		"was": [
+			"Guaranteed",
+			"Integer time.tick",
+			"Insertion-ordered systems",
+			"Sorted entity iteration",
+			"Seeded mulberry32 RNG",
+			"Action streams over events"
+		],
+		"now": [
+			"Guaranteed",
+			"Integer time.tick",
+			"Insertion-ordered systems",
+			"Sorted entity iteration",
+			"Seeded mulberry32 RNG",
+			"Action streams over raw events"
+		]
+	},
+	{
+		"item": "Banned outside src/pixi/ 1–5",
+		"status": "corrected",
+		"reason": "Right column of the table, with the debug clock exception noted",
+		"was": [
+			"Banned outside src/pixi/",
+			"Date.now()",
+			"Math.random()",
+			"setTimeout / setInterval",
+			"pixi.js imports",
+			"Async game logic (no await in systems)"
+		],
+		"now": [
+			"Banned outside src/pixi/",
+			"Date.now()",
+			"Math.random()",
+			"setTimeout / setInterval",
+			"pixi.js imports",
+			"Async game logic (no await in systems)",
+			"developer-only debug commands can read the clock outside the simulation"
+		]
+	},
+	{
+		"item": "Core concepts",
+		"status": "corrected",
+		"reason": "Sentence-case description",
+		"was": ["Core concepts", "world, components, queries, schedule, time, RNG, resources."],
+		"now": ["Core concepts", "World, components, queries, schedule, time, RNG and resources."],
+		"links": ["/forge/core/world/"]
+	},
+	{
+		"item": "Input model",
+		"status": "corrected",
+		"reason": "Replay portability is explained under Core features",
+		"was": ["Input model", "Action-first bindings. Keyboard, mouse, gamepad. Replay-portable."],
+		"now": ["Input model", "Action-first bindings for keyboard, mouse and gamepad."],
+		"links": ["/forge/input/action-model/"]
+	},
+	{
+		"item": "Cookbook",
+		"status": "corrected",
+		"reason": "Approved wording",
+		"was": ["Cookbook", "Movement, collision, scoring, level loading. Copy-pasteable recipes."],
+		"now": ["Cookbook", "Copy-pasteable recipes for movement, collision, scoring and level loading."],
+		"links": ["/forge/cookbook/"]
+	},
+	{
+		"item": "Source on GitHub",
+		"status": "corrected",
+		"reason": "Approved wording",
+		"was": ["Source on GitHub", "Engine source, design docs, change log."],
+		"now": ["Source on GitHub", "Engine source, design docs and change log."],
+		"links": ["https://github.com/f0rbit/forge"],
+		"in": ["main"]
+	},
+	{
+		"item": "Footer",
+		"status": "merged",
+		"reason": "Kit footer with the same name, licence and links",
+		"was": ["@f0rbit/forge · MIT License · {year}", "GitHubnpmDocs"],
+		"now": ["@f0rbit/forge · MIT License · {year}", "GitHub", "npm", "Docs"],
+		"links": ["https://github.com/f0rbit/forge", "https://www.npmjs.com/package/@f0rbit/forge", "/forge/"],
+		"in": ["footer"]
+	},
+	{ "item": "Layout · Core features heading", "status": "kept", "was": ["Core features"] },
+	{
+		"item": "Layout · Quick start heading",
+		"status": "corrected",
+		"reason": "Quick start becomes First run on every site",
+		"was": ["Quick start"],
+		"now": ["First run", "Read the full walkthrough"]
+	},
+	{ "item": "Layout · Why heading", "status": "kept", "was": ["Why forge?"] },
+	{ "item": "Layout · Next steps heading", "status": "kept", "was": ["Next steps"] }
+]

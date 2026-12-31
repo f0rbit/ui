@@ -1,0 +1,332 @@
+[
+	{ "item": "Header · brand", "status": "kept", "was": ["@f0rbit/ui"], "links": ["/ui/"], "in": ["header"] },
+	{
+		"item": "Header · GitHub",
+		"status": "moved",
+		"reason": "The hero GitHub button is dropped: GitHub stays in the header and footer",
+		"links": ["https://github.com/f0rbit/ui"],
+		"in": ["header"]
+	},
+	{
+		"item": "Layout · title",
+		"status": "added",
+		"reason": "The title carries the package version",
+		"now": ["@f0rbit/ui v{version}"],
+		"in": ["main"]
+	},
+	{
+		"item": "Layout · hero actions",
+		"status": "corrected",
+		"reason": "Get started goes to First run; installation stays beside it as Documentation",
+		"was": ["Get Started GitHub"],
+		"now": ["Get started", "Documentation", "Core features"],
+		"links": ["/ui/getting-started/installation/"]
+	},
+	{
+		"item": "Hero · SolidJS, v1.4.2, MIT",
+		"status": "merged",
+		"reason": "Pills move into the title, intro and footer; adds the Button demo",
+		"was": ["SolidJSv{version}MIT License", "A minimal, composable UI component library for SolidJS"],
+		"now": [
+			"A minimal, composable UI component library for SolidJS.",
+			"Build dense interfaces from {count} components and shared CSS tokens.",
+			"Button variants",
+			"MIT License"
+		],
+		"in": ["main", "footer"]
+	},
+	{
+		"item": "79 components",
+		"status": "merged",
+		"reason": "The count comes from the catalog and appears in the intro and explorer link",
+		"was": ["79", "Components"],
+		"now": ["Components", "from {count} components", "Explore all {count} components"]
+	},
+	{
+		"item": "OKLCH colors",
+		"status": "merged",
+		"reason": "Stat merges into the token explanation",
+		"was": ["OKLCH", "Colors"],
+		"now": ["Perceptually uniform OKLCH colors"]
+	},
+	{
+		"item": "Zero runtime deps",
+		"status": "corrected",
+		"reason": "Scoped to package dependencies: Solid 2 and its renderer are peers",
+		"was": ["Zero", "Runtime Deps"],
+		"now": ["No extra runtime dependencies", "Solid 2 and its renderer are peers."]
+	},
+	{
+		"item": "Install the package",
+		"status": "corrected",
+		"reason": "Adds the Solid 2 peers and the JSX compiler options",
+		"was": ["Install the package", "bun add @f0rbit/ui"],
+		"now": [
+			"Install ui in a Solid 2 app",
+			"bun add @f0rbit/ui solid-js@^{version} @solidjs/web@^{version}",
+			"Set the JSX source",
+			"\"jsxImportSource\": \"@solidjs/web\""
+		]
+	},
+	{
+		"item": "Import styles",
+		"status": "corrected",
+		"reason": "The export is @f0rbit/ui/styles, not styles.css",
+		"was": ["Import styles in your app entry", "import \"@f0rbit/ui/styles.css\";"],
+		"now": ["Import the stylesheet", "import \"@f0rbit/ui/styles\""]
+	},
+	{
+		"item": "Use components",
+		"status": "corrected",
+		"reason": "Matches the hero demo: Save draft instead of Click me",
+		"was": [
+			"Use components",
+			"import { Button, Card } from \"@f0rbit/ui\"; <Card> <Button variant=\"primary\">Click me</Button> </Card>"
+		],
+		"now": [
+			"Render a button inside a card",
+			"import { Button, Card } from \"@f0rbit/ui\"",
+			"<Card><Button variant=\"secondary\">Save draft</Button></Card>"
+		]
+	},
+	{
+		"item": "Added · Core features",
+		"status": "added",
+		"reason": "Four groups of existing components",
+		"now": [
+			"Actions and inputs",
+			"Combine Button, Input, Select, DatePicker and FormField.",
+			"Navigation",
+			"Use Tabs, Breadcrumb and CommandPalette",
+			"Data inspection",
+			"inspect a run with Waterfall and LogViewer",
+			"Feedback",
+			"ErrorState for recovery"
+		],
+		"in": ["main"]
+	},
+	{
+		"item": "Composable Architecture",
+		"status": "corrected",
+		"reason": "Approved wording",
+		"was": [
+			"Composable Architecture",
+			"Components are building blocks, not black boxes. No prop drilling or wrapper hell — just patterns that scale from prototype to production."
+		],
+		"now": [
+			"Composable architecture",
+			"Components are building blocks, not black boxes.",
+			"Compose them from prototype to production without passing props through layers of wrappers."
+		]
+	},
+	{
+		"item": "CSS-First Theming",
+		"status": "corrected",
+		"reason": "Approved wording",
+		"was": [
+			"CSS-First Theming",
+			"Styling lives in CSS where it belongs. OKLCH tokens give you perceptually uniform colors with automatic dark mode — override any variable to make it yours."
+		],
+		"now": ["CSS-first theming", "automatic dark mode and CSS variables you can override"]
+	},
+	{
+		"item": "Border-First Design",
+		"status": "corrected",
+		"reason": "Approved wording",
+		"was": [
+			"Border-First Design",
+			"Backgrounds and loud colors compete for attention. We use subtle 1px borders instead, creating structure without noise so your content can breathe."
+		],
+		"now": ["Border-first design", "Subtle 1px borders separate content without competing backgrounds or loud colors."]
+	},
+	{
+		"item": "Zero Runtime Cost",
+		"status": "corrected",
+		"reason": "No promise of zero executable code; shares the dependencies row under Why",
+		"was": [
+			"Zero Runtime Cost",
+			"No CSS-in-JS runtime or context providers. Static CSS plus lightweight SolidJS components that compile away — your bundle stays small, your app stays fast."
+		],
+		"now": [
+			"Static CSS and compiled SolidJS components keep your bundle small.",
+			"No CSS-in-JS runtime or theme provider required."
+		]
+	},
+	{
+		"item": "Accent Color",
+		"status": "corrected",
+		"reason": "Sentence case",
+		"was": ["Accent Color"],
+		"now": ["Accent color"]
+	},
+	{
+		"item": "Border Radius",
+		"status": "corrected",
+		"reason": "Sentence case",
+		"was": ["Border Radius0.25rem", "SharpRound"],
+		"now": ["Border radius", "Sharp", "Round"]
+	},
+	{
+		"item": "Spacing + Reset to Default",
+		"status": "corrected",
+		"reason": "Sentence case",
+		"was": ["Spacing1.0x", "CompactSpacious", "Reset to Default"],
+		"now": ["Spacing", "Compact", "Spacious", "Reset to default"]
+	},
+	{
+		"item": "Dashboard + Options",
+		"status": "kept",
+		"was": ["Dashboard", "Options", "423Users", "98%Uptime", "12Tasks"]
+	},
+	{ "item": "Search users, Submit, Cancel, Spinner", "status": "kept", "was": ["Search users...", "Submit", "Cancel"] },
+	{ "item": "Badges, status, View details", "status": "kept", "was": ["DefaultSuccessWarningActive", "View details"] },
+	{
+		"item": "Explore all 79 components",
+		"status": "merged",
+		"reason": "Count comes from the catalog; the link keeps its Button target",
+		"was": ["Explore all {count} components"],
+		"now": ["Explore all {count} components"],
+		"links": ["/ui/components/button/"]
+	},
+	{
+		"item": "Added · Next steps",
+		"status": "added",
+		"reason": "Four link rows, as on every site",
+		"now": [
+			"Next steps",
+			"Install the package and import its styles.",
+			"TypeScript",
+			"Configure the JSX renderer.",
+			"Theming",
+			"Override the default CSS tokens.",
+			"Component reference",
+			"starting with Button"
+		],
+		"links": ["/ui/getting-started/installation/", "/ui/getting-started/typescript/", "/ui/getting-started/theming/"],
+		"in": ["main"]
+	},
+	{
+		"item": "Media Timeline",
+		"status": "merged",
+		"reason": "The whole row is the link, so the domain text is not repeated",
+		"was": [
+			"Media Timeline",
+			"Aggregate activity from GitHub, Reddit, Twitter and more into a unified timeline.",
+			"media.devpad.tools →"
+		],
+		"now": [
+			"Media Timeline",
+			"In production · Aggregate activity from GitHub, Reddit, Twitter and more into a unified timeline."
+		],
+		"links": ["https://media.devpad.tools"]
+	},
+	{
+		"item": "devpad blog",
+		"status": "merged",
+		"reason": "The whole row is the link, so the domain text is not repeated",
+		"was": ["devpad blog", "Technical writing and project updates.", "blog.devpad.tools →"],
+		"now": ["devpad blog", "In production · Technical writing and project updates."],
+		"links": ["https://blog.devpad.tools"]
+	},
+	{
+		"item": "devpad",
+		"status": "merged",
+		"reason": "In production moves onto the three original projects; the whole row is the link",
+		"was": ["Projects using @f0rbit/ui in production.", "devpad", "Developer tools and utilities.", "devpad.tools →"],
+		"now": ["devpad", "In production · Developer tools and utilities."],
+		"links": ["https://devpad.tools"]
+	},
+	{
+		"item": "Added · four sites",
+		"status": "added",
+		"reason": "Four more projects built with ui",
+		"now": [
+			"Versioned snapshots and lineage.",
+			"Replay controls and API reference.",
+			"Workflow trace inspection.",
+			"Playable dungeon subsystems."
+		],
+		"links": [
+			"https://f0rbit.github.io/corpus/",
+			"https://f0rbit.github.io/forge/",
+			"https://f0rbit.github.io/runbook/",
+			"https://f0rbit.github.io/echo/"
+		],
+		"in": ["main"]
+	},
+	{
+		"item": "In progress · Date Picker",
+		"status": "corrected",
+		"reason": "Shipped, for a single date",
+		"was": ["In Progress", "Date Picker", "Calendar-based date selection with range support."],
+		"now": [
+			"Date Picker",
+			"Shipped · Select a single date with a calendar, limited by min and max dates. A start–end range is not supported."
+		],
+		"links": ["/ui/components/date-picker/"]
+	},
+	{
+		"item": "Planned · Command Palette",
+		"status": "corrected",
+		"reason": "Shipped",
+		"was": ["Planned", "Command Palette"],
+		"now": ["Command Palette", "Shipped · Search grouped commands with the keyboard."],
+		"links": ["/ui/components/command-palette/"]
+	},
+	{
+		"item": "Planned · Virtualized List",
+		"status": "corrected",
+		"reason": "Still planned as a standalone component; says what already windows its rows",
+		"was": ["Virtualized List"],
+		"now": ["Virtualized List", "Planned · No standalone list yet.", "LogViewer already window their rows"],
+		"links": ["/ui/components/data-table/"]
+	},
+	{
+		"item": "Planned · Form Validation",
+		"status": "corrected",
+		"reason": "Still planned; says what FormField already does",
+		"was": ["Form Validation"],
+		"now": ["Form Validation", "can display errors. Validation across a whole form remains separate."],
+		"links": ["/ui/components/form-field/"]
+	},
+	{
+		"item": "Have a suggestion?",
+		"status": "corrected",
+		"reason": "The link gets an arrow instead of a full stop",
+		"was": ["Have a suggestion? Open an issue on GitHub."],
+		"now": ["Have a suggestion?", "Open an issue on GitHub"],
+		"links": ["https://github.com/f0rbit/ui/issues"]
+	},
+	{
+		"item": "Footer",
+		"status": "merged",
+		"reason": "Kit footer with the same name, licence and links",
+		"was": ["@f0rbit/ui · MIT License · {year}", "GitHubDocsComponents"],
+		"now": ["@f0rbit/ui · MIT License · {year}", "GitHub", "Docs", "Components"],
+		"links": ["https://github.com/f0rbit/ui", "/ui/getting-started/installation/", "/ui/components/button/"],
+		"in": ["footer"]
+	},
+	{ "item": "Layout · Why heading", "status": "kept", "was": ["Why @f0rbit/ui?"] },
+	{
+		"item": "Layout · theming intro",
+		"status": "corrected",
+		"reason": "Says the controls only change the preview",
+		"was": ["See how theming works"],
+		"now": ["See how theming works. Changes apply only to this dashboard."]
+	},
+	{
+		"item": "Layout · Quick Start heading",
+		"status": "corrected",
+		"reason": "Quick Start becomes First run on every site",
+		"was": ["Quick Start"],
+		"now": ["First run", "Read the full installation guide"]
+	},
+	{
+		"item": "Layout · Built With heading",
+		"status": "corrected",
+		"reason": "Names the package",
+		"was": ["Built With"],
+		"now": ["Built with @f0rbit/ui"]
+	},
+	{ "item": "Layout · Roadmap heading", "status": "kept", "was": ["Roadmap"] }
+]
