@@ -30,6 +30,11 @@ export function LogViewerDemo() {
   const append = () =>
     setLines((prev) => [...prev, ...Array.from({ length: 200 }, (_, i) => lineOf(prev.length + i))]);
 
+  const [feed, setFeed] = createSignal<LogLine[]>(Array.from({ length: 40 }, (_, i) => lineOf(i)));
+  const [picked, setPicked] = createSignal<string | null>(null);
+  const [problems, setProblems] = createSignal(false);
+  const shown = () => (problems() ? feed().filter((line) => line.level === "warn" || line.level === "error") : feed());
+
   return (
     <DemoContainer title="LogViewer">
       <div class="demo-section" id="log-viewer-demo">
@@ -42,6 +47,34 @@ export function LogViewerDemo() {
         <div class="cluster" style={{ "margin-top": "var(--space-sm)" }}>
           <Button variant="secondary" size="sm" onClick={append}>
             append 200 lines
+          </Button>
+        </div>
+      </div>
+
+      <div class="demo-section" id="log-viewer-select-demo">
+        <h4>selection</h4>
+        <p class="demo-hint">
+          Click a line, or Tab to the log and use the arrows, Home and End; Enter or Space selects. A selection stays
+          while the filter hides its line.
+        </p>
+        <LogViewer
+          lines={shown()}
+          label="run log, selectable"
+          height={200}
+          selected={picked()}
+          onSelectedChange={setPicked}
+        />
+        <p class="demo-hint">selected: {picked() ?? "none"}</p>
+        <div class="cluster">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setFeed((prev) => [...prev, ...Array.from({ length: 20 }, (_, i) => lineOf(prev.length + i))])}
+          >
+            append 20 lines
+          </Button>
+          <Button variant="secondary" size="sm" pressed={problems()} onClick={() => setProblems(!problems())}>
+            warnings and errors only
           </Button>
         </div>
       </div>

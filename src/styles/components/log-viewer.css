@@ -51,6 +51,50 @@
 	white-space: pre;
 }
 
+/* Selectable lines: the button fills the row and bleeds into the list's inline padding, so the
+   tint spans the viewport while the text stays where it is. */
+.log-viewer-select {
+	display: flex;
+	flex: 1;
+	align-self: stretch;
+	align-items: center;
+	gap: var(--space-ms);
+	margin-inline: calc(-1 * var(--space-ms));
+	padding-inline: var(--space-ms);
+	cursor: pointer;
+}
+
+.log-viewer-select:hover,
+.log-viewer-select:focus-visible {
+	background: var(--bg-alt);
+}
+
+.log-viewer-select[aria-pressed="true"] {
+	background: var(--primary-tint-active);
+}
+
+.log-viewer-select:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: -2px;
+	box-shadow: none;
+}
+
+@media (forced-colors: active) {
+	.log-viewer-select[aria-pressed="true"] {
+		background: Highlight;
+		color: HighlightText;
+		forced-color-adjust: none;
+	}
+
+	.log-viewer-select[aria-pressed="true"] * {
+		color: inherit;
+	}
+
+	.log-viewer-select[aria-pressed="true"]:focus-visible {
+		outline-color: HighlightText;
+	}
+}
+
 .log-viewer-no {
 	flex: none;
 	min-width: 3ch;

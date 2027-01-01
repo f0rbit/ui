@@ -1,9 +1,10 @@
-import { For, Show, createEffect, createMemo, createSignal, flush, omit, onSettled } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, flush, omit, onSettled, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
 import { IconArrowDown } from "./icon";
+import { SelectableLines } from "./log-viewer-selection";
 import { slot } from "./slot";
-import { maxScrollTop, virtualWindow, type VirtualWindow } from "./virtual-window";
+import { maxScrollTop, scrollTopToReveal, virtualWindow, type VirtualWindow } from "./virtual-window";
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
@@ -35,6 +36,13 @@ export type LogViewerProps = {
 	/** role="log" polite live region on the line list (default false: a firehose would spam SR) */
 	announce?: boolean;
 	empty?: JSX.Element;
+	/**
+	 * Id of the selected line, or null. Passing this or onSelectedChange (read at mount) makes
+	 * lines selectable. A selected id that is not in `lines` is kept, with nothing marked.
+	 */
+	selected?: string | null;
+	/** Called on click, Enter or Space; choosing the selected line clears it */
+	onSelectedChange?: (id: string | null) => void;
 } & JSX.HTMLAttributes<HTMLDivElement>;
 
 const DEFAULT_ROW_HEIGHT = 20;
@@ -68,6 +76,23 @@ function messageOf(text: string, query: string): JSX.Element {
 const lineClass = (level: LogLevel | undefined): string | undefined =>
 	level ? `log-viewer-level log-viewer-level-${level}` : undefined;
 
+function LineBody(props: { line: LogLine; index: number; lineNumbers: boolean; highlight: string }) {
+	return (
+		<>
+			<Show when={props.lineNumbers}>
+				<span class="log-viewer-no">{String(props.index + 1)}</span>
+			</Show>
+			<Show when={props.line.time !== undefined}>
+				<span class="log-viewer-time">{props.line.time}</span>
+			</Show>
+			<Show when={props.line.level}>
+				<span class={lineClass(props.line.level)}>{props.line.level}</span>
+			</Show>
+			<span class="log-viewer-msg">{messageOf(props.line.text, props.highlight)}</span>
+		</>
+	);
+}
+
 export function LogViewer(props: LogViewerProps) {
 	const rest = omit(
 		props,
@@ -82,6 +107,8 @@ export function LogViewer(props: LogViewerProps) {
 		"lineNumbers",
 		"announce",
 		"empty",
+		"selected",
+		"onSelectedChange",
 		"class",
 	);
 
@@ -100,6 +127,20 @@ export function LogViewer(props: LogViewerProps) {
 	let unfollow_length = Number.POSITIVE_INFINITY;
 
 	const followValue = createMemo(() => (props.follow !== undefined ? props.follow : followSignal()));
+
+	const setFollow = (following: boolean) => {
+		if (props.follow === undefined) setFollowing(following);
+		props.onFollowChange?.(following);
+	};
+
+	// Read once: the two modes render different markup.
+	const selectable = untrack(() => props.selected !== undefined || props.onSelectedChange !== undefined);
+	const [selectedSignal, setSelected] = createSignal<string | null>(null);
+	const selectedId = (): string | null => (props.selected !== undefined ? props.selected : selectedSignal());
+	const select = (id: string | null) => {
+		if (props.selected === undefined) setSelected(id);
+		props.onSelectedChange?.(id);
+	};
 
 	// The offset the window renders at: the bottom while following (SSR-deterministic — the
 	// server has no DOM scrollTop), the last actual offset otherwise.
@@ -176,22 +217,36 @@ export function LogViewer(props: LogViewerProps) {
 		if (followValue()) {
 			if (top < bottom) {
 				unfollow_length = lines().length;
-				if (props.follow === undefined) setFollowing(false);
-				props.onFollowChange?.(false);
+				setFollow(false);
 			}
 		} else if (top >= bottom) {
-			if (props.follow === undefined) setFollowing(true);
-			props.onFollowChange?.(true);
+			setFollow(true);
 		}
 	};
 
 	// The sanctioned handler-side DOM scrollTop write (moveFocus pattern): commit the follow
 	// write first, then jump — the effect apply also lands during the flush.
 	const jumpToLatest = () => {
-		if (props.follow === undefined) setFollowing(true);
-		props.onFollowChange?.(true);
+		setFollow(true);
 		flush();
 		if (viewport_ref) viewport_ref.scrollTop = maxScrollTop(lines().length, rowHeight(), height());
+	};
+
+	// A keyboard move follows the scroll rules: leaving the last line releases the tail, so
+	// appends can't pull the focused line away, and reaching it follows again.
+	const reveal = (index: number) => {
+		const count = lines().length;
+		const top = scrollTopToReveal(index, {
+			scrollTop: viewTop(),
+			height: height(),
+			rowHeight: rowHeight(),
+			count,
+		});
+		const atTail = index === count - 1;
+		if (atTail !== followValue()) setFollow(atTail);
+		setScrollTop(top);
+		flush();
+		if (viewport_ref && !followValue()) viewport_ref.scrollTop = top;
 	};
 
 	const viewportStyle = (): JSX.CSSProperties => ({
@@ -215,32 +270,51 @@ export function LogViewer(props: LogViewerProps) {
 					ref={(el) => (viewport_ref = el)}
 					role="region"
 					aria-label={props.label}
-					tabindex={0}
+					tabindex={selectable ? -1 : 0}
 					style={viewportStyle()}
 					onScroll={onScroll}
 				>
 					<ol class="log-viewer-lines" role={props.announce ? "log" : undefined} style={listStyle()}>
-						<For each={displayLines()}>
-							{(entry) => (
-								<li
-									class="log-viewer-line"
-									data-log-id={entry.line.id}
-									aria-setsize={String(lines().length)}
-									aria-posinset={String(entry.index + 1)}
-								>
-									<Show when={props.lineNumbers !== false}>
-										<span class="log-viewer-no">{String(entry.index + 1)}</span>
-									</Show>
-									<Show when={entry.line.time !== undefined}>
-										<span class="log-viewer-time">{entry.line.time}</span>
-									</Show>
-									<Show when={entry.line.level}>
-										<span class={lineClass(entry.line.level)}>{entry.line.level}</span>
-									</Show>
-									<span class="log-viewer-msg">{messageOf(entry.line.text, props.highlight ?? "")}</span>
-								</li>
-							)}
-						</For>
+						{selectable ? (
+							<SelectableLines
+								entries={displayLines()}
+								count={lines().length}
+								height={height()}
+								rowHeight={rowHeight()}
+								viewTop={viewTop()}
+								following={followValue()}
+								selected={selectedId()}
+								onSelect={select}
+								reveal={reveal}
+								viewport={() => viewport_ref}
+								row={(entry) => (
+									<LineBody
+										line={entry().line}
+										index={entry().index}
+										lineNumbers={props.lineNumbers !== false}
+										highlight={props.highlight ?? ""}
+									/>
+								)}
+							/>
+						) : (
+							<For each={displayLines()}>
+								{(entry) => (
+									<li
+										class="log-viewer-line"
+										data-log-id={entry.line.id}
+										aria-setsize={String(lines().length)}
+										aria-posinset={String(entry.index + 1)}
+									>
+										<LineBody
+											line={entry.line}
+											index={entry.index}
+											lineNumbers={props.lineNumbers !== false}
+											highlight={props.highlight ?? ""}
+										/>
+									</li>
+								)}
+							</For>
+						)}
 					</ol>
 				</div>
 				<Show when={unseenCount() > 0 && !followValue()}>
