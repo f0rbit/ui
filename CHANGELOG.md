@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.5.1
+
+### Fixed
+
+- **Duration axis labels:** `durationTicks` (and so the Waterfall header axis) no longer labels an edge with a time the range does not reach: a 5 s run ended in "6 s". The first and last ticks are now the range's own start and end, nice values sit strictly between them, and an inner value that would crowd or repeat an edge label is left out. Waterfall hides an inner label only when it would touch an edge label. The returned ticks change for any range that does not end on a nice value.
+- **Waterfall axis on narrow lanes:** extra columns could squeeze the lane until labels touched or overlapped. Inner labels now also hide in any lane under 260px, not only in a component under 500px, and a lane widens when its start and end labels would otherwise meet.
+- **Docs kit tables:** the row lines of Markdown tables were all but invisible in light mode. They now use `--border`, like the library's tables, in both themes.
+- **Docs kit disclosures:** "On this page", `<details>` in articles (demos included) and sidebar groups now draw the Lucide chevron, turning down when open, in forced colours too. A site that sets its own `list-style` on a `<summary>` should remove it, or both markers show.
+- **Docs kit arrow buttons:** a little less space before the arrow in "Play" and "Get started".
+- **Waterfall in forced colours:** the space reserved for durations was painted as a solid block over the last label.
+- **API filter and old anchors:** following a link to an anchor written above a heading (`<span id>`) now clears a filter that hides that section.
+- **Hidden axis labels in forced colours:** inner labels that did not fit were painted back over each other, in Waterfall and OverlapFinder axes.
+- **Select in forced colours:** the chevron disappeared.
+- **Search inputs:** `Input type="search"` draws the Lucide x in place of the browser's clear button.
+
+### Icons in place of characters
+
+Arrows, keys and other characters drawn as icons are now Lucide SVGs.
+
+- **Library:** Stat's direction arrows, the CommandPalette footer keys (now named Up, Down and Enter), ImpactPreview's fold mark and Pagination's ellipsis. Their `textContent` no longer holds a character, so a test that matched one needs updating.
+- **New icons:** `IconArrowLeft`, `IconArrowRight`, `IconArrowUpRight`, `IconArrowLeftRight`, `IconArrowBigUp`, `IconCornerDownLeft`, `IconCommand`, `IconInfo`, `IconTriangleAlert`, `IconPencil`, `IconFolder`, `IconTrash`, and a `label` prop on every `Icon*`.
+- **Redrawn to current Lucide:** `IconLink`, `IconCalendar`, `IconCopy`, `IconMoon` and `IconBookmark`. `IconSearch` moves by a fraction of a pixel.
+- **Same drawing, one source:** Banner, Toast, Pagination, Breadcrumb, Stepper and Checkbox now draw their icons from the shared Lucide paths. Banner and Toast success, and Checkbox's tick, shift very slightly.
+- **Docs kit:** `@f0rbit/ui/landing/Icon.astro` for Astro and MDX (`attach` keeps it with the word before), icons in the landing blocks, footer, header link, previous/next links and search key, and `@f0rbit/ui/starlight/check-glyphs`.
+- **Changed:** `arrow()` from `@f0rbit/ui/landing/href` now returns an icon name (`"arrow-down"`, `"arrow-up-right"`, `"arrow-right"`) instead of a character.
+
 ## 1.5.0
 
 A docs kit for Astro sites, a query row for CommandPalette and five additions for log and trace views. No breaking changes.
