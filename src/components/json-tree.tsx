@@ -26,6 +26,8 @@ export type JsonTreeProps = {
 	clipboard?: ClipboardWriter;
 	/** The root row's key text and name prefix (default "root"). */
 	rootName?: string;
+	/** Wrap long keys and strings instead of cutting them off (default false). */
+	wrap?: boolean;
 } & JSX.HTMLAttributes<HTMLDivElement>;
 
 const defaultClipboard: ClipboardWriter = (text) => navigator.clipboard.writeText(text);
@@ -87,6 +89,7 @@ export function JsonTree(props: JsonTreeProps) {
 		"copy",
 		"clipboard",
 		"rootName",
+		"wrap",
 		"class",
 	);
 
@@ -184,6 +187,7 @@ export function JsonTree(props: JsonTreeProps) {
 		<Tree
 			{...rest}
 			class={["json-tree", props.class]}
+			data-wrap={props.wrap ? "" : undefined}
 			nodes={nodes()}
 			label={props.label}
 			itemLabel={(node) => node.data?.a11yLabel ?? node.label}

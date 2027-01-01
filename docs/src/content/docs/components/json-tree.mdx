@@ -61,6 +61,18 @@ Containers render a faint, single-line devtools-style preview (`{id: "r_9f2c", p
 
 Range rows (`[0 … 99]`, from `chunkSize`) show no preview and no copy actions.
 
+## Wrapping long values
+
+Rows are one line by default. With `wrap`, long keys and primitive values break onto further lines, which suits hashes and URLs on a narrow screen. A value starts beside its key where there is room and under it otherwise. Collapsed previews stay on one line, and each row with copy buttons keeps room for them.
+
+```tsx
+import { JsonTree } from "@f0rbit/ui";
+
+<JsonTree value={{ content_hash: "9f2c1b7ae4d05c3386a1f0b92d7e4c15" }} label="snapshot" wrap />;
+```
+
+Keyboard movement and row focus are the same. JsonTree renders every visible row and does not window by height, so rows of different heights need nothing else; `chunkSize` still groups large arrays.
+
 ## Copy actions
 
 Every row carries "Copy value" / "Copy path" ghost buttons (`copy={false}` to remove them) — a copy glyph and a link glyph, which briefly turn into a check after the write lands. Pass a `clipboard` writer to route the writes:

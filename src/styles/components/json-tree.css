@@ -73,6 +73,56 @@
 	color: var(--fg);
 }
 
+/* wrap: long keys and primitives break instead of ellipsizing. A value keeps to the key's line
+   while 10ch are left there, else it starts under the key; either way its own lines hang
+   together. Collapsed previews stay one line: they are a summary. */
+.json-tree[data-wrap] {
+	white-space: normal;
+}
+
+.json-tree[data-wrap] .tree-content {
+	flex-wrap: wrap;
+	/* Centre the FIRST text line on the toggle, so one-line rows look as they did. */
+	padding-block: calc((var(--tree-line-min) - 1.5rem) / 2);
+}
+
+.json-tree[data-wrap] .json-tree-key {
+	flex-shrink: 1;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+
+.json-tree[data-wrap] .json-tree-value {
+	flex: 1 1 10ch;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.json-tree[data-wrap] .json-tree-preview {
+	white-space: nowrap;
+}
+
+/* A tall row keeps the toggle, the guides' elbow and the copy actions on its first line. */
+.json-tree[data-wrap] .tree-line {
+	align-items: flex-start;
+}
+
+.json-tree[data-wrap] .tree-main:not(:has(.tree-body)) {
+	--tree-elbow: calc(var(--tree-line-min) / 2);
+}
+
+/* 2px in, so their backing doesn't paint over the focused row's inset ring. */
+.json-tree[data-wrap] .tree-actions {
+	inset-block: 2px auto;
+	inset-inline-end: 2px;
+	height: calc(var(--tree-line-min) - 2px);
+}
+
+/* Reserve the two copy buttons' room, or revealing them would cover wrapped text. */
+.json-tree[data-wrap] .tree-line:has(> .tree-actions) .tree-content {
+	padding-inline-end: 4rem;
+}
+
 /* Row states: hover --bg-alt keyed on the row itself — the old descendant-keyed
    selector tinted every ancestor row too; keyboard focus also gets the inset ring (the
    tree's box-shadow ring is replaced here because the row spans the panel edge-to-edge). */
