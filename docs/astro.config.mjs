@@ -35,13 +35,6 @@ export default defineConfig({
 				{
 					tag: "meta",
 					attrs: {
-						property: "og:image",
-						content: "/ui/og-image.png",
-					},
-				},
-				{
-					tag: "meta",
-					attrs: {
 						name: "google-site-verification",
 						content: "3ilm2YAZDrg4jakb38CkhoubqHXKA_o4mMh4tFYCVls",
 					},
