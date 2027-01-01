@@ -10208,6 +10208,8 @@ export type JsonTreeProps = {
 	clipboard?: ClipboardWriter;
 	/** The root row's key text and name prefix (default "root"). */
 	rootName?: string;
+	/** Wrap long keys and strings instead of cutting them off (default false). */
+	wrap?: boolean;
 } & JSX.HTMLAttributes<HTMLDivElement>;
 
 const defaultClipboard: ClipboardWriter = (text) => navigator.clipboard.writeText(text);
@@ -10269,6 +10271,7 @@ export function JsonTree(props: JsonTreeProps) {
 		"copy",
 		"clipboard",
 		"rootName",
+		"wrap",
 		"class",
 	);
 
@@ -10366,6 +10369,7 @@ export function JsonTree(props: JsonTreeProps) {
 		<Tree
 			{...rest}
 			class={["json-tree", props.class]}
+			data-wrap={props.wrap ? "" : undefined}
 			nodes={nodes()}
 			label={props.label}
 			itemLabel={(node) => node.data?.a11yLabel ?? node.label}
@@ -10386,12 +10390,13 @@ export function JsonTree(props: JsonTreeProps) {
 ### log-viewer.tsx
 
 ```tsx
-import { For, Show, createEffect, createMemo, createSignal, flush, omit, onSettled } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, flush, omit, onSettled, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
 import { IconArrowDown } from "./icon";
+import { SelectableLines } from "./log-viewer-selection";
 import { slot } from "./slot";
-import { maxScrollTop, virtualWindow, type VirtualWindow } from "./virtual-window";
+import { maxScrollTop, scrollTopToReveal, virtualWindow, type VirtualWindow } from "./virtual-window";
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
@@ -10423,6 +10428,13 @@ export type LogViewerProps = {
 	/** role="log" polite live region on the line list (default false: a firehose would spam SR) */
 	announce?: boolean;
 	empty?: JSX.Element;
+	/**
+	 * Id of the selected line, or null. Passing this or onSelectedChange (read at mount) makes
+	 * lines selectable. A selected id that is not in `lines` is kept, with nothing marked.
+	 */
+	selected?: string | null;
+	/** Called on click, Enter or Space; choosing the selected line clears it */
+	onSelectedChange?: (id: string | null) => void;
 } & JSX.HTMLAttributes<HTMLDivElement>;
 
 const DEFAULT_ROW_HEIGHT = 20;
@@ -10456,6 +10468,23 @@ function messageOf(text: string, query: string): JSX.Element {
 const lineClass = (level: LogLevel | undefined): string | undefined =>
 	level ? `log-viewer-level log-viewer-level-${level}` : undefined;
 
+function LineBody(props: { line: LogLine; index: number; lineNumbers: boolean; highlight: string }) {
+	return (
+		<>
+			<Show when={props.lineNumbers}>
+				<span class="log-viewer-no">{String(props.index + 1)}</span>
+			</Show>
+			<Show when={props.line.time !== undefined}>
+				<span class="log-viewer-time">{props.line.time}</span>
+			</Show>
+			<Show when={props.line.level}>
+				<span class={lineClass(props.line.level)}>{props.line.level}</span>
+			</Show>
+			<span class="log-viewer-msg">{messageOf(props.line.text, props.highlight)}</span>
+		</>
+	);
+}
+
 export function LogViewer(props: LogViewerProps) {
 	const rest = omit(
 		props,
@@ -10470,6 +10499,8 @@ export function LogViewer(props: LogViewerProps) {
 		"lineNumbers",
 		"announce",
 		"empty",
+		"selected",
+		"onSelectedChange",
 		"class",
 	);
 
@@ -10488,6 +10519,20 @@ export function LogViewer(props: LogViewerProps) {
 	let unfollow_length = Number.POSITIVE_INFINITY;
 
 	const followValue = createMemo(() => (props.follow !== undefined ? props.follow : followSignal()));
+
+	const setFollow = (following: boolean) => {
+		if (props.follow === undefined) setFollowing(following);
+		props.onFollowChange?.(following);
+	};
+
+	// Read once: the two modes render different markup.
+	const selectable = untrack(() => props.selected !== undefined || props.onSelectedChange !== undefined);
+	const [selectedSignal, setSelected] = createSignal<string | null>(null);
+	const selectedId = (): string | null => (props.selected !== undefined ? props.selected : selectedSignal());
+	const select = (id: string | null) => {
+		if (props.selected === undefined) setSelected(id);
+		props.onSelectedChange?.(id);
+	};
 
 	// The offset the window renders at: the bottom while following (SSR-deterministic — the
 	// server has no DOM scrollTop), the last actual offset otherwise.
@@ -10564,22 +10609,36 @@ export function LogViewer(props: LogViewerProps) {
 		if (followValue()) {
 			if (top < bottom) {
 				unfollow_length = lines().length;
-				if (props.follow === undefined) setFollowing(false);
-				props.onFollowChange?.(false);
+				setFollow(false);
 			}
 		} else if (top >= bottom) {
-			if (props.follow === undefined) setFollowing(true);
-			props.onFollowChange?.(true);
+			setFollow(true);
 		}
 	};
 
 	// The sanctioned handler-side DOM scrollTop write (moveFocus pattern): commit the follow
 	// write first, then jump — the effect apply also lands during the flush.
 	const jumpToLatest = () => {
-		if (props.follow === undefined) setFollowing(true);
-		props.onFollowChange?.(true);
+		setFollow(true);
 		flush();
 		if (viewport_ref) viewport_ref.scrollTop = maxScrollTop(lines().length, rowHeight(), height());
+	};
+
+	// A keyboard move follows the scroll rules: leaving the last line releases the tail, so
+	// appends can't pull the focused line away, and reaching it follows again.
+	const reveal = (index: number) => {
+		const count = lines().length;
+		const top = scrollTopToReveal(index, {
+			scrollTop: viewTop(),
+			height: height(),
+			rowHeight: rowHeight(),
+			count,
+		});
+		const atTail = index === count - 1;
+		if (atTail !== followValue()) setFollow(atTail);
+		setScrollTop(top);
+		flush();
+		if (viewport_ref && !followValue()) viewport_ref.scrollTop = top;
 	};
 
 	const viewportStyle = (): JSX.CSSProperties => ({
@@ -10603,32 +10662,51 @@ export function LogViewer(props: LogViewerProps) {
 					ref={(el) => (viewport_ref = el)}
 					role="region"
 					aria-label={props.label}
-					tabindex={0}
+					tabindex={selectable ? -1 : 0}
 					style={viewportStyle()}
 					onScroll={onScroll}
 				>
 					<ol class="log-viewer-lines" role={props.announce ? "log" : undefined} style={listStyle()}>
-						<For each={displayLines()}>
-							{(entry) => (
-								<li
-									class="log-viewer-line"
-									data-log-id={entry.line.id}
-									aria-setsize={String(lines().length)}
-									aria-posinset={String(entry.index + 1)}
-								>
-									<Show when={props.lineNumbers !== false}>
-										<span class="log-viewer-no">{String(entry.index + 1)}</span>
-									</Show>
-									<Show when={entry.line.time !== undefined}>
-										<span class="log-viewer-time">{entry.line.time}</span>
-									</Show>
-									<Show when={entry.line.level}>
-										<span class={lineClass(entry.line.level)}>{entry.line.level}</span>
-									</Show>
-									<span class="log-viewer-msg">{messageOf(entry.line.text, props.highlight ?? "")}</span>
-								</li>
-							)}
-						</For>
+						{selectable ? (
+							<SelectableLines
+								entries={displayLines()}
+								count={lines().length}
+								height={height()}
+								rowHeight={rowHeight()}
+								viewTop={viewTop()}
+								following={followValue()}
+								selected={selectedId()}
+								onSelect={select}
+								reveal={reveal}
+								viewport={() => viewport_ref}
+								row={(entry) => (
+									<LineBody
+										line={entry().line}
+										index={entry().index}
+										lineNumbers={props.lineNumbers !== false}
+										highlight={props.highlight ?? ""}
+									/>
+								)}
+							/>
+						) : (
+							<For each={displayLines()}>
+								{(entry) => (
+									<li
+										class="log-viewer-line"
+										data-log-id={entry.line.id}
+										aria-setsize={String(lines().length)}
+										aria-posinset={String(entry.index + 1)}
+									>
+										<LineBody
+											line={entry.line}
+											index={entry.index}
+											lineNumbers={props.lineNumbers !== false}
+											highlight={props.highlight ?? ""}
+										/>
+									</li>
+								)}
+							</For>
+						)}
 					</ol>
 				</div>
 				<Show when={unseenCount() > 0 && !followValue()}>
@@ -10692,6 +10770,10 @@ export type WaterfallProps<T = unknown> = {
 	onExpandedChange?: (expanded: string[]) => void;
 	selected?: string | null;
 	onSelectedChange?: (id: string | null) => void;
+	/** Keys that move focus to another row also select it (default false: Enter or Space selects). */
+	selectionFollowsFocus?: boolean;
+	/** Header of the span-name column (default "span"). */
+	labelHeader?: string;
 	/** Formats the bar gridcell's label and the trailing duration (default locale-free formatDuration). */
 	formatTime?: (ms: number) => string;
 	/** Fixed-height windowed scrolling; heights in px, rows must not wrap. */
@@ -10749,6 +10831,8 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 		"onExpandedChange",
 		"selected",
 		"onSelectedChange",
+		"selectionFollowsFocus",
+		"labelHeader",
 		"formatTime",
 		"virtual",
 		"class",
@@ -10997,6 +11081,8 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 		const next = resolveKey(event, list, index, cell);
 		if (!next) return;
 		event.preventDefault();
+		// Enter and Space keep the row, so only a move gets here with another one.
+		if (props.selectionFollowsFocus && next.row !== id && next.row !== selectedId()) select(next.row);
 		focusCursor(next);
 	};
 
@@ -11151,7 +11237,9 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 		);
 	};
 
-	const table = (
+	// A function, not an element: an element built here would claim hydration keys that the
+	// empty state never renders, and everything after it on the page would miss.
+	const table = () => (
 		<table
 			ref={(el) => (table_ref = el)}
 			class="waterfall-table"
@@ -11163,7 +11251,7 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 			<thead role="rowgroup">
 				<tr class="waterfall-row waterfall-head">
 					<th scope="col" role="columnheader" class="waterfall-rh waterfall-rh-head">
-						span
+						{props.labelHeader ?? "span"}
 					</th>
 					<For each={columns()}>
 						{(column) => (
@@ -11210,9 +11298,9 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 	return (
 		<div class={["waterfall", props.class]} data-virtual={props.virtual ? "true" : undefined} {...rest}>
 			<Show when={rows().length > 0} fallback={<div class="waterfall-empty">No spans</div>}>
-				<Show when={props.virtual} fallback={table}>
+				<Show when={props.virtual} fallback={table()}>
 					<div class="waterfall-scroll" ref={(el) => (scroll_ref = el)} style={scrollStyle()} onScroll={onScroll}>
-						{table}
+						{table()}
 					</div>
 				</Show>
 			</Show>
@@ -11248,6 +11336,8 @@ export type DiffViewProps = (
 	mode?: "unified" | "split";
 	/** Unchanged context lines kept around each change; longer runs collapse behind an expand button (default 3) */
 	context?: number;
+	/** Show the line-number columns (default true) */
+	lineNumbers?: boolean;
 	/** Show the header copy button (default true) */
 	copy?: boolean;
 	/** Clipboard writer; defaults to `navigator.clipboard.writeText`, resolved on click */
@@ -11348,14 +11438,20 @@ const PrefixSpan = (props: { line: DiffLine }) => (
 	<Show when={kindPrefix(props.line)}>{(prefix) => <span class="sr-only">{prefix()}</span>}</Show>
 );
 
-const UnifiedRow = (props: { row: DiffLine }) => (
+// Without number columns, the mark cell carries the sr-only kind prefix.
+const UnifiedRow = (props: { row: DiffLine; numbered: boolean }) => (
 	<tr class={toneClass(props.row)}>
-		<td class="diff-no">
-			<PrefixSpan line={props.row} />
-			{props.row.kind !== "added" ? String(props.row.oldNumber) : ""}
-		</td>
-		<td class="diff-no">{props.row.kind !== "removed" ? String(props.row.newNumber) : ""}</td>
+		<Show when={props.numbered}>
+			<td class="diff-no">
+				<PrefixSpan line={props.row} />
+				{props.row.kind !== "added" ? String(props.row.oldNumber) : ""}
+			</td>
+			<td class="diff-no">{props.row.kind !== "removed" ? String(props.row.newNumber) : ""}</td>
+		</Show>
 		<td class="diff-mark">
+			<Show when={!props.numbered}>
+				<PrefixSpan line={props.row} />
+			</Show>
 			<span class="diff-mark-glyph" aria-hidden="true">
 				{markOf(props.row)}
 			</span>
@@ -11364,13 +11460,18 @@ const UnifiedRow = (props: { row: DiffLine }) => (
 	</tr>
 );
 
-const SplitLeftHalf = (props: { line: DiffLine }) => (
+const SplitLeftHalf = (props: { line: DiffLine; numbered: boolean }) => (
 	<>
-		<td class={["diff-no", toneClass(props.line)]}>
-			<PrefixSpan line={props.line} />
-			{props.line.kind !== "added" ? String(props.line.oldNumber) : ""}
-		</td>
+		<Show when={props.numbered}>
+			<td class={["diff-no", toneClass(props.line)]}>
+				<PrefixSpan line={props.line} />
+				{props.line.kind !== "added" ? String(props.line.oldNumber) : ""}
+			</td>
+		</Show>
 		<td class={["diff-mark", toneClass(props.line)]}>
+			<Show when={!props.numbered}>
+				<PrefixSpan line={props.line} />
+			</Show>
 			<span class="diff-mark-glyph" aria-hidden="true">
 				{markOf(props.line)}
 			</span>
@@ -11379,7 +11480,7 @@ const SplitLeftHalf = (props: { line: DiffLine }) => (
 	</>
 );
 
-const SplitPairRow = (props: { half: SplitHalf }) => {
+const SplitPairRow = (props: { half: SplitHalf; numbered: boolean }) => {
 	const left = props.half.left;
 	const right = props.half.right;
 	return (
@@ -11388,18 +11489,23 @@ const SplitPairRow = (props: { half: SplitHalf }) => {
 				when={left}
 				fallback={
 					<>
-						<td class="diff-no" />
+						<Show when={props.numbered}>
+							<td class="diff-no" />
+						</Show>
 						<td class="diff-mark" />
 						<td class="diff-code" />
 					</>
 				}
 			>
-				{(shown) => <SplitLeftHalf line={shown()} />}
+				{(shown) => <SplitLeftHalf line={shown()} numbered={props.numbered} />}
 			</Show>
-			<td class={["diff-no", "diff-side-start", right ? toneClass(right) : undefined]}>
-				<Show when={right}>{(shown) => <SplitRightNumber line={shown()} />}</Show>
-			</td>
-			<td class={["diff-mark", right ? toneClass(right) : undefined]}>
+			<Show when={props.numbered}>
+				<td class={["diff-no", "diff-side-start", right ? toneClass(right) : undefined]}>
+					<Show when={right}>{(shown) => <SplitRightNumber line={shown()} />}</Show>
+				</td>
+			</Show>
+			<td class={["diff-mark", { "diff-side-start": !props.numbered }, right ? toneClass(right) : undefined]}>
+				<Show when={props.numbered ? null : right}>{(shown) => <PrefixSpan line={shown()} />}</Show>
 				<span class="diff-mark-glyph" aria-hidden="true">
 					{right ? markOf(right) : ""}
 				</span>
@@ -11416,7 +11522,9 @@ const SplitRightNumber = (props: { line: DiffLine }) => (
 	</>
 );
 
-const FoldRow = (props: { fold: Fold; span: 4 | 6; isExpanded: () => boolean; onToggle: (start: number) => void }) => (
+type FoldRowProps = { fold: Fold; span: 2 | 4 | 6; isExpanded: () => boolean; onToggle: (start: number) => void };
+
+const FoldRow = (props: FoldRowProps) => (
 	<tr class="diff-line-fold">
 		<td colspan={String(props.span)}>
 			<button
@@ -11451,8 +11559,10 @@ export function DiffView(props: DiffViewProps) {
 		"copy",
 		"clipboard",
 		"copiedDuration",
+		"lineNumbers",
 		"class",
 	);
+	const numbered = () => props.lineNumbers !== false;
 
 	const lines = createMemo(() =>
 		props.patch !== undefined ? parseUnifiedDiff(props.patch) : diffLines(props.before, props.after),
@@ -11550,7 +11660,11 @@ export function DiffView(props: DiffViewProps) {
 				</div>
 			</div>
 			<div class="diff-view-scroll">
-				<table class="diff-view-table" data-mode={props.mode ?? "unified"}>
+				<table
+					class="diff-view-table"
+					data-mode={props.mode ?? "unified"}
+					data-line-numbers={numbered() ? undefined : "false"}
+				>
 					<caption class="sr-only">{props.label}</caption>
 					<Show
 						when={props.mode === "split"}
@@ -11559,9 +11673,14 @@ export function DiffView(props: DiffViewProps) {
 								<For each={rows()}>
 									{(row) =>
 										isFold(row) ? (
-											<FoldRow fold={row} span={4} isExpanded={() => expanded().has(row.start)} onToggle={toggleFold} />
+											<FoldRow
+												fold={row}
+												span={numbered() ? 4 : 2}
+												isExpanded={() => expanded().has(row.start)}
+												onToggle={toggleFold}
+											/>
 										) : (
-											<UnifiedRow row={row} />
+											<UnifiedRow row={row} numbered={numbered()} />
 										)
 									}
 								</For>
@@ -11572,9 +11691,14 @@ export function DiffView(props: DiffViewProps) {
 							<For each={layout()}>
 								{(row) =>
 									isFold(row) ? (
-										<FoldRow fold={row} span={6} isExpanded={() => expanded().has(row.start)} onToggle={toggleFold} />
+										<FoldRow
+											fold={row}
+											span={numbered() ? 6 : 4}
+											isExpanded={() => expanded().has(row.start)}
+											onToggle={toggleFold}
+										/>
 									) : (
-										<SplitPairRow half={row} />
+										<SplitPairRow half={row} numbered={numbered()} />
 									)
 								}
 							</For>
@@ -17486,6 +17610,11 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		border-inline-start: 1px solid var(--code-border);
 	}
 
+	/* Without number columns the +/− glyph needs its own space from the box and the divider. */
+	.diff-view-table[data-line-numbers="false"] td.diff-mark {
+		padding-inline-start: var(--space-xs);
+	}
+
 	.diff-fold-btn {
 		display: flex;
 		align-items: center;
@@ -18216,6 +18345,56 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		color: var(--fg);
 	}
 
+	/* wrap: long keys and primitives break instead of ellipsizing. A value keeps to the key's line
+	   while 10ch are left there, else it starts under the key; either way its own lines hang
+	   together. Collapsed previews stay one line: they are a summary. */
+	.json-tree[data-wrap] {
+		white-space: normal;
+	}
+
+	.json-tree[data-wrap] .tree-content {
+		flex-wrap: wrap;
+		/* Centre the FIRST text line on the toggle, so one-line rows look as they did. */
+		padding-block: calc((var(--tree-line-min) - 1.5rem) / 2);
+	}
+
+	.json-tree[data-wrap] .json-tree-key {
+		flex-shrink: 1;
+		max-width: 100%;
+		overflow-wrap: anywhere;
+	}
+
+	.json-tree[data-wrap] .json-tree-value {
+		flex: 1 1 10ch;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+
+	.json-tree[data-wrap] .json-tree-preview {
+		white-space: nowrap;
+	}
+
+	/* A tall row keeps the toggle, the guides' elbow and the copy actions on its first line. */
+	.json-tree[data-wrap] .tree-line {
+		align-items: flex-start;
+	}
+
+	.json-tree[data-wrap] .tree-main:not(:has(.tree-body)) {
+		--tree-elbow: calc(var(--tree-line-min) / 2);
+	}
+
+	/* 2px in, so their backing doesn't paint over the focused row's inset ring. */
+	.json-tree[data-wrap] .tree-actions {
+		inset-block: 2px auto;
+		inset-inline-end: 2px;
+		height: calc(var(--tree-line-min) - 2px);
+	}
+
+	/* Reserve the two copy buttons' room, or revealing them would cover wrapped text. */
+	.json-tree[data-wrap] .tree-line:has(> .tree-actions) .tree-content {
+		padding-inline-end: 4rem;
+	}
+
 	/* Row states: hover --bg-alt keyed on the row itself — the old descendant-keyed
 	   selector tinted every ancestor row too; keyboard focus also gets the inset ring (the
 	   tree's box-shadow ring is replaced here because the row spans the panel edge-to-edge). */
@@ -18554,6 +18733,50 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		box-sizing: border-box;
 		height: var(--log-row-height);
 		white-space: pre;
+	}
+
+	/* Selectable lines: the button fills the row and bleeds into the list's inline padding, so the
+	   tint spans the viewport while the text stays where it is. */
+	.log-viewer-select {
+		display: flex;
+		flex: 1;
+		align-self: stretch;
+		align-items: center;
+		gap: var(--space-ms);
+		margin-inline: calc(-1 * var(--space-ms));
+		padding-inline: var(--space-ms);
+		cursor: pointer;
+	}
+
+	.log-viewer-select:hover,
+	.log-viewer-select:focus-visible {
+		background: var(--bg-alt);
+	}
+
+	.log-viewer-select[aria-pressed="true"] {
+		background: var(--primary-tint-active);
+	}
+
+	.log-viewer-select:focus-visible {
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
+		box-shadow: none;
+	}
+
+	@media (forced-colors: active) {
+		.log-viewer-select[aria-pressed="true"] {
+			background: Highlight;
+			color: HighlightText;
+			forced-color-adjust: none;
+		}
+
+		.log-viewer-select[aria-pressed="true"] * {
+			color: inherit;
+		}
+
+		.log-viewer-select[aria-pressed="true"]:focus-visible {
+			outline-color: HighlightText;
+		}
 	}
 
 	.log-viewer-no {

@@ -1743,6 +1743,7 @@ export const components: ComponentMeta[] = [
 			{ name: "copy", type: "boolean", default: "true", description: "Per-row \"copy value\" / \"copy path\" actions" },
 			{ name: "clipboard", type: "ClipboardWriter", description: "Clipboard writer; defaults to navigator.clipboard.writeText, resolved on click" },
 			{ name: "rootName", type: "string", default: '"root"', description: "The root row's key text and name prefix" },
+			{ name: "wrap", type: "boolean", default: "false", description: "Wrap long keys and primitive values instead of cutting them off" },
 			{ name: "…div attrs", type: "JSX.HTMLAttributes<HTMLDivElement>", description: "class and other div attributes pass through" },
 		],
 		examples: [
@@ -1782,6 +1783,8 @@ export const components: ComponentMeta[] = [
 			{ name: "lineNumbers", type: "boolean", default: "true", description: "Line-number gutter" },
 			{ name: "announce", type: "boolean", default: "false", description: "role=log polite live region on the line list (a firehose would spam screen readers — opt in deliberately)" },
 			{ name: "empty", type: "JSX.Element", description: "Replaces the default \"No lines\" message when lines is empty" },
+			{ name: "selected", type: "string | null", description: "Id of the selected line. Passing this or onSelectedChange (read at mount) makes lines selectable" },
+			{ name: "onSelectedChange", type: "(id: string | null) => void", description: "Called on click, Enter or Space; choosing the selected line passes null" },
 			{ name: "…div attrs", type: "JSX.HTMLAttributes<HTMLDivElement>", description: "class and other div attributes pass through" },
 		],
 		examples: [
@@ -1822,6 +1825,8 @@ export const components: ComponentMeta[] = [
 			{ name: "onExpandedChange", type: "(expanded: string[]) => void", description: "Called with the next expanded ids" },
 			{ name: "selected", type: "string | null", description: "Controlled selected span id" },
 			{ name: "onSelectedChange", type: "(id: string | null) => void", description: "Called on row click, Enter or Space; selecting the selected row clears it" },
+			{ name: "selectionFollowsFocus", type: "boolean", default: "false", description: "Keys that move focus to another row also select it" },
+			{ name: "labelHeader", type: "string", default: '"span"', description: "Header of the span-name column" },
 			{ name: "formatTime", type: "(ms: number) => string", description: "Formats the duration label and the bar cell's accessible name (default formatDuration: 182 ms, 1.24 s)" },
 			{ name: "virtual", type: "{ height: number; rowHeight: number }", description: "Fixed-height windowed scrolling; rows are exactly rowHeight px and never wrap" },
 			{ name: "…div attrs", type: "JSX.HTMLAttributes<HTMLDivElement>", description: "class and other div attributes pass through" },
@@ -1864,6 +1869,7 @@ export const components: ComponentMeta[] = [
 			{ name: "copy", type: "boolean", default: "true", description: "Header copy button; copies the patch text (or the diff as a git-style body)" },
 			{ name: "clipboard", type: "ClipboardWriter", description: "Clipboard writer; defaults to navigator.clipboard.writeText, resolved on click" },
 			{ name: "copiedDuration", type: "number", default: "1500", description: "How long the copy button reads \"copied\", in ms" },
+			{ name: "lineNumbers", type: "boolean", default: "true", description: "Show the line-number columns" },
 			{ name: "…div attrs", type: "JSX.HTMLAttributes<HTMLDivElement>", description: "class and other div attributes pass through" },
 		],
 		examples: [

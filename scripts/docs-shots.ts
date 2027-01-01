@@ -2887,7 +2887,222 @@ const hoverCardChecks: Check[] = [
 	},
 ];
 
+// --- LogViewer selection, Waterfall follow-focus, DiffView lineNumbers, JsonTree wrap ---------
+
+const LOG_SELECT = "#log-viewer-select-demo";
+
+type LineSelectRead = {
+	focused: string | null;
+	pressed: string[];
+	following: boolean;
+	stops: number;
+	viewportTabIndex: number | null;
+	outline: string | null;
+	offset: string | null;
+	focusedInView: boolean;
+};
+
+/** Selection, focus and follow state of the selectable LogViewer demo (runs in the page). */
+const readLineSelect = (scope: string): LineSelectRead => {
+	const viewport = document.querySelector<HTMLElement>(`${scope} .log-viewer-viewport`);
+	const buttons = [...document.querySelectorAll<HTMLElement>(`${scope} .log-viewer-select`)];
+	const active = buttons.find((el) => el === document.activeElement);
+	const rect = active?.getBoundingClientRect();
+	const box = viewport?.getBoundingClientRect();
+	return {
+		focused: active?.closest("li")?.getAttribute("data-log-id") ?? null,
+		pressed: buttons
+			.filter((el) => el.getAttribute("aria-pressed") === "true")
+			.map((el) => el.closest("li")?.getAttribute("data-log-id") ?? ""),
+		following: viewport?.closest(".log-viewer")?.hasAttribute("data-following") ?? false,
+		stops: buttons.filter((el) => el.tabIndex === 0).length,
+		viewportTabIndex: viewport?.tabIndex ?? null,
+		outline: active ? getComputedStyle(active).outlineStyle : null,
+		offset: active ? getComputedStyle(active).outlineOffset : null,
+		focusedInView: rect !== undefined && box !== undefined && rect.top >= box.top && rect.bottom <= box.bottom + 1,
+	};
+};
+
+/** Clicks the demo button with this text without moving focus to it (runs in the page). */
+const clickWithoutFocus = (input: { scope: string; text: string }): void => {
+	[...document.querySelectorAll<HTMLButtonElement>(`${input.scope} button`)]
+		.find((button) => button.textContent.trim() === input.text)
+		?.click();
+};
+
+type WrapRead = { pageOverflow: number; treeOverflow: number; clipped: number; tall: number; covered: number };
+
+/** Horizontal overflow and clipping of the wrapping JsonTree demo (runs in the page). */
+const readWrap = (scope: string): WrapRead => {
+	const tree = document.querySelector<HTMLElement>(`${scope} .json-tree`);
+	const texts = [...document.querySelectorAll<HTMLElement>(`${scope} .json-tree-value, ${scope} .json-tree-key`)];
+	const covered = [...document.querySelectorAll<HTMLElement>(`${scope} .tree-line`)].filter((line) => {
+		const actions = line.querySelector(".tree-actions");
+		const value = line.querySelector(".json-tree-value");
+		return (
+			actions !== null &&
+			value !== null &&
+			value.getBoundingClientRect().right > actions.getBoundingClientRect().left + 1
+		);
+	});
+	return {
+		pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+		treeOverflow: tree ? tree.scrollWidth - tree.clientWidth : -1,
+		clipped: texts.filter((el) => el.scrollWidth > el.clientWidth + 1).length,
+		tall: texts.filter((el) => el.getBoundingClientRect().height > 30).length,
+		covered: covered.length,
+	};
+};
+
+const pressAndSettle = async (page: Page, key: string) => {
+	await page.keyboard.press(key);
+	await settle(page);
+};
+
+const additiveChecks: Check[] = [
+	{
+		// Mouse selection, text selection, the single tab stop, the ring and follow release.
+		name: "log-viewer-selection",
+		route: `${BASE}/components/log-viewer/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			await page.locator(LOG_SELECT).scrollIntoViewIfNeeded();
+			await settle(page);
+			const rest = await page.evaluate(readLineSelect, LOG_SELECT);
+			await page.locator(`${LOG_SELECT} li[data-log-id="log-38"] .log-viewer-select`).click();
+			await settle(page);
+			const clicked = await page.evaluate(readLineSelect, LOG_SELECT);
+			await capture("selected", LOG_SELECT);
+			const message = await page.locator(`${LOG_SELECT} li[data-log-id="log-37"] .log-viewer-msg`).boundingBox();
+			const y = (message?.y ?? 0) + (message?.height ?? 0) / 2;
+			await page.mouse.move((message?.x ?? 0) + 2, y);
+			await page.mouse.down();
+			await page.mouse.move((message?.x ?? 0) + 90, y, { steps: 6 });
+			await page.mouse.up();
+			await settle(page);
+			const dragged = await page.evaluate(readLineSelect, LOG_SELECT);
+			const copied = await page.evaluate(() => window.getSelection()?.toString() ?? "");
+			await page.evaluate(() => window.getSelection()?.removeAllRanges());
+			await page.evaluate(
+				(selector) => document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true }),
+				`${LOG_SELECT} li[data-log-id="log-39"] .log-viewer-select`,
+			);
+			await pressAndSettle(page, "ArrowUp");
+			const up = await page.evaluate(readLineSelect, LOG_SELECT);
+			await capture("focused", LOG_SELECT);
+			await page.evaluate(clickWithoutFocus, { scope: LOG_SELECT, text: "append 20 lines" });
+			await settle(page);
+			const appended = await page.evaluate(readLineSelect, LOG_SELECT);
+			await pressAndSettle(page, "Home");
+			const home = await page.evaluate(readLineSelect, LOG_SELECT);
+			await pressAndSettle(page, "End");
+			const end = await page.evaluate(readLineSelect, LOG_SELECT);
+			await pressAndSettle(page, "Space");
+			const spaced = await page.evaluate(readLineSelect, LOG_SELECT);
+			return { rest, clicked, dragged, copied, up, appended, home, end, spaced };
+		},
+		failures: (seen) => {
+			const at = (key: string): LineSelectRead => seen[key] as LineSelectRead;
+			return [
+				...expectEqual(
+					"one tab stop, viewport out of the tab order",
+					[at("rest").stops, at("rest").viewportTabIndex],
+					[1, -1],
+				),
+				...expectEqual("a click selects", at("clicked").pressed, ["log-38"]),
+				...expectEqual("a text drag keeps the selection", at("dragged").pressed, ["log-38"]),
+				...(typeof seen.copied === "string" && seen.copied.length > 3 ? [] : ["dragging selected no text"]),
+				...expectEqual(
+					"ArrowUp focuses the line above and releases follow",
+					[at("up").focused, at("up").following],
+					["log-38", false],
+				),
+				...expectEqual("the focused line has an inset ring", [at("up").outline, at("up").offset], ["solid", "-2px"]),
+				...expectEqual("appending leaves focus on the line", at("appended").focused, "log-38"),
+				...expectEqual(
+					"Home reaches the first line in view",
+					[at("home").focused, at("home").focusedInView],
+					["log-0", true],
+				),
+				...expectEqual("End follows again", [at("end").focused, at("end").following], ["log-59", true]),
+				...expectEqual("Space selects", at("spaced").pressed, ["log-59"]),
+			];
+		},
+	},
+	{
+		name: "waterfall-follow-focus",
+		route: `${BASE}/components/waterfall/`,
+		viewport: DESKTOP,
+		measure: async (page, capture) => {
+			const scope = "#waterfall-follow-demo";
+			await page.locator(scope).scrollIntoViewIfNeeded();
+			await page.evaluate(() =>
+				document.querySelector<HTMLElement>('#waterfall-follow-demo tr[data-waterfall-id="root"]')?.focus(),
+			);
+			await pressAndSettle(page, "ArrowDown");
+			await pressAndSettle(page, "End");
+			const hint = await page.locator(`${scope} > .demo-hint`).last().textContent();
+			const header = await page.locator(`${scope} .waterfall-rh-head`).textContent();
+			await capture("selected", scope);
+			return { hint, header };
+		},
+		failures: (seen) => [
+			...expectEqual("End selected the last row", seen.hint, "step: pulse"),
+			...expectEqual("the label column is headed Step", seen.header, "Step"),
+		],
+	},
+	{
+		name: "diff-view-unnumbered-390",
+		route: `${BASE}/components/diff-view/`,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			const scope = "#diff-view-unnumbered-demo";
+			await page.locator(scope).scrollIntoViewIfNeeded();
+			await settle(page);
+			await capture("unnumbered", scope);
+			return {
+				numbers: await page.locator(`${scope} .diff-no`).count(),
+				prefixes: await page.locator(`${scope} .diff-mark .sr-only`).count(),
+				overflow: await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+			};
+		},
+		failures: (seen) => [
+			...expectEqual("no number cells", seen.numbers, 0),
+			...(typeof seen.prefixes === "number" && seen.prefixes > 0 ? [] : ["no prefixes in the mark cells"]),
+			...expectEqual("the page does not scroll sideways", seen.overflow, 0),
+		],
+	},
+	{
+		name: "json-tree-wrap-390",
+		route: `${BASE}/components/json-tree/`,
+		viewport: MOBILE,
+		measure: async (page, capture) => {
+			const scope = "#json-tree-wrap-demo";
+			await page.locator(scope).scrollIntoViewIfNeeded();
+			await settle(page);
+			const wrap = await page.evaluate(readWrap, scope);
+			await page.evaluate(() => document.querySelector<HTMLElement>('#json-tree-wrap-demo [data-tree-id=""]')?.focus());
+			await pressAndSettle(page, "ArrowDown");
+			const focused = await page.evaluate(() => document.activeElement?.getAttribute("data-tree-id"));
+			await capture("focused", scope);
+			return { wrap, focused };
+		},
+		failures: (seen) => {
+			const wrap = seen.wrap as WrapRead;
+			return [
+				...expectEqual("the page does not scroll sideways", wrap.pageOverflow, 0),
+				...expectEqual("the tree does not scroll sideways", wrap.treeOverflow, 0),
+				...expectEqual("no key or value is cut off", wrap.clipped, 0),
+				...(wrap.tall > 0 ? [] : ["nothing wrapped onto a second line"]),
+				...expectEqual("the copy buttons cover no value", wrap.covered, 0),
+				...expectEqual("ArrowDown moves to the next row", seen.focused, "/content_hash"),
+			];
+		},
+	},
+];
+
 const CHECKS: Check[] = [
+	...additiveChecks,
 	{
 		// Starlight's chrome relies on its own reset winning over the library reset (critic pass 2 regression).
 		// The docs kit shows the word "Menu" in place of Starlight's icons (open state =

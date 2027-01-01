@@ -1522,6 +1522,111 @@ Object.assign(checks, {
 	},
 });
 
+// --- LogViewer selection and Waterfall selectOnFocus / labelHeader: one self-contained block ---
+const pinned = (expected: string) => (root: Element, phase: "server" | "hydrated") =>
+	phase === "server" && normalizeSsr(root.innerHTML) !== expected ? [normalizeSsr(root.innerHTML)] : [];
+
+Object.assign(cases, {
+	"LogViewer without selection": () => (
+		<LogViewer lines={[{ id: "a", text: "one" }]} label="run log" height={60} rowHeight={20} />
+	),
+	"Waterfall without new props": () => (
+		<Waterfall spans={[{ id: "a", label: "one", start: 0, duration: 1 }]} label="t" />
+	),
+});
+
+// Server markup of 1.4.2, without hydration keys.
+const logViewer142 = [
+	'<div class="log-viewer" data-following="">',
+	'<div class="log-viewer-viewport" role="region" aria-label="run log" tabindex="0" style="height:60px;--log-row-height:20px">',
+	'<ol class="log-viewer-lines" style="padding-block:0px 0px">',
+	'<li class="log-viewer-line" data-log-id="a" aria-setsize="1" aria-posinset="1">',
+	'<span class="log-viewer-no">1</span><span class="log-viewer-msg">one</span></li></ol></div></div>',
+].join("");
+
+const tick142 = (percent: number, label: string, edge = ""): string =>
+	`<div class="time-axis-tick"${edge} style="--time-axis-at: ${String(percent)}%"><span class="time-axis-mark"></span><span class="time-axis-label">${label}</span></div>`;
+
+const waterfall142 = [
+	'<div class="waterfall"><table class="waterfall-table" role="treegrid" aria-label="t">',
+	'<thead role="rowgroup"><tr class="waterfall-row waterfall-head">',
+	'<th scope="col" role="columnheader" class="waterfall-rh waterfall-rh-head">span</th>',
+	'<th scope="col" role="columnheader" class="waterfall-axis-cell" aria-label="time">',
+	'<div class="time-axis" aria-hidden="true">',
+	tick142(0, "0 ms", ' data-edge="start"'),
+	tick142(25, "0 ms"),
+	tick142(50, "1 ms"),
+	tick142(75, "1 ms"),
+	tick142(100, "1 ms", ' data-edge="end"'),
+	'</div></th></tr></thead><tbody role="rowgroup">',
+	'<tr role="row" class="waterfall-row" data-waterfall-id="a" aria-level="1" aria-posinset="1" aria-setsize="1" aria-selected="false" tabindex="0">',
+	'<th scope="row" role="rowheader" class="waterfall-rh" data-waterfall-cell="0" tabindex="-1"><div class="waterfall-rh-body">',
+	'<span class="waterfall-guides" aria-hidden="true"></span><span class="waterfall-label">one</span></div></th>',
+	'<td class="waterfall-lane" role="gridcell" data-waterfall-cell="1" aria-label="starts at 0 ms, lasts 1 ms" tabindex="-1">',
+	'<span class="waterfall-bar" style="--waterfall-start: 0%; --waterfall-size: 100%" aria-hidden="true"></span>',
+	'<span class="waterfall-dur" style="--waterfall-end: 100%">1 ms</span></td></tr></tbody></table></div>',
+].join("");
+
+Object.assign(checks, {
+	"LogViewer without selection": pinned(logViewer142),
+	"Waterfall without new props": pinned(waterfall142),
+});
+
+Object.assign(cases, {
+	"LogViewer selectable following": () => (
+		<LogViewer lines={logLines(500)} label="run log" height={200} selected="l495" announce />
+	),
+	"LogViewer selectable unfollowed": () => (
+		<LogViewer lines={logLines(20)} label="run log" height={60} defaultFollow={false} onSelectedChange={noop} />
+	),
+	"Waterfall labelHeader": () => (
+		<Waterfall spans={waterfallSpans()} label="run trace" labelHeader="Step" selectionFollowsFocus />
+	),
+	"DiffView unnumbered": () => (
+		<DiffView patch={diffPatch} label="pipeline.ts diff" fileName="pipeline.ts" lineNumbers={false} />
+	),
+	"DiffView unnumbered split": () => (
+		<DiffView before={diffBefore} after={diffAfter} label="config diff" mode="split" lineNumbers={false} />
+	),
+	"JsonTree wrap": () => <JsonTree value={RUN} label="run" defaultExpandDepth={2} wrap />,
+});
+
+const lineIdOf = (el: Element): string => el.closest("li")?.getAttribute("data-log-id") ?? "";
+
+const selectableProblems = (root: Element, stop: string, pressed: string[]): string[] => {
+	const buttons = [...root.querySelectorAll('.log-viewer-select[role="button"]')];
+	const stops = buttons.filter((el) => el.getAttribute("tabindex") === "0").map(lineIdOf);
+	const chosen = buttons.filter((el) => el.getAttribute("aria-pressed") === "true").map(lineIdOf);
+	return [
+		buttons.length > 0 ? "" : "no line buttons",
+		stops.join() === stop ? "" : `tab stop is ${stops.join()}, not ${stop}`,
+		chosen.join() === pressed.join() ? "" : `pressed: ${chosen.join()}`,
+		root.querySelector(".log-viewer-viewport")?.getAttribute("tabindex") === "-1" ? "" : "viewport in tab order",
+		buttons.every((el) => el.querySelector(".log-viewer-msg") !== null) ? "" : "a button lost its message",
+	].filter(Boolean);
+};
+
+const unnumberedProblems = (root: Element, cells: number): string[] => {
+	const lineRows = [...root.querySelectorAll("tbody tr:not(.diff-line-fold)")];
+	return [
+		root.querySelector(".diff-no") === null ? "" : "a number cell rendered",
+		lineRows.every((row) => row.querySelectorAll("td").length === cells) ? "" : `a row is not ${String(cells)} cells`,
+		root.querySelector(".diff-mark .sr-only")?.textContent.endsWith(": ") ? "" : "the mark cell lost its prefix",
+		root.querySelector("table")?.getAttribute("data-line-numbers") === "false" ? "" : "no data-line-numbers",
+	].filter(Boolean);
+};
+
+Object.assign(checks, {
+	"LogViewer selectable following": (root: Element) => selectableProblems(root, "l495", ["l495"]),
+	"LogViewer selectable unfollowed": (root: Element) => selectableProblems(root, "l1", []),
+	"Waterfall labelHeader": (root: Element) =>
+		root.querySelector(".waterfall-rh-head")?.textContent === "Step" ? [] : ["the label header is not Step"],
+	"DiffView unnumbered": (root: Element) => unnumberedProblems(root, 2),
+	"DiffView unnumbered split": (root: Element) => unnumberedProblems(root, 4),
+	"JsonTree wrap": (root: Element) =>
+		root.querySelector('.json-tree[role="tree"]')?.hasAttribute("data-wrap") ? [] : ["the tree lost data-wrap"],
+});
+
 // An empty Waterfall must not shift the hydration keys of what follows it.
 Object.assign(cases, {
 	"Waterfall empty then filled": () => (

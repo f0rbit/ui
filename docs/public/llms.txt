@@ -3026,6 +3026,12 @@ const [ids, setIds] = createSignal<string[]>([]);
 ```
 
 ```tsx
+import { JsonTree } from "@f0rbit/ui";
+
+<JsonTree value={{ content_hash: "9f2c1b7ae4d05c3386a1f0b92d7e4c15" }} label="snapshot" wrap />;
+```
+
+```tsx
 <JsonTree
   value={run}
   label="run"
@@ -3059,6 +3065,24 @@ const lines: LogLine[] = [
 ```
 
 ```tsx
+import { createSignal } from "solid-js";
+import { LogViewer, type LogLine } from "@f0rbit/ui";
+
+function Events(props: { lines: LogLine[] }) {
+  const [selected, setSelected] = createSignal<string | null>(null);
+  return (
+    <LogViewer
+      lines={props.lines}
+      label="step events"
+      height={240}
+      selected={selected()}
+      onSelectedChange={setSelected}
+    />
+  );
+}
+```
+
+```tsx
 <LogViewer lines={[]} label="run log" height={200} empty={<p>Nothing yet</p>} />
 ```
 
@@ -3088,6 +3112,14 @@ const spans: WaterfallSpan[] = [
 ```
 
 ```tsx
+import { Waterfall, type WaterfallSpan } from "@f0rbit/ui";
+
+const spans: WaterfallSpan[] = [{ id: "lint", label: "lint", start: 200, duration: 600 }];
+
+<Waterfall spans={spans} label="run steps" labelHeader="Step" selectionFollowsFocus />;
+```
+
+```tsx
 import { durationTicks, spanPercent } from "@f0rbit/ui";
 
 const ticks = durationTicks([0, 1200]);          // 0 ms … 1.2 s, as { percent, label, edge? }
@@ -3107,6 +3139,12 @@ A git-style diff on --code-bg from a unified patch or a before/after pair — My
 import { DiffView } from "@f0rbit/ui";
 
 <DiffView patch={patch} label="pipeline.ts diff" fileName="pipeline.ts" />
+```
+
+```tsx
+import { DiffView } from "@f0rbit/ui";
+
+<DiffView before="worker-bundles/previous" after="worker-bundles/abc" label="worker reference" lineNumbers={false} />;
 ```
 
 ---
