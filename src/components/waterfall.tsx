@@ -41,6 +41,10 @@ export type WaterfallProps<T = unknown> = {
 	onExpandedChange?: (expanded: string[]) => void;
 	selected?: string | null;
 	onSelectedChange?: (id: string | null) => void;
+	/** Keys that move focus to another row also select it (default false: Enter or Space selects). */
+	selectionFollowsFocus?: boolean;
+	/** Header of the span-name column (default "span"). */
+	labelHeader?: string;
 	/** Formats the bar gridcell's label and the trailing duration (default locale-free formatDuration). */
 	formatTime?: (ms: number) => string;
 	/** Fixed-height windowed scrolling; heights in px, rows must not wrap. */
@@ -98,6 +102,8 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 		"onExpandedChange",
 		"selected",
 		"onSelectedChange",
+		"selectionFollowsFocus",
+		"labelHeader",
 		"formatTime",
 		"virtual",
 		"class",
@@ -346,6 +352,8 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 		const next = resolveKey(event, list, index, cell);
 		if (!next) return;
 		event.preventDefault();
+		// Enter and Space keep the row, so only a move gets here with another one.
+		if (props.selectionFollowsFocus && next.row !== id && next.row !== selectedId()) select(next.row);
 		focusCursor(next);
 	};
 
@@ -514,7 +522,7 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 			<thead role="rowgroup">
 				<tr class="waterfall-row waterfall-head">
 					<th scope="col" role="columnheader" class="waterfall-rh waterfall-rh-head">
-						span
+						{props.labelHeader ?? "span"}
 					</th>
 					<For each={columns()}>
 						{(column) => (
