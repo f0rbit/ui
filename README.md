@@ -30,6 +30,8 @@ Toolchain: Vite apps use `@solidjs/vite-plugin` 3 (which requires Vite 8 or 9); 
 - **Minor** (1.x.y): larger feature releases that add several components, and any new union members. New union members are called out in the changelog because exhaustive switches break.
 - **Patch**: bug fixes, visual polish within the documented look, internal refactors, and small additive releases such as a single new component or prop.
 
+One exception: the docs kit, `@f0rbit/ui/starlight` and `@f0rbit/ui/landing`, may change in minor releases until Starlight reaches 1.0. Everything else keeps the 1.x promise.
+
 Not covered by the promise: internal markup, internal class names, and the precompiled `dist/*.js` helper ABI across Solid 2.0.x patch releases — consumers on Vite/Astro compile our `.jsx` through the `solid` condition and don't depend on that ABI.
 
 ## The v0 maintenance line

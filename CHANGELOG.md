@@ -2,24 +2,29 @@
 
 ## 1.5.0
 
-No breaking changes.
+A docs kit for Astro sites, a query row for CommandPalette and five additions for log and trace views. No breaking changes.
 
 ### Added
 
-- Added `@f0rbit/ui/starlight` (docs kit), `@f0rbit/ui/landing/*` and `@f0rbit/ui/styles/docs-kit`, with optional peers. The starlight and landing entry points may break in minor releases until Starlight reaches 1.0.
+- **Docs kit:** `@f0rbit/ui/starlight` is a Starlight plugin with the site frame, a page jump palette, a build-time link check, a filterable API table and a type check for code samples. `@f0rbit/ui/landing/*` has landing page blocks and `@f0rbit/ui/styles/docs-kit` the shared look. Its peers are optional. **The starlight and landing entry points may change in minor releases until Starlight reaches 1.0.**
 - **CommandPalette `queryAction`** (+ `CommandPaletteQueryAction`): one last row built from the typed text, such as "Search the docs for …". With no matches, Enter runs it. Choosing it closes the palette, then calls `queryAction.onRun` with the text instead of `onRun`. A palette without it looks and marks up as before. A single unbroken word too long for a row now wraps instead of scrolling the list sideways.
-- **LogViewer line selection:** `selected` and `onSelectedChange` make each line a toggle button, identified by `LogLine.id`, with one tab stop and arrow, Home, End and page keys. Moving off the last line releases follow. A selected line that is filtered out stays selected.
-- **Waterfall `selectionFollowsFocus`:** keys that move focus to another row also select it. **`labelHeader`** replaces the "span" column header.
+- **LogViewer line selection:** `selected` and `onSelectedChange` make each line a toggle button, identified by `LogLine.id`, with one tab stop and arrow, Home, End and page keys. Selecting a line, or moving off the last one, releases follow. A following viewer also holds still while a line is pressed, so a click on a live tail lands. A selected line that is filtered out stays selected.
+- **Waterfall `selectionFollowsFocus`:** keys that move focus to another row also select it.
+- **Waterfall `labelHeader`** replaces the "span" column header.
 - **DiffView `lineNumbers={false}`** drops the number columns and keeps the screen-reader prefixes.
 - **JsonTree `wrap`:** long keys and primitive values wrap instead of being cut off.
 
-Without these props the four components look and mark up as before.
+Without these new props, the components they belong to look and mark up as before.
 
 ### Fixed
 
-- **Waterfall:** an empty one no longer breaks hydration of the content after it.
-
 - **CommandPalette** no longer reopens straight away when Enter runs a command in a palette opened from a button.
+- **Empty Waterfall and DataTable:** an empty one no longer breaks hydration of the content after it.
+- **Focus rings in WebKit:** arrow and other movement keys could move focus with no visible ring after a click. Accordion, Calendar, CalendarHeatmap, DataTable, Dropdown and ContextMenu menus, NavList, SegmentedControl, Tabs, Toolbar, Tree, JsonTree and Waterfall now ask for one.
+
+### Notes
+
+- The docs kit is tested in Chromium and WebKit, not yet in Firefox.
 
 ## 1.4.2
 
