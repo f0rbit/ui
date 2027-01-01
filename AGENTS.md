@@ -63,6 +63,7 @@ CHANGELOG.md           # per-release notes + migration table
 - WebKit's default Tab reaches only selects, inputs and summaries, not links or buttons: walk those with Alt+Tab. It doesn't focus a clicked button either, so there is no focus to give back after a pointer-opened menu.
 - `DataTable` redraws every row for a new `rows` array, even with the same entries. In WebKit that moves a scrolled page, so keep the array stable across hydration.
 - The search handoff clicks Starlight's button and fills Pagefind's input synchronously (the palette has closed and flushed first). Verified in Chromium and WebKit.
+- `--sl-color-gray-5` maps to `--bg-alt`, a surface, but Starlight also draws lines with it. Article table rows are re-ruled in `--border`; quote, `<details>`, tab, link card and file tree lines still use it.
 
 ## 0.4.0 patterns — anchored overlays, row states, touch
 

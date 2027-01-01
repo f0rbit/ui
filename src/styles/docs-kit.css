@@ -196,6 +196,12 @@
 		line-height: var(--text-base-lh);
 	}
 
+	/* Starlight rules article tables with --sl-color-gray-5, a surface here and all but invisible as a
+	   line. Asides keep their own toned rule. */
+	.sl-markdown-content :is(th, td):not(:where(.not-content *, .starlight-aside *)) {
+		border-bottom-color: var(--border);
+	}
+
 	/* The library reset takes list markers and link underlines away */
 	.sl-markdown-content ul:not([class], [role], :where(.not-content *)) {
 		list-style-type: disc;
