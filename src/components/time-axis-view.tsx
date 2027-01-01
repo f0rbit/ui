@@ -7,7 +7,7 @@ import type { AxisTick } from "./time-axis";
  * `AxisTick`s and owns no maths. Ticks position through the inline
  * `--time-axis-at` custom property; `edge` alignment keeps the first/last
  * labels inside the box, and a hidden tick keeps its mark while its label
- * turns transparent so the layout doesn't shift.
+ * turns invisible so the layout doesn't shift.
  */
 
 export type TimeAxisProps = {

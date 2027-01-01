@@ -178,23 +178,6 @@ const runCheck = async ({ name: engine, browser }: Launched, url: string, name: 
 	return { failures: [label(`${gone} returned 404; stopped`)], missing: gone };
 };
 
-const runChecks = async (dist: string, browsers: readonly Launched[], names: readonly string[]): Promise<Failures> => {
-	const server = serveDist(dist, BASE, { strict: true });
-	const runs = browsers.flatMap((launched) => names.map((name) => ({ launched, name })));
-	// One at a time: the checks measure focus and timing, which parallel pages disturb.
-	const result = await runs.reduce<Promise<Result>>(
-		async (done, { launched, name }) => {
-			const before = await done;
-			if (before.missing !== undefined) return before;
-			const next = await runCheck(launched, server.url, name);
-			return { failures: [...before.failures, ...next.failures], missing: next.missing };
-		},
-		Promise.resolve({ failures: [] }),
-	);
-	await server.stop();
-	return result.failures;
-};
-
 const launch = (name: BrowserName): Promise<Launched | string> =>
 	ENGINES[name].launch({ timeout: LAUNCH_TIMEOUT }).then(
 		(browser) => ({ name, browser }),
@@ -202,6 +185,36 @@ const launch = (name: BrowserName): Promise<Launched | string> =>
 			`${name} did not launch within ${String(LAUNCH_TIMEOUT / 1000)}s. If it isn't installed, run ` +
 			`\`bunx playwright install ${name}\`.\n${String(error)}`,
 	);
+
+/** A browser per check: WebKit stalls navigations once one instance has opened many pages. */
+const freshly = async (engine: BrowserName, url: string, name: string): Promise<Result> => {
+	const launched = await launch(engine);
+	if (typeof launched === "string") return { failures: [launched] };
+	const result = await runCheck(launched, url, name);
+	await launched.browser.close();
+	return result;
+};
+
+const runChecks = async (
+	dist: string,
+	engines: readonly BrowserName[],
+	names: readonly string[],
+): Promise<Failures> => {
+	const server = serveDist(dist, BASE, { strict: true });
+	const runs = engines.flatMap((engine) => names.map((name) => ({ engine, name })));
+	// One at a time: the checks measure focus and timing, which parallel pages disturb.
+	const result = await runs.reduce<Promise<Result>>(
+		async (done, { engine, name }) => {
+			const before = await done;
+			if (before.missing !== undefined) return before;
+			const next = await freshly(engine, server.url, name);
+			return { failures: [...before.failures, ...next.failures], missing: next.missing };
+		},
+		Promise.resolve({ failures: [] }),
+	);
+	await server.stop();
+	return result.failures;
+};
 
 const closeAll = (browsers: readonly Launched[]) => Promise.all(browsers.map(({ browser }) => browser.close()));
 
@@ -244,9 +257,9 @@ const main = async (args: readonly string[]): Promise<number> => {
 	const launched = await Promise.all(names.map(launch));
 	const browsers = launched.filter((result) => typeof result !== "string");
 	const unlaunched = launched.filter((result) => typeof result === "string");
+	await closeAll(browsers);
 	if (unlaunched.length > 0) {
 		unlaunched.forEach(log);
-		await closeAll(browsers);
 		return 1;
 	}
 	// Resolved because macOS's temp directory is a symlink, which Vite would see as two paths.
@@ -277,8 +290,7 @@ const main = async (args: readonly string[]): Promise<number> => {
 	const failures =
 		built.length > 0 || !wanted.includes("starlight")
 			? built
-			: await runChecks(join(dirOf("starlight"), "dist"), browsers, selected);
-	await closeAll(browsers);
+			: await runChecks(join(dirOf("starlight"), "dist"), names, selected);
 
 	failures.forEach(log);
 	if (args.includes("--keep")) log(`kept ${temp}`);

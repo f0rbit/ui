@@ -61,6 +61,7 @@ CHANGELOG.md           # per-release notes + migration table
 - `docs-kit.css` is in the `components` layer, which the library's `utilities` outrank: undoing a utility (Starlight's `.sr-only` words) has to sit in `@layer utilities`.
 - Give grouped `ApiTable`s `client:load`. A `client:visible` one shows unfiltered rows until scrolled to, then shrinks, which leaves outline jumps short.
 - WebKit's default Tab reaches only selects, inputs and summaries, not links or buttons: walk those with Alt+Tab. It doesn't focus a clicked button either, so there is no focus to give back after a pointer-opened menu.
+- Disclosure markers are the Lucide chevron, drawn by `docs-kit.css` on every `<summary>` in article content and the outline (`checks/disclosure.ts` fails a native one). A forced-colours block repaints masks and transparent borders: name a system colour.
 - `DataTable` redraws every row for a new `rows` array, even with the same entries. In WebKit that moves a scrolled page, so keep the array stable across hydration.
 - The search handoff clicks Starlight's button and fills Pagefind's input synchronously (the palette has closed and flushed first). Verified in Chromium and WebKit.
 - `--sl-color-gray-5` maps to `--bg-alt`, a surface, but Starlight also draws lines with it. Article table rows are re-ruled in `--border`; quote, `<details>`, tab, link card and file tree lines still use it.

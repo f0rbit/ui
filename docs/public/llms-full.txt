@@ -8750,7 +8750,7 @@ export function AvatarGroup(props: AvatarGroupProps) {
 import { For, Match, Show, Switch, omit } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
-import { IconChevronLeft, IconChevronRight } from "./icon";
+import { IconChevronLeft, IconChevronRight, IconMore } from "./icon";
 
 export type PaginationItem = number | "ellipsis";
 
@@ -8875,7 +8875,7 @@ export function Pagination(props: PaginationProps) {
 								when={typeof item === "number" ? item : undefined}
 								fallback={
 									<span class="pagination-ellipsis" aria-hidden="true">
-										…
+										<IconMore size="1em" />
 									</span>
 								}
 							>
@@ -18203,8 +18203,39 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 			center / contain no-repeat;
 	}
 
+	/* Forced colours repaint a background with the page's, which would leave no chevron. */
+	@media (forced-colors: active) {
+		.select-wrap::after {
+			forced-color-adjust: none;
+			background: CanvasText;
+		}
+
+		.select-wrap:has(select:disabled)::after {
+			background: GrayText;
+		}
+	}
+
 	.select-wrap:has(.select:disabled)::after {
 		opacity: var(--opacity-disabled);
+	}
+
+	.input[type="search"]::-webkit-search-cancel-button {
+		-webkit-appearance: none;
+		appearance: none;
+		width: 1rem;
+		height: 1rem;
+		margin-inline-start: var(--space-2xs);
+		cursor: pointer;
+		background: var(--fg-faint);
+		-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E") center / contain no-repeat;
+		mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E") center / contain no-repeat;
+	}
+
+	@media (forced-colors: active) {
+		.input[type="search"]::-webkit-search-cancel-button {
+			forced-color-adjust: none;
+			background: CanvasText;
+		}
 	}
 
 	.label {
@@ -21481,8 +21512,9 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		white-space: nowrap;
 	}
 
+	/* Hidden rather than transparent: forced colours repaint a transparent colour. */
 	.time-axis-tick[data-hidden] .time-axis-label {
-		color: transparent;
+		visibility: hidden;
 	}
 
 	/* timeline */
@@ -22320,6 +22352,14 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		vertical-align: bottom;
 	}
 
+	/* Forced colours paint a transparent border, which would block out the durations under it. */
+	@media (forced-colors: active) {
+		.waterfall-lane,
+		.waterfall-table .waterfall-axis-cell {
+			border-right-color: Canvas;
+		}
+	}
+
 	/* The strip is its own container so that labels answer to the lane, which extra columns can
 	   narrow however wide the component is. The minimum keeps the start and end labels apart;
 	   the font size makes `ch` the label's character. */
@@ -22415,13 +22455,13 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 	   TimeAxis hidden-label contract), in a narrow component and in any lane under 260px. */
 	@container waterfall (max-width: 499px) {
 		.waterfall .time-axis-tick:not([data-edge]) .time-axis-label {
-			color: transparent;
+			visibility: hidden;
 		}
 	}
 
 	@container waterfall-lane (max-width: 259px) {
 		.waterfall .time-axis-tick:not([data-edge]) .time-axis-label {
-			color: transparent;
+			visibility: hidden;
 		}
 	}
 

@@ -122,6 +122,8 @@ const { title, summary, start, links = [], example } = Astro.props;
 		border-color: var(--accent);
 		color: var(--bg);
 		font-weight: var(--font-semibold);
+		/* The arrow's own padding adds to this: about 5.5px shows. */
+		gap: 0.25em;
 		text-decoration: none;
 	}
 

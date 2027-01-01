@@ -4,6 +4,7 @@
 import { Badge, Button, DataTable, Empty, Input, Select, type DataTableColumn } from "@f0rbit/ui";
 import type { JSX } from "@solidjs/web";
 import { For, Show, createMemo, createSignal, flush, onSettled } from "solid-js";
+import { anchorOf } from "./api-anchor";
 import type { ApiEntry } from "./api-types";
 
 export type { ApiEntry, ApiKind } from "./api-types";
@@ -71,12 +72,6 @@ const resetPageFilter = () => {
 
 const levelOf = (node: Element) => (/^H[2-6]$/.test(node.tagName) ? Number(node.tagName.slice(1)) : undefined);
 
-// Compared as URLs, so that a percent-encoded hash needs no decoding.
-const headingOf = (hash: string) =>
-	[...document.querySelectorAll(":is(h2, h3, h4, h5, h6)[id]")].find(
-		(heading) => new URL(`#${heading.id}`, window.location.href).hash === hash,
-	);
-
 /** The group tables between a heading and the next one of its level or higher. */
 const tablesUnder = (heading: Element): Element[] => {
 	const nodes = [...document.querySelectorAll("h2, h3, h4, h5, h6, [data-api-group]")];
@@ -97,14 +92,14 @@ const filteredAway = (heading: Element, groups: readonly Group[]) => {
 	);
 };
 
-/** Clears the page filter if it hides the group at `hash`, and returns that group's heading. */
+/** Clears the page filter if it hides the group at `hash`, and returns the element the hash names. */
 const reveal = (hash: string, groups: readonly Group[]) => {
-	const heading = headingOf(hash);
-	if (!heading || !filteredAway(heading, groups)) return undefined;
+	const anchor = anchorOf(hash);
+	if (!anchor || !filteredAway(anchor.heading, groups)) return undefined;
 	resetPageFilter();
-	// The rows must be back before anything scrolls to the heading.
+	// The rows must be back before anything scrolls to the anchor.
 	flush();
-	return heading;
+	return anchor.target;
 };
 
 /** The hash of a click that is about to move within this page. */

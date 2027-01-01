@@ -146,8 +146,12 @@ const readPage = (html: string, site: string): Page => {
 	const open = (element: HTMLRewriterTypes.Element): void => {
 		const tag = element.tagName;
 		const frame = frameOf(element, top());
-		boundary(tag);
-		if (tag === "br") buffer.push(" ");
+		// What is hidden does not split the text around it either: an icon's shapes are not blocks.
+		const split = (): void => {
+			if (!frame.hidden) boundary(tag);
+		};
+		split();
+		if (tag === "br" && !frame.hidden) buffer.push(" ");
 		const href = tag === "a" || tag === "area" ? element.getAttribute("href") : null;
 		if (href !== null && !frame.hidden && frame.region !== undefined)
 			links.push({ region: frame.region, url: resolveLink(decode(href), site) });
@@ -161,7 +165,7 @@ const readPage = (html: string, site: string): Page => {
 		const depth = stack.length;
 		stack.push(frame);
 		element.onEndTag(() => {
-			boundary(tag);
+			split();
 			// Truncating also closes any child that never had an end tag of its own.
 			stack.splice(depth);
 		});

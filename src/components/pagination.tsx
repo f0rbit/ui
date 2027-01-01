@@ -1,7 +1,7 @@
 import { For, Match, Show, Switch, omit } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
-import { IconChevronLeft, IconChevronRight } from "./icon";
+import { IconChevronLeft, IconChevronRight, IconMore } from "./icon";
 
 export type PaginationItem = number | "ellipsis";
 
@@ -126,7 +126,7 @@ export function Pagination(props: PaginationProps) {
 								when={typeof item === "number" ? item : undefined}
 								fallback={
 									<span class="pagination-ellipsis" aria-hidden="true">
-										…
+										<IconMore size="1em" />
 									</span>
 								}
 							>

@@ -251,6 +251,14 @@
 	vertical-align: bottom;
 }
 
+/* Forced colours paint a transparent border, which would block out the durations under it. */
+@media (forced-colors: active) {
+	.waterfall-lane,
+	.waterfall-table .waterfall-axis-cell {
+		border-right-color: Canvas;
+	}
+}
+
 /* The strip is its own container so that labels answer to the lane, which extra columns can
    narrow however wide the component is. The minimum keeps the start and end labels apart;
    the font size makes `ch` the label's character. */
@@ -346,13 +354,13 @@
    TimeAxis hidden-label contract), in a narrow component and in any lane under 260px. */
 @container waterfall (max-width: 499px) {
 	.waterfall .time-axis-tick:not([data-edge]) .time-axis-label {
-		color: transparent;
+		visibility: hidden;
 	}
 }
 
 @container waterfall-lane (max-width: 259px) {
 	.waterfall .time-axis-tick:not([data-edge]) .time-axis-label {
-		color: transparent;
+		visibility: hidden;
 	}
 }
 

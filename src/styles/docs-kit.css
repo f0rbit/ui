@@ -123,6 +123,68 @@
 		}
 	}
 
+	/* Disclosures: the Lucide chevron in place of the browser's triangle and Starlight's carets. It
+	   covers the outline and every <summary> in article content, demos included. */
+	summary:where(:is([data-docs-outline], .sl-markdown-content) summary:not(starlight-file-tree summary)) {
+		list-style: none;
+	}
+
+	summary:where(
+		:is([data-docs-outline], .sl-markdown-content) summary:not(starlight-file-tree summary)
+	)::-webkit-details-marker {
+		display: none;
+	}
+
+	summary:where(:is([data-docs-outline], .sl-markdown-content) summary:not(starlight-file-tree summary))::before {
+		content: "";
+		display: inline-block;
+		background-color: currentColor;
+		mask: var(--docs-icon-chevron-right) center / contain no-repeat;
+	}
+
+	/* Markdown's own summaries keep Starlight's marker box; the rest had the browser's. */
+	summary:where([data-docs-outline] summary, .sl-markdown-content .not-content summary)::before {
+		width: 1em;
+		height: 1em;
+		margin-inline-end: 0.25em;
+		vertical-align: -0.125em;
+	}
+
+	[dir="rtl"]
+		summary:where(:is([data-docs-outline], .sl-markdown-content) summary:not(starlight-file-tree summary))::before {
+		transform: rotate(180deg);
+	}
+
+	details[open]
+		> summary:where(:is([data-docs-outline], .sl-markdown-content) summary:not(starlight-file-tree summary))::before {
+		transform: rotate(90deg);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		summary:where(:is([data-docs-outline], .sl-markdown-content) summary:not(starlight-file-tree summary))::before {
+			transition: transform var(--transition);
+		}
+	}
+
+	/* Sidebar groups: Starlight's caret box and rotation, with the same chevron */
+	.sidebar-content summary .caret {
+		background-color: currentColor;
+		mask: var(--docs-icon-chevron-right) center / contain no-repeat;
+	}
+
+	.sidebar-content summary .caret > * {
+		display: none;
+	}
+
+	@media (forced-colors: active) {
+		summary:where(:is([data-docs-outline], .sl-markdown-content) summary:not(starlight-file-tree summary))::before,
+		.sidebar-content summary .caret {
+			forced-color-adjust: none;
+			/* The colour a summary's words get. */
+			background-color: LinkText;
+		}
+	}
+
 	[data-docs-jump] {
 		gap: var(--space-ms);
 	}

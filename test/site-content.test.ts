@@ -71,6 +71,12 @@ describe("readPage", () => {
 		expect(texts("<details open><summary>More</summary><p>inside</p></details>")).toEqual(["More", "inside"]);
 	});
 
+	test("a hidden icon's shapes do not split the text around it", () => {
+		const svg = `<svg aria-hidden="true"><path d="M5 12h14"></path><circle r="1"></circle></svg>`;
+		expect(texts(`<p><a href="/x">@f0rbit/forge ${svg}GitHub</a></p>`)).toEqual(["@f0rbit/forge GitHub"]);
+		expect(texts(`<a href="/x"><span>Play <span aria-hidden="true">${svg}</span></span></a>`)).toEqual(["Play"]);
+	});
+
 	test("reads placeholders, and skips text with no letters or digits", () => {
 		expect(texts(`<p>·</p><input placeholder="Search users"><p>→</p>`)).toEqual(["Search users"]);
 	});
