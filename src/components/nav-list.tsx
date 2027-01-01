@@ -13,6 +13,7 @@ import { dynamic, type JSX } from "@solidjs/web";
 import { ariaBool } from "./aria";
 import { Badge } from "./badge";
 import { Chevron } from "./chevron";
+import { focusByKey } from "./focus";
 import { slot } from "./slot";
 
 export type NavListProps = {
@@ -78,12 +79,16 @@ export function NavList(props: NavListProps) {
 		});
 	};
 
-	const moveStop = (target: HTMLElement | undefined) => {
-		if (!target) return;
+	const holdStop = (target: HTMLElement) => {
 		for (const el of rovingSet()) {
 			el.tabIndex = el === target ? 0 : -1;
 		}
-		target.focus();
+	};
+
+	const moveStop = (target: HTMLElement | undefined) => {
+		if (!target) return;
+		holdStop(target);
+		focusByKey(target);
 	};
 
 	const handleKeyDown = (e: KeyboardEvent) => {
@@ -119,7 +124,7 @@ export function NavList(props: NavListProps) {
 		const origin = rovingOrigin(e.target);
 		if (!origin || !nav_ref?.contains(origin) || !rovingSet().includes(origin)) return;
 		if (origin.tabIndex !== 0) {
-			moveStop(origin);
+			holdStop(origin);
 		}
 	};
 

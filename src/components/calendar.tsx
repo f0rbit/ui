@@ -11,6 +11,7 @@ import {
 	weekdayOf,
 } from "./calendar-date";
 import { Button } from "./button";
+import { focusByKey } from "./focus";
 import { IconChevronLeft, IconChevronRight } from "./icon";
 
 export type CalendarProps = {
@@ -150,7 +151,7 @@ export function Calendar(props: CalendarProps) {
 		// cells, whose refs register during the commit), so the target cell exists and can take
 		// focus right here — no queueMicrotask.
 		flush();
-		cellRefs.get(target)?.focus();
+		focusByKey(cellRefs.get(target));
 	};
 
 	const handleKeyDown = (event: KeyboardEvent) => {

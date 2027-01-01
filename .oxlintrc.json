@@ -1,4 +1,28 @@
 {
 	"extends": ["./node_modules/@f0rbit/oxlint-config/oxlintrc.json"],
-	"ignorePatterns": ["**/node_modules/**", "**/dist/**", "**/coverage/**", "docs/**", ".plans/**"]
+	"ignorePatterns": [
+		"**/node_modules/**",
+		"**/dist/**",
+		"**/coverage/**",
+		"docs/**",
+		".plans/**",
+		"test/kit/starlight-site/**",
+		"test/kit/plain-site/**",
+		"test/kit/app/**"
+	],
+	// Astro components keep Starlight's PascalCase names: the file name is the override or block name.
+	"overrides": [
+		{ "files": ["**/*.astro"], "rules": { "unicorn/filename-case": "off" } },
+		// The `virtual:f0rbit-docs/*` declarations are ambient, so a reference is the only way to pull them in.
+		{
+			"files": [
+				"src/starlight/Footer.astro",
+				"src/starlight/Head.astro",
+				"src/starlight/Mark.astro",
+				"src/starlight/SiteTitle.astro",
+				"src/starlight/pages.json.ts"
+			],
+			"rules": { "typescript/triple-slash-reference": "off" }
+		}
+	]
 }

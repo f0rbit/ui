@@ -1,0 +1,202 @@
+/* The home page's two demos and the row above the second. Unlayered, so the preview's rules beat the components' own. */
+
+/* The explorer link sits opposite the intro, and under it once they no longer fit. */
+.subject-head {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: var(--space-xs) var(--space-md);
+}
+
+.subject-head p {
+	margin: 0;
+	color: var(--fg-muted);
+}
+
+.subject-head a {
+	color: var(--fg-muted);
+	text-decoration: underline;
+	text-underline-offset: var(--space-2xs);
+}
+
+.button-example,
+.theme-playground {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--space-ml);
+	align-items: start;
+	/* Components inherit this, as in the docs' demo boxes. Without it they take the article's tighter text. */
+	line-height: 1.75;
+}
+
+.button-example-pane,
+.theme-controls,
+.theme-control {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	align-content: start;
+	gap: var(--space-md);
+}
+
+.button-example-line,
+.theme-swatches,
+.theme-line,
+.theme-preview-head,
+.theme-stats {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-ms);
+}
+
+.button-example .btn {
+	font-size: var(--text-xs);
+}
+
+.button-example-stage {
+	display: grid;
+	place-items: center;
+	min-height: 6rem;
+	background: var(--bg-alt);
+	border-radius: var(--radius);
+}
+
+.button-example-stage .btn {
+	font-size: var(--text-sm);
+}
+
+.button-example pre {
+	margin: 0;
+	padding: var(--space-md) var(--space-ml);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	background: var(--code-bg);
+	color: var(--code-fg);
+	border-radius: var(--radius);
+	font: var(--text-xs) / var(--text-sm-lh) var(--font-mono);
+}
+
+.button-example code {
+	font: inherit;
+}
+
+.button-example small {
+	font-size: var(--text-xs);
+	color: var(--fg-subtle);
+}
+
+@container demo (max-width: 38.5rem) {
+	.button-example {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-md);
+	}
+}
+
+.theme-playground {
+	grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+	gap: var(--space-lg);
+}
+
+.theme-control {
+	gap: var(--space-xs);
+}
+
+.theme-swatches {
+	gap: var(--space-xs);
+}
+
+.theme-swatches .theme-swatch {
+	display: grid;
+	place-items: center;
+	width: 2rem;
+	height: 2rem;
+	padding: 0;
+	border: 1px solid var(--border-card);
+	border-radius: var(--radius);
+	background: var(--bg);
+}
+
+.theme-swatches .theme-swatch[aria-pressed="true"] {
+	border: 2px solid var(--fg);
+	background: var(--bg);
+}
+
+.theme-swatch-dot {
+	display: block;
+	width: 1rem;
+	height: 1rem;
+	border-radius: var(--radius-full);
+	background: var(--sample);
+}
+
+.theme-captions {
+	display: flex;
+	justify-content: space-between;
+	font-size: var(--text-xs);
+	color: var(--fg-subtle);
+}
+
+.theme-preview.card {
+	gap: var(--space-md);
+	border-radius: var(--radius);
+}
+
+.theme-preview-head {
+	justify-content: space-between;
+}
+
+.theme-preview h3,
+.theme-preview p {
+	margin: 0;
+}
+
+.theme-preview h3 {
+	font-size: var(--text-base);
+	line-height: var(--text-base-lh);
+	font-weight: var(--font-semibold);
+}
+
+.theme-stats,
+.theme-line {
+	gap: var(--space-md);
+}
+
+.theme-stats > .stat {
+	flex: 1;
+}
+
+.theme-preview .stat-value {
+	font-size: var(--text-lg);
+}
+
+.theme-preview .status-dot {
+	background: var(--accent);
+}
+
+.theme-preview .theme-submit {
+	border-color: var(--accent);
+	background: color-mix(in oklab, var(--accent) 12%, var(--bg));
+	color: var(--fg);
+}
+
+.theme-preview .theme-submit:hover {
+	background: color-mix(in oklab, var(--accent) 18%, var(--bg));
+}
+
+/* Still in the accessibility tree while empty, without leaving a second gap. */
+.theme-status {
+	font-size: var(--text-xs);
+	color: var(--fg-subtle);
+}
+
+.theme-status:empty {
+	margin-top: calc(-1 * var(--space-md));
+}
+
+@media (max-width: 55rem) {
+	.theme-playground {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-md);
+	}
+}

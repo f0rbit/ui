@@ -1,6 +1,7 @@
 import { createContext, createMemo, createSignal, omit, untrack, useContext } from "solid-js";
 import { type JSX } from "@solidjs/web";
 import { Collapsible, type CollapsibleHeadingLevel } from "./collapsible";
+import { focusByKey } from "./focus";
 
 export type AccordionHeadingLevel = CollapsibleHeadingLevel;
 
@@ -73,7 +74,7 @@ const navigateTriggers = (root: HTMLElement | undefined, event: KeyboardEvent) =
 	const target = nextTriggerIndex(event.key, index, list.length);
 	if (target === null) return;
 	event.preventDefault();
-	list[target].focus();
+	focusByKey(list[target]);
 };
 
 function AccordionFrame(props: {

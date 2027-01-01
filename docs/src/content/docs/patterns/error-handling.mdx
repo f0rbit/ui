@@ -158,7 +158,7 @@ function DataList(props: { items: Item[]; loading: boolean; error?: Error }) {
         <Empty
           icon={<AlertCircleIcon />}
           title="Unable to load items"
-          description={props.error.message}
+          description={props.error?.message}
         >
           <Button variant="primary" onClick={() => refetch()}>Retry</Button>
         </Empty>

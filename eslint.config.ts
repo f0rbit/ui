@@ -23,5 +23,34 @@ export default define_lint_config({
 			files: ["test/hydration.ts"],
 			rules: { "no-console": "off" },
 		},
+		{
+			// ESLint has no Astro parser here (oxlint still checks the frontmatter). Fixture sites are built
+			// from a tarball elsewhere; the other two only type-resolve inside Astro.
+			ignores: [
+				"**/*.astro",
+				"test/kit/starlight-site/**",
+				"test/kit/plain-site/**",
+				"test/kit/app/**",
+				"src/starlight/pages.json.ts",
+				"src/starlight/virtual.d.ts",
+			],
+		},
+		{
+			// The root tsconfig excludes the docs kit, so the project service can't find these files.
+			// test/tsconfig.json includes them.
+			files: ["src/starlight/**/*.{ts,tsx}", "src/landing/**/*.ts"],
+			languageOptions: {
+				parserOptions: {
+					projectService: false,
+					project: "./test/tsconfig.json",
+				},
+			},
+		},
+		{
+			// Components shipped as source must use the built library: compiling its source in a
+			// consumer's build breaks hydration.
+			files: ["src/starlight/**/*.tsx"],
+			rules: { "no-restricted-imports": "off" },
+		},
 	],
 });

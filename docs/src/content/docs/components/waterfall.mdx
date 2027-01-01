@@ -12,9 +12,9 @@ import { getComponent } from '../../../data/components';
 ## Usage
 
 ```tsx
-import { Waterfall } from "@f0rbit/ui";
+import { Waterfall, type WaterfallSpan } from "@f0rbit/ui";
 
-const spans = [
+const spans: WaterfallSpan[] = [
   {
     id: "root", label: "POST /runs", start: 0, duration: 920,
     children: [
@@ -52,6 +52,22 @@ One element holds the tab stop at a time. Keys from the toggle button or any con
 ## Windowing
 
 `virtual={{ height, rowHeight }}` renders only the visible window through a fixed-height scroller. Rows are exactly `rowHeight` px and never wrap; `aria-rowindex` and `aria-rowcount` carry each row's real position while the rest is virtual.
+
+## Selection follows focus
+
+By default, moving with the keyboard does not select. With `selectionFollowsFocus`, any key that moves focus to another row also selects it: the arrows, `Home`, `End`, `PageUp`, `PageDown` and type-ahead. Use it when the selection drives a detail pane that is cheap to redraw. Tabbing into the table selects nothing, and `Enter` or `Space` still clear the selected row.
+
+## Label column header
+
+`labelHeader` replaces the `span` heading over the row names, which is also that column header's accessible name.
+
+```tsx
+import { Waterfall, type WaterfallSpan } from "@f0rbit/ui";
+
+const spans: WaterfallSpan[] = [{ id: "lint", label: "lint", start: 200, duration: 600 }];
+
+<Waterfall spans={spans} label="run steps" labelHeader="Step" selectionFollowsFocus />;
+```
 
 ## Time axis helpers
 

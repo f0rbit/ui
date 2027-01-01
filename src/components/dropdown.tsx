@@ -2,6 +2,7 @@ import { Show, createContext, createSignal, createUniqueId, omit, useContext } f
 import type { JSX } from "@solidjs/web";
 import { ariaBool } from "./aria";
 import type { AnchorTarget } from "./anchor";
+import { focusByKey } from "./focus";
 import { slot } from "./slot";
 import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
 
@@ -120,7 +121,7 @@ export function createMenu(anchor: MenuAnchorOptions): MenuController {
 		const index = active instanceof HTMLElement ? items.indexOf(active) : -1;
 		const next =
 			index === -1 ? (direction === 1 ? 0 : items.length - 1) : (index + direction + items.length) % items.length;
-		items.at(next)?.focus();
+		focusByKey(items.at(next));
 	};
 
 	const handleMenuKeyDown = (e: KeyboardEvent) => {
@@ -136,10 +137,10 @@ export function createMenu(anchor: MenuAnchorOptions): MenuController {
 			moveFocus(-1);
 		} else if (e.key === "Home") {
 			e.preventDefault();
-			focusMenuItem("first");
+			focusByKey(menuItems().at(0));
 		} else if (e.key === "End") {
 			e.preventDefault();
-			focusMenuItem("last");
+			focusByKey(menuItems().at(-1));
 		}
 	};
 

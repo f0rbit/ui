@@ -16,7 +16,9 @@ import { getComponent } from '../../../data/components';
 ```tsx
 import { DataTable } from "@f0rbit/ui";
 
-<DataTable
+type Run = { id: string; duration: number; durationMs: number; status: string };
+
+<DataTable<Run>
   label="Runs"
   rows={runs()}
   rowKey={(run) => run.id}
@@ -40,7 +42,7 @@ sortability and order are announced by the header button and `aria-sort`, so the
 label state keep their tested contrast pairs.
 
 ```tsx
-<DataTable
+<DataTable<Run>
   label="Runs"
   rows={runs()}
   rowKey={(run) => run.id}
@@ -68,7 +70,7 @@ selected; the header select-all shows on table hover/focus or once anything is s
 the same focus/selection rules, and tapping a row's invisible select cell still toggles it.
 
 ```tsx
-<DataTable
+<DataTable<Run>
   label="Runs"
   rows={runs()}
   rowKey={(run) => run.id}
@@ -98,7 +100,7 @@ fixed-height scroller with a sticky header. The table stays a native `<table>` w
 computed from the initial scroll position, so SSR and hydration agree.
 
 ```tsx
-<DataTable
+<DataTable<Run>
   label="Runs"
   rows={tenThousandRuns()}
   rowKey={(run) => run.id}

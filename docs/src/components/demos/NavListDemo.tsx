@@ -28,6 +28,9 @@ export function NavListDemo() {
 	return (
 		<DemoContainer title="NavList">
 			<div id="nav-list-demo">
+				{/* Targets for the demo's links */}
+				<span id="hacker-news" />
+				<span id="lobsters" />
 				<NavList label="Demo sections" value={current()} onValueChange={setCurrent}>
 					<ul class="nav-items">
 						<NavItem value="inbox" leading={<InboxIcon />} count={12}>

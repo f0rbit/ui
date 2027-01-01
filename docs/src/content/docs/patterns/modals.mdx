@@ -73,8 +73,11 @@ When the confirm runs something async, [`AlertDialog`](/ui/components/alert-dial
 when the action rejects, and a promise that always settles (`false` on Cancel or Escape):
 
 ```tsx
-const confirmed = await confirmDialog({ title: "Deploy to production?", onConfirm: () => deploy() });
-if (!confirmed) return;
+const release = async () => {
+  const confirmed = await confirmDialog({ title: "Deploy to production?", onConfirm: () => deploy() });
+  if (!confirmed) return;
+  announceRelease();
+};
 ```
 
 ## Confirm with a code
@@ -416,9 +419,12 @@ function OnboardingModal() {
         <ModalTitle>Get Started</ModalTitle>
       </ModalHeader>
       <ModalBody>
-        <Stepper current={step()}>
-          {steps.map((label) => (
-            <Step>{label}</Step>
+        <Stepper>
+          {steps.map((label, index) => (
+            <Step
+              title={label}
+              status={index < step() ? "completed" : index === step() ? "current" : "upcoming"}
+            />
           ))}
         </Stepper>
 

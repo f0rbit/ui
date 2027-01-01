@@ -145,12 +145,14 @@ const onRowKey = (id: string, event: KeyboardEvent) => {
 ```tsx
 import type { TreeNodeState } from "@f0rbit/ui";
 
-<Tree
+type Post = { text: string };
+
+<Tree<Post>
   nodes={posts}
   renderNode={(node, depth, state) => <span>{node.label}</span>}
   renderBody={(node, depth, state) => (
     <div>
-      <p>{node.data.text}</p>
+      <p>{node.data?.text}</p>
       {!state.expanded && state.childCount > 0 && (
         <p>{state.childCount} replies hidden</p>
       )}

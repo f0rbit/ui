@@ -129,6 +129,7 @@ export {
 	type CommandPaletteProps,
 	type CommandPaletteCommand,
 	type CommandPaletteOrder,
+	type CommandPaletteQueryAction,
 } from "./components/command-palette";
 export {
 	Combobox,

@@ -1,0 +1,21 @@
+---
+---
+
+<dl class="kv kv-bare fact-list">
+	<slot />
+</dl>
+
+<style>
+	.fact-list {
+		display: grid;
+		grid-template-columns: 12rem minmax(0, 1fr);
+		margin: 0;
+		overflow: visible;
+	}
+
+	@media (max-width: 37.5rem) {
+		.fact-list {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+</style>

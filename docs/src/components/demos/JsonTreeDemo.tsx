@@ -40,6 +40,13 @@ export function JsonTreeDemo() {
     },
   };
 
+  const snapshot: JsonValue = {
+    content_hash: "9f2c1b7ae4d05c3386a1f0b92d7e4c15a8b36f0d2e9c47b1a5d8f36c0b2e71a4",
+    artifact_url:
+      "https://devpad-pipelines.dev-818.workers.dev/artifacts/anthropic-search/vs_01JF8Q2W0R7Y3K9M4N6P8T2X5Z/worker.js",
+    a_rather_long_key_that_also_has_to_wrap_on_a_phone: "promoted_from",
+  };
+
   return (
     <DemoContainer title="JsonTree">
       <div class="demo-section" id="json-tree-demo" data-clipboard={lastCopy()}>
@@ -61,6 +68,12 @@ export function JsonTreeDemo() {
         <h4>long values truncate</h4>
         <p class="demo-hint">Long keys and values ellipsize inside the row — the page never scrolls sideways.</p>
         <JsonTree value={deploy} label="deploy" rootName="deploy" />
+      </div>
+
+      <div class="demo-section" id="json-tree-wrap-demo">
+        <h4>long values wrap</h4>
+        <p class="demo-hint">With wrap, hashes and URLs break onto further lines and stay readable.</p>
+        <JsonTree value={snapshot} label="snapshot" rootName="snapshot" wrap />
       </div>
     </DemoContainer>
   );

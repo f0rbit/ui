@@ -130,6 +130,11 @@
 	border-inline-start: 1px solid var(--code-border);
 }
 
+/* Without number columns the +/− glyph needs its own space from the box and the divider. */
+.diff-view-table[data-line-numbers="false"] td.diff-mark {
+	padding-inline-start: var(--space-xs);
+}
+
 .diff-fold-btn {
 	display: flex;
 	align-items: center;

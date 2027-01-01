@@ -2,7 +2,12 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { JSX } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
 import { cleanup, fireEvent, render, within } from "../../test/solid";
-import { CommandPalette, type CommandPaletteCommand, type CommandPaletteOrder } from "./command-palette";
+import {
+	CommandPalette,
+	type CommandPaletteCommand,
+	type CommandPaletteOrder,
+	type CommandPaletteQueryAction,
+} from "./command-palette";
 import { Kbd } from "./kbd";
 
 afterEach(cleanup);
@@ -644,5 +649,301 @@ describe("CommandPalette ranking (mockup #34, query 'bo')", () => {
 		// Actions now holds only Copy (best 3), so it buckets last.
 		expect(groupLabels(base)).toEqual(["Go to", "Items", "Actions"]);
 		expect(input.getAttribute("aria-activedescendant")).toBe(`${baseId}-bookmarks`);
+	});
+});
+
+// The 1.4.2 markup of an open palette, with the generated id base written as "ID".
+const MARKUP_1_4_2 = [
+	'<div class="overlay" role="presentation" data-placement="center">',
+	'<dialog class="modal command-palette" open="" aria-modal="true" aria-label="Command palette" tabindex="-1">',
+	'<div class="command-palette-search">',
+	'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" ',
+	'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon">',
+	'<circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>',
+	'<input type="text" class="command-palette-input" role="combobox" aria-expanded="true" aria-autocomplete="list" ',
+	'aria-controls="ID-list" aria-activedescendant="ID-a" placeholder="Type a command…"></div>',
+	'<div class="command-palette-list" role="listbox" id="ID-list" aria-label="Command palette">',
+	'<div role="option" class="command-palette-option" id="ID-a" aria-selected="true">Alpha<!----><!----></div>',
+	'<div role="group" aria-labelledby="ID-group-0">',
+	'<div class="group-label command-palette-group-label" role="presentation" id="ID-group-0">G</div>',
+	'<div role="option" class="command-palette-option" id="ID-b" aria-selected="false">Beta<!----><!----></div>',
+	"</div></div>",
+	'<div class="command-palette-footer"><span><kbd class="kbd">↑</kbd><!----><kbd class="kbd">↓</kbd> navigate</span>',
+	'<span><kbd class="kbd">↵</kbd> run</span><span><kbd class="kbd">esc</kbd> close</span></div>',
+	"</dialog></div>",
+].join("");
+
+const searchRow = (query: string) => ({ id: "docs-search", label: `Search the docs for “${query}”` });
+
+type QueryOptions = {
+	command?: CommandPaletteQueryAction["command"];
+	order?: CommandPaletteOrder;
+};
+
+const plainCommands: CommandPaletteCommand[] = [
+	{ id: "a", label: "Alpha" },
+	{ id: "b", label: "Beta", group: "G" },
+];
+
+/** Opened from a focused button; records each handler with what the page looked like at that moment. */
+const openQuery = (options: QueryOptions = {}) => {
+	const events: string[] = [];
+	const ranked: string[] = [];
+	const atRun: Array<{ dialog: boolean; focus: string | null | undefined }> = [];
+	const rendered = render(() => {
+		const [open, setOpen] = createSignal(false);
+		return (
+			<>
+				<button type="button" onClick={() => setOpen(true)}>
+					opener
+				</button>
+				<CommandPalette
+					open={open()}
+					onClose={() => {
+						events.push("close");
+						setOpen(false);
+					}}
+					onRun={(command) => {
+						events.push(`run:${command.id}`);
+					}}
+					commands={plainCommands}
+					order={options.order}
+					rank={(query, command) => {
+						ranked.push(command.id);
+						return command.label.toLowerCase().includes(query.toLowerCase()) ? 0 : null;
+					}}
+					queryAction={{
+						command: options.command ?? searchRow,
+						onRun: (query) => {
+							events.push(`query:${query}`);
+							atRun.push({
+								dialog: document.querySelector("dialog") !== null,
+								focus: document.activeElement?.textContent,
+							});
+						},
+					}}
+				/>
+			</>
+		);
+	});
+	const screen = within(rendered.baseElement);
+	const opener = screen.getByRole("button", { name: "opener" });
+	opener.focus();
+	fireEvent.click(opener);
+	const input = screen.getByRole("combobox");
+	const baseId = screen.getByRole("listbox").id.replace(/-list$/, "");
+	const type = (value: string) => fireEvent.input(input, { target: { value } });
+	const press = (key: "ArrowDown" | "ArrowUp" | "Enter") => fireEvent.keyDown(input, { key });
+	const current = () => input.getAttribute("aria-activedescendant")?.slice(baseId.length + 1) ?? null;
+	const rows = () => optionIds(rendered.baseElement).map((id) => id.slice(baseId.length + 1));
+	const row = () => rowOf(rendered.baseElement, baseId, "docs-search");
+	return { screen, base: rendered.baseElement, events, ranked, atRun, input, type, press, current, rows, row };
+};
+
+describe("CommandPalette queryAction", () => {
+	test("without queryAction the open palette's markup is that of 1.4.2", () => {
+		const rendered = render(() => (
+			<CommandPalette open onClose={() => undefined} onRun={() => undefined} commands={plainCommands} />
+		));
+		const markup = rendered.baseElement.querySelector(".overlay")?.outerHTML ?? "";
+		const base = rendered.baseElement.querySelector('[role="listbox"]')?.id.replace(/-list$/, "") ?? "";
+		expect(markup.replaceAll(base, "ID")).toBe(MARKUP_1_4_2);
+	});
+
+	test("an empty query has the row last, with the first command still highlighted", () => {
+		const { rows, current, row } = openQuery();
+		expect(rows()).toEqual(["a", "b", "docs-search"]);
+		expect(current()).toBe("a");
+		expect(row().textContent).toBe("Search the docs for “”");
+		expect(row().closest('[role="group"]') === null).toBe(true);
+	});
+
+	test('order "group": results keep their order and highlight', () => {
+		const { rows, current, type } = openQuery({ order: "group" });
+		type("bet");
+		expect(rows()).toEqual(["b", "docs-search"]);
+		expect(current()).toBe("b");
+		type("a");
+		expect(rows()).toEqual(["a", "b", "docs-search"]);
+		expect(current()).toBe("a");
+	});
+
+	test('order "ranked": results keep their order and highlight', () => {
+		const { rows, current, type } = openQuery({ order: "ranked" });
+		type("bet");
+		expect(rows()).toEqual(["b", "docs-search"]);
+		expect(current()).toBe("b");
+		type("a");
+		expect(rows()).toEqual(["a", "b", "docs-search"]);
+		expect(current()).toBe("a");
+	});
+
+	test("rank never receives the row", () => {
+		const { ranked, type } = openQuery();
+		type("alp");
+		expect([...new Set(ranked)].toSorted()).toEqual(["a", "b"]);
+	});
+
+	test("a whitespace-only query is passed on as typed", () => {
+		const { type, press, rows, events, screen } = openQuery();
+		type("   ");
+		expect(rows()).toEqual(["docs-search"]);
+		expect(screen.getByText("No matches")).toBeDefined();
+		press("Enter");
+		expect(events).toEqual(["close", "query:   "]);
+	});
+
+	test("with no matches the row is highlighted under the empty state and Enter runs it", () => {
+		const { type, press, current, events, screen } = openQuery();
+		type("  Zed  ");
+		expect(screen.getByText("No matches")).toBeDefined();
+		expect(current()).toBe("docs-search");
+		press("Enter");
+		expect(events).toEqual(["close", "query:  Zed  "]);
+	});
+
+	test("the palette is gone and focus is back on the opener before onRun is called", () => {
+		const { type, press, atRun } = openQuery();
+		type("zed");
+		press("Enter");
+		expect(atRun).toEqual([{ dialog: false, focus: "opener" }]);
+	});
+
+	test.each([
+		["the query row", "zed"],
+		["an ordinary command", ""],
+	])("Enter on %s is consumed, so it cannot also press the refocused opener", (_, typed) => {
+		const { type, input } = openQuery();
+		type(typed);
+		const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+		input.dispatchEvent(event);
+		flush();
+		expect(event.defaultPrevented).toBe(true);
+	});
+
+	test("a command still runs before the close and never reaches queryAction", () => {
+		const { press, events } = openQuery();
+		press("Enter");
+		expect(events).toEqual(["run:a", "close"]);
+	});
+
+	test("the arrow keys wrap through the row in both directions", () => {
+		const { press, current } = openQuery();
+		press("ArrowUp");
+		expect(current()).toBe("docs-search");
+		press("ArrowDown");
+		expect(current()).toBe("a");
+		press("ArrowDown");
+		press("ArrowDown");
+		expect(current()).toBe("docs-search");
+	});
+
+	test("the row on its own stays highlighted through the arrow keys", () => {
+		const { type, press, current } = openQuery();
+		type("zed");
+		press("ArrowDown");
+		press("ArrowUp");
+		expect(current()).toBe("docs-search");
+	});
+
+	test("the pointer highlights the row and a click runs it", () => {
+		const { type, current, row, events, atRun } = openQuery();
+		type("a");
+		fireEvent.pointerMove(row());
+		expect(current()).toBe("docs-search");
+		fireEvent.click(row(), { detail: 1 });
+		expect(events).toEqual(["close", "query:a"]);
+		expect(atRun).toEqual([{ dialog: false, focus: "opener" }]);
+	});
+
+	test("a query that changes while the row is highlighted", () => {
+		const { type, press, current, row, events } = openQuery();
+		press("ArrowUp");
+		type("al");
+		// With results, a new query goes back to the first of them.
+		expect(current()).toBe("a");
+		type("zed");
+		expect(current()).toBe("docs-search");
+		type("zedd");
+		expect(current()).toBe("docs-search");
+		expect(row().getAttribute("aria-selected")).toBe("true");
+		expect(row().textContent).toBe("Search the docs for “zedd”");
+		press("Enter");
+		expect(events).toEqual(["close", "query:zedd"]);
+	});
+
+	test("a very long query is carried whole", () => {
+		const long = "x".repeat(5000);
+		const { type, press, row, events } = openQuery();
+		type(long);
+		expect(row().textContent === `Search the docs for “${long}”`).toBe(true);
+		press("Enter");
+		expect(events.at(-1) === `query:${long}`).toBe(true);
+	});
+
+	test("null means no row for that query", () => {
+		const { type, press, rows, current, events } = openQuery({
+			command: (query) => (query.trim() === "" ? null : searchRow(query)),
+		});
+		expect(rows()).toEqual(["a", "b"]);
+		type("   ");
+		expect(rows()).toEqual([]);
+		expect(current()).toBeNull();
+		press("Enter");
+		expect(events).toEqual([]);
+		type("zed");
+		expect(rows()).toEqual(["docs-search"]);
+		type("");
+		expect(rows()).toEqual(["a", "b"]);
+	});
+
+	test("a disabled row is shown, skipped and inert", () => {
+		const { type, press, current, row, events } = openQuery({
+			command: (query) => ({ ...searchRow(query), disabled: true }),
+		});
+		press("ArrowUp");
+		expect(current()).toBe("b");
+		type("zed");
+		expect(row().getAttribute("aria-disabled")).toBe("true");
+		expect(current()).toBeNull();
+		press("Enter");
+		fireEvent.click(row(), { detail: 1 });
+		expect(events).toEqual([]);
+	});
+
+	test("the row takes a description and a shortcut", () => {
+		const { row } = openQuery({
+			command: (query) => ({ ...searchRow(query), description: "Full text", shortcut: <Kbd>S</Kbd> }),
+		});
+		expect(referenced(row(), "aria-labelledby")).toEqual(["Search the docs for “”"]);
+		expect(referenced(row(), "aria-describedby")).toEqual(["Full text", "S"]);
+	});
+
+	test("command is not called while the palette is closed", () => {
+		const asked: string[] = [];
+		render(() => (
+			<CommandPalette
+				open={false}
+				onClose={() => undefined}
+				onRun={() => undefined}
+				commands={[]}
+				queryAction={{
+					command: (query) => {
+						asked.push(query);
+						return searchRow(query);
+					},
+					onRun: () => undefined,
+				}}
+			/>
+		));
+		expect(asked).toEqual([]);
+	});
+
+	test("arrowing to the row scrolls it into view", () => {
+		const { base, press } = openQuery();
+		const list = stubLayout(base, 60);
+		press("ArrowUp");
+		// a 0–40, header 40–60, b 60–100, the row 100–140.
+		expect(list.scrollTop).toBe(80);
 	});
 });

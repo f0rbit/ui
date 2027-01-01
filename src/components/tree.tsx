@@ -3,6 +3,7 @@ import type { JSX } from "@solidjs/web";
 import { ariaBool } from "./aria";
 import { Chevron } from "./chevron";
 import { Button } from "./button";
+import { focusByKey } from "./focus";
 import { flattenVisible, type FlatVisibleRow } from "./tree-flatten";
 
 export type TreeNode<T = unknown> = {
@@ -138,7 +139,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 
 	const focusRow = (id: string) => {
 		setFocusedId(id);
-		rowElements.get(id)?.focus();
+		focusByKey(rowElements.get(id));
 	};
 
 	/** Returns the row to move to, or null when the key isn't a tree key. Expands/collapses as a side effect. */

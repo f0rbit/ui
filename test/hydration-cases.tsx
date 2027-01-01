@@ -1480,3 +1480,395 @@ Object.assign(checks, {
 	"CommandPalette described": (root: Element, phase: "server" | "hydrated") =>
 		phase === "server" ? [] : describedRowProblems(root),
 });
+
+// --- CommandPalette queryAction: one self-contained block ---
+const queryRow = (query: string) => ({ id: "docs-search", label: `Search the docs for “${query}”` });
+
+Object.assign(cases, {
+	"CommandPalette query action": () => (
+		<div>
+			<p>before</p>
+			<CommandPalette
+				open
+				onClose={noop}
+				onRun={noop}
+				commands={[{ id: "a", label: "Alpha" }]}
+				queryAction={{ command: queryRow, onRun: noop }}
+			/>
+			<p>after</p>
+		</div>
+	),
+	// JSX in the row of a closed palette must not be created while hydrating.
+	"CommandPalette query action closed": () => (
+		<div>
+			<p>before</p>
+			<CommandPalette
+				open={false}
+				onClose={noop}
+				onRun={noop}
+				commands={[]}
+				queryAction={{ command: (query) => ({ ...queryRow(query), shortcut: <Kbd>S</Kbd> }), onRun: noop }}
+			/>
+			<Kbd>after</Kbd>
+		</div>
+	),
+});
+
+Object.assign(checks, {
+	"CommandPalette query action": (root: Element, phase: "server" | "hydrated") => {
+		if (phase === "server") return [];
+		const last = [...root.ownerDocument.querySelectorAll(".command-palette-option")].at(-1);
+		return last?.textContent === "Search the docs for “”" ? [] : ["the query row is not the last option"];
+	},
+});
+
+// --- LogViewer selection and Waterfall selectOnFocus / labelHeader: one self-contained block ---
+const pinned = (expected: string) => (root: Element, phase: "server" | "hydrated") =>
+	phase === "server" && normalizeSsr(root.innerHTML) !== expected ? [normalizeSsr(root.innerHTML)] : [];
+
+Object.assign(cases, {
+	"LogViewer without selection": () => (
+		<LogViewer lines={[{ id: "a", text: "one" }]} label="run log" height={60} rowHeight={20} />
+	),
+	"Waterfall without new props": () => (
+		<Waterfall spans={[{ id: "a", label: "one", start: 0, duration: 1 }]} label="t" />
+	),
+});
+
+// Server markup of 1.4.2, without hydration keys.
+const logViewer142 = [
+	'<div class="log-viewer" data-following="">',
+	'<div class="log-viewer-viewport" role="region" aria-label="run log" tabindex="0" style="height:60px;--log-row-height:20px">',
+	'<ol class="log-viewer-lines" style="padding-block:0px 0px">',
+	'<li class="log-viewer-line" data-log-id="a" aria-setsize="1" aria-posinset="1">',
+	'<span class="log-viewer-no">1</span><span class="log-viewer-msg">one</span></li></ol></div></div>',
+].join("");
+
+const tick142 = (percent: number, label: string, edge = ""): string =>
+	`<div class="time-axis-tick"${edge} style="--time-axis-at: ${String(percent)}%"><span class="time-axis-mark"></span><span class="time-axis-label">${label}</span></div>`;
+
+const waterfall142 = [
+	'<div class="waterfall"><table class="waterfall-table" role="treegrid" aria-label="t">',
+	'<thead role="rowgroup"><tr class="waterfall-row waterfall-head">',
+	'<th scope="col" role="columnheader" class="waterfall-rh waterfall-rh-head">span</th>',
+	'<th scope="col" role="columnheader" class="waterfall-axis-cell" aria-label="time">',
+	'<div class="time-axis" aria-hidden="true">',
+	tick142(0, "0 ms", ' data-edge="start"'),
+	tick142(25, "0 ms"),
+	tick142(50, "1 ms"),
+	tick142(75, "1 ms"),
+	tick142(100, "1 ms", ' data-edge="end"'),
+	'</div></th></tr></thead><tbody role="rowgroup">',
+	'<tr role="row" class="waterfall-row" data-waterfall-id="a" aria-level="1" aria-posinset="1" aria-setsize="1" aria-selected="false" tabindex="0">',
+	'<th scope="row" role="rowheader" class="waterfall-rh" data-waterfall-cell="0" tabindex="-1"><div class="waterfall-rh-body">',
+	'<span class="waterfall-guides" aria-hidden="true"></span><span class="waterfall-label">one</span></div></th>',
+	'<td class="waterfall-lane" role="gridcell" data-waterfall-cell="1" aria-label="starts at 0 ms, lasts 1 ms" tabindex="-1">',
+	'<span class="waterfall-bar" style="--waterfall-start: 0%; --waterfall-size: 100%" aria-hidden="true"></span>',
+	'<span class="waterfall-dur" style="--waterfall-end: 100%">1 ms</span></td></tr></tbody></table></div>',
+].join("");
+
+Object.assign(checks, {
+	"LogViewer without selection": pinned(logViewer142),
+	"Waterfall without new props": pinned(waterfall142),
+});
+
+Object.assign(cases, {
+	"LogViewer selectable following": () => (
+		<LogViewer lines={logLines(500)} label="run log" height={200} selected="l495" announce />
+	),
+	"LogViewer selectable unfollowed": () => (
+		<LogViewer lines={logLines(20)} label="run log" height={60} defaultFollow={false} onSelectedChange={noop} />
+	),
+	"Waterfall labelHeader": () => (
+		<Waterfall spans={waterfallSpans()} label="run trace" labelHeader="Step" selectionFollowsFocus />
+	),
+	"DiffView unnumbered": () => (
+		<DiffView patch={diffPatch} label="pipeline.ts diff" fileName="pipeline.ts" lineNumbers={false} />
+	),
+	"DiffView unnumbered split": () => (
+		<DiffView before={diffBefore} after={diffAfter} label="config diff" mode="split" lineNumbers={false} />
+	),
+	"JsonTree wrap": () => <JsonTree value={RUN} label="run" defaultExpandDepth={2} wrap />,
+});
+
+const lineIdOf = (el: Element): string => el.closest("li")?.getAttribute("data-log-id") ?? "";
+
+const selectableProblems = (root: Element, stop: string, pressed: string[]): string[] => {
+	const buttons = [...root.querySelectorAll('.log-viewer-select[role="button"]')];
+	const stops = buttons.filter((el) => el.getAttribute("tabindex") === "0").map(lineIdOf);
+	const chosen = buttons.filter((el) => el.getAttribute("aria-pressed") === "true").map(lineIdOf);
+	return [
+		buttons.length > 0 ? "" : "no line buttons",
+		stops.join() === stop ? "" : `tab stop is ${stops.join()}, not ${stop}`,
+		chosen.join() === pressed.join() ? "" : `pressed: ${chosen.join()}`,
+		root.querySelector(".log-viewer-viewport")?.getAttribute("tabindex") === "-1" ? "" : "viewport in tab order",
+		buttons.every((el) => el.querySelector(".log-viewer-msg") !== null) ? "" : "a button lost its message",
+	].filter(Boolean);
+};
+
+const unnumberedProblems = (root: Element, cells: number): string[] => {
+	const lineRows = [...root.querySelectorAll("tbody tr:not(.diff-line-fold)")];
+	return [
+		root.querySelector(".diff-no") === null ? "" : "a number cell rendered",
+		lineRows.every((row) => row.querySelectorAll("td").length === cells) ? "" : `a row is not ${String(cells)} cells`,
+		root.querySelector(".diff-mark .sr-only")?.textContent.endsWith(": ") ? "" : "the mark cell lost its prefix",
+		root.querySelector("table")?.getAttribute("data-line-numbers") === "false" ? "" : "no data-line-numbers",
+	].filter(Boolean);
+};
+
+Object.assign(checks, {
+	"LogViewer selectable following": (root: Element) => selectableProblems(root, "l495", ["l495"]),
+	"LogViewer selectable unfollowed": (root: Element) => selectableProblems(root, "l1", []),
+	"Waterfall labelHeader": (root: Element) =>
+		root.querySelector(".waterfall-rh-head")?.textContent === "Step" ? [] : ["the label header is not Step"],
+	"DiffView unnumbered": (root: Element) => unnumberedProblems(root, 2),
+	"DiffView unnumbered split": (root: Element) => unnumberedProblems(root, 4),
+	"JsonTree wrap": (root: Element) =>
+		root.querySelector('.json-tree[role="tree"]')?.hasAttribute("data-wrap") ? [] : ["the tree lost data-wrap"],
+});
+
+// An empty Waterfall must not shift the hydration keys of what follows it.
+Object.assign(cases, {
+	"Waterfall empty then filled": () => (
+		<div>
+			<Waterfall spans={[]} label="empty trace" />
+			<Waterfall spans={waterfallSpans()} label="run trace" />
+		</div>
+	),
+});
+
+// --- Empty and falsy states: one self-contained block ---
+// JSX built before its condition claims a hydration key for markup the server never sent. So every
+// component with an empty or falsy state is rendered that way here, with a sibling after it.
+import {
+	AlertDialogHost,
+	Avatar,
+	AvatarGroup,
+	Breadcrumb,
+	Card,
+	CardContent,
+	CardDescription,
+	CardFooter,
+	CardHeader,
+	CardTitle,
+	Clamp,
+	CodeBlock,
+	DropdownDivider,
+	ListRowGroup,
+	Meter,
+	Modal,
+	ModalBody,
+	ModalFooter,
+	ModalHeader,
+	ModalTitle,
+	MultiSelect,
+	Pagination,
+	Skeleton,
+	Stat,
+	StatStrip,
+	Toaster,
+} from "../src/index";
+
+const rowName = (row: { name: string }) => row.name;
+
+const emptyStates: Record<string, () => JSX.Element> = {
+	Accordion: () => <Accordion type="single">{false}</Accordion>,
+	AccordionItem: () => (
+		<Accordion type="multiple">
+			<AccordionItem value="a" trigger="">
+				{false}
+			</AccordionItem>
+		</Accordion>
+	),
+	AlertDialog: () => <AlertDialog open={false} title="" />,
+	AlertDialogHost: () => <AlertDialogHost />,
+	Avatar: () => <Avatar name="" />,
+	AvatarGroup: () => <AvatarGroup items={[]} />,
+	Badge: () => <Badge>{0}</Badge>,
+	Banner: () => <Banner tone="info">{false}</Banner>,
+	Breadcrumb: () => <Breadcrumb items={[]} />,
+	Button: () => (
+		<Button variant="secondary" loading={false}>
+			{false}
+		</Button>
+	),
+	Calendar: () => <Calendar today="2026-12-14" />,
+	CalendarHeatmap: () => <CalendarHeatmap label="runs" start="2026-12-01" end="2026-12-31" values={{}} />,
+	Card: () => <Card>{false}</Card>,
+	"Card parts": () => (
+		<>
+			<CardHeader>{false}</CardHeader>
+			<CardTitle>{false}</CardTitle>
+			<CardDescription>{false}</CardDescription>
+			<CardContent>{false}</CardContent>
+			<CardFooter>{false}</CardFooter>
+		</>
+	),
+	Checkbox: () => <Checkbox aria-label="agree" checked={false} />,
+	ChipInput: () => <ChipInput value={[]} onChange={noop} />,
+	Clamp: () => <Clamp>{false}</Clamp>,
+	CodeBlock: () => <CodeBlock code="" />,
+	Collapsible: () => <Collapsible trigger="">{false}</Collapsible>,
+	"Collapsible with heading": () => (
+		<Collapsible trigger="more" headingLevel={3}>
+			{false}
+		</Collapsible>
+	),
+	Combobox: () => <Combobox label="repo" options={[]} value={null} onChange={noop} />,
+	CommandPalette: () => (
+		<>
+			<CommandPalette open={false} commands={[]} onClose={noop} onRun={noop} />
+			<CommandPalette open commands={[]} onClose={noop} onRun={noop} />
+		</>
+	),
+	CommentThread: () => <CommentThread label="Discussion" items={[]} renderBody={(body: string) => <p>{body}</p>} />,
+	ContextMenu: () => <ContextMenu menu={<DropdownMenu>{false}</DropdownMenu>}>{false}</ContextMenu>,
+	DataTable: () => <DataTable columns={[{ key: "name", header: "name" }]} rows={[]} rowKey={rowName} />,
+	"DataTable selectable": () => (
+		<DataTable columns={[{ key: "name", header: "name" }]} rows={[]} rowKey={rowName} selectable empty={<b>none</b>} />
+	),
+	"DataTable virtual": () => (
+		<DataTable
+			columns={[{ key: "name", header: "name" }]}
+			rows={[]}
+			rowKey={rowName}
+			virtual={{ height: 200, rowHeight: 36 }}
+		/>
+	),
+	"DataTable without columns": () => <DataTable columns={[]} rows={[]} rowKey={rowName} />,
+	DatePicker: () => <DatePicker label="date" value={null} today="2026-12-14" />,
+	"DiffView patch": () => <DiffView patch="" label="empty patch" />,
+	"DiffView pair": () => <DiffView before="" after="" label="empty pair" mode="split" />,
+	Dropdown: () => (
+		<Dropdown trigger={(p) => <button {...p}>open</button>}>
+			<DropdownMenu>{false}</DropdownMenu>
+		</Dropdown>
+	),
+	DropdownDivider: () => <DropdownDivider />,
+	Empty: () => <Empty title="" />,
+	ErrorState: () => <ErrorState title="" />,
+	Fieldset: () => <Fieldset legend="">{false}</Fieldset>,
+	FileDrop: () => <FileDrop onFiles={noop} />,
+	HoverCard: () => (
+		<HoverCard content="">
+			<a href="#empty">empty</a>
+		</HoverCard>
+	),
+	IconBookmark: () => <IconBookmark filled={false} />,
+	ImpactPreview: () => <ImpactPreview label="access" removed={[]} added={[]} unchanged={[]} />,
+	Input: () => <Input value="" />,
+	"JsonTree null": () => <JsonTree value={null} label="null" />,
+	"JsonTree object": () => <JsonTree value={{}} label="object" />,
+	"JsonTree array": () => <JsonTree value={[]} label="array" />,
+	Kbd: () => <Kbd>{false}</Kbd>,
+	KeyValue: () => <KeyValue items={[]} />,
+	KeyValueRow: () => <KeyValueRow label="status" value="" />,
+	ListRow: () => <ListRow title="" />,
+	ListRowGroup: () => <ListRowGroup>{false}</ListRowGroup>,
+	LogViewer: () => <LogViewer lines={[]} label="log" height={100} />,
+	"LogViewer selectable": () => <LogViewer lines={[]} label="log" height={100} selected={null} />,
+	Meter: () => <Meter value={0} label="score" />,
+	"MiniChart without series": () => <MiniChart ariaLabel="none" series={[]} />,
+	"MiniChart without points": () => <MiniChart ariaLabel="none" series={[{ id: "r", label: "r", points: [] }]} />,
+	Modal: () => (
+		<Modal open={false} onClose={noop}>
+			<ModalHeader>
+				<ModalTitle>{false}</ModalTitle>
+			</ModalHeader>
+			<ModalBody>{false}</ModalBody>
+			<ModalFooter>{false}</ModalFooter>
+		</Modal>
+	),
+	MultiSelect: () => <MultiSelect options={[]} value={[]} onChange={noop} />,
+	NavList: () => <NavList label="empty">{false}</NavList>,
+	NavGroup: () => (
+		<NavList label="groups">
+			<NavGroup title="">{false}</NavGroup>
+		</NavList>
+	),
+	NavItem: () => (
+		<NavList label="items">
+			<NavItem value="a" count={0}>
+				{false}
+			</NavItem>
+		</NavList>
+	),
+	NumberInput: () => <NumberInput label="replicas" value={null} onChange={noop} />,
+	OtpInput: () => <OtpInput label="code" defaultValue="" />,
+	OverlapFinder: () => <OverlapFinder label="none" lanes={[]} range={haldenRange} duration={haldenDuration} />,
+	PageHeader: () => <PageHeader title="" />,
+	"Pagination of none": () => <Pagination page={1} pageCount={0} />,
+	"Pagination of one": () => <Pagination page={1} pageCount={1} />,
+	Popover: () => (
+		<Popover label="details" trigger={(p) => <button {...p}>open</button>}>
+			{false}
+		</Popover>
+	),
+	Progress: () => <Progress value={0} label="deploy" />,
+	ProgressRing: () => <ProgressRing value={0} label="ring" />,
+	RadioGroup: () => <RadioGroup label="none" name="none" value="" options={[]} onChange={noop} />,
+	Section: () => <Section title="">{false}</Section>,
+	SegmentedControl: () => <SegmentedControl items={[]} value="" onChange={noop} />,
+	Select: () => <Select>{false}</Select>,
+	Separator: () => <Separator>{false}</Separator>,
+	SettingTrace: () => (
+		<SettingTrace label="" settingKey="" layers={[{ kind: "set", scope: "default", name: "", value: "" }]} />
+	),
+	Skeleton: () => <Skeleton />,
+	Slider: () => <Slider label="size" value={0} onChange={noop} />,
+	Splitter: () => <Splitter label="split" start={false} end={false} value={0} onChange={noop} />,
+	Stat: () => <Stat label="runs" value={0} />,
+	StatStrip: () => <StatStrip label="totals" items={[]} />,
+	Status: () => <Status state="active" />,
+	Stepper: () => <Stepper>{false}</Stepper>,
+	Step: () => (
+		<Stepper>
+			<Step title="" />
+		</Stepper>
+	),
+	Tabs: () => (
+		<Tabs defaultValue="">
+			<TabList>{false}</TabList>
+		</Tabs>
+	),
+	TabPanel: () => (
+		<Tabs defaultValue="a">
+			<TabPanel value="b">{false}</TabPanel>
+		</Tabs>
+	),
+	Textarea: () => <Textarea value="" />,
+	Timeline: () => <Timeline items={[]} />,
+	Toaster: () => <Toaster />,
+	Toggle: () => <Toggle aria-label="off" checked={false} />,
+	Toolbar: () => <Toolbar label="none">{false}</Toolbar>,
+	ToolbarSeparator: () => <ToolbarSeparator />,
+	Tooltip: () => (
+		<Tooltip content="">
+			<span>hover</span>
+		</Tooltip>
+	),
+	Tree: () => <Tree nodes={[]} />,
+	Waterfall: () => <Waterfall spans={[]} label="empty" />,
+	"Waterfall virtual": () => <Waterfall spans={[]} label="empty" virtual={{ height: 100, rowHeight: 28 }} />,
+};
+
+const afterProblems = (root: Element): string[] =>
+	[...root.querySelectorAll("button")].some((button) => button.textContent === "after")
+		? []
+		: ["the sibling after it is gone"];
+
+Object.assign(
+	cases,
+	Object.fromEntries(
+		Object.entries(emptyStates).map(([name, empty]) => [
+			`empty ${name}`,
+			() => (
+				<div>
+					{empty()}
+					<Button variant="secondary">after</Button>
+				</div>
+			),
+		]),
+	),
+);
+Object.assign(checks, Object.fromEntries(Object.keys(emptyStates).map((name) => [`empty ${name}`, afterProblems])));

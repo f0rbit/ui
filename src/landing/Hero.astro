@@ -1,0 +1,208 @@
+---
+import { arrow, href, type DocsLink } from "./href";
+
+type Props = {
+	title: string;
+	summary: string;
+	/** Where "Get started" goes; leave out on a page with nothing to start. */
+	start?: `#${string}`;
+	links?: readonly DocsLink[];
+	/** The line above the demo, with the link to its article. */
+	example?: { title: string; note?: string; guide: DocsLink };
+};
+
+const { title, summary, start, links = [], example } = Astro.props;
+---
+
+<header class="hero">
+	<h1 id="_top">
+		{
+			Astro.slots.has("mark") && (
+				<span class="hero-mark" aria-hidden="true">
+					<slot name="mark" />
+				</span>
+			)
+		}
+		<span translate="no">{title}</span>
+		<slot name="badge" />
+	</h1>
+	<p class="hero-summary"><slot name="summary">{summary}</slot></p>
+	{
+		(start !== undefined || links.length > 0) && (
+			<div class="hero-actions">
+				{start !== undefined && (
+					<a class="btn btn-primary" href={start}>
+						Get started <span aria-hidden="true">{arrow(start)}</span>
+					</a>
+				)}
+				{links.map((link) => (
+					<a class="hero-link" href={href(link.href)}>
+						{link.label} <span aria-hidden="true">{arrow(link.href)}</span>
+					</a>
+				))}
+			</div>
+		)
+	}
+</header>
+
+{
+	Astro.slots.has("demo") && (
+		<div class="hero-demo">
+			{example && (
+				<div class="hero-demo-head">
+					<div>
+						<h2>{example.title}</h2>
+						{example.note && <span class="hero-demo-note">{example.note}</span>}
+					</div>
+					<a href={href(example.guide.href)}>
+						{example.guide.label} <span aria-hidden="true">{arrow(example.guide.href)}</span>
+					</a>
+				</div>
+			)}
+			<slot name="demo" />
+		</div>
+	)
+}
+
+<style>
+	.hero {
+		display: grid;
+		justify-items: start;
+		gap: var(--space-md);
+		padding-top: var(--space-ms);
+	}
+
+	h1 {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-md);
+		margin: 0;
+		font-size: var(--text-3xl);
+		line-height: var(--text-3xl-lh);
+		font-weight: var(--font-semibold);
+		color: var(--fg);
+	}
+
+	.hero-mark {
+		display: inline-flex;
+		flex-shrink: 0;
+		width: 1.25em;
+		height: 1.25em;
+	}
+
+	.hero-mark > :global(*) {
+		width: 100%;
+		height: 100%;
+	}
+
+	.hero-summary {
+		max-width: 70ch;
+		margin: 0;
+		font-size: var(--text-base);
+		line-height: var(--text-base-lh);
+		color: var(--fg-muted);
+	}
+
+	.hero-summary :global(code) {
+		font-family: var(--font-mono);
+	}
+
+	.hero-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-ms) var(--space-ml);
+	}
+
+	/* The one filled button on the page. */
+	.hero-actions .btn-primary {
+		background: var(--accent);
+		border-color: var(--accent);
+		color: var(--bg);
+		font-weight: var(--font-semibold);
+		text-decoration: none;
+	}
+
+	.hero-actions .btn-primary:hover,
+	.hero-actions .btn-primary:active {
+		background: var(--fg);
+		border-color: var(--fg);
+		color: var(--bg);
+	}
+
+	.hero-link,
+	.hero-demo-head a {
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+		color: var(--fg-muted);
+		text-underline-offset: var(--space-2xs);
+	}
+
+	.hero-link {
+		text-decoration: underline;
+	}
+
+	.hero-link:hover,
+	.hero-demo-head a:hover {
+		color: var(--fg);
+		text-decoration: underline;
+	}
+
+	.hero-demo {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-md);
+		min-width: 0;
+		padding: var(--space-ml);
+		border: 1px solid var(--border-card);
+		border-radius: var(--radius-lg);
+		container: demo / inline-size;
+	}
+
+	.hero-demo-head {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: var(--space-xs) var(--space-md);
+	}
+
+	.hero-demo-head h2 {
+		display: inline;
+		margin: 0;
+		margin-inline-end: var(--space-ms);
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-lh);
+		font-weight: var(--font-semibold);
+		color: var(--fg);
+	}
+
+	.hero-demo-note {
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-lh);
+		color: var(--fg-subtle);
+	}
+
+	@media (max-width: 37.5rem) {
+		h1 {
+			font-size: var(--text-2xl);
+			line-height: var(--text-2xl-lh);
+		}
+
+		.hero-summary {
+			font-size: var(--text-sm);
+			line-height: var(--text-sm-lh);
+		}
+
+		.hero-actions {
+			display: grid;
+			grid-template-columns: auto auto;
+			justify-items: start;
+		}
+
+		.hero-demo {
+			padding: var(--space-md);
+		}
+	}
+</style>

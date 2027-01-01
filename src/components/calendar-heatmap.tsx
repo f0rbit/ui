@@ -1,6 +1,7 @@
 import { For, createMemo, createSignal, flush, omit, onSettled, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { addDays, compareIso, parseIsoDate, type IsoDate, weekdayOf } from "./calendar-date";
+import { focusByKey } from "./focus";
 import { heatmapWeeks, isOutsideRange, levelOf, quantileThresholds } from "./heatmap-model";
 
 export type CalendarHeatmapProps = {
@@ -146,7 +147,7 @@ export function CalendarHeatmap(props: CalendarHeatmapProps) {
 		flush();
 		const targetCell = cellRefs.get(clamped);
 		if (targetCell) {
-			targetCell.focus();
+			focusByKey(targetCell);
 			targetCell.scrollIntoView({ block: "nearest", inline: "nearest" });
 		}
 	};

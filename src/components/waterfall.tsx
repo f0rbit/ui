@@ -3,6 +3,7 @@ import type { JSX } from "@solidjs/web";
 import { ariaBool } from "./aria";
 import { Button } from "./button";
 import { Chevron } from "./chevron";
+import { focusByKey } from "./focus";
 import { TimeAxis } from "./time-axis-view";
 import { axisPercent, durationTicks, formatDuration, type TimeRange } from "./time-axis";
 import {
@@ -41,6 +42,10 @@ export type WaterfallProps<T = unknown> = {
 	onExpandedChange?: (expanded: string[]) => void;
 	selected?: string | null;
 	onSelectedChange?: (id: string | null) => void;
+	/** Keys that move focus to another row also select it (default false: Enter or Space selects). */
+	selectionFollowsFocus?: boolean;
+	/** Header of the span-name column (default "span"). */
+	labelHeader?: string;
 	/** Formats the bar gridcell's label and the trailing duration (default locale-free formatDuration). */
 	formatTime?: (ms: number) => string;
 	/** Fixed-height windowed scrolling; heights in px, rows must not wrap. */
@@ -98,6 +103,8 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 		"onExpandedChange",
 		"selected",
 		"onSelectedChange",
+		"selectionFollowsFocus",
+		"labelHeader",
 		"formatTime",
 		"virtual",
 		"class",
@@ -221,7 +228,7 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 
 	const cellTabIndex = (id: string, cell: number): number => (tabRow() === id && tabCell() === cell ? 0 : -1);
 
-	const focusCursor = (target: Cursor) => {
+	const focusCursor = (target: Cursor, from: "key" | "pointer") => {
 		const list = rows();
 		const index = list.findIndex((row) => row.span.id === target.row);
 		if (index === -1) return;
@@ -245,7 +252,9 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 			target.cell === -1
 				? attrSelector(target.row)
 				: `${attrSelector(target.row)} [data-waterfall-cell="${String(target.cell)}"]`;
-		table_ref?.querySelector<HTMLElement>(selector)?.focus();
+		const element = table_ref?.querySelector<HTMLElement>(selector);
+		if (from === "key") focusByKey(element);
+		else element?.focus();
 	};
 
 	const resolveKey = (event: KeyboardEvent, list: WaterfallRow<T>[], index: number, cell: number): Cursor | null => {
@@ -346,7 +355,9 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 		const next = resolveKey(event, list, index, cell);
 		if (!next) return;
 		event.preventDefault();
-		focusCursor(next);
+		// Enter and Space keep the row, so only a move gets here with another one.
+		if (props.selectionFollowsFocus && next.row !== id && next.row !== selectedId()) select(next.row);
+		focusCursor(next, "key");
 	};
 
 	// Focus guards: keys from the toggle button (or any control inside a cell) belong to that
@@ -437,7 +448,7 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 								class="waterfall-toggle"
 								onClick={() => {
 									toggle(id);
-									focusCursor({ row: id, cell: -1 });
+									focusCursor({ row: id, cell: -1 }, "pointer");
 								}}
 							>
 								<Chevron expanded={expanded()} size="0.75em" />
@@ -500,7 +511,9 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 		);
 	};
 
-	const table = (
+	// A function, not an element: an element built here would claim hydration keys that the
+	// empty state never renders, and everything after it on the page would miss.
+	const table = () => (
 		<table
 			ref={(el) => (table_ref = el)}
 			class="waterfall-table"
@@ -512,7 +525,7 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 			<thead role="rowgroup">
 				<tr class="waterfall-row waterfall-head">
 					<th scope="col" role="columnheader" class="waterfall-rh waterfall-rh-head">
-						span
+						{props.labelHeader ?? "span"}
 					</th>
 					<For each={columns()}>
 						{(column) => (
@@ -559,9 +572,9 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 	return (
 		<div class={["waterfall", props.class]} data-virtual={props.virtual ? "true" : undefined} {...rest}>
 			<Show when={rows().length > 0} fallback={<div class="waterfall-empty">No spans</div>}>
-				<Show when={props.virtual} fallback={table}>
+				<Show when={props.virtual} fallback={table()}>
 					<div class="waterfall-scroll" ref={(el) => (scroll_ref = el)} style={scrollStyle()} onScroll={onScroll}>
-						{table}
+						{table()}
 					</div>
 				</Show>
 			</Show>

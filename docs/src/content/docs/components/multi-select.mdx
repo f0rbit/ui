@@ -133,7 +133,7 @@ Customize dropdown options with `renderOption`:
   onChange={setSelected}
   renderOption={(opt) => (
     <div class="row">
-      <Avatar src={opt.data.avatar} />
+      <Avatar name={opt.label} src={avatarUrl(opt.value)} />
       <span>{opt.label}</span>
     </div>
   )}

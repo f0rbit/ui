@@ -1,0 +1,65 @@
+---
+// The one order of a docs site's home page. Sites fill the slots; there is no ordering setting.
+const required = ["hero", "first-run", "features", "why", "reference", "next"];
+const missing = required.filter((name) => !Astro.slots.has(name));
+if (missing.length > 0) {
+	throw new Error(`Landing: missing required slot ${missing.map((name) => `"${name}"`).join(", ")}`);
+}
+---
+
+<div class="landing not-content">
+	<slot name="hero" />
+	<slot name="first-run" />
+	<slot name="features" />
+	<slot name="why" />
+	<slot name="reference" />
+	<slot name="next" />
+	<slot name="built-with" />
+	<slot name="roadmap" />
+</div>
+
+<style>
+	.landing {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-xl);
+		width: 100%;
+		max-width: calc(61rem - 2 * var(--space-lg));
+		margin-inline: auto;
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-lh);
+		overflow-wrap: anywhere;
+	}
+
+	@media (max-width: 37.5rem) {
+		.landing {
+			gap: var(--space-ml);
+		}
+	}
+</style>
+
+<style is:global>
+	/* The host layout's reading column is narrower than a landing page. */
+	.content-panel:has(.landing) > .sl-container {
+		max-width: calc(61rem - 2 * var(--space-lg));
+		margin-inline: auto;
+	}
+
+	/* Its title panel is empty, unless Starlight has a draft or fallback notice to show there. */
+	.content-panel:not(:has(.sl-container > *)):has(+ .content-panel .landing) {
+		display: none;
+	}
+
+	.content-panel + .content-panel:has(.landing) {
+		border-top: 0;
+	}
+
+	/* A home page has no previous or next page, and an empty pager still draws its rule. */
+	.content-panel:has(.landing) footer .pagination-links:not(:has(a)) {
+		display: none;
+	}
+
+	.content-panel:has(.landing) .sl-container > footer.sl-flex:not(:has(a, p)) {
+		display: none;
+	}
+</style>

@@ -1,4 +1,4 @@
-# @f0rbit/ui v1.4.2 - Full Documentation
+# @f0rbit/ui v1.5.0 - Full Documentation
 
 > A packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps
 
@@ -1452,6 +1452,7 @@ import { Show, createContext, createSignal, createUniqueId, omit, useContext } f
 import type { JSX } from "@solidjs/web";
 import { ariaBool } from "./aria";
 import type { AnchorTarget } from "./anchor";
+import { focusByKey } from "./focus";
 import { slot } from "./slot";
 import { useAnchoredPanel, useDocumentListener, useElementListener } from "./overlay";
 
@@ -1570,7 +1571,7 @@ export function createMenu(anchor: MenuAnchorOptions): MenuController {
 		const index = active instanceof HTMLElement ? items.indexOf(active) : -1;
 		const next =
 			index === -1 ? (direction === 1 ? 0 : items.length - 1) : (index + direction + items.length) % items.length;
-		items.at(next)?.focus();
+		focusByKey(items.at(next));
 	};
 
 	const handleMenuKeyDown = (e: KeyboardEvent) => {
@@ -1586,10 +1587,10 @@ export function createMenu(anchor: MenuAnchorOptions): MenuController {
 			moveFocus(-1);
 		} else if (e.key === "Home") {
 			e.preventDefault();
-			focusMenuItem("first");
+			focusByKey(menuItems().at(0));
 		} else if (e.key === "End") {
 			e.preventDefault();
-			focusMenuItem("last");
+			focusByKey(menuItems().at(-1));
 		}
 	};
 
@@ -1891,6 +1892,7 @@ export function Collapsible(props: CollapsibleProps) {
 import { createContext, createMemo, createSignal, omit, untrack, useContext } from "solid-js";
 import { type JSX } from "@solidjs/web";
 import { Collapsible, type CollapsibleHeadingLevel } from "./collapsible";
+import { focusByKey } from "./focus";
 
 export type AccordionHeadingLevel = CollapsibleHeadingLevel;
 
@@ -1963,7 +1965,7 @@ const navigateTriggers = (root: HTMLElement | undefined, event: KeyboardEvent) =
 	const target = nextTriggerIndex(event.key, index, list.length);
 	if (target === null) return;
 	event.preventDefault();
-	list[target].focus();
+	focusByKey(list[target]);
 };
 
 function AccordionFrame(props: {
@@ -2236,6 +2238,7 @@ export function Stepper(props: StepperProps) {
 import { createContext, createEffect, createSignal, omit, onSettled, untrack, useContext } from "solid-js";
 import { dynamic, type JSX } from "@solidjs/web";
 import { ariaBool } from "./aria";
+import { focusByKey } from "./focus";
 import { nearestScrollLeft, type TabOverflowEdges, overflowEdges } from "./tab-list-scroll";
 
 /**
@@ -2415,7 +2418,7 @@ export function Tabs(props: TabsProps) {
 			tabs.forEach((t) => {
 				t.setAttribute("tabindex", t === next ? "0" : "-1");
 			});
-		next?.focus();
+		focusByKey(next);
 	};
 
 	onSettled(() => {
@@ -3379,6 +3382,7 @@ import type { JSX } from "@solidjs/web";
 import { ariaBool } from "./aria";
 import { Chevron } from "./chevron";
 import { Button } from "./button";
+import { focusByKey } from "./focus";
 import { flattenVisible, type FlatVisibleRow } from "./tree-flatten";
 
 export type TreeNode<T = unknown> = {
@@ -3514,7 +3518,7 @@ export function Tree<T = unknown>(props: TreeProps<T>) {
 
 	const focusRow = (id: string) => {
 		setFocusedId(id);
-		rowElements.get(id)?.focus();
+		focusByKey(rowElements.get(id));
 	};
 
 	/** Returns the row to move to, or null when the key isn't a tree key. Expands/collapses as a side effect. */
@@ -3941,6 +3945,7 @@ import { dynamic, type JSX } from "@solidjs/web";
 import { ariaBool } from "./aria";
 import { Badge } from "./badge";
 import { Chevron } from "./chevron";
+import { focusByKey } from "./focus";
 import { slot } from "./slot";
 
 export type NavListProps = {
@@ -4006,12 +4011,16 @@ export function NavList(props: NavListProps) {
 		});
 	};
 
-	const moveStop = (target: HTMLElement | undefined) => {
-		if (!target) return;
+	const holdStop = (target: HTMLElement) => {
 		for (const el of rovingSet()) {
 			el.tabIndex = el === target ? 0 : -1;
 		}
-		target.focus();
+	};
+
+	const moveStop = (target: HTMLElement | undefined) => {
+		if (!target) return;
+		holdStop(target);
+		focusByKey(target);
 	};
 
 	const handleKeyDown = (e: KeyboardEvent) => {
@@ -4047,7 +4056,7 @@ export function NavList(props: NavListProps) {
 		const origin = rovingOrigin(e.target);
 		if (!origin || !nav_ref?.contains(origin) || !rovingSet().includes(origin)) return;
 		if (origin.tabIndex !== 0) {
-			moveStop(origin);
+			holdStop(origin);
 		}
 	};
 
@@ -4216,7 +4225,7 @@ export function NavItem(props: NavItemProps) {
 ### command-palette.tsx
 
 ```tsx
-import { createEffect, For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
+import { createEffect, flush, For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Modal } from "./modal";
 import { Kbd } from "./kbd";
@@ -4238,6 +4247,17 @@ export type CommandPaletteCommand = {
 };
 
 export type CommandPaletteOrder = "group" | "ranked";
+
+/** One extra row built from the typed text, such as "Search the docs for …". */
+export type CommandPaletteQueryAction = {
+	/**
+	 * The row for this query, or null for none. Called while rendering, so it must be pure.
+	 * Its `id` must not match a command's.
+	 */
+	command: (query: string) => Omit<CommandPaletteCommand, "group" | "keywords"> | null;
+	/** Runs instead of `onRun` when this row is chosen, after the palette has closed. */
+	onRun: (query: string) => void;
+};
 
 export type CommandPaletteProps = {
 	open: boolean;
@@ -4262,6 +4282,8 @@ export type CommandPaletteProps = {
 	emptyState?: JSX.Element;
 	/** Accessible name of the palette (dialog and listbox). */
 	label?: string;
+	/** Adds a last row that acts on the typed text. `rank` never sees it. */
+	queryAction?: CommandPaletteQueryAction;
 };
 
 const nameRank = substringRank((command: CommandPaletteCommand) => `${command.label} ${command.keywords ?? ""}`);
@@ -4353,6 +4375,10 @@ function CommandOption(props: CommandOptionProps) {
 		</div>
 	);
 }
+
+// Makes one child of several: two dynamic children of an element leave comment nodes
+// behind, which the listbox did not have in 1.4.2.
+const Joined = (props: { children: JSX.Element }) => props.children;
 
 /**
  * A command palette over a Modal: a combobox input ranks a list of commands
@@ -4468,14 +4494,25 @@ export function CommandPalette(props: CommandPaletteProps) {
 		return result;
 	});
 
-	// The highlight, the arrows and the pointer all follow the rendered order.
-	const rendered = createMemo(() => {
+	// Built only while open: `command` may create JSX, which a closed palette must not do
+	// while hydrating.
+	const action = createMemo<CommandPaletteCommand | null>(() =>
+		props.open ? (props.queryAction?.command(query()) ?? null) : null,
+	);
+
+	const ranked = () => {
 		if (order() === "ranked") {
 			return runs().flatMap((run) => run.commands);
 		}
 		return sections().flatMap((section) =>
 			section.kind === "ungrouped" ? ungroupedCommands() : (commandsByGroup().get(section.group.name) ?? []),
 		);
+	};
+
+	// The highlight, the arrows and the pointer all follow the rendered order.
+	const rendered = createMemo(() => {
+		const last = action();
+		return last === null ? ranked() : [...ranked(), last];
 	});
 	const enabledMatches = createMemo(() => rendered().filter((command) => !command.disabled));
 
@@ -4512,6 +4549,17 @@ export function CommandPalette(props: CommandPaletteProps) {
 		props.onClose();
 	};
 
+	// Closed and flushed first, so focus is back on the opener before the handler runs:
+	// a dialog it opens then keeps its focus and text. The query is read before closing
+	// resets it.
+	const runQuery = () => {
+		const chosen = props.queryAction;
+		const typed = query();
+		props.onClose();
+		flush();
+		chosen?.onRun(typed);
+	};
+
 	const handleKeyDown = (e: KeyboardEvent) => {
 		if (e.key === "ArrowDown") {
 			e.preventDefault();
@@ -4521,7 +4569,12 @@ export function CommandPalette(props: CommandPaletteProps) {
 			moveHighlight(-1);
 		} else if (e.key === "Enter") {
 			const command = highlighted();
-			if (command !== undefined) runCommand(command);
+			if (command === undefined) return;
+			// Closing returns focus to the opener during this keydown; without this, the same
+			// Enter would also press it and reopen the palette.
+			e.preventDefault();
+			if (command === action()) runQuery();
+			else runCommand(command);
 		}
 	};
 
@@ -4582,35 +4635,50 @@ export function CommandPalette(props: CommandPaletteProps) {
 				/>
 			</div>
 			<div ref={(el) => (list_ref = el)} class="command-palette-list" role="listbox" id={listId} aria-label={label()}>
-				<Show
-					when={matches().length > 0}
-					fallback={
-						<div class="command-palette-empty" role="presentation">
-							{props.emptyState ?? "No matches"}
-						</div>
-					}
-				>
+				<Joined>
 					<Show
-						when={order() === "group"}
+						when={matches().length > 0}
 						fallback={
-							<For each={runs()}>
-								{(run) =>
-									run.group === undefined
-										? options(() => run.commands)
-										: groupBlock(run.group, run.id, () => run.commands)
-								}
-							</For>
+							<div class="command-palette-empty" role="presentation">
+								{props.emptyState ?? "No matches"}
+							</div>
 						}
 					>
-						<For each={sections()}>
-							{(section) =>
-								section.kind === "ungrouped"
-									? options(ungroupedCommands)
-									: groupBlock(section.group, section.group.id, () => commandsByGroup().get(section.group.name) ?? [])
+						<Show
+							when={order() === "group"}
+							fallback={
+								<For each={runs()}>
+									{(run) =>
+										run.group === undefined
+											? options(() => run.commands)
+											: groupBlock(run.group, run.id, () => run.commands)
+									}
+								</For>
 							}
-						</For>
+						>
+							<For each={sections()}>
+								{(section) =>
+									section.kind === "ungrouped"
+										? options(ungroupedCommands)
+										: groupBlock(section.group, section.group.id, () => commandsByGroup().get(section.group.name) ?? [])
+								}
+							</For>
+						</Show>
 					</Show>
-				</Show>
+					<Show when={action()} keyed>
+						{(command) => (
+							<CommandOption
+								command={command}
+								baseId={baseId}
+								selected={highlighted() === command}
+								onHighlight={() => {
+									highlightCommand(command);
+								}}
+								onRun={runQuery}
+							/>
+						)}
+					</Show>
+				</Joined>
 			</div>
 			<div class="command-palette-footer">
 				<span>
@@ -6503,6 +6571,7 @@ import {
 	weekdayOf,
 } from "./calendar-date";
 import { Button } from "./button";
+import { focusByKey } from "./focus";
 import { IconChevronLeft, IconChevronRight } from "./icon";
 
 export type CalendarProps = {
@@ -6642,7 +6711,7 @@ export function Calendar(props: CalendarProps) {
 		// cells, whose refs register during the commit), so the target cell exists and can take
 		// focus right here — no queueMicrotask.
 		flush();
-		cellRefs.get(target)?.focus();
+		focusByKey(cellRefs.get(target));
 	};
 
 	const handleKeyDown = (event: KeyboardEvent) => {
@@ -7078,6 +7147,7 @@ import { For, Show, createMemo, omit } from "solid-js";
 import { type JSX } from "@solidjs/web";
 import { ariaBool } from "./aria";
 import { Badge } from "./badge";
+import { focusByKey } from "./focus";
 
 export type SegmentedItem = {
 	value: string;
@@ -7153,7 +7223,7 @@ export function SegmentedControl(props: SegmentedControlProps) {
 		props.onChange?.(next.value);
 		const group = e.currentTarget instanceof HTMLElement ? e.currentTarget : undefined;
 		const buttons = group ? [...group.querySelectorAll<HTMLElement>("[data-value]")] : [];
-		buttons.find((button) => button.dataset.value === next.value)?.focus();
+		focusByKey(buttons.find((button) => button.dataset.value === next.value));
 	};
 
 	return (
@@ -7516,6 +7586,7 @@ export function Separator(props: SeparatorProps) {
 ```tsx
 import { omit, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { focusByKey } from "./focus";
 import { Separator, type SeparatorVerticalProps } from "./separator";
 
 export type ToolbarOrientation = "horizontal" | "vertical";
@@ -7589,7 +7660,7 @@ export function Toolbar(props: ToolbarProps) {
 						? entries.at(0)
 						: entries.at(-1);
 		event.preventDefault();
-		next?.focus();
+		focusByKey(next);
 	};
 
 	// The ref only captures (refs are unowned and run before the children are attached);
@@ -7954,6 +8025,7 @@ import {
 	type DataTableSort,
 	type DataTableSortValue,
 } from "./data-table-model";
+import { focusByKey } from "./focus";
 import { IconArrowDown, IconArrowUp } from "./icon";
 import { scrollTopToReveal, virtualWindow, type VirtualWindow } from "./virtual-window";
 
@@ -8234,7 +8306,7 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 		if (v) setScrollTop(top);
 		flush();
 		if (scroll_ref) scroll_ref.scrollTop = top;
-		scroll_ref?.querySelector<HTMLElement>(`[data-row-index="${String(next)}"]`)?.focus();
+		focusByKey(scroll_ref?.querySelector<HTMLElement>(`[data-row-index="${String(next)}"]`));
 	};
 
 	const activate = (row: T, index: number) => {
@@ -8268,7 +8340,8 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 		if (el && el.scrollTop > 0) setScrollTop(el.scrollTop);
 	});
 
-	const table = (
+	// A function, not an element: see Waterfall's table.
+	const table = () => (
 		<table
 			class="data-table-table"
 			aria-label={props.label}
@@ -8413,7 +8486,7 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 						</Show>
 					</div>
 				</Show>
-				<Show when={win()} fallback={table}>
+				<Show when={win()} fallback={table()}>
 					<div
 						class="data-table-scroll"
 						ref={(el) => (scroll_ref = el)}
@@ -8425,7 +8498,7 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 							setScrollTop(event.currentTarget.scrollTop);
 						}}
 					>
-						{table}
+						{table()}
 					</div>
 				</Show>
 			</Show>
@@ -10149,6 +10222,8 @@ export type JsonTreeProps = {
 	clipboard?: ClipboardWriter;
 	/** The root row's key text and name prefix (default "root"). */
 	rootName?: string;
+	/** Wrap long keys and strings instead of cutting them off (default false). */
+	wrap?: boolean;
 } & JSX.HTMLAttributes<HTMLDivElement>;
 
 const defaultClipboard: ClipboardWriter = (text) => navigator.clipboard.writeText(text);
@@ -10210,6 +10285,7 @@ export function JsonTree(props: JsonTreeProps) {
 		"copy",
 		"clipboard",
 		"rootName",
+		"wrap",
 		"class",
 	);
 
@@ -10307,6 +10383,7 @@ export function JsonTree(props: JsonTreeProps) {
 		<Tree
 			{...rest}
 			class={["json-tree", props.class]}
+			data-wrap={props.wrap ? "" : undefined}
 			nodes={nodes()}
 			label={props.label}
 			itemLabel={(node) => node.data?.a11yLabel ?? node.label}
@@ -10327,12 +10404,13 @@ export function JsonTree(props: JsonTreeProps) {
 ### log-viewer.tsx
 
 ```tsx
-import { For, Show, createEffect, createMemo, createSignal, flush, omit, onSettled } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, flush, omit, onSettled, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
 import { IconArrowDown } from "./icon";
+import { SelectableLines } from "./log-viewer-selection";
 import { slot } from "./slot";
-import { maxScrollTop, virtualWindow, type VirtualWindow } from "./virtual-window";
+import { maxScrollTop, scrollTopToReveal, virtualWindow, type VirtualWindow } from "./virtual-window";
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
@@ -10364,6 +10442,13 @@ export type LogViewerProps = {
 	/** role="log" polite live region on the line list (default false: a firehose would spam SR) */
 	announce?: boolean;
 	empty?: JSX.Element;
+	/**
+	 * Id of the selected line, or null. Passing this or onSelectedChange (read at mount) makes
+	 * lines selectable. A selected id that is not in `lines` is kept, with nothing marked.
+	 */
+	selected?: string | null;
+	/** Called on click, Enter or Space; choosing the selected line clears it */
+	onSelectedChange?: (id: string | null) => void;
 } & JSX.HTMLAttributes<HTMLDivElement>;
 
 const DEFAULT_ROW_HEIGHT = 20;
@@ -10397,6 +10482,23 @@ function messageOf(text: string, query: string): JSX.Element {
 const lineClass = (level: LogLevel | undefined): string | undefined =>
 	level ? `log-viewer-level log-viewer-level-${level}` : undefined;
 
+function LineBody(props: { line: LogLine; index: number; lineNumbers: boolean; highlight: string }) {
+	return (
+		<>
+			<Show when={props.lineNumbers}>
+				<span class="log-viewer-no">{String(props.index + 1)}</span>
+			</Show>
+			<Show when={props.line.time !== undefined}>
+				<span class="log-viewer-time">{props.line.time}</span>
+			</Show>
+			<Show when={props.line.level}>
+				<span class={lineClass(props.line.level)}>{props.line.level}</span>
+			</Show>
+			<span class="log-viewer-msg">{messageOf(props.line.text, props.highlight)}</span>
+		</>
+	);
+}
+
 export function LogViewer(props: LogViewerProps) {
 	const rest = omit(
 		props,
@@ -10411,6 +10513,8 @@ export function LogViewer(props: LogViewerProps) {
 		"lineNumbers",
 		"announce",
 		"empty",
+		"selected",
+		"onSelectedChange",
 		"class",
 	);
 
@@ -10430,9 +10534,24 @@ export function LogViewer(props: LogViewerProps) {
 
 	const followValue = createMemo(() => (props.follow !== undefined ? props.follow : followSignal()));
 
+	const setFollow = (following: boolean) => {
+		if (props.follow === undefined) setFollowing(following);
+		props.onFollowChange?.(following);
+	};
+
+	// Read once: the two modes render different markup.
+	const selectable = untrack(() => props.selected !== undefined || props.onSelectedChange !== undefined);
+	const [selectedSignal, setSelected] = createSignal<string | null>(null);
+	const selectedId = (): string | null => (props.selected !== undefined ? props.selected : selectedSignal());
+	// Set while a pointer is down on a selectable line: a tail that moved between press and release
+	// would take the line from under the pointer, and the click with it.
+	const [heldTop, setHeldTop] = createSignal<number | null>(null);
+
 	// The offset the window renders at: the bottom while following (SSR-deterministic — the
 	// server has no DOM scrollTop), the last actual offset otherwise.
-	const viewTop = createMemo(() => (followValue() ? maxScrollTop(lines().length, rowHeight(), height()) : scrollTop()));
+	const viewTop = createMemo(
+		() => heldTop() ?? (followValue() ? maxScrollTop(lines().length, rowHeight(), height()) : scrollTop()),
+	);
 
 	// Reference equality on the band: a scroll inside one window must not re-key every line
 	// (Solid 2's createMemo takes no { equals } — return the previous object instead).
@@ -10473,7 +10592,7 @@ export function LogViewer(props: LogViewerProps) {
 	// only other write is the jump-pill click.
 	let viewport_ref: HTMLDivElement | undefined;
 	createEffect(
-		() => (followValue() ? maxScrollTop(lines().length, rowHeight(), height()) : null),
+		() => (followValue() && heldTop() === null ? maxScrollTop(lines().length, rowHeight(), height()) : null),
 		(top) => {
 			if (top !== null && viewport_ref) viewport_ref.scrollTop = top;
 		},
@@ -10505,22 +10624,61 @@ export function LogViewer(props: LogViewerProps) {
 		if (followValue()) {
 			if (top < bottom) {
 				unfollow_length = lines().length;
-				if (props.follow === undefined) setFollowing(false);
-				props.onFollowChange?.(false);
+				setFollow(false);
 			}
-		} else if (top >= bottom) {
-			if (props.follow === undefined) setFollowing(true);
-			props.onFollowChange?.(true);
+		} else if (top >= bottom && !(selectable && top === scrollTop())) {
+			// A scroll event still queued from the tail's last write would undo a selection's release.
+			setFollow(true);
 		}
+	};
+
+	// Selecting holds the tail where it is, so new lines can't carry the chosen line away.
+	const select = (id: string | null) => {
+		if (id !== null && followValue()) {
+			setScrollTop(viewTop());
+			setFollow(false);
+		}
+		if (props.selected === undefined) setSelected(id);
+		props.onSelectedChange?.(id);
+	};
+
+	const holdTail = (event: PointerEvent) => {
+		if (!selectable || event.button !== 0 || !followValue()) return;
+		if (!(event.target instanceof Element) || !event.target.closest(".log-viewer-select")) return;
+		setHeldTop(viewTop());
+		const ends = new AbortController();
+		const release = () => {
+			ends.abort();
+			// After the click, which follows pointerup and has to find the tail still held.
+			setTimeout(() => setHeldTop(null));
+		};
+		window.addEventListener("pointerup", release, { signal: ends.signal });
+		window.addEventListener("pointercancel", release, { signal: ends.signal });
 	};
 
 	// The sanctioned handler-side DOM scrollTop write (moveFocus pattern): commit the follow
 	// write first, then jump — the effect apply also lands during the flush.
 	const jumpToLatest = () => {
-		if (props.follow === undefined) setFollowing(true);
-		props.onFollowChange?.(true);
+		setFollow(true);
 		flush();
 		if (viewport_ref) viewport_ref.scrollTop = maxScrollTop(lines().length, rowHeight(), height());
+	};
+
+	// A keyboard move follows the scroll rules: leaving the last line releases the tail, so
+	// appends can't pull the focused line away, and reaching it follows again.
+	const reveal = (index: number) => {
+		const count = lines().length;
+		const top = scrollTopToReveal(index, {
+			scrollTop: viewTop(),
+			height: height(),
+			rowHeight: rowHeight(),
+			count,
+		});
+		const atTail = index === count - 1;
+		if (atTail !== followValue()) setFollow(atTail);
+		setScrollTop(top);
+		flush();
+		if (viewport_ref && !followValue()) viewport_ref.scrollTop = top;
 	};
 
 	const viewportStyle = (): JSX.CSSProperties => ({
@@ -10544,32 +10702,52 @@ export function LogViewer(props: LogViewerProps) {
 					ref={(el) => (viewport_ref = el)}
 					role="region"
 					aria-label={props.label}
-					tabindex={0}
+					tabindex={selectable ? -1 : 0}
 					style={viewportStyle()}
 					onScroll={onScroll}
+					onPointerDown={holdTail}
 				>
 					<ol class="log-viewer-lines" role={props.announce ? "log" : undefined} style={listStyle()}>
-						<For each={displayLines()}>
-							{(entry) => (
-								<li
-									class="log-viewer-line"
-									data-log-id={entry.line.id}
-									aria-setsize={String(lines().length)}
-									aria-posinset={String(entry.index + 1)}
-								>
-									<Show when={props.lineNumbers !== false}>
-										<span class="log-viewer-no">{String(entry.index + 1)}</span>
-									</Show>
-									<Show when={entry.line.time !== undefined}>
-										<span class="log-viewer-time">{entry.line.time}</span>
-									</Show>
-									<Show when={entry.line.level}>
-										<span class={lineClass(entry.line.level)}>{entry.line.level}</span>
-									</Show>
-									<span class="log-viewer-msg">{messageOf(entry.line.text, props.highlight ?? "")}</span>
-								</li>
-							)}
-						</For>
+						{selectable ? (
+							<SelectableLines
+								entries={displayLines()}
+								count={lines().length}
+								height={height()}
+								rowHeight={rowHeight()}
+								viewTop={viewTop()}
+								following={followValue()}
+								selected={selectedId()}
+								onSelect={select}
+								reveal={reveal}
+								viewport={() => viewport_ref}
+								row={(entry) => (
+									<LineBody
+										line={entry().line}
+										index={entry().index}
+										lineNumbers={props.lineNumbers !== false}
+										highlight={props.highlight ?? ""}
+									/>
+								)}
+							/>
+						) : (
+							<For each={displayLines()}>
+								{(entry) => (
+									<li
+										class="log-viewer-line"
+										data-log-id={entry.line.id}
+										aria-setsize={String(lines().length)}
+										aria-posinset={String(entry.index + 1)}
+									>
+										<LineBody
+											line={entry.line}
+											index={entry.index}
+											lineNumbers={props.lineNumbers !== false}
+											highlight={props.highlight ?? ""}
+										/>
+									</li>
+								)}
+							</For>
+						)}
 					</ol>
 				</div>
 				<Show when={unseenCount() > 0 && !followValue()}>
@@ -10595,6 +10773,7 @@ import type { JSX } from "@solidjs/web";
 import { ariaBool } from "./aria";
 import { Button } from "./button";
 import { Chevron } from "./chevron";
+import { focusByKey } from "./focus";
 import { TimeAxis } from "./time-axis-view";
 import { axisPercent, durationTicks, formatDuration, type TimeRange } from "./time-axis";
 import {
@@ -10633,6 +10812,10 @@ export type WaterfallProps<T = unknown> = {
 	onExpandedChange?: (expanded: string[]) => void;
 	selected?: string | null;
 	onSelectedChange?: (id: string | null) => void;
+	/** Keys that move focus to another row also select it (default false: Enter or Space selects). */
+	selectionFollowsFocus?: boolean;
+	/** Header of the span-name column (default "span"). */
+	labelHeader?: string;
 	/** Formats the bar gridcell's label and the trailing duration (default locale-free formatDuration). */
 	formatTime?: (ms: number) => string;
 	/** Fixed-height windowed scrolling; heights in px, rows must not wrap. */
@@ -10690,6 +10873,8 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 		"onExpandedChange",
 		"selected",
 		"onSelectedChange",
+		"selectionFollowsFocus",
+		"labelHeader",
 		"formatTime",
 		"virtual",
 		"class",
@@ -10813,7 +10998,7 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 
 	const cellTabIndex = (id: string, cell: number): number => (tabRow() === id && tabCell() === cell ? 0 : -1);
 
-	const focusCursor = (target: Cursor) => {
+	const focusCursor = (target: Cursor, from: "key" | "pointer") => {
 		const list = rows();
 		const index = list.findIndex((row) => row.span.id === target.row);
 		if (index === -1) return;
@@ -10837,7 +11022,9 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 			target.cell === -1
 				? attrSelector(target.row)
 				: `${attrSelector(target.row)} [data-waterfall-cell="${String(target.cell)}"]`;
-		table_ref?.querySelector<HTMLElement>(selector)?.focus();
+		const element = table_ref?.querySelector<HTMLElement>(selector);
+		if (from === "key") focusByKey(element);
+		else element?.focus();
 	};
 
 	const resolveKey = (event: KeyboardEvent, list: WaterfallRow<T>[], index: number, cell: number): Cursor | null => {
@@ -10938,7 +11125,9 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 		const next = resolveKey(event, list, index, cell);
 		if (!next) return;
 		event.preventDefault();
-		focusCursor(next);
+		// Enter and Space keep the row, so only a move gets here with another one.
+		if (props.selectionFollowsFocus && next.row !== id && next.row !== selectedId()) select(next.row);
+		focusCursor(next, "key");
 	};
 
 	// Focus guards: keys from the toggle button (or any control inside a cell) belong to that
@@ -11029,7 +11218,7 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 								class="waterfall-toggle"
 								onClick={() => {
 									toggle(id);
-									focusCursor({ row: id, cell: -1 });
+									focusCursor({ row: id, cell: -1 }, "pointer");
 								}}
 							>
 								<Chevron expanded={expanded()} size="0.75em" />
@@ -11092,7 +11281,9 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 		);
 	};
 
-	const table = (
+	// A function, not an element: an element built here would claim hydration keys that the
+	// empty state never renders, and everything after it on the page would miss.
+	const table = () => (
 		<table
 			ref={(el) => (table_ref = el)}
 			class="waterfall-table"
@@ -11104,7 +11295,7 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 			<thead role="rowgroup">
 				<tr class="waterfall-row waterfall-head">
 					<th scope="col" role="columnheader" class="waterfall-rh waterfall-rh-head">
-						span
+						{props.labelHeader ?? "span"}
 					</th>
 					<For each={columns()}>
 						{(column) => (
@@ -11151,9 +11342,9 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 	return (
 		<div class={["waterfall", props.class]} data-virtual={props.virtual ? "true" : undefined} {...rest}>
 			<Show when={rows().length > 0} fallback={<div class="waterfall-empty">No spans</div>}>
-				<Show when={props.virtual} fallback={table}>
+				<Show when={props.virtual} fallback={table()}>
 					<div class="waterfall-scroll" ref={(el) => (scroll_ref = el)} style={scrollStyle()} onScroll={onScroll}>
-						{table}
+						{table()}
 					</div>
 				</Show>
 			</Show>
@@ -11189,6 +11380,8 @@ export type DiffViewProps = (
 	mode?: "unified" | "split";
 	/** Unchanged context lines kept around each change; longer runs collapse behind an expand button (default 3) */
 	context?: number;
+	/** Show the line-number columns (default true) */
+	lineNumbers?: boolean;
 	/** Show the header copy button (default true) */
 	copy?: boolean;
 	/** Clipboard writer; defaults to `navigator.clipboard.writeText`, resolved on click */
@@ -11289,14 +11482,20 @@ const PrefixSpan = (props: { line: DiffLine }) => (
 	<Show when={kindPrefix(props.line)}>{(prefix) => <span class="sr-only">{prefix()}</span>}</Show>
 );
 
-const UnifiedRow = (props: { row: DiffLine }) => (
+// Without number columns, the mark cell carries the sr-only kind prefix.
+const UnifiedRow = (props: { row: DiffLine; numbered: boolean }) => (
 	<tr class={toneClass(props.row)}>
-		<td class="diff-no">
-			<PrefixSpan line={props.row} />
-			{props.row.kind !== "added" ? String(props.row.oldNumber) : ""}
-		</td>
-		<td class="diff-no">{props.row.kind !== "removed" ? String(props.row.newNumber) : ""}</td>
+		<Show when={props.numbered}>
+			<td class="diff-no">
+				<PrefixSpan line={props.row} />
+				{props.row.kind !== "added" ? String(props.row.oldNumber) : ""}
+			</td>
+			<td class="diff-no">{props.row.kind !== "removed" ? String(props.row.newNumber) : ""}</td>
+		</Show>
 		<td class="diff-mark">
+			<Show when={!props.numbered}>
+				<PrefixSpan line={props.row} />
+			</Show>
 			<span class="diff-mark-glyph" aria-hidden="true">
 				{markOf(props.row)}
 			</span>
@@ -11305,13 +11504,18 @@ const UnifiedRow = (props: { row: DiffLine }) => (
 	</tr>
 );
 
-const SplitLeftHalf = (props: { line: DiffLine }) => (
+const SplitLeftHalf = (props: { line: DiffLine; numbered: boolean }) => (
 	<>
-		<td class={["diff-no", toneClass(props.line)]}>
-			<PrefixSpan line={props.line} />
-			{props.line.kind !== "added" ? String(props.line.oldNumber) : ""}
-		</td>
+		<Show when={props.numbered}>
+			<td class={["diff-no", toneClass(props.line)]}>
+				<PrefixSpan line={props.line} />
+				{props.line.kind !== "added" ? String(props.line.oldNumber) : ""}
+			</td>
+		</Show>
 		<td class={["diff-mark", toneClass(props.line)]}>
+			<Show when={!props.numbered}>
+				<PrefixSpan line={props.line} />
+			</Show>
 			<span class="diff-mark-glyph" aria-hidden="true">
 				{markOf(props.line)}
 			</span>
@@ -11320,7 +11524,7 @@ const SplitLeftHalf = (props: { line: DiffLine }) => (
 	</>
 );
 
-const SplitPairRow = (props: { half: SplitHalf }) => {
+const SplitPairRow = (props: { half: SplitHalf; numbered: boolean }) => {
 	const left = props.half.left;
 	const right = props.half.right;
 	return (
@@ -11329,18 +11533,23 @@ const SplitPairRow = (props: { half: SplitHalf }) => {
 				when={left}
 				fallback={
 					<>
-						<td class="diff-no" />
+						<Show when={props.numbered}>
+							<td class="diff-no" />
+						</Show>
 						<td class="diff-mark" />
 						<td class="diff-code" />
 					</>
 				}
 			>
-				{(shown) => <SplitLeftHalf line={shown()} />}
+				{(shown) => <SplitLeftHalf line={shown()} numbered={props.numbered} />}
 			</Show>
-			<td class={["diff-no", "diff-side-start", right ? toneClass(right) : undefined]}>
-				<Show when={right}>{(shown) => <SplitRightNumber line={shown()} />}</Show>
-			</td>
-			<td class={["diff-mark", right ? toneClass(right) : undefined]}>
+			<Show when={props.numbered}>
+				<td class={["diff-no", "diff-side-start", right ? toneClass(right) : undefined]}>
+					<Show when={right}>{(shown) => <SplitRightNumber line={shown()} />}</Show>
+				</td>
+			</Show>
+			<td class={["diff-mark", { "diff-side-start": !props.numbered }, right ? toneClass(right) : undefined]}>
+				<Show when={props.numbered ? null : right}>{(shown) => <PrefixSpan line={shown()} />}</Show>
 				<span class="diff-mark-glyph" aria-hidden="true">
 					{right ? markOf(right) : ""}
 				</span>
@@ -11357,7 +11566,9 @@ const SplitRightNumber = (props: { line: DiffLine }) => (
 	</>
 );
 
-const FoldRow = (props: { fold: Fold; span: 4 | 6; isExpanded: () => boolean; onToggle: (start: number) => void }) => (
+type FoldRowProps = { fold: Fold; span: 2 | 4 | 6; isExpanded: () => boolean; onToggle: (start: number) => void };
+
+const FoldRow = (props: FoldRowProps) => (
 	<tr class="diff-line-fold">
 		<td colspan={String(props.span)}>
 			<button
@@ -11392,8 +11603,10 @@ export function DiffView(props: DiffViewProps) {
 		"copy",
 		"clipboard",
 		"copiedDuration",
+		"lineNumbers",
 		"class",
 	);
+	const numbered = () => props.lineNumbers !== false;
 
 	const lines = createMemo(() =>
 		props.patch !== undefined ? parseUnifiedDiff(props.patch) : diffLines(props.before, props.after),
@@ -11491,7 +11704,11 @@ export function DiffView(props: DiffViewProps) {
 				</div>
 			</div>
 			<div class="diff-view-scroll">
-				<table class="diff-view-table" data-mode={props.mode ?? "unified"}>
+				<table
+					class="diff-view-table"
+					data-mode={props.mode ?? "unified"}
+					data-line-numbers={numbered() ? undefined : "false"}
+				>
 					<caption class="sr-only">{props.label}</caption>
 					<Show
 						when={props.mode === "split"}
@@ -11500,9 +11717,14 @@ export function DiffView(props: DiffViewProps) {
 								<For each={rows()}>
 									{(row) =>
 										isFold(row) ? (
-											<FoldRow fold={row} span={4} isExpanded={() => expanded().has(row.start)} onToggle={toggleFold} />
+											<FoldRow
+												fold={row}
+												span={numbered() ? 4 : 2}
+												isExpanded={() => expanded().has(row.start)}
+												onToggle={toggleFold}
+											/>
 										) : (
-											<UnifiedRow row={row} />
+											<UnifiedRow row={row} numbered={numbered()} />
 										)
 									}
 								</For>
@@ -11513,9 +11735,14 @@ export function DiffView(props: DiffViewProps) {
 							<For each={layout()}>
 								{(row) =>
 									isFold(row) ? (
-										<FoldRow fold={row} span={6} isExpanded={() => expanded().has(row.start)} onToggle={toggleFold} />
+										<FoldRow
+											fold={row}
+											span={numbered() ? 6 : 4}
+											isExpanded={() => expanded().has(row.start)}
+											onToggle={toggleFold}
+										/>
 									) : (
-										<SplitPairRow half={row} />
+										<SplitPairRow half={row} numbered={numbered()} />
 									)
 								}
 							</For>
@@ -11537,6 +11764,7 @@ export function DiffView(props: DiffViewProps) {
 import { For, createMemo, createSignal, flush, omit, onSettled, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { addDays, compareIso, parseIsoDate, type IsoDate, weekdayOf } from "./calendar-date";
+import { focusByKey } from "./focus";
 import { heatmapWeeks, isOutsideRange, levelOf, quantileThresholds } from "./heatmap-model";
 
 export type CalendarHeatmapProps = {
@@ -11682,7 +11910,7 @@ export function CalendarHeatmap(props: CalendarHeatmapProps) {
 		flush();
 		const targetCell = cellRefs.get(clamped);
 		if (targetCell) {
-			targetCell.focus();
+			focusByKey(targetCell);
 			targetCell.scrollIntoView({ block: "nearest", inline: "nearest" });
 		}
 	};
@@ -16314,6 +16542,8 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		font-size: var(--text-sm);
 		color: var(--fg-muted);
 		cursor: pointer;
+		/* A queryAction row carries the typed text, which may be one unbroken word. */
+		overflow-wrap: anywhere;
 	}
 
 	.command-palette-option[aria-selected="true"] {
@@ -17425,6 +17655,11 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		border-inline-start: 1px solid var(--code-border);
 	}
 
+	/* Without number columns the +/− glyph needs its own space from the box and the divider. */
+	.diff-view-table[data-line-numbers="false"] td.diff-mark {
+		padding-inline-start: var(--space-xs);
+	}
+
 	.diff-fold-btn {
 		display: flex;
 		align-items: center;
@@ -18155,6 +18390,56 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		color: var(--fg);
 	}
 
+	/* wrap: long keys and primitives break instead of ellipsizing. A value keeps to the key's line
+	   while 10ch are left there, else it starts under the key; either way its own lines hang
+	   together. Collapsed previews stay one line: they are a summary. */
+	.json-tree[data-wrap] {
+		white-space: normal;
+	}
+
+	.json-tree[data-wrap] .tree-content {
+		flex-wrap: wrap;
+		/* Centre the FIRST text line on the toggle, so one-line rows look as they did. */
+		padding-block: calc((var(--tree-line-min) - 1.5rem) / 2);
+	}
+
+	.json-tree[data-wrap] .json-tree-key {
+		flex-shrink: 1;
+		max-width: 100%;
+		overflow-wrap: anywhere;
+	}
+
+	.json-tree[data-wrap] .json-tree-value {
+		flex: 1 1 10ch;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+
+	.json-tree[data-wrap] .json-tree-preview {
+		white-space: nowrap;
+	}
+
+	/* A tall row keeps the toggle, the guides' elbow and the copy actions on its first line. */
+	.json-tree[data-wrap] .tree-line {
+		align-items: flex-start;
+	}
+
+	.json-tree[data-wrap] .tree-main:not(:has(.tree-body)) {
+		--tree-elbow: calc(var(--tree-line-min) / 2);
+	}
+
+	/* 2px in, so their backing doesn't paint over the focused row's inset ring. */
+	.json-tree[data-wrap] .tree-actions {
+		inset-block: 2px auto;
+		inset-inline-end: 2px;
+		height: calc(var(--tree-line-min) - 2px);
+	}
+
+	/* Reserve the two copy buttons' room, or revealing them would cover wrapped text. */
+	.json-tree[data-wrap] .tree-line:has(> .tree-actions) .tree-content {
+		padding-inline-end: 4rem;
+	}
+
 	/* Row states: hover --bg-alt keyed on the row itself — the old descendant-keyed
 	   selector tinted every ancestor row too; keyboard focus also gets the inset ring (the
 	   tree's box-shadow ring is replaced here because the row spans the panel edge-to-edge). */
@@ -18493,6 +18778,50 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		box-sizing: border-box;
 		height: var(--log-row-height);
 		white-space: pre;
+	}
+
+	/* Selectable lines: the button fills the row and bleeds into the list's inline padding, so the
+	   tint spans the viewport while the text stays where it is. */
+	.log-viewer-select {
+		display: flex;
+		flex: 1;
+		align-self: stretch;
+		align-items: center;
+		gap: var(--space-ms);
+		margin-inline: calc(-1 * var(--space-ms));
+		padding-inline: var(--space-ms);
+		cursor: pointer;
+	}
+
+	.log-viewer-select:hover,
+	.log-viewer-select:focus-visible {
+		background: var(--bg-alt);
+	}
+
+	.log-viewer-select[aria-pressed="true"] {
+		background: var(--primary-tint-active);
+	}
+
+	.log-viewer-select:focus-visible {
+		outline: 2px solid var(--focus);
+		outline-offset: -2px;
+		box-shadow: none;
+	}
+
+	@media (forced-colors: active) {
+		.log-viewer-select[aria-pressed="true"] {
+			background: Highlight;
+			color: HighlightText;
+			forced-color-adjust: none;
+		}
+
+		.log-viewer-select[aria-pressed="true"] * {
+			color: inherit;
+		}
+
+		.log-viewer-select[aria-pressed="true"]:focus-visible {
+			outline-color: HighlightText;
+		}
 	}
 
 	.log-viewer-no {

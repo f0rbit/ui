@@ -12,9 +12,9 @@ import { getComponent } from '../../../data/components';
 ## Usage
 
 ```tsx
-import { LogViewer } from "@f0rbit/ui";
+import { LogViewer, type LogLine } from "@f0rbit/ui";
 
-const lines = [
+const lines: LogLine[] = [
   { id: "log-1", time: "12:04:01.112", level: "info", text: "pipeline run r_9f2c started" },
   { id: "log-2", time: "12:04:03.880", level: "warn", text: "pulse /summary slow: 1840 ms" },
   { id: "log-3", time: "12:04:05.551", level: "error", text: "vault messages.create → 529 overloaded" },
@@ -46,6 +46,39 @@ Scroll anchoring is disabled on the viewport (`overflow-anchor: none`); the wind
 ```tsx
 <LogViewer lines={lines} label="run log" height={320} highlight="error" />
 ```
+
+## Selecting a line
+
+Pass `selected` and `onSelectedChange` to make lines selectable. A line is identified by its `id`, so the selection stays with it when lines are appended, trimmed or filtered; keep ids unique and stable.
+
+```tsx
+import { createSignal } from "solid-js";
+import { LogViewer, type LogLine } from "@f0rbit/ui";
+
+function Events(props: { lines: LogLine[] }) {
+  const [selected, setSelected] = createSignal<string | null>(null);
+  return (
+    <LogViewer
+      lines={props.lines}
+      label="step events"
+      height={240}
+      selected={selected()}
+      onSelectedChange={setSelected}
+    />
+  );
+}
+```
+
+- A click, `Enter` or `Space` selects a line; doing it again on the selected line reports `null`. A click that ends a text selection is ignored, so copying still works.
+- To keep one line always selected, ignore the `null`: `onSelectedChange={(id) => id !== null && setSelected(id)}`.
+- Selecting a line while following releases follow, so new lines neither scroll the selection away nor drop focus. The "N new lines" button resumes it; clearing the selection does not. Setting `selected` yourself leaves follow as it is.
+- While a pointer is down on a line, a following viewer stops scrolling, so the line is still there at release. It catches up afterwards if nothing was selected.
+- With only `onSelectedChange` the viewer keeps the selection itself. Whether lines are selectable is decided when the viewer mounts.
+- If the selected line is not in `lines` (filtered out or trimmed), nothing is marked and `onSelectedChange` is not called. The line is marked again when it returns.
+
+Each line is a toggle button (`aria-pressed`) inside its list item, and the log has one tab stop. `Up`/`Down`, `Home`/`End` and `PageUp`/`PageDown` move between lines without selecting; `Left`/`Right` still scroll sideways. The scroll viewport leaves the tab order, because the lines scroll it.
+
+Moving off the last line releases follow, as scrolling up does, so new lines do not pull the focused one away; moving to the last line follows again. Both report through `onFollowChange`. If the focused line leaves the rendered window anyway (a wheel scroll, or a click while following), focus moves to the viewport.
 
 ## Line anatomy
 

@@ -1,0 +1,5 @@
+---
+import ApiTable from "@f0rbit/ui/starlight/api-table";
+---
+
+<ApiTable entires={[]} />

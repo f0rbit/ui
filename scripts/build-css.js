@@ -13,7 +13,7 @@ mkdirSync(distDir, { recursive: true });
 const layered = allCssSources();
 
 // CSS files to copy but not include in combined bundle
-const standaloneCssFiles = ["starlight.css", "prose.css"];
+const standaloneCssFiles = ["starlight.css", "prose.css", "docs-kit.css"];
 
 for (const [file, css] of layered) {
 	writeFileSync(join(distDir, file), css);

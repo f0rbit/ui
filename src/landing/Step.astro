@@ -1,0 +1,172 @@
+---
+type Props = { title: string };
+
+const { title } = Astro.props;
+---
+
+<li class="step vertical-connector-item">
+	<span class="step-indicator vertical-indicator" aria-hidden="true"></span>
+	<div class="step-content vertical-content">
+		<h3>{title}</h3>
+		<slot />
+	</div>
+</li>
+
+<style>
+	.step {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: var(--space-md);
+		position: relative;
+		margin: 0;
+		padding: 0 0 var(--space-ml);
+		counter-increment: walkthrough;
+	}
+
+	.step:last-child {
+		padding-bottom: 0;
+	}
+
+	.step:not(:last-child)::before {
+		content: "";
+		position: absolute;
+		left: 0.75rem;
+		top: 1.5rem;
+		bottom: 0;
+		border-left: 1px solid var(--border-card);
+	}
+
+	.step-indicator {
+		width: 1.5rem;
+		height: 1.5rem;
+		margin: 0;
+		border: 1px solid var(--border-card);
+		border-radius: 50%;
+		background: var(--bg);
+		color: var(--fg-muted);
+		font: var(--text-xs) / var(--text-xs-lh) var(--font-mono);
+	}
+
+	.step-indicator::before {
+		content: counter(walkthrough);
+	}
+
+	.step-content {
+		gap: var(--space-xs);
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		/* Highlighted code blocks read these for their size and spacing. */
+		--ec-codeFontSize: var(--text-xs);
+		--ec-codeLineHt: var(--text-xs-lh);
+		--ec-codePadBlk: var(--space-ms);
+		--ec-codePadInl: var(--space-md);
+	}
+
+	h3 {
+		margin: 0;
+		font-size: var(--text-base);
+		line-height: var(--text-base-lh);
+		font-weight: var(--font-semibold);
+		color: var(--fg);
+	}
+
+	.step-content > :global(*) {
+		min-width: 0;
+		margin: 0;
+	}
+
+	.step-content > :global(p) {
+		max-width: 77ch;
+		color: var(--fg-muted);
+	}
+
+	.step-content > :global(p a) {
+		color: var(--fg-muted);
+		text-decoration: underline;
+		text-underline-offset: var(--space-2xs);
+	}
+
+	/* A shell block's window bar says nothing a step needs, unless the block has a title. */
+	.step-content :global(.frame.is-terminal:not(.has-title) .header) {
+		display: none;
+	}
+
+	/*
+	 * The copy button sits at the end of the title row, where it covers no code and is there without
+	 * hovering. A step with two blocks keeps the highlighter's own placement, inside each block.
+	 */
+	.step-content:not(:has(:global(.expressive-code ~ .expressive-code))) {
+		position: relative;
+	}
+
+	.step-content:not(:has(:global(.expressive-code ~ .expressive-code))) > h3 {
+		padding-inline-end: var(--space-xl);
+	}
+
+	.step-content:not(:has(:global(.expressive-code ~ .expressive-code))) :global(.expressive-code .frame) {
+		position: static;
+	}
+
+	.step-content:not(:has(:global(.expressive-code ~ .expressive-code))) :global(.expressive-code .copy) {
+		inset-block-start: calc((var(--text-base-lh) - var(--space-lg)) / 2);
+		inset-inline-end: 0;
+	}
+
+	.step-content:not(:has(:global(.expressive-code ~ .expressive-code))) :global(.expressive-code .copy button) {
+		width: var(--space-lg);
+		height: var(--space-lg);
+		background: transparent;
+		opacity: 0.75;
+	}
+
+	.step-content:not(:has(:global(.expressive-code ~ .expressive-code))) :global(.expressive-code .copy button::before) {
+		border: 0;
+	}
+
+	.step-content:not(:has(:global(.expressive-code ~ .expressive-code))) :global(.expressive-code .copy button::after) {
+		margin: var(--space-2xs);
+	}
+
+	.step-content:not(:has(:global(.expressive-code ~ .expressive-code))) :global(.expressive-code .copy button:is(:hover, :focus-visible)) {
+		opacity: 1;
+	}
+
+	@media (pointer: coarse) {
+		.step-content:not(:has(:global(.expressive-code ~ .expressive-code))) :global(.expressive-code .copy button::before) {
+			inset: min(0px, (100% - var(--tap-target)) / 2);
+			pointer-events: auto;
+		}
+	}
+
+	/* Code wraps so that nothing is cut off on a phone; the copy button still copies the source. */
+	.step-content > :global(pre),
+	.step-content :global(.ec-line .code) {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		min-width: 0;
+	}
+
+	.step-content > :global(pre) {
+		padding: var(--space-ms) var(--space-md);
+		border-radius: var(--radius);
+		background: var(--code-bg);
+		color: var(--code-fg);
+		font: var(--text-xs) / var(--text-xs-lh) var(--font-mono);
+	}
+
+	@media (max-width: 37.5rem) {
+		.step {
+			gap: var(--space-ms);
+			padding-bottom: var(--space-md);
+		}
+
+		.step-content {
+			--ec-codePadInl: var(--space-ms);
+		}
+
+		.step-content > :global(pre) {
+			padding: var(--space-ms);
+		}
+	}
+</style>

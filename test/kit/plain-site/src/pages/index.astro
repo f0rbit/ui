@@ -1,0 +1,65 @@
+---
+import Footer from "@f0rbit/ui/landing/Footer.astro";
+import Hero from "@f0rbit/ui/landing/Hero.astro";
+import { href } from "@f0rbit/ui/landing/href";
+import Section from "@f0rbit/ui/landing/Section.astro";
+import SiteCards from "@f0rbit/ui/landing/SiteCards.astro";
+import "@f0rbit/ui/styles";
+
+const live = [
+	{
+		title: "dungeon-walk",
+		detail: "The first playable card takes the whole width.",
+		href: "about/",
+		guide: { label: "Forge · Line of sight", href: "https://f0rbit.github.io/forge/grid/line-of-sight/" },
+	},
+	{ title: "bestiary", detail: "A second playable card.", href: "about/" },
+];
+const soon = [
+	{ title: "boss", detail: "Not playable yet." },
+	{ title: "hub", detail: "Not playable yet." },
+	{ title: "main", note: "full game", detail: "Not playable yet." },
+];
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<title>Plain fixture</title>
+	</head>
+	<body>
+		<main>
+			<Hero title="Plain Astro site" summary="Only landing blocks, with no docs framework and no islands.">
+				<svg slot="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+					<path d="M4 4h16v16H4z M4 12h16"></path>
+				</svg>
+			</Hero>
+			<Section id="live" title="Play a subsystem">
+				<SiteCards cards={live} />
+			</Section>
+			<Section id="soon" title="Coming soon">
+				<SiteCards cards={soon} />
+			</Section>
+			<a href={href("/about/")}>About</a>
+			<Footer name="plain-fixture" links={[{ label: "GitHub", href: "https://github.com/f0rbit/ui" }]} />
+		</main>
+	</body>
+</html>
+
+<style>
+	main {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-lg);
+		max-width: 70rem;
+		margin-inline: auto;
+		padding: var(--space-lg);
+	}
+
+	@media (max-width: 37.5rem) {
+		main {
+			padding: var(--space-md);
+		}
+	}
+</style>

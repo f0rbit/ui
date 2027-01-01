@@ -52,6 +52,8 @@
 	font-size: var(--text-sm);
 	color: var(--fg-muted);
 	cursor: pointer;
+	/* A queryAction row carries the typed text, which may be one unbroken word. */
+	overflow-wrap: anywhere;
 }
 
 .command-palette-option[aria-selected="true"] {

@@ -40,6 +40,7 @@ export function WaterfallDemo() {
 
   const [zoomed, setZoomed] = createSignal(false);
   const [selected, setSelected] = createSignal<string | null>("vault");
+  const [step, setStep] = createSignal<string | null>(null);
 
   return (
     <DemoContainer title="Waterfall">
@@ -59,6 +60,21 @@ export function WaterfallDemo() {
         <p class="demo-hint" id="waterfall-selected">
           selected: {selected() ?? "none"}
         </p>
+      </div>
+
+      <div class="demo-section" id="waterfall-follow-demo">
+        <h4>selection follows focus</h4>
+        <p class="demo-hint">Arrows, Home and End select as they move. The label column is headed "Step".</p>
+        <Waterfall
+          spans={spans()}
+          label="run steps"
+          labelHeader="Step"
+          range={[0, 1200]}
+          selectionFollowsFocus
+          selected={step()}
+          onSelectedChange={setStep}
+        />
+        <p class="demo-hint">step: {step() ?? "none"}</p>
       </div>
 
       <div class="demo-section" id="waterfall-zoom-demo">

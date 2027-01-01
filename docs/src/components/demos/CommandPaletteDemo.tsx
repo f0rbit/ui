@@ -4,6 +4,9 @@ import {
 	CommandPalette,
 	SegmentedControl,
 	Kbd,
+	Input,
+	Modal,
+	ModalBody,
 	type CommandPaletteCommand,
 	type CommandPaletteOrder,
 } from "@f0rbit/ui";
@@ -125,6 +128,54 @@ export function CommandPaletteSourcesDemo() {
 					placeholder="Search articles…"
 					label="Article search"
 				/>
+			</div>
+		</DemoContainer>
+	);
+}
+
+const pageCommands: CommandPaletteCommand[] = [
+	{ id: "install", label: "Installation", group: "Pages" },
+	{ id: "theming", label: "Theming", group: "Pages" },
+];
+
+const searchRow = (query: string) => ({
+	id: "search-docs",
+	label: query.trim() === "" ? "Search the docs" : `Search the docs for “${query}”`,
+});
+
+export function CommandPaletteQueryDemo() {
+	const [open, setOpen] = createSignal(false);
+	const [searched, setSearched] = createSignal<string | null>(null);
+	const [lastRun, setLastRun] = createSignal("");
+
+	const runCommand = (command: CommandPaletteCommand) => {
+		setLastRun(command.label);
+	};
+
+	return (
+		<DemoContainer title="CommandPalette">
+			<div id="command-palette-query-demo">
+				<h4>query action</h4>
+				<p class="demo-hint">Last run: {lastRun() || "—"}</p>
+				<div class="cluster">
+					<Button variant="secondary" onClick={() => setOpen(true)}>
+						open page jump
+					</Button>
+				</div>
+				<CommandPalette
+					open={open()}
+					onClose={() => setOpen(false)}
+					onRun={runCommand}
+					commands={pageCommands}
+					queryAction={{ command: searchRow, onRun: setSearched }}
+					placeholder="Jump to a page…"
+					label="Page jump"
+				/>
+				<Modal open={searched() !== null} onClose={() => setSearched(null)} aria-label="Search">
+					<ModalBody>
+						<Input aria-label="Search the docs" value={searched() ?? ""} autofocus />
+					</ModalBody>
+				</Modal>
 			</div>
 		</DemoContainer>
 	);

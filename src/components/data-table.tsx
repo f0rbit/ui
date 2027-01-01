@@ -10,6 +10,7 @@ import {
 	type DataTableSort,
 	type DataTableSortValue,
 } from "./data-table-model";
+import { focusByKey } from "./focus";
 import { IconArrowDown, IconArrowUp } from "./icon";
 import { scrollTopToReveal, virtualWindow, type VirtualWindow } from "./virtual-window";
 
@@ -290,7 +291,7 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 		if (v) setScrollTop(top);
 		flush();
 		if (scroll_ref) scroll_ref.scrollTop = top;
-		scroll_ref?.querySelector<HTMLElement>(`[data-row-index="${String(next)}"]`)?.focus();
+		focusByKey(scroll_ref?.querySelector<HTMLElement>(`[data-row-index="${String(next)}"]`));
 	};
 
 	const activate = (row: T, index: number) => {
@@ -324,7 +325,8 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 		if (el && el.scrollTop > 0) setScrollTop(el.scrollTop);
 	});
 
-	const table = (
+	// A function, not an element: see Waterfall's table.
+	const table = () => (
 		<table
 			class="data-table-table"
 			aria-label={props.label}
@@ -469,7 +471,7 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 						</Show>
 					</div>
 				</Show>
-				<Show when={win()} fallback={table}>
+				<Show when={win()} fallback={table()}>
 					<div
 						class="data-table-scroll"
 						ref={(el) => (scroll_ref = el)}
@@ -481,7 +483,7 @@ export function DataTable<T extends object>(props: DataTableProps<T>) {
 							setScrollTop(event.currentTarget.scrollTop);
 						}}
 					>
-						{table}
+						{table()}
 					</div>
 				</Show>
 			</Show>

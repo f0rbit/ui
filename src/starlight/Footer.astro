@@ -1,0 +1,13 @@
+---
+/// <reference path="./virtual.d.ts" />
+import Default from "@astrojs/starlight/components/Footer.astro";
+import config from "virtual:f0rbit-docs/config";
+import Footer from "../landing/Footer.astro";
+
+// The year is the year of the build, and goes with the licence.
+const year = config.license ? new Date().getFullYear() : undefined;
+---
+
+<Default><slot /></Default>
+
+<Footer name={config.name} license={config.license} year={year} links={config.links} />

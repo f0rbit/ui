@@ -1,0 +1,18 @@
+---
+// No right rail: the outline is under the page title (PageTitle.astro).
+---
+
+<div class="main-pane"><slot /></div>
+
+<style>
+	.main-pane {
+		isolation: isolate;
+	}
+</style>
+
+<style is:global>
+	/* There is no mobile contents bar to leave room for, above the page or above a linked heading. */
+	:root {
+		--sl-mobile-toc-height: 0rem;
+	}
+</style>
