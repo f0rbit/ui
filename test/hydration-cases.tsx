@@ -1521,3 +1521,13 @@ Object.assign(checks, {
 		return last?.textContent === "Search the docs for “”" ? [] : ["the query row is not the last option"];
 	},
 });
+
+// An empty Waterfall must not shift the hydration keys of what follows it.
+Object.assign(cases, {
+	"Waterfall empty then filled": () => (
+		<div>
+			<Waterfall spans={[]} label="empty trace" />
+			<Waterfall spans={waterfallSpans()} label="run trace" />
+		</div>
+	),
+});

@@ -500,7 +500,9 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 		);
 	};
 
-	const table = (
+	// A function, not an element: an element built here would claim hydration keys that the
+	// empty state never renders, and everything after it on the page would miss.
+	const table = () => (
 		<table
 			ref={(el) => (table_ref = el)}
 			class="waterfall-table"
@@ -559,9 +561,9 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 	return (
 		<div class={["waterfall", props.class]} data-virtual={props.virtual ? "true" : undefined} {...rest}>
 			<Show when={rows().length > 0} fallback={<div class="waterfall-empty">No spans</div>}>
-				<Show when={props.virtual} fallback={table}>
+				<Show when={props.virtual} fallback={table()}>
 					<div class="waterfall-scroll" ref={(el) => (scroll_ref = el)} style={scrollStyle()} onScroll={onScroll}>
-						{table}
+						{table()}
 					</div>
 				</Show>
 			</Show>
