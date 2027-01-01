@@ -69,7 +69,7 @@ const attrSelector = (value: string): string =>
 /** Structural view of a row for the row renderers: the row plus its global index (virtual). */
 type RowEntry<T> = { row: WaterfallRow<T>; index: number };
 
-/** Lane percent one mono axis character takes in a ~260px lane. */
+/** Lane percent one mono axis character takes in a 260px lane; waterfall.css hides inner labels below that. */
 const CHAR_PERCENT = 2.5;
 
 /** Would this inner label touch the start or end label? Its gridline stays, only the text hides. */
@@ -80,6 +80,15 @@ const crowdsEdge = (tick: AxisTick, ticks: readonly AxisTick[]): boolean =>
 			edge.edge !== null &&
 			Math.abs(edge.percent - tick.percent) < (edge.label.length + tick.label.length / 2 + 1) * CHAR_PERCENT,
 	);
+
+/** What the narrowest lane (5.25rem in waterfall.css) holds, in axis characters. */
+const NARROWEST_LANE_CHARS = 12;
+
+/** A wider lane minimum, only when the start and end labels would not fit the narrowest one. */
+const axisStyle = (ticks: readonly AxisTick[]): JSX.CSSProperties | undefined => {
+	const chars = ticks.reduce((sum, tick) => (tick.edge ? sum + tick.label.length : sum), 1);
+	return chars > NARROWEST_LANE_CHARS ? { "--waterfall-axis-chars": String(chars) } : undefined;
+};
 
 /** Is an interactive control inside the event's path — its keys and clicks are its own. */
 const fromInteractive = (target: Element | null): boolean => target?.closest(INTERACTIVE) !== null;
@@ -546,7 +555,7 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 							</th>
 						)}
 					</For>
-					<th scope="col" role="columnheader" class="waterfall-axis-cell" aria-label="time">
+					<th scope="col" role="columnheader" class="waterfall-axis-cell" style={axisStyle(ticks())} aria-label="time">
 						<Show when={marks().length > 0}>
 							<div class="waterfall-marks" aria-hidden="true">
 								<For each={marks()}>

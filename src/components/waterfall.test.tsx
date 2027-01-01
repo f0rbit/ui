@@ -49,6 +49,13 @@ const active = (screen: { container: HTMLElement }): HTMLElement => {
 	return el instanceof HTMLElement ? el : screen.container;
 };
 
+/** The lane minimum a one-span run of this length asks for, in characters. */
+const axisChars = (duration: number) => {
+	const screen = render(() => <Waterfall spans={[{ id: "a", label: "a", start: 0, duration }]} label="t" />);
+	const cell = screen.container.querySelector<HTMLElement>(".waterfall-axis-cell");
+	return cell?.style.getPropertyValue("--waterfall-axis-chars");
+};
+
 describe("Waterfall rendering", () => {
 	test("renders an APG treegrid with flat rows carrying level/posinset/setsize/expanded", () => {
 		const screen = render(() => <Waterfall spans={SPANS} label="run trace" expanded={["root"]} />);
@@ -143,6 +150,12 @@ describe("Waterfall rendering", () => {
 	test("an inner label with room beside the end label stays", () => {
 		const screen = render(() => <Waterfall spans={SPANS} label="t" range={[0, 1200]} />);
 		expect(screen.container.querySelectorAll(".waterfall-axis-cell [data-hidden]")).toHaveLength(0);
+	});
+
+	test("the lane asks for more room only when the edge labels need it", () => {
+		expect(axisChars(5000)).toBe("");
+		// "0 ms" + "1 m 30 s" and a gap
+		expect(axisChars(90_000)).toBe("13");
 	});
 
 	test("marks draw a hairline in every lane and their labels only in the header", () => {
