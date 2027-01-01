@@ -5,7 +5,7 @@ import { Button } from "./button";
 import { Chevron } from "./chevron";
 import { focusByKey } from "./focus";
 import { TimeAxis } from "./time-axis-view";
-import { axisPercent, durationTicks, formatDuration, type TimeRange } from "./time-axis";
+import { axisPercent, durationTicks, formatDuration, type AxisTick, type TimeRange } from "./time-axis";
 import {
 	defaultRange,
 	spanGeometry,
@@ -68,6 +68,18 @@ const attrSelector = (value: string): string =>
 
 /** Structural view of a row for the row renderers: the row plus its global index (virtual). */
 type RowEntry<T> = { row: WaterfallRow<T>; index: number };
+
+/** Lane percent one mono axis character takes in a ~260px lane. */
+const CHAR_PERCENT = 2.5;
+
+/** Would this inner label touch the start or end label? Its gridline stays, only the text hides. */
+const crowdsEdge = (tick: AxisTick, ticks: readonly AxisTick[]): boolean =>
+	!tick.edge &&
+	ticks.some(
+		(edge) =>
+			edge.edge !== null &&
+			Math.abs(edge.percent - tick.percent) < (edge.label.length + tick.label.length / 2 + 1) * CHAR_PERCENT,
+	);
 
 /** Is an interactive control inside the event's path — its keys and clicks are its own. */
 const fromInteractive = (target: Element | null): boolean => target?.closest(INTERACTIVE) !== null;
@@ -549,7 +561,7 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 								</For>
 							</div>
 						</Show>
-						<TimeAxis ticks={ticks()} hide={(tick) => !tick.edge && (tick.percent < 18 || tick.percent > 82)} />
+						<TimeAxis ticks={ticks()} hide={(tick) => crowdsEdge(tick, ticks())} />
 					</th>
 				</tr>
 			</thead>

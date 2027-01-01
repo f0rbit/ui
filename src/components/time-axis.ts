@@ -73,21 +73,46 @@ export function formatDuration(ms: number): string {
 	return minutes === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(minutes)} m`;
 }
 
+/** The finest step `formatDuration` can state for a duration of this size. */
+const resolutionOf = (ms: number): number => {
+	if (ms < 1000) return 1;
+	if (ms < 60_000) return 10;
+	if (ms < 3_600_000) return 1000;
+	return MS_PER_MINUTE;
+};
+
+/** An inner tick closer to an edge than this (percent, or half a step) crowds it. */
+const EDGE_GAP = 8;
+
+const tickAt = (at: number, range: TimeRange, edge: AxisTick["edge"]): AxisTick => ({
+	at,
+	percent: axisPercent(at, range),
+	label: formatDuration(at),
+	edge,
+});
+
 /**
- * Duration ticks on `niceTicks`, labelled with `formatDuration`. Ticks may sit
- * outside the range (niceTicks overshoots both ends); their percents clamp to
- * 0/100, so the first and last label sit on the axis edges.
+ * Duration ticks labelled with `formatDuration`: the range's own start and end on the edges,
+ * and `niceTicks` values strictly between them. No tick is moved to fit, so an inner value
+ * is dropped when its label cannot state it exactly, repeats an edge label or crowds an
+ * edge. A flat or reversed range has its start tick alone.
  */
 export function durationTicks(range: TimeRange, count = 5): AxisTick[] {
-	const values = niceTicks(range[0], range[1], count);
-	return values.map(
-		(at, i): AxisTick => ({
-			at,
-			percent: axisPercent(at, range),
-			label: formatDuration(at),
-			edge: i === 0 ? "start" : i === values.length - 1 ? "end" : null,
-		}),
-	);
+	const [start, end] = range;
+	const first = tickAt(start, range, "start");
+	if (!(end > start)) return [first];
+	const last = tickAt(end, range, "end");
+	// Step in the end label's own unit, so hour-long ranges land on whole minutes.
+	const unit = resolutionOf(end);
+	const values = niceTicks(start / unit, end / unit, count).map((value) => Number((value * unit).toPrecision(12)));
+	const step = (((values.at(1) ?? end) - (values.at(0) ?? start)) / (end - start)) * 100;
+	const gap = Math.min(EDGE_GAP, step / 2);
+	const inner = values
+		.filter((at) => at > start && at < end && at >= 0 && at % resolutionOf(at) === 0)
+		.map((at) => tickAt(at, range, null))
+		.filter((tick) => tick.percent >= gap && tick.percent <= 100 - gap)
+		.filter((tick) => tick.label !== first.label && tick.label !== last.label);
+	return [first, ...inner, last];
 }
 
 /**

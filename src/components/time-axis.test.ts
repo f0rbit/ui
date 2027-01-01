@@ -92,11 +92,40 @@ describe("formatDuration", () => {
 	});
 });
 
+const durationLabels = (range: TimeRange) => durationTicks(range).map((tick) => tick.label);
+
+const UNITS: Record<string, number> = { ms: 1, s: 1000, m: 60_000, h: HOUR };
+
+/** The time a label states, read back independently of the formatter. */
+const stated = (label: string): number =>
+	[...label.matchAll(/([\d.]+) (ms|s|m|h)/g)].reduce(
+		(sum, [, value, unit]) => sum + Number(value) * (UNITS[unit] ?? 0),
+		0,
+	);
+
+/** Every way one range's ticks could misstate their own position. */
+const tickProblems = (start: number, span: number, count: number): string[] => {
+	const ticks = durationTicks([start, start + span], count);
+	const name = `${String(start)}+${String(span)}/${String(count)}`;
+	const wrong = ticks.filter(
+		(tick) =>
+			Math.abs(tick.percent - ((tick.at - start) / span) * 100) >= 0.001 ||
+			tick.label !== formatDuration(tick.at) ||
+			(tick.edge === null && Math.abs(stated(tick.label) - tick.at) >= 0.001),
+	);
+	const inner = ticks.filter((tick) => !tick.edge);
+	return [
+		ticks.at(0)?.at === start && ticks.at(-1)?.at === start + span ? "" : `${name}: edges`,
+		new Set(inner.map((tick) => tick.label)).size === inner.length ? "" : `${name}: repeated inner label`,
+		...wrong.map((tick) => `${name}: ${tick.label} at ${String(tick.at)}`),
+	].filter(Boolean);
+};
+
 describe("durationTicks", () => {
 	test("uses niceTicks and labels with formatDuration", () => {
 		const ticks = durationTicks([0, 1450], 3);
-		expect(ticks.map((tick) => tick.label)).toEqual(["0 ms", "750 ms", "1.5 s"]);
-		expect(ticks.map((tick) => tick.at)).toEqual([0, 750, 1500]);
+		expect(ticks.map((tick) => tick.label)).toEqual(["0 ms", "750 ms", "1.45 s"]);
+		expect(ticks.map((tick) => tick.at)).toEqual([0, 750, 1450]);
 		expect(ticks.at(0)?.percent).toBe(0);
 		expect(ticks.at(1)?.percent).toBeCloseTo(51.72, 1);
 		expect(ticks.at(-1)?.percent).toBe(100);
@@ -107,10 +136,51 @@ describe("durationTicks", () => {
 		expect(ticks.at(0)?.label).toBe("0 ms");
 	});
 
-	test("out-of-range ticks clamp to the edges", () => {
+	test("the edges carry a non-zero start and the true end", () => {
 		const ticks = durationTicks([200, 1200], 3);
-		expect(ticks.map((tick) => tick.at)).toEqual([0, 750, 1500]);
+		expect(ticks.map((tick) => tick.at)).toEqual([200, 750, 1200]);
 		expect(ticks.map((tick) => tick.percent)).toEqual([0, 55, 100]);
+	});
+
+	test("a 5 s run ends at 5 s", () => {
+		expect(durationLabels([0, 5000])).toEqual(["0 ms", "1.5 s", "3 s", "4.5 s", "5 s"]);
+		expect(durationTicks([0, 5000]).map((tick) => tick.percent)).toEqual([0, 30, 60, 90, 100]);
+	});
+
+	test("ordinary ranges", () => {
+		expect(durationLabels([0, 4200])).toEqual(["0 ms", "1.5 s", "3 s", "4.2 s"]);
+		expect(durationLabels([0, 1000])).toEqual(["0 ms", "250 ms", "500 ms", "750 ms", "1 s"]);
+		expect(durationLabels([0, 90_000])).toEqual(["0 ms", "25 s", "50 s", "1 m 15 s", "1 m 30 s"]);
+		expect(durationLabels([2000, 7300])).toEqual(["2 s", "3 s", "4.5 s", "6 s", "7.3 s"]);
+	});
+
+	test("hour ranges step in whole minutes", () => {
+		expect(durationLabels([0, 5 * HOUR])).toEqual(["0 ms", "1 h 15 m", "2 h 30 m", "3 h 45 m", "5 h"]);
+		expect(durationLabels([0, 3_780_000])).toEqual(["0 ms", "20 m", "40 m", "1 h 3 m"]);
+	});
+
+	test("an inner tick crowding an edge is dropped", () => {
+		expect(durationLabels([0, 4600])).toEqual(["0 ms", "1.5 s", "3 s", "4.6 s"]);
+		expect(durationLabels([1450, 5000])).toEqual(["1.45 s", "2 s", "3 s", "4 s", "5 s"]);
+	});
+
+	test("a flat or reversed range has its start alone", () => {
+		expect(durationTicks([500, 500])).toEqual([{ at: 500, percent: 0, label: "500 ms", edge: "start" }]);
+		expect(durationLabels([0, 0])).toEqual(["0 ms"]);
+		expect(durationLabels([900, 100])).toEqual(["900 ms"]);
+	});
+
+	test("a range finer than the labels has no inner ticks", () => {
+		expect(durationLabels([0, 1])).toEqual(["0 ms", "1 ms"]);
+		expect(durationLabels([3_600_000, 3_600_500])).toEqual(["1 h", "1 h"]);
+	});
+
+	test("over many ranges every tick sits where its label says", () => {
+		const starts = [0, 1, 7, 200, 999, 2000, 59_000, 61_500, 3_599_000, 7_200_000, 1_000_000_000];
+		const spans = [1, 3, 10, 137, 920, 1000, 1450, 4270, 5000, 7300, 59_999, 90_000, 754_321, 3_780_000, 90_000_000];
+		const ranges = starts.flatMap((start) => spans.map((span) => ({ start, span })));
+		const cases = ranges.flatMap((range) => [2, 3, 5, 9].map((count) => ({ ...range, count })));
+		expect(cases.flatMap(({ start, span, count }) => tickProblems(start, span, count))).toEqual([]);
 	});
 
 	test("edges land on the first and last tick", () => {

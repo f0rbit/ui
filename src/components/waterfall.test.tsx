@@ -129,8 +129,20 @@ describe("Waterfall rendering", () => {
 		const labels = [...screen.container.querySelectorAll(".waterfall-axis-cell .time-axis-label")].map(
 			(el) => el.textContent,
 		);
-		// durationTicks(defaultRange, 5) on 0–920: niceTicks steps to 250.
-		expect(labels).toEqual(["0 ms", "250 ms", "500 ms", "750 ms", "1 s"]);
+		// durationTicks(defaultRange, 5) on 0–920: 250 steps between the true edges.
+		expect(labels).toEqual(["0 ms", "250 ms", "500 ms", "750 ms", "920 ms"]);
+	});
+
+	test("the axis ends where the run ends, and labels crowding an edge label hide", () => {
+		const screen = render(() => <Waterfall spans={[{ id: "a", label: "a", start: 0, duration: 5000 }]} label="t" />);
+		const ticks = [...screen.container.querySelectorAll(".waterfall-axis-cell .time-axis-tick")];
+		expect(ticks.map((tick) => tick.textContent)).toEqual(["0 ms", "1.5 s", "3 s", "4.5 s", "5 s"]);
+		expect(ticks.filter((tick) => tick.hasAttribute("data-hidden")).map((tick) => tick.textContent)).toEqual(["4.5 s"]);
+	});
+
+	test("an inner label with room beside the end label stays", () => {
+		const screen = render(() => <Waterfall spans={SPANS} label="t" range={[0, 1200]} />);
+		expect(screen.container.querySelectorAll(".waterfall-axis-cell [data-hidden]")).toHaveLength(0);
 	});
 
 	test("marks draw a hairline in every lane and their labels only in the header", () => {

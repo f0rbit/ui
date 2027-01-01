@@ -1535,7 +1535,7 @@ Object.assign(cases, {
 	),
 });
 
-// Server markup of 1.4.2, without hydration keys.
+// Server markup of 1.4.2, without hydration keys. The 0-1 ms axis is 1.5.1's: 1.4.2 put "0 ms" at 25%.
 const logViewer142 = [
 	'<div class="log-viewer" data-following="">',
 	'<div class="log-viewer-viewport" role="region" aria-label="run log" tabindex="0" style="height:60px;--log-row-height:20px">',
@@ -1554,9 +1554,6 @@ const waterfall142 = [
 	'<th scope="col" role="columnheader" class="waterfall-axis-cell" aria-label="time">',
 	'<div class="time-axis" aria-hidden="true">',
 	tick142(0, "0 ms", ' data-edge="start"'),
-	tick142(25, "0 ms"),
-	tick142(50, "1 ms"),
-	tick142(75, "1 ms"),
 	tick142(100, "1 ms", ' data-edge="end"'),
 	'</div></th></tr></thead><tbody role="rowgroup">',
 	'<tr role="row" class="waterfall-row" data-waterfall-id="a" aria-level="1" aria-posinset="1" aria-setsize="1" aria-selected="false" tabindex="0">',
