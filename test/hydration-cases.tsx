@@ -1636,3 +1636,239 @@ Object.assign(cases, {
 		</div>
 	),
 });
+
+// --- Empty and falsy states: one self-contained block ---
+// JSX built before its condition claims a hydration key for markup the server never sent. So every
+// component with an empty or falsy state is rendered that way here, with a sibling after it.
+import {
+	AlertDialogHost,
+	Avatar,
+	AvatarGroup,
+	Breadcrumb,
+	Card,
+	CardContent,
+	CardDescription,
+	CardFooter,
+	CardHeader,
+	CardTitle,
+	Clamp,
+	CodeBlock,
+	DropdownDivider,
+	ListRowGroup,
+	Meter,
+	Modal,
+	ModalBody,
+	ModalFooter,
+	ModalHeader,
+	ModalTitle,
+	MultiSelect,
+	Pagination,
+	Skeleton,
+	Stat,
+	StatStrip,
+	Toaster,
+} from "../src/index";
+
+const rowName = (row: { name: string }) => row.name;
+
+const emptyStates: Record<string, () => JSX.Element> = {
+	Accordion: () => <Accordion type="single">{false}</Accordion>,
+	AccordionItem: () => (
+		<Accordion type="multiple">
+			<AccordionItem value="a" trigger="">
+				{false}
+			</AccordionItem>
+		</Accordion>
+	),
+	AlertDialog: () => <AlertDialog open={false} title="" />,
+	AlertDialogHost: () => <AlertDialogHost />,
+	Avatar: () => <Avatar name="" />,
+	AvatarGroup: () => <AvatarGroup items={[]} />,
+	Badge: () => <Badge>{0}</Badge>,
+	Banner: () => <Banner tone="info">{false}</Banner>,
+	Breadcrumb: () => <Breadcrumb items={[]} />,
+	Button: () => (
+		<Button variant="secondary" loading={false}>
+			{false}
+		</Button>
+	),
+	Calendar: () => <Calendar today="2026-12-14" />,
+	CalendarHeatmap: () => <CalendarHeatmap label="runs" start="2026-12-01" end="2026-12-31" values={{}} />,
+	Card: () => <Card>{false}</Card>,
+	"Card parts": () => (
+		<>
+			<CardHeader>{false}</CardHeader>
+			<CardTitle>{false}</CardTitle>
+			<CardDescription>{false}</CardDescription>
+			<CardContent>{false}</CardContent>
+			<CardFooter>{false}</CardFooter>
+		</>
+	),
+	Checkbox: () => <Checkbox aria-label="agree" checked={false} />,
+	ChipInput: () => <ChipInput value={[]} onChange={noop} />,
+	Clamp: () => <Clamp>{false}</Clamp>,
+	CodeBlock: () => <CodeBlock code="" />,
+	Collapsible: () => <Collapsible trigger="">{false}</Collapsible>,
+	"Collapsible with heading": () => (
+		<Collapsible trigger="more" headingLevel={3}>
+			{false}
+		</Collapsible>
+	),
+	Combobox: () => <Combobox label="repo" options={[]} value={null} onChange={noop} />,
+	CommandPalette: () => (
+		<>
+			<CommandPalette open={false} commands={[]} onClose={noop} onRun={noop} />
+			<CommandPalette open commands={[]} onClose={noop} onRun={noop} />
+		</>
+	),
+	CommentThread: () => <CommentThread label="Discussion" items={[]} renderBody={(body: string) => <p>{body}</p>} />,
+	ContextMenu: () => <ContextMenu menu={<DropdownMenu>{false}</DropdownMenu>}>{false}</ContextMenu>,
+	DataTable: () => <DataTable columns={[{ key: "name", header: "name" }]} rows={[]} rowKey={rowName} />,
+	"DataTable selectable": () => (
+		<DataTable columns={[{ key: "name", header: "name" }]} rows={[]} rowKey={rowName} selectable empty={<b>none</b>} />
+	),
+	"DataTable virtual": () => (
+		<DataTable
+			columns={[{ key: "name", header: "name" }]}
+			rows={[]}
+			rowKey={rowName}
+			virtual={{ height: 200, rowHeight: 36 }}
+		/>
+	),
+	"DataTable without columns": () => <DataTable columns={[]} rows={[]} rowKey={rowName} />,
+	DatePicker: () => <DatePicker label="date" value={null} today="2026-12-14" />,
+	"DiffView patch": () => <DiffView patch="" label="empty patch" />,
+	"DiffView pair": () => <DiffView before="" after="" label="empty pair" mode="split" />,
+	Dropdown: () => (
+		<Dropdown trigger={(p) => <button {...p}>open</button>}>
+			<DropdownMenu>{false}</DropdownMenu>
+		</Dropdown>
+	),
+	DropdownDivider: () => <DropdownDivider />,
+	Empty: () => <Empty title="" />,
+	ErrorState: () => <ErrorState title="" />,
+	Fieldset: () => <Fieldset legend="">{false}</Fieldset>,
+	FileDrop: () => <FileDrop onFiles={noop} />,
+	HoverCard: () => (
+		<HoverCard content="">
+			<a href="#empty">empty</a>
+		</HoverCard>
+	),
+	IconBookmark: () => <IconBookmark filled={false} />,
+	ImpactPreview: () => <ImpactPreview label="access" removed={[]} added={[]} unchanged={[]} />,
+	Input: () => <Input value="" />,
+	"JsonTree null": () => <JsonTree value={null} label="null" />,
+	"JsonTree object": () => <JsonTree value={{}} label="object" />,
+	"JsonTree array": () => <JsonTree value={[]} label="array" />,
+	Kbd: () => <Kbd>{false}</Kbd>,
+	KeyValue: () => <KeyValue items={[]} />,
+	KeyValueRow: () => <KeyValueRow label="status" value="" />,
+	ListRow: () => <ListRow title="" />,
+	ListRowGroup: () => <ListRowGroup>{false}</ListRowGroup>,
+	LogViewer: () => <LogViewer lines={[]} label="log" height={100} />,
+	"LogViewer selectable": () => <LogViewer lines={[]} label="log" height={100} selected={null} />,
+	Meter: () => <Meter value={0} label="score" />,
+	"MiniChart without series": () => <MiniChart ariaLabel="none" series={[]} />,
+	"MiniChart without points": () => <MiniChart ariaLabel="none" series={[{ id: "r", label: "r", points: [] }]} />,
+	Modal: () => (
+		<Modal open={false} onClose={noop}>
+			<ModalHeader>
+				<ModalTitle>{false}</ModalTitle>
+			</ModalHeader>
+			<ModalBody>{false}</ModalBody>
+			<ModalFooter>{false}</ModalFooter>
+		</Modal>
+	),
+	MultiSelect: () => <MultiSelect options={[]} value={[]} onChange={noop} />,
+	NavList: () => <NavList label="empty">{false}</NavList>,
+	NavGroup: () => (
+		<NavList label="groups">
+			<NavGroup title="">{false}</NavGroup>
+		</NavList>
+	),
+	NavItem: () => (
+		<NavList label="items">
+			<NavItem value="a" count={0}>
+				{false}
+			</NavItem>
+		</NavList>
+	),
+	NumberInput: () => <NumberInput label="replicas" value={null} onChange={noop} />,
+	OtpInput: () => <OtpInput label="code" defaultValue="" />,
+	OverlapFinder: () => <OverlapFinder label="none" lanes={[]} range={haldenRange} duration={haldenDuration} />,
+	PageHeader: () => <PageHeader title="" />,
+	"Pagination of none": () => <Pagination page={1} pageCount={0} />,
+	"Pagination of one": () => <Pagination page={1} pageCount={1} />,
+	Popover: () => (
+		<Popover label="details" trigger={(p) => <button {...p}>open</button>}>
+			{false}
+		</Popover>
+	),
+	Progress: () => <Progress value={0} label="deploy" />,
+	ProgressRing: () => <ProgressRing value={0} label="ring" />,
+	RadioGroup: () => <RadioGroup label="none" name="none" value="" options={[]} onChange={noop} />,
+	Section: () => <Section title="">{false}</Section>,
+	SegmentedControl: () => <SegmentedControl items={[]} value="" onChange={noop} />,
+	Select: () => <Select>{false}</Select>,
+	Separator: () => <Separator>{false}</Separator>,
+	SettingTrace: () => (
+		<SettingTrace label="" settingKey="" layers={[{ kind: "set", scope: "default", name: "", value: "" }]} />
+	),
+	Skeleton: () => <Skeleton />,
+	Slider: () => <Slider label="size" value={0} onChange={noop} />,
+	Splitter: () => <Splitter label="split" start={false} end={false} value={0} onChange={noop} />,
+	Stat: () => <Stat label="runs" value={0} />,
+	StatStrip: () => <StatStrip label="totals" items={[]} />,
+	Status: () => <Status state="active" />,
+	Stepper: () => <Stepper>{false}</Stepper>,
+	Step: () => (
+		<Stepper>
+			<Step title="" />
+		</Stepper>
+	),
+	Tabs: () => (
+		<Tabs defaultValue="">
+			<TabList>{false}</TabList>
+		</Tabs>
+	),
+	TabPanel: () => (
+		<Tabs defaultValue="a">
+			<TabPanel value="b">{false}</TabPanel>
+		</Tabs>
+	),
+	Textarea: () => <Textarea value="" />,
+	Timeline: () => <Timeline items={[]} />,
+	Toaster: () => <Toaster />,
+	Toggle: () => <Toggle aria-label="off" checked={false} />,
+	Toolbar: () => <Toolbar label="none">{false}</Toolbar>,
+	ToolbarSeparator: () => <ToolbarSeparator />,
+	Tooltip: () => (
+		<Tooltip content="">
+			<span>hover</span>
+		</Tooltip>
+	),
+	Tree: () => <Tree nodes={[]} />,
+	Waterfall: () => <Waterfall spans={[]} label="empty" />,
+	"Waterfall virtual": () => <Waterfall spans={[]} label="empty" virtual={{ height: 100, rowHeight: 28 }} />,
+};
+
+const afterProblems = (root: Element): string[] =>
+	[...root.querySelectorAll("button")].some((button) => button.textContent === "after")
+		? []
+		: ["the sibling after it is gone"];
+
+Object.assign(
+	cases,
+	Object.fromEntries(
+		Object.entries(emptyStates).map(([name, empty]) => [
+			`empty ${name}`,
+			() => (
+				<div>
+					{empty()}
+					<Button variant="secondary">after</Button>
+				</div>
+			),
+		]),
+	),
+);
+Object.assign(checks, Object.fromEntries(Object.keys(emptyStates).map((name) => [`empty ${name}`, afterProblems])));
