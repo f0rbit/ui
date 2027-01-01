@@ -19,6 +19,8 @@ export type DiffViewProps = (
 	mode?: "unified" | "split";
 	/** Unchanged context lines kept around each change; longer runs collapse behind an expand button (default 3) */
 	context?: number;
+	/** Show the line-number columns (default true) */
+	lineNumbers?: boolean;
 	/** Show the header copy button (default true) */
 	copy?: boolean;
 	/** Clipboard writer; defaults to `navigator.clipboard.writeText`, resolved on click */
@@ -119,14 +121,20 @@ const PrefixSpan = (props: { line: DiffLine }) => (
 	<Show when={kindPrefix(props.line)}>{(prefix) => <span class="sr-only">{prefix()}</span>}</Show>
 );
 
-const UnifiedRow = (props: { row: DiffLine }) => (
+// Without number columns, the mark cell carries the sr-only kind prefix.
+const UnifiedRow = (props: { row: DiffLine; numbered: boolean }) => (
 	<tr class={toneClass(props.row)}>
-		<td class="diff-no">
-			<PrefixSpan line={props.row} />
-			{props.row.kind !== "added" ? String(props.row.oldNumber) : ""}
-		</td>
-		<td class="diff-no">{props.row.kind !== "removed" ? String(props.row.newNumber) : ""}</td>
+		<Show when={props.numbered}>
+			<td class="diff-no">
+				<PrefixSpan line={props.row} />
+				{props.row.kind !== "added" ? String(props.row.oldNumber) : ""}
+			</td>
+			<td class="diff-no">{props.row.kind !== "removed" ? String(props.row.newNumber) : ""}</td>
+		</Show>
 		<td class="diff-mark">
+			<Show when={!props.numbered}>
+				<PrefixSpan line={props.row} />
+			</Show>
 			<span class="diff-mark-glyph" aria-hidden="true">
 				{markOf(props.row)}
 			</span>
@@ -135,13 +143,18 @@ const UnifiedRow = (props: { row: DiffLine }) => (
 	</tr>
 );
 
-const SplitLeftHalf = (props: { line: DiffLine }) => (
+const SplitLeftHalf = (props: { line: DiffLine; numbered: boolean }) => (
 	<>
-		<td class={["diff-no", toneClass(props.line)]}>
-			<PrefixSpan line={props.line} />
-			{props.line.kind !== "added" ? String(props.line.oldNumber) : ""}
-		</td>
+		<Show when={props.numbered}>
+			<td class={["diff-no", toneClass(props.line)]}>
+				<PrefixSpan line={props.line} />
+				{props.line.kind !== "added" ? String(props.line.oldNumber) : ""}
+			</td>
+		</Show>
 		<td class={["diff-mark", toneClass(props.line)]}>
+			<Show when={!props.numbered}>
+				<PrefixSpan line={props.line} />
+			</Show>
 			<span class="diff-mark-glyph" aria-hidden="true">
 				{markOf(props.line)}
 			</span>
@@ -150,7 +163,7 @@ const SplitLeftHalf = (props: { line: DiffLine }) => (
 	</>
 );
 
-const SplitPairRow = (props: { half: SplitHalf }) => {
+const SplitPairRow = (props: { half: SplitHalf; numbered: boolean }) => {
 	const left = props.half.left;
 	const right = props.half.right;
 	return (
@@ -159,18 +172,23 @@ const SplitPairRow = (props: { half: SplitHalf }) => {
 				when={left}
 				fallback={
 					<>
-						<td class="diff-no" />
+						<Show when={props.numbered}>
+							<td class="diff-no" />
+						</Show>
 						<td class="diff-mark" />
 						<td class="diff-code" />
 					</>
 				}
 			>
-				{(shown) => <SplitLeftHalf line={shown()} />}
+				{(shown) => <SplitLeftHalf line={shown()} numbered={props.numbered} />}
 			</Show>
-			<td class={["diff-no", "diff-side-start", right ? toneClass(right) : undefined]}>
-				<Show when={right}>{(shown) => <SplitRightNumber line={shown()} />}</Show>
-			</td>
-			<td class={["diff-mark", right ? toneClass(right) : undefined]}>
+			<Show when={props.numbered}>
+				<td class={["diff-no", "diff-side-start", right ? toneClass(right) : undefined]}>
+					<Show when={right}>{(shown) => <SplitRightNumber line={shown()} />}</Show>
+				</td>
+			</Show>
+			<td class={["diff-mark", { "diff-side-start": !props.numbered }, right ? toneClass(right) : undefined]}>
+				<Show when={props.numbered ? null : right}>{(shown) => <PrefixSpan line={shown()} />}</Show>
 				<span class="diff-mark-glyph" aria-hidden="true">
 					{right ? markOf(right) : ""}
 				</span>
@@ -187,7 +205,9 @@ const SplitRightNumber = (props: { line: DiffLine }) => (
 	</>
 );
 
-const FoldRow = (props: { fold: Fold; span: 4 | 6; isExpanded: () => boolean; onToggle: (start: number) => void }) => (
+type FoldRowProps = { fold: Fold; span: 2 | 4 | 6; isExpanded: () => boolean; onToggle: (start: number) => void };
+
+const FoldRow = (props: FoldRowProps) => (
 	<tr class="diff-line-fold">
 		<td colspan={String(props.span)}>
 			<button
@@ -222,8 +242,10 @@ export function DiffView(props: DiffViewProps) {
 		"copy",
 		"clipboard",
 		"copiedDuration",
+		"lineNumbers",
 		"class",
 	);
+	const numbered = () => props.lineNumbers !== false;
 
 	const lines = createMemo(() =>
 		props.patch !== undefined ? parseUnifiedDiff(props.patch) : diffLines(props.before, props.after),
@@ -321,7 +343,11 @@ export function DiffView(props: DiffViewProps) {
 				</div>
 			</div>
 			<div class="diff-view-scroll">
-				<table class="diff-view-table" data-mode={props.mode ?? "unified"}>
+				<table
+					class="diff-view-table"
+					data-mode={props.mode ?? "unified"}
+					data-line-numbers={numbered() ? undefined : "false"}
+				>
 					<caption class="sr-only">{props.label}</caption>
 					<Show
 						when={props.mode === "split"}
@@ -330,9 +356,14 @@ export function DiffView(props: DiffViewProps) {
 								<For each={rows()}>
 									{(row) =>
 										isFold(row) ? (
-											<FoldRow fold={row} span={4} isExpanded={() => expanded().has(row.start)} onToggle={toggleFold} />
+											<FoldRow
+												fold={row}
+												span={numbered() ? 4 : 2}
+												isExpanded={() => expanded().has(row.start)}
+												onToggle={toggleFold}
+											/>
 										) : (
-											<UnifiedRow row={row} />
+											<UnifiedRow row={row} numbered={numbered()} />
 										)
 									}
 								</For>
@@ -343,9 +374,14 @@ export function DiffView(props: DiffViewProps) {
 							<For each={layout()}>
 								{(row) =>
 									isFold(row) ? (
-										<FoldRow fold={row} span={6} isExpanded={() => expanded().has(row.start)} onToggle={toggleFold} />
+										<FoldRow
+											fold={row}
+											span={numbered() ? 6 : 4}
+											isExpanded={() => expanded().has(row.start)}
+											onToggle={toggleFold}
+										/>
 									) : (
-										<SplitPairRow half={row} />
+										<SplitPairRow half={row} numbered={numbered()} />
 									)
 								}
 							</For>

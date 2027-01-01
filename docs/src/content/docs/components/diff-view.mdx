@@ -27,6 +27,16 @@ Unchanged runs longer than `2 × context` collapse behind a full-row `Show N unc
 
 `mode="split"` pairs each removed line with the added line that replaces it side by side (an unpaired line gets an empty half). The table keeps `white-space: pre` cells, so long lines scroll horizontally inside the component instead of stretching the page.
 
+## Without line numbers
+
+`lineNumbers={false}` drops both number columns, in unified and split mode, for diffs where a position means nothing. The `added: ` / `removed: ` screen-reader prefix moves into the mark cell.
+
+```tsx
+import { DiffView } from "@f0rbit/ui";
+
+<DiffView before="worker-bundles/previous" after="worker-bundles/abc" label="worker reference" lineNumbers={false} />;
+```
+
 ## Copying
 
 The header's copy button (default on) writes the raw `patch` text when one was given, or the diff as a git-style body (`+`/`-`/space prefixes) for `before`/`after`. Pass `clipboard` to inject a writer (useful in tests) and `copiedDuration` for the flash length.

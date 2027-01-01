@@ -76,6 +76,13 @@ export function DiffViewDemo() {
 				</p>
 				<DiffView before={splitBefore} after={splitAfter} label="upload diff" mode="split" />
 			</div>
+
+			<div class="demo-section" id="diff-view-unnumbered-demo">
+				<h4>without line numbers</h4>
+				<p class="demo-hint">For a few values where positions mean nothing, such as two references.</p>
+				<DiffView patch={rolloutPatch} label="pipeline.ts diff without numbers" lineNumbers={false} />
+				<DiffView before={splitBefore} after={splitAfter} label="upload diff without numbers" mode="split" lineNumbers={false} />
+			</div>
 		</DemoContainer>
 	);
 }
