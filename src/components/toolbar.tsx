@@ -1,5 +1,6 @@
 import { omit, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { focusByKey } from "./focus";
 import { Separator, type SeparatorVerticalProps } from "./separator";
 
 export type ToolbarOrientation = "horizontal" | "vertical";
@@ -73,7 +74,7 @@ export function Toolbar(props: ToolbarProps) {
 						? entries.at(0)
 						: entries.at(-1);
 		event.preventDefault();
-		next?.focus();
+		focusByKey(next);
 	};
 
 	// The ref only captures (refs are unowned and run before the children are attached);

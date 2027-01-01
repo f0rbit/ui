@@ -1,6 +1,7 @@
 import { For, createEffect, createMemo, createSignal } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { ariaBool } from "./aria";
+import { focusByKey } from "./focus";
 
 export type LineEntry<T> = { line: T; index: number };
 
@@ -73,9 +74,7 @@ export function SelectableLines<T extends { id: string }>(props: SelectableLines
 		props.reveal(target);
 		const viewport = props.viewport();
 		const id = props.entries.find((entry) => entry.index === target)?.line.id;
-		// WebKit shows no ring on a scripted focus from a defaultPrevented keydown unless asked.
-		const options: FocusOptions & { focusVisible: boolean } = { preventScroll: true, focusVisible: true };
-		if (viewport && id !== undefined) buttonOf(viewport, id)?.focus(options);
+		if (viewport && id !== undefined) focusByKey(buttonOf(viewport, id), { preventScroll: true });
 	};
 
 	const toggle = (id: string) => {

@@ -2,6 +2,7 @@ import { For, Show, createMemo, omit } from "solid-js";
 import { type JSX } from "@solidjs/web";
 import { ariaBool } from "./aria";
 import { Badge } from "./badge";
+import { focusByKey } from "./focus";
 
 export type SegmentedItem = {
 	value: string;
@@ -77,7 +78,7 @@ export function SegmentedControl(props: SegmentedControlProps) {
 		props.onChange?.(next.value);
 		const group = e.currentTarget instanceof HTMLElement ? e.currentTarget : undefined;
 		const buttons = group ? [...group.querySelectorAll<HTMLElement>("[data-value]")] : [];
-		buttons.find((button) => button.dataset.value === next.value)?.focus();
+		focusByKey(buttons.find((button) => button.dataset.value === next.value));
 	};
 
 	return (

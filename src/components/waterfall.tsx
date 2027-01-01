@@ -3,6 +3,7 @@ import type { JSX } from "@solidjs/web";
 import { ariaBool } from "./aria";
 import { Button } from "./button";
 import { Chevron } from "./chevron";
+import { focusByKey } from "./focus";
 import { TimeAxis } from "./time-axis-view";
 import { axisPercent, durationTicks, formatDuration, type TimeRange } from "./time-axis";
 import {
@@ -227,7 +228,7 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 
 	const cellTabIndex = (id: string, cell: number): number => (tabRow() === id && tabCell() === cell ? 0 : -1);
 
-	const focusCursor = (target: Cursor) => {
+	const focusCursor = (target: Cursor, from: "key" | "pointer") => {
 		const list = rows();
 		const index = list.findIndex((row) => row.span.id === target.row);
 		if (index === -1) return;
@@ -251,7 +252,9 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 			target.cell === -1
 				? attrSelector(target.row)
 				: `${attrSelector(target.row)} [data-waterfall-cell="${String(target.cell)}"]`;
-		table_ref?.querySelector<HTMLElement>(selector)?.focus();
+		const element = table_ref?.querySelector<HTMLElement>(selector);
+		if (from === "key") focusByKey(element);
+		else element?.focus();
 	};
 
 	const resolveKey = (event: KeyboardEvent, list: WaterfallRow<T>[], index: number, cell: number): Cursor | null => {
@@ -354,7 +357,7 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 		event.preventDefault();
 		// Enter and Space keep the row, so only a move gets here with another one.
 		if (props.selectionFollowsFocus && next.row !== id && next.row !== selectedId()) select(next.row);
-		focusCursor(next);
+		focusCursor(next, "key");
 	};
 
 	// Focus guards: keys from the toggle button (or any control inside a cell) belong to that
@@ -445,7 +448,7 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 								class="waterfall-toggle"
 								onClick={() => {
 									toggle(id);
-									focusCursor({ row: id, cell: -1 });
+									focusCursor({ row: id, cell: -1 }, "pointer");
 								}}
 							>
 								<Chevron expanded={expanded()} size="0.75em" />

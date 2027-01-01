@@ -1,6 +1,7 @@
 import { createContext, createEffect, createSignal, omit, onSettled, untrack, useContext } from "solid-js";
 import { dynamic, type JSX } from "@solidjs/web";
 import { ariaBool } from "./aria";
+import { focusByKey } from "./focus";
 import { nearestScrollLeft, type TabOverflowEdges, overflowEdges } from "./tab-list-scroll";
 
 /**
@@ -180,7 +181,7 @@ export function Tabs(props: TabsProps) {
 			tabs.forEach((t) => {
 				t.setAttribute("tabindex", t === next ? "0" : "-1");
 			});
-		next?.focus();
+		focusByKey(next);
 	};
 
 	onSettled(() => {
