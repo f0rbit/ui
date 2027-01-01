@@ -1,6 +1,6 @@
 {
 	"name": "@f0rbit/ui",
-	"version": "1.4.2",
+	"version": "1.5.0",
 	"description": "A packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps",
 	"keywords": [
 		"components",
@@ -17,7 +17,9 @@
 	},
 	"files": [
 		"dist",
-		"src"
+		"src",
+		"!src/**/*.test.ts",
+		"!src/**/*.test.tsx"
 	],
 	"type": "module",
 	"main": "./dist/server.js",

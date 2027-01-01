@@ -25,6 +25,7 @@ Without these new props, the components they belong to look and mark up as befor
 ### Notes
 
 - The docs kit is tested in Chromium and WebKit, not yet in Firefox.
+- The package no longer ships its own test files under `src/`.
 
 ## 1.4.2
 
