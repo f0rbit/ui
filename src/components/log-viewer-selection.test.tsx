@@ -281,6 +281,86 @@ describe("LogViewer selection", () => {
 	});
 });
 
+const pillOf = (container: HTMLElement) => container.querySelector<HTMLButtonElement>(".log-viewer-pill");
+
+describe("LogViewer selection in a live tail", () => {
+	test.each(["click", "Enter", " "])("selecting by %p releases follow, so appends keep line and focus", (how) => {
+		const log = setup();
+		log.focus("l8");
+		const held = log.button("l8");
+		if (how === "click") fireEvent.click(held);
+		else log.key(how);
+		expect(log.follows).toEqual([false]);
+		expect(log.root().hasAttribute("data-following")).toBe(false);
+		log.append(20);
+		expect(log.viewport().scrollTop).toBe(140);
+		expect(log.button("l8") === held).toBe(true);
+		expect(log.focused()).toBe("l8");
+		expect(log.pressed()).toEqual(["l8"]);
+		expect(pillOf(log.screen.container)?.textContent).toContain("20 new lines");
+	});
+
+	test("the tail holds while a line is pressed, so the click lands on it", async () => {
+		const log = setup();
+		const held = log.button("l8");
+		fireEvent.pointerDown(held, { button: 0 });
+		log.append(20);
+		expect(log.viewport().scrollTop).toBe(140);
+		expect(log.button("l8") === held).toBe(true);
+		fireEvent.pointerUp(held, { button: 0 });
+		fireEvent.click(held);
+		await Bun.sleep(5);
+		flush();
+		expect(log.follows).toEqual([false]);
+		expect(log.pressed()).toEqual(["l8"]);
+		expect(log.viewport().scrollTop).toBe(140);
+	});
+
+	test("a press that selects nothing catches the tail up on release", async () => {
+		const log = setup();
+		const held = log.button("l8");
+		fireEvent.pointerDown(held, { button: 0 });
+		log.append(20);
+		fireEvent.pointerUp(held, { button: 0 });
+		await Bun.sleep(5);
+		flush();
+		expect(log.follows).toEqual([]);
+		expect(log.viewport().scrollTop).toBe(540);
+	});
+
+	test("clearing does not resume follow; the pill does", () => {
+		const log = setup();
+		fireEvent.click(log.button("l8"));
+		fireEvent.click(log.button("l8"));
+		expect(log.pressed()).toEqual([]);
+		expect(log.follows).toEqual([false]);
+		log.append(2);
+		fireEvent.click(pillOf(log.screen.container) ?? log.screen.container);
+		expect(log.follows).toEqual([false, true]);
+		expect(log.viewport().scrollTop).toBe(180);
+	});
+
+	test("a scroll event that moved nothing does not resume follow", () => {
+		const log = setup();
+		fireEvent.click(log.button("l8"));
+		fireEvent.scroll(log.viewport());
+		expect(log.follows).toEqual([false]);
+		log.viewport().scrollTop = 100;
+		fireEvent.scroll(log.viewport());
+		log.viewport().scrollTop = 140;
+		fireEvent.scroll(log.viewport());
+		expect(log.follows).toEqual([false, true]);
+	});
+
+	test("a selection set by the parent leaves follow alone", () => {
+		const log = setup({ selected: "l8" });
+		log.setSelected("l9");
+		flush();
+		expect(log.follows).toEqual([]);
+		expect(log.root().hasAttribute("data-following")).toBe(true);
+	});
+});
+
 describe("LogViewer without selection props", () => {
 	test("the markup is that of 1.4.2", () => {
 		const screen = render(() => <LogViewer lines={LINES} label="run log" height={60} rowHeight={20} announce />);

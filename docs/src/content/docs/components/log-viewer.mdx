@@ -71,6 +71,8 @@ function Events(props: { lines: LogLine[] }) {
 
 - A click, `Enter` or `Space` selects a line; doing it again on the selected line reports `null`. A click that ends a text selection is ignored, so copying still works.
 - To keep one line always selected, ignore the `null`: `onSelectedChange={(id) => id !== null && setSelected(id)}`.
+- Selecting a line while following releases follow, so new lines neither scroll the selection away nor drop focus. The "N new lines" button resumes it; clearing the selection does not. Setting `selected` yourself leaves follow as it is.
+- While a pointer is down on a line, a following viewer stops scrolling, so the line is still there at release. It catches up afterwards if nothing was selected.
 - With only `onSelectedChange` the viewer keeps the selection itself. Whether lines are selectable is decided when the viewer mounts.
 - If the selected line is not in `lines` (filtered out or trimmed), nothing is marked and `onSelectedChange` is not called. The line is marked again when it returns.
 

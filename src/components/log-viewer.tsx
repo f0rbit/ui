@@ -137,14 +137,15 @@ export function LogViewer(props: LogViewerProps) {
 	const selectable = untrack(() => props.selected !== undefined || props.onSelectedChange !== undefined);
 	const [selectedSignal, setSelected] = createSignal<string | null>(null);
 	const selectedId = (): string | null => (props.selected !== undefined ? props.selected : selectedSignal());
-	const select = (id: string | null) => {
-		if (props.selected === undefined) setSelected(id);
-		props.onSelectedChange?.(id);
-	};
+	// Set while a pointer is down on a selectable line: a tail that moved between press and release
+	// would take the line from under the pointer, and the click with it.
+	const [heldTop, setHeldTop] = createSignal<number | null>(null);
 
 	// The offset the window renders at: the bottom while following (SSR-deterministic — the
 	// server has no DOM scrollTop), the last actual offset otherwise.
-	const viewTop = createMemo(() => (followValue() ? maxScrollTop(lines().length, rowHeight(), height()) : scrollTop()));
+	const viewTop = createMemo(
+		() => heldTop() ?? (followValue() ? maxScrollTop(lines().length, rowHeight(), height()) : scrollTop()),
+	);
 
 	// Reference equality on the band: a scroll inside one window must not re-key every line
 	// (Solid 2's createMemo takes no { equals } — return the previous object instead).
@@ -185,7 +186,7 @@ export function LogViewer(props: LogViewerProps) {
 	// only other write is the jump-pill click.
 	let viewport_ref: HTMLDivElement | undefined;
 	createEffect(
-		() => (followValue() ? maxScrollTop(lines().length, rowHeight(), height()) : null),
+		() => (followValue() && heldTop() === null ? maxScrollTop(lines().length, rowHeight(), height()) : null),
 		(top) => {
 			if (top !== null && viewport_ref) viewport_ref.scrollTop = top;
 		},
@@ -219,9 +220,34 @@ export function LogViewer(props: LogViewerProps) {
 				unfollow_length = lines().length;
 				setFollow(false);
 			}
-		} else if (top >= bottom) {
+		} else if (top >= bottom && !(selectable && top === scrollTop())) {
+			// A scroll event still queued from the tail's last write would undo a selection's release.
 			setFollow(true);
 		}
+	};
+
+	// Selecting holds the tail where it is, so new lines can't carry the chosen line away.
+	const select = (id: string | null) => {
+		if (id !== null && followValue()) {
+			setScrollTop(viewTop());
+			setFollow(false);
+		}
+		if (props.selected === undefined) setSelected(id);
+		props.onSelectedChange?.(id);
+	};
+
+	const holdTail = (event: PointerEvent) => {
+		if (!selectable || event.button !== 0 || !followValue()) return;
+		if (!(event.target instanceof Element) || !event.target.closest(".log-viewer-select")) return;
+		setHeldTop(viewTop());
+		const ends = new AbortController();
+		const release = () => {
+			ends.abort();
+			// After the click, which follows pointerup and has to find the tail still held.
+			setTimeout(() => setHeldTop(null));
+		};
+		window.addEventListener("pointerup", release, { signal: ends.signal });
+		window.addEventListener("pointercancel", release, { signal: ends.signal });
 	};
 
 	// The sanctioned handler-side DOM scrollTop write (moveFocus pattern): commit the follow
@@ -273,6 +299,7 @@ export function LogViewer(props: LogViewerProps) {
 					tabindex={selectable ? -1 : 0}
 					style={viewportStyle()}
 					onScroll={onScroll}
+					onPointerDown={holdTail}
 				>
 					<ol class="log-viewer-lines" role={props.announce ? "log" : undefined} style={listStyle()}>
 						{selectable ? (

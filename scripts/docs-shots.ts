@@ -3010,6 +3010,7 @@ const additiveChecks: Check[] = [
 					[1, -1],
 				),
 				...expectEqual("a click selects", at("clicked").pressed, ["log-38"]),
+				...expectEqual("selecting releases follow", at("clicked").following, false),
 				...expectEqual("a text drag keeps the selection", at("dragged").pressed, ["log-38"]),
 				...(typeof seen.copied === "string" && seen.copied.length > 3 ? [] : ["dragging selected no text"]),
 				...expectEqual(
