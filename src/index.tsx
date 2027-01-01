@@ -35,6 +35,18 @@ export {
 	IconLink,
 	IconCheck,
 	IconMoon,
+	IconArrowLeft,
+	IconArrowRight,
+	IconArrowUpRight,
+	IconArrowLeftRight,
+	IconArrowBigUp,
+	IconCornerDownLeft,
+	IconCommand,
+	IconTriangleAlert,
+	IconInfo,
+	IconPencil,
+	IconFolder,
+	IconTrash,
 	type IconProps,
 } from "./components/icon";
 export { Empty, type EmptyProps } from "./components/empty";

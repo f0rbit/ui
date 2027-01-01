@@ -31,6 +31,12 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/* Centred in the line rather than sat on the baseline like text; 1em keeps the line's height. */
+.stat-delta-arrow {
+	display: inline-flex;
+	align-self: center;
+}
+
 .stat-delta[data-tone="success"] {
 	color: var(--success-fg);
 }

@@ -4,6 +4,7 @@ import {
 	CommandPalette,
 	SegmentedControl,
 	Kbd,
+	IconArrowBigUp,
 	Input,
 	Modal,
 	ModalBody,
@@ -21,7 +22,9 @@ const makeDemoCommands = (): CommandPaletteCommand[] => [
 		group: "Feed",
 		shortcut: (
 			<>
-				<Kbd>⇧</Kbd>
+				<Kbd>
+					<IconArrowBigUp size="1em" label="Shift" />
+				</Kbd>
 				<Kbd>A</Kbd>
 			</>
 		),
@@ -38,7 +41,7 @@ export function CommandPaletteDemo() {
 	const [lastRun, setLastRun] = createSignal("");
 	const demoCommands = makeDemoCommands();
 
-	// The ⌘K/Ctrl+K wiring belongs to the app, not the component.
+	// The Cmd+K/Ctrl+K wiring belongs to the app, not the component.
 	onSettled(() => {
 		const handleKeyDown = (e: KeyboardEvent) => {
 			if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {

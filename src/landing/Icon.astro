@@ -1,0 +1,56 @@
+---
+import { iconPaths, type IconName } from "../components/icon-paths";
+
+type Props = {
+	name: IconName;
+	/** Names the icon for assistive technology. Without it the icon is hidden from it. */
+	label?: string;
+	/** Holds the icon to the word before it, a fixed space apart, so that it never wraps to a line
+	 * of its own. Write it hard against that word: `guide<Icon name="arrow-right" attach />`. */
+	attach?: boolean;
+};
+
+const { name, label, attach = false } = Astro.props;
+
+// The word joiners stop a line breaking between the icon and what touches it. That is not enough on
+// its own: browsers break beside an inline-block, `&nbsp;` or not, unless a nowrap box holds both.
+// `attach` spaces the icon with a margin, which a link's underline doesn't run under.
+// Nothing may come before the <span>: Astro would print that whitespace as a space ahead of every icon.
+---
+
+<span
+	class:list={["docs-icon", { "docs-icon-attach": attach }]}
+	data-icon={name}
+	role={label ? "img" : undefined}
+	aria-label={label}
+	aria-hidden={label ? undefined : "true"}
+	>&#x2060;<svg
+		xmlns="http://www.w3.org/2000/svg"
+		viewBox="0 0 24 24"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="2"
+		stroke-linecap="round"
+		stroke-linejoin="round"
+		set:html={iconPaths[name]}
+	/>&#x2060;</span
+>
+
+<style>
+	.docs-icon-attach {
+		white-space: nowrap;
+	}
+
+	.docs-icon-attach svg {
+		margin-inline-start: 0.25em;
+	}
+
+	svg {
+		display: inline-block;
+		width: 1em;
+		height: 1em;
+		/* Centred on the capitals, or close to it where `cap` isn't known. */
+		vertical-align: -0.125em;
+		vertical-align: calc((1cap - 1em) / 2);
+	}
+</style>

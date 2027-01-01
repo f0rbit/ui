@@ -17,8 +17,7 @@ export function Chevron(props: ChevronProps) {
 			class={["chevron", props.facing === "down" && "chevron-down", props.expanded && "active", props.class]}
 			size={props.size ?? "1em"}
 			{...rest}
-		>
-			<path d="m9 18 6-6-6-6" />
-		</Svg>
+			name="chevron-right"
+		/>
 	);
 }

@@ -7,12 +7,12 @@ export function LogViewerDemo() {
   // The line generator runs inside the component: demos keep no module-scope JSX.
   const messages = [
     "pipeline run started · anthropic-search@production",
-    "grants.check anthropic:messages → granted",
+    "grants.check anthropic:messages -> granted",
     "corpus upload 212 kB (dedup hit 3/5)",
     "stage staging: bake 0m, gate auto",
     "pulse /summary slow: 1840 ms",
     "stage prod-onebox: traffic 1%",
-    "vault messages.create → 529 overloaded (retry 1/3)",
+    "vault messages.create -> 529 overloaded (retry 1/3)",
   ];
 
   const lineOf = (n: number): LogLine => {

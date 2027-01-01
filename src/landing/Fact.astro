@@ -1,4 +1,5 @@
 ---
+import Icon from "./Icon.astro";
 import { arrow, href } from "./href";
 
 type Props = { term: string; href?: string };
@@ -12,7 +13,7 @@ const { term, href: link } = Astro.props;
 			term
 		) : (
 			<a href={href(link)}>
-				{term} <span aria-hidden="true">{arrow(link)}</span>
+				{term}<Icon name={arrow(link)} attach />
 			</a>
 		)
 	}

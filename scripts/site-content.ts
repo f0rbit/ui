@@ -69,10 +69,15 @@ const decode = (text: string): string =>
 		return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
 	});
 
+/** Arrows, keys, triangles, ticks and crosses, which a new page draws as icons, and the word joiners
+ * around an icon. Neither side of a comparison keeps them. */
+const drawn = /[\u2060\u2190-\u21ff\u2300-\u23ff\u25b2-\u25c5\u2713-\u2718]/g;
+
 const normalise = (text: string): string =>
 	text
 		.normalize("NFC")
 		.replace(/[\u200b\u00ad\ufeff]/g, "")
+		.replace(drawn, "")
 		.replace(/[\u2018\u2019]/g, "'")
 		.replace(/[\u201c\u201d]/g, '"')
 		.replace(/\u2026/g, "...")

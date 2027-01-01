@@ -127,13 +127,13 @@ import { Badge } from "@f0rbit/ui";
 
 ```tsx
 <Badge variant="success">
-  <span>✓</span> Completed
+  <IconCheck size="1em" /> Completed
 </Badge>
 <Badge variant="error">
-  <span>✕</span> Failed
+  <IconClose size="1em" /> Failed
 </Badge>
 <Badge variant="warning">
-  <span>⚠</span> Warning
+  <IconTriangleAlert size="1em" /> Warning
 </Badge>
 ```
 
@@ -640,28 +640,16 @@ const [expanded, setExpanded] = createSignal(false);
 ---
 
 ### icon
-Stroke glyphs on a shared 24px grid — IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar and IconLink
+Lucide glyphs on a 24px grid, as Solid components and as Icon.astro for Astro and MDX
 
-**Exports:** IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar, IconArrowUp, IconArrowDown, IconCopy, IconLink, IconCheck, IconMoon
+**Exports:** IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar, IconArrowUp, IconArrowDown, IconCopy, IconLink, IconCheck, IconMoon, IconArrowLeft, IconArrowRight, IconArrowUpRight, IconArrowLeftRight, IconArrowBigUp, IconCornerDownLeft, IconCommand, IconTriangleAlert, IconInfo, IconPencil, IconFolder, IconTrash
 
 **Examples:**
 
 ```tsx
-import {
-  IconClose,
-  IconSearch,
-  IconMore,
-  IconExternal,
-  IconBookmark,
-  IconMinus,
-  IconPlus,
-  IconChevronLeft,
-  IconChevronRight,
-  IconCalendar,
-  IconLink,
-} from "@f0rbit/ui";
+import { IconArrowRight, IconSearch } from "@f0rbit/ui";
 
-<IconClose />
+<IconArrowRight />
 <IconSearch size={20} />
 ```
 
@@ -917,13 +905,13 @@ import { ContextMenu, DropdownMenu, DropdownItem } from "@f0rbit/ui";
 ```tsx
 <DropdownMenu>
   <DropdownItem>
-    <span>📝</span> Edit
+    <IconPencil size="1em" /> Edit
   </DropdownItem>
   <DropdownItem>
-    <span>📋</span> Copy
+    <IconCopy size="1em" /> Copy
   </DropdownItem>
   <DropdownItem>
-    <span>🗑️</span> Delete
+    <IconTrash size="1em" /> Delete
   </DropdownItem>
 </DropdownMenu>
 ```
@@ -931,8 +919,8 @@ import { ContextMenu, DropdownMenu, DropdownItem } from "@f0rbit/ui";
 ```tsx
 <Dropdown trigger={(p) => <Button variant="secondary" {...p}>Commands</Button>}>
   <DropdownMenu align="start">
-    <DropdownItem shortcut={<Kbd>⌘N</Kbd>}>New file</DropdownItem>
-    <DropdownItem shortcut={<Kbd>⌘S</Kbd>}>Save</DropdownItem>
+    <DropdownItem shortcut={<Kbd><IconCommand size="1em" label="Command" />N</Kbd>}>New file</DropdownItem>
+    <DropdownItem shortcut={<Kbd><IconCommand size="1em" label="Command" />S</Kbd>}>Save</DropdownItem>
     <DropdownDivider />
     <DropdownItem disabled>Delete workspace</DropdownItem>
   </DropdownMenu>
@@ -2167,7 +2155,7 @@ A searchable command menu in a modal — combobox ranking, grouped or flat resul
 **Examples:**
 
 ```tsx
-import { CommandPalette, Kbd, type CommandPaletteCommand } from "@f0rbit/ui";
+import { CommandPalette, IconArrowBigUp, Kbd, type CommandPaletteCommand } from "@f0rbit/ui";
 
 const [open, setOpen] = createSignal(false);
 
@@ -2182,7 +2170,7 @@ const [open, setOpen] = createSignal(false);
 ```tsx
 const commands: CommandPaletteCommand[] = [
   { id: "search", label: "Search items…", shortcut: <Kbd>/</Kbd> },
-  { id: "mark-read", label: "Mark all read", group: "Feed", shortcut: <Kbd>⇧A</Kbd>, keywords: "read feed" },
+  { id: "mark-read", label: "Mark all read", group: "Feed", shortcut: <Kbd><IconArrowBigUp size="1em" label="Shift" />A</Kbd>, keywords: "read feed" },
   { id: "refresh", label: "Refresh all sources", group: "Feed", shortcut: <Kbd>R</Kbd> },
   { id: "unsubscribe", label: "Unsubscribe current source", group: "Source", disabled: true },
 ];
@@ -2867,9 +2855,9 @@ An inline keyboard key
 **Examples:**
 
 ```tsx
-import { Kbd } from "@f0rbit/ui";
+import { IconCommand, Kbd } from "@f0rbit/ui";
 
-Press <Kbd>⌘</Kbd> <Kbd>K</Kbd> to search
+Press <Kbd><IconCommand size="1em" label="Command" /></Kbd> <Kbd>K</Kbd> to search
 ```
 
 ---

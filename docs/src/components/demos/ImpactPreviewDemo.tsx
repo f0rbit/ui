@@ -1,4 +1,4 @@
-import { Badge, Button, ImpactPreview, type ImpactMember } from "@f0rbit/ui";
+import { Badge, Button, IconArrowRight, ImpactPreview, type ImpactMember } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 const member = (name: string, role: string): ImpactMember => ({ id: name.toLowerCase().replaceAll(" ", "-"), name, role });
@@ -23,7 +23,7 @@ const losing: ImpactMember[] = [
 	{ id: "kai-brennan", name: "Kai Brennan", detail: "2 open review requests will be unassigned", role: "guest" },
 ];
 
-/** The from → to pills and the buttons are the page's composition; the component is the middle. */
+/** The from and to pills and the buttons are the page's composition; the component is the middle. */
 export function ImpactPreviewDemo() {
 	return (
 		<DemoContainer title="ImpactPreview">
@@ -36,7 +36,7 @@ export function ImpactPreviewDemo() {
 				<div class="stack">
 					<div class="row">
 						<Badge>Platform team + 1 guest</Badge>
-						<span aria-hidden="true">→</span>
+						<IconArrowRight size="1em" />
 						<Badge variant="accent">Engineering</Badge>
 					</div>
 					<ImpactPreview

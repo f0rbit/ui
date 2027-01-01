@@ -94,6 +94,12 @@ const emits = async (file: string, text: string): Promise<Failures> => {
 	return found ? [] : [`${file} does not contain ${text}`];
 };
 
+/** `arrow()` returns an icon's name, so a block that prints it instead of drawing it shows the word. */
+const noIconNames = async (file: string): Promise<Failures> => {
+	const text = (await Bun.file(file).text()).replace(/<[^>]*>/g, " ");
+	return /\barrow-(?:down|right|up-right)\b/.test(text) ? [`${file} shows an icon's name as text`] : [];
+};
+
 const install = (dir: string) => () => run(dir, "bun", "install");
 const build = (dir: string) => () => run(dir, "bun", "run", "build");
 /** `astro check` in the sites, `tsc` in the app. */
@@ -108,7 +114,7 @@ const verify: Record<Fixture, (dir: string, types: boolean) => Promise<Failures>
 			build(dir),
 			...(types
 				? [
-						() => copyKit(dir, ["starlight", "landing"]),
+						() => copyKit(dir, ["starlight", "landing", "components/icon-paths.ts"]),
 						// The copied analytics source needs the optional peer's types.
 						() => run(dir, "bun", "add", "@f0rbit/pulse-client@^0.0.1"),
 						typeCheck(dir),
@@ -124,7 +130,9 @@ const verify: Record<Fixture, (dir: string, types: boolean) => Promise<Failures>
 			build(dir),
 			() => emits(join(dir, "dist/index.html"), `href="${BASE}about/"`),
 			() => emits(join(dir, "dist/index.html"), "· full game</small>"),
-			() => copyKit(dir, ["landing"]),
+			() => emits(join(dir, "dist/index.html"), 'data-icon="arrow-right"'),
+			() => noIconNames(join(dir, "dist/index.html")),
+			() => copyKit(dir, ["landing", "components/icon-paths.ts"]),
 			typeCheck(dir),
 		),
 	app: (dir) =>

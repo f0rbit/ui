@@ -22,7 +22,7 @@ const rolloutPatch = [
 const splitBefore = [
 	'upload = defineTemplate({',
 	'  package: "corpus.upload",',
-	'  gates: { "staging→onebox": { type: "manual", afterBake: true, bake: "30m" } },',
+	'  gates: { "staging->onebox": { type: "manual", afterBake: true, bake: "30m" } },',
 	'  stages: [{ name: "onebox", traffic: 1, bake: "30m" }, { name: "wave1", traffic: 10, bake: "1h" }],',
 	'  versionAffinity: "session",',
 	"})",
@@ -31,7 +31,7 @@ const splitBefore = [
 const splitAfter = [
 	'upload = defineTemplate({',
 	'  package: "corpus.upload",',
-	'  gates: { "staging→onebox": { type: "manual", afterBake: true, bake: "1h" } },',
+	'  gates: { "staging->onebox": { type: "manual", afterBake: true, bake: "1h" } },',
 	'  stages: [{ name: "onebox", traffic: 1, bake: "1h" }, { name: "wave1", traffic: 10, bake: "1h" }],',
 	'  versionAffinity: "session",',
 	"})",
@@ -46,7 +46,7 @@ const beforeAfterBefore = [
 
 const beforeAfterAfter = [
 	"pipeline = extendRollout(defaultGradual, {",
-	'  gates: { "onebox→wave1": { type: "analysis", template: "default" } },',
+	'  gates: { "onebox->wave1": { type: "analysis", template: "default" } },',
 	'  stages: [{ name: "onebox", traffic: 1, bake: "1h" }],',
 	'  versionAffinity: "session",',
 	"})",

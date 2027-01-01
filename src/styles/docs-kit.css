@@ -76,7 +76,7 @@
 		content: none;
 	}
 
-	/* A GitHub link reads "GitHub ↗"; its label, hidden by Starlight, becomes the text */
+	/* A GitHub link shows "GitHub" and an up-right arrow: its label, hidden by Starlight, becomes the text */
 	header.header .social-icons a[href^="https://github.com/"] {
 		display: flex;
 		align-items: center;
@@ -97,7 +97,30 @@
 	}
 
 	header.header .social-icons a[href^="https://github.com/"]::after {
-		content: "↗" / "";
+		--docs-icon: var(--docs-icon-arrow-up-right);
+	}
+
+	/* The arrows Starlight gives no markup for: the icon masks the text colour. The build adds the
+	   --docs-icon-* images. */
+	header.header .social-icons a[href^="https://github.com/"]::after,
+	.pagination-links a[rel="prev"] > span::before,
+	.pagination-links a[rel="next"] > span::after {
+		content: "";
+		width: 1em;
+		height: 1em;
+		align-self: center;
+		background-color: currentColor;
+		mask: var(--docs-icon) center / contain no-repeat;
+	}
+
+	/* Forced colours would repaint the background with the page's, hiding the arrow. */
+	@media (forced-colors: active) {
+		header.header .social-icons a[href^="https://github.com/"]::after,
+		.pagination-links a[rel="prev"] > span::before,
+		.pagination-links a[rel="next"] > span::after {
+			forced-color-adjust: none;
+			background-color: LinkText;
+		}
 	}
 
 	[data-docs-jump] {
@@ -294,7 +317,7 @@
 		display: none;
 	}
 
-	/* "← Previous" or "Next →" above the page title */
+	/* An arrow before "Previous" or after "Next", above the page title */
 	.pagination-links a > span {
 		display: grid;
 		grid-template-columns: auto auto;
@@ -310,12 +333,13 @@
 	}
 
 	.pagination-links a[rel="prev"] > span::before {
-		content: "←" / "";
+		--docs-icon: var(--docs-icon-arrow-left);
 	}
 
 	.pagination-links a[rel="next"] > span::after {
-		content: "→" / "";
+		--docs-icon: var(--docs-icon-arrow-right);
 		grid-area: 1 / 2;
+		justify-self: end;
 	}
 
 	.pagination-links .link-title {

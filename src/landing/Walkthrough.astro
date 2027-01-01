@@ -1,4 +1,5 @@
 ---
+import Icon from "./Icon.astro";
 import { arrow, href, type DocsLink } from "./href";
 
 type Props = { guide: DocsLink };
@@ -9,7 +10,7 @@ const { guide } = Astro.props;
 <ol class="stepper stepper-vertical" role="list">
 	<slot />
 </ol>
-<a class="walkthrough-guide" href={href(guide.href)}>{guide.label} <span aria-hidden="true">{arrow(guide.href)}</span></a>
+<a class="walkthrough-guide" href={href(guide.href)}>{guide.label}<Icon name={arrow(guide.href)} attach /></a>
 
 <style>
 	ol {

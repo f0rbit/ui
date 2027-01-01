@@ -1,5 +1,6 @@
 ---
 import Default from "@astrojs/starlight/components/Search.astro";
+import Icon from "../landing/Icon.astro";
 ---
 
 <button
@@ -10,8 +11,19 @@ import Default from "@astrojs/starlight/components/Search.astro";
 	aria-haspopup="dialog"
 	aria-keyshortcuts="Control+K Meta+K"
 >
-	Jump or search <kbd class="kbd"><span data-docs-modifier>Ctrl</span> K</kbd>
+	Jump or search <kbd class="kbd"><span data-docs-ctrl>Ctrl</span><span data-docs-command hidden
+			><Icon name="command" label="Command" /></span
+		> K</kbd>
 </button>
+
+<!-- Inline, so that the key is right at first paint and nothing moves. -->
+<script is:inline>
+	if (/Mac|iPhone|iPod|iPad/i.test(navigator.userAgent)) {
+		const trigger = document.currentScript.previousElementSibling;
+		trigger.querySelector("[data-docs-ctrl]").hidden = true;
+		trigger.querySelector("[data-docs-command]").hidden = false;
+	}
+</script>
 
 <Default />
 

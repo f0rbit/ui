@@ -186,7 +186,7 @@ When the modal opens, focus lands on the first element with `autofocus` in the b
 </ModalBody>
 ```
 
-Without an `autofocus` element, focus goes to the first focusable element that isn't the header's close button — in a confirm dialog, that is the first footer button, the least destructive action. With nothing focusable at all (a read-only modal), the dialog itself is focused; the × is never the default target.
+Without an `autofocus` element, focus goes to the first focusable element that isn't the header's close button — in a confirm dialog, that is the first footer button, the least destructive action. With nothing focusable at all (a read-only modal), the dialog itself is focused; the close button is never the default target.
 
 For anything else, pass `initialFocus`: `"dialog"` to focus the dialog element, or a getter `() => HTMLElement | null | undefined` returning the element to focus (a getter returning null or undefined falls through to the default order):
 

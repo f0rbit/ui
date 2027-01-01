@@ -24,7 +24,8 @@ describe("StatStrip", () => {
 		expect(group.querySelectorAll(".stat")).toHaveLength(2);
 		const delta = group.querySelector(".stat-delta");
 		expect(delta?.getAttribute("data-tone")).toBe("success");
-		expect(delta?.textContent).toBe("↑+2");
+		expect(delta?.textContent).toBe("+2");
+		expect(delta?.querySelector(".stat-delta-arrow svg.icon")?.getAttribute("width")).toBe("1em");
 		expect(delta?.querySelector(".stat-delta-arrow")?.getAttribute("aria-hidden")).toBe("true");
 	});
 

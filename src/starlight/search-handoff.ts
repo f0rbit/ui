@@ -71,8 +71,6 @@ export const bindJump = (load: () => Promise<PageJump>): void => {
 			},
 		);
 	};
-	const modifier = trigger.querySelector("[data-docs-modifier]");
-	if (modifier && /Mac|iPhone|iPod|iPad/i.test(navigator.userAgent)) modifier.textContent = "⌘";
 	trigger.addEventListener("click", open);
 	trigger.disabled = false;
 	// Capture, so that Starlight's own listener never sees the key.

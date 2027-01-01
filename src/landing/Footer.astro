@@ -1,4 +1,5 @@
 ---
+import Icon from "./Icon.astro";
 import { external, href, type DocsLink } from "./href";
 
 type Props = { name: string; license?: string; year?: number; links: readonly DocsLink[] };
@@ -16,8 +17,7 @@ const notice = [license && `${license} License`, year].filter(Boolean).join(" ·
 		{
 			links.map((link) => (
 				<a href={href(link.href)}>
-					{link.label}
-					{external(link.href) && <span aria-hidden="true"> ↗</span>}
+					{link.label}{external(link.href) && <Icon name="arrow-up-right" attach />}
 				</a>
 			))
 		}

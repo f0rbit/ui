@@ -61,9 +61,12 @@ const structure = async (page: Page) => {
 const links = async (page: Page, base_url: string) => {
 	const found = await page.$$eval(".landing a, .docs-footer a", (anchors) =>
 		anchors.map((anchor) => ({
-			text: anchor.textContent.replace(/\s+/g, " ").trim(),
+			text: anchor.textContent
+				.replace(/\u2060/g, "")
+				.replace(/\s+/g, " ")
+				.trim(),
 			href: anchor.getAttribute("href") ?? "",
-			arrow: anchor.querySelector('[aria-hidden="true"]')?.textContent.trim() ?? "",
+			arrow: anchor.querySelector("[data-icon]")?.getAttribute("data-icon") ?? "",
 			primary: anchor.classList.contains("btn-primary"),
 		})),
 	);
@@ -78,23 +81,51 @@ const links = async (page: Page, base_url: string) => {
 		internal.map(async (href) => ({ href, ok: (await page.request.get(new URL(href, page.url()).href)).ok() })),
 	);
 	return [
-		...same("Get started", shown("Get started"), ["↓", "#first-run"]),
+		...same("Get started", shown("Get started"), ["arrow-down", "#first-run"]),
 		...expect(named("Get started")?.primary === true, '"Get started" is not the primary button'),
 		...same(
 			"primary buttons",
 			found.filter((link) => link.primary).map((link) => link.href),
 			["#first-run"],
 		),
-		...same("in-page link", shown("Core features"), ["↓", "#features"]),
-		...same("internal link", shown("Documentation"), ["→", `${base}guides/long/`]),
-		...same("external link", shown("Source ↗"), ["↗", "https://github.com/f0rbit/ui"]),
-		...same("walkthrough guide", shown("Read the full walkthrough"), ["→", `${base}guides/long/`]),
-		...same("article link", shown("Read the article"), ["→", `${base}guides/long/`]),
-		...same("fact link", shown("Linked term"), ["→", `${base}guides/no-headings/`]),
-		...same("row link", shown("API table"), ["→", `${base}reference/api/`]),
+		...same("in-page link", shown("Core features"), ["arrow-down", "#features"]),
+		...same("internal link", shown("Documentation"), ["arrow-right", `${base}guides/long/`]),
+		...same("external link", shown("Source"), ["arrow-up-right", "https://github.com/f0rbit/ui"]),
+		...same("walkthrough guide", shown("Read the full walkthrough"), ["arrow-right", `${base}guides/long/`]),
+		...same("article link", shown("Read the article"), ["arrow-right", `${base}guides/long/`]),
+		...same("fact link", shown("Linked term"), ["arrow-right", `${base}guides/no-headings/`]),
+		...same("row link", shown("API table"), ["arrow-right", `${base}reference/api/`]),
 		...statuses.flatMap(({ href, ok }) => expect(ok, `${href} did not answer`)),
 	];
 };
+
+/** Narrows every link that ends in an arrow, and requires the arrow to stay on the line of the word
+ * before it. Below the width of that word and the arrow the browser has to break somewhere. */
+const arrowsStay = (page: Page) =>
+	page.evaluate(() => {
+		// A link row's arrow has a grid column of its own, and a button is one line.
+		const arrowed = ".landing a:not(.btn, .link-rows a), .docs-footer a";
+		return [...document.querySelectorAll<HTMLElement>(arrowed)].flatMap((link) => {
+			const icon = link.querySelector("[data-icon] svg");
+			const text = link.firstChild;
+			if (!icon || !(text instanceof Text)) return [];
+			const end = text.data.trimEnd().length;
+			const word = document.createRange();
+			word.setStart(text, text.data.slice(0, end).lastIndexOf(" ") + 1);
+			word.setEnd(text, end);
+			const floor = Math.ceil(word.getBoundingClientRect().width + icon.getBoundingClientRect().width * 2);
+			const before = link.style.cssText;
+			const widths = Array.from({ length: Math.max(0, Math.ceil((480 - floor) / 2)) }, (_, i) => floor + i * 2);
+			const alone = widths.find((width) => {
+				link.style.cssText = `display: block; width: ${String(width)}px`;
+				const last = [...word.getClientRects()].at(-1);
+				const box = icon.getBoundingClientRect();
+				return !last || box.top >= last.bottom || box.bottom <= last.top;
+			});
+			link.style.cssText = before;
+			return alone === undefined ? [] : [`"${link.textContent.trim()}" leaves its arrow alone at ${String(alone)}px`];
+		});
+	});
 
 const copy = async (open: OpenPage, base_url: string) => {
 	const page = await open({ reducedMotion: "reduce", viewport: DESKTOP });
@@ -179,6 +210,7 @@ const landing: Check = async (open, base_url) => {
 		...(await structure(page)),
 		...(await titles(open, base_url)),
 		...(await links(page, base_url)),
+		...(await arrowsStay(page)),
 		...(await copy(open, base_url)),
 		...(await sizes(open, base_url, DESKTOP)),
 		...(await sizes(open, base_url, PHONE)),

@@ -57,6 +57,7 @@ const kit: Options = {
 	entry: {
 		"starlight/index": "src/starlight/index.ts",
 		"starlight/check-samples": "src/starlight/check-samples.ts",
+		"starlight/check-glyphs": "src/starlight/check-glyphs.ts",
 	},
 	outDir: "dist",
 	format: "esm",

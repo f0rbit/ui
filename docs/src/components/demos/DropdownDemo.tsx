@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { Dropdown, DropdownMenu, DropdownItem, DropdownDivider, Button, Kbd, IconMore, Modal, ModalBody } from "@f0rbit/ui";
+import { Dropdown, DropdownMenu, DropdownItem, DropdownDivider, Button, Kbd, IconCommand, IconCopy, IconFolder, IconMore, IconPencil, IconTrash, Modal, ModalBody } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 export function DropdownDemo() {
@@ -48,17 +48,17 @@ export function DropdownDemo() {
 					<Dropdown trigger={(p) => <Button variant="secondary" {...p}>actions</Button>}>
 						<DropdownMenu>
 							<DropdownItem>
-								<span>📝</span> edit
+								<IconPencil size="1em" /> edit
 							</DropdownItem>
 							<DropdownItem>
-								<span>📋</span> copy
+								<IconCopy size="1em" /> copy
 							</DropdownItem>
 							<DropdownItem>
-								<span>📁</span> move
+								<IconFolder size="1em" /> move
 							</DropdownItem>
 							<DropdownDivider />
 							<DropdownItem>
-								<span>🗑️</span> delete
+								<IconTrash size="1em" /> delete
 							</DropdownItem>
 						</DropdownMenu>
 					</Dropdown>
@@ -72,8 +72,24 @@ export function DropdownDemo() {
 					<div class="cluster">
 						<Dropdown trigger={(p) => <Button variant="secondary" {...p}>commands</Button>}>
 							<DropdownMenu align="start">
-								<DropdownItem shortcut={<Kbd>⌘N</Kbd>}>new file</DropdownItem>
-								<DropdownItem shortcut={<Kbd>⌘S</Kbd>}>save</DropdownItem>
+								<DropdownItem
+									shortcut={
+										<Kbd>
+											<IconCommand size="1em" label="Command" />N
+										</Kbd>
+									}
+								>
+									new file
+								</DropdownItem>
+								<DropdownItem
+									shortcut={
+										<Kbd>
+											<IconCommand size="1em" label="Command" />S
+										</Kbd>
+									}
+								>
+									save
+								</DropdownItem>
 								<DropdownDivider />
 								<DropdownItem disabled>delete workspace</DropdownItem>
 							</DropdownMenu>
@@ -86,7 +102,7 @@ export function DropdownDemo() {
 				<div id="dropdown-flip-demo">
 					<h4>ghost icon trigger, flips at the viewport edge</h4>
 					<p class="demo-hint">
-						A row's ⋯ menu: it opens in the top layer anchored to the trigger and flips to the top side when there is
+						A row's <IconMore size="1em" label="more" style={{ display: "inline-block", "vertical-align": "middle" }} /> menu: it opens in the top layer anchored to the trigger and flips to the top side when there is
 						no room below.
 					</p>
 					<div class="cluster">

@@ -1,4 +1,4 @@
-import { Kbd } from "@f0rbit/ui";
+import { IconCommand, Kbd } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 export function KbdDemo() {
@@ -6,7 +6,11 @@ export function KbdDemo() {
 		<DemoContainer title="Kbd">
 			<div class="demo-section">
 				<p>
-					Press <Kbd>⌘</Kbd> <Kbd>K</Kbd> to search, <Kbd>Esc</Kbd> to close.
+					Press{" "}
+					<Kbd>
+						<IconCommand size="1em" label="Command" />
+					</Kbd>{" "}
+					<Kbd>K</Kbd> to search, <Kbd>Esc</Kbd> to close.
 				</p>
 			</div>
 		</DemoContainer>

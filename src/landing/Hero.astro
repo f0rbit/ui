@@ -1,4 +1,5 @@
 ---
+import Icon from "./Icon.astro";
 import { arrow, href, type DocsLink } from "./href";
 
 type Props = {
@@ -32,12 +33,12 @@ const { title, summary, start, links = [], example } = Astro.props;
 			<div class="hero-actions">
 				{start !== undefined && (
 					<a class="btn btn-primary" href={start}>
-						Get started <span aria-hidden="true">{arrow(start)}</span>
+						Get started <Icon name={arrow(start)} />
 					</a>
 				)}
 				{links.map((link) => (
 					<a class="hero-link" href={href(link.href)}>
-						{link.label} <span aria-hidden="true">{arrow(link.href)}</span>
+						{link.label}<Icon name={arrow(link.href)} attach />
 					</a>
 				))}
 			</div>
@@ -55,7 +56,7 @@ const { title, summary, start, links = [], example } = Astro.props;
 						{example.note && <span class="hero-demo-note">{example.note}</span>}
 					</div>
 					<a href={href(example.guide.href)}>
-						{example.guide.label} <span aria-hidden="true">{arrow(example.guide.href)}</span>
+						{example.guide.label}<Icon name={arrow(example.guide.href)} attach />
 					</a>
 				</div>
 			)}

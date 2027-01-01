@@ -75,6 +75,12 @@ describe("readPage", () => {
 		expect(texts(`<p>·</p><input placeholder="Search users"><p>→</p>`)).toEqual(["Search users"]);
 	});
 
+	test("reads a glyph and the icon that replaced it the same", () => {
+		const icon = `<span aria-hidden="true">&nbsp;&#x2060;<svg></svg>&#x2060;</span>`;
+		expect(texts("<p>devpad.tools →</p><p>&rarr; Next ▶ ⌘K ✓</p>")).toEqual(["devpad.tools", "Next K"]);
+		expect(texts(`<p>devpad.tools${icon}</p>`)).toEqual(["devpad.tools"]);
+	});
+
 	test("separates header, main and footer, wherever the footer sits", () => {
 		const read = readPage(
 			page({

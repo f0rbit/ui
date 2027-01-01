@@ -43,5 +43,7 @@ step "typecheck docs" bun run typecheck:docs
 step "docs samples" bun scripts/check-docs-samples.ts
 # fails on any internal link or anchor that doesn't resolve
 step "docs build" bun run --cwd docs build
+# the sources are covered by `test`; this reads what the site actually shows
+step "docs glyphs" bun scripts/check-docs-glyphs.ts
 
 echo "── gate: passed in $((SECONDS - started))s"

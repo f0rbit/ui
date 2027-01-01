@@ -3,6 +3,7 @@ title: Toolbar
 description: A horizontal or vertical action bar with a single tab stop and roving arrow-key focus.
 ---
 
+import Icon from "@f0rbit/ui/landing/Icon.astro";
 import { ToolbarDemo } from '../../../components/demos/ToolbarDemo';
 import { PropsTable } from '../../../components/shared/PropsTable';
 import { getComponent } from '../../../data/components';
@@ -33,8 +34,8 @@ Popover or Dropdown. Disabled and `aria-disabled` entries are skipped.
 
 | Key | Behaviour |
 | --- | --- |
-| `←` / `→` | previous / next enabled entry, wrapping (horizontal) |
-| `↑` / `↓` | previous / next enabled entry, wrapping (vertical) |
+| <kbd><Icon name="arrow-left" label="Left arrow" /></kbd> / <kbd><Icon name="arrow-right" label="Right arrow" /></kbd> | previous / next enabled entry, wrapping (horizontal) |
+| <kbd><Icon name="arrow-up" label="Up arrow" /></kbd> / <kbd><Icon name="arrow-down" label="Down arrow" /></kbd> | previous / next enabled entry, wrapping (vertical) |
 | `Home` / `End` | first / last enabled entry |
 
 Focus updates the tab stop as it moves (a `focusin` handler), so Tab out and
@@ -43,8 +44,8 @@ back in resumes from wherever focus last was.
 ## Orientation
 
 `horizontal` is the default. A `vertical` toolbar lays its entries out in a
-column and switches the roving keys to `ArrowUp` / `ArrowDown` — `←`/`→` pass
-through untouched. In a horizontal toolbar, `↑`/`↓` always pass through, so a
+column and switches the roving keys to `ArrowUp` / `ArrowDown` — <kbd><Icon name="arrow-left" label="Left arrow" /></kbd>/<kbd><Icon name="arrow-right" label="Right arrow" /></kbd> pass
+through untouched. In a horizontal toolbar, <kbd><Icon name="arrow-up" label="Up arrow" /></kbd>/<kbd><Icon name="arrow-down" label="Down arrow" /></kbd> always pass through, so a
 Dropdown trigger inside the toolbar still opens its menu on `ArrowDown`.
 
 ```tsx

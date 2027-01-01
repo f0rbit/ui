@@ -36,9 +36,9 @@ type Run = { id: string; duration: number; durationMs: number; status: string };
 ## Sorting
 
 A column with `sortable: true` renders its header as a full-cell button. Clicking it cycles
-unsorted → ascending → descending for that column, and the sorted `<th>` carries `aria-sort` —
+unsorted, then ascending, then descending for that column, and the sorted `<th>` carries `aria-sort` —
 sortability and order are announced by the header button and `aria-sort`, so the always-visible
-↑↓ pair is a visual cue only and the inactive arrows are decorative. The sorted arrow and every
+up and down arrow pair is a visual cue only and the inactive arrows are decorative. The sorted arrow and every
 label state keep their tested contrast pairs.
 
 ```tsx
@@ -88,7 +88,7 @@ virtual mode, selects every row — not just the rendered window. Shift-clicking
 the range from the last plain click. After each change the `role="status"` count line announces
 the new total once, so shift-range and select-all are a single summary instead of N announcements.
 Pass `selected` to control the state (checkbox clicks then become report-only), or `defaultSelected`
-to preselect. Disabled rows (`isRowSelectable` → false) are skipped by select-all and render their
+to preselect. Disabled rows (`isRowSelectable` returns false) are skipped by select-all and render their
 checkbox disabled.
 
 ## Virtual rows

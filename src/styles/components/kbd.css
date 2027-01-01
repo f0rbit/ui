@@ -16,3 +16,9 @@
 	border-radius: var(--radius);
 	white-space: nowrap;
 }
+
+/* The reset makes an svg a block, which would break the line around a bare <kbd>. */
+kbd > .icon {
+	display: inline-block;
+	vertical-align: -0.125em;
+}

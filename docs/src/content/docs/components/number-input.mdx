@@ -30,8 +30,8 @@ the keyboard and the buttons are the pointer affordance.
 
 The value commits on blur or Enter with a clamp onto `min`/`max` and a snap to the nearest step-grid
 value. Typing garbage and blurring reverts to the last committed value without firing `onChange`.
-A `null` value renders an empty field; stepping from empty goes toward the near end (increase →
-`min`, decrease → `max`). Clearing the field and committing calls `onChange(null)`, so `onChange`
+A `null` value renders an empty field; stepping from empty goes toward the near end (increase to
+`min`, decrease to `max`). Clearing the field and committing calls `onChange(null)`, so `onChange`
 always receives `number | null`.
 
 ```tsx

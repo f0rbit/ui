@@ -1,5 +1,6 @@
 import { createMemo, For, omit, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { IconChevronRight } from "./icon";
 
 export type BreadcrumbItem = {
 	label: JSX.Element;
@@ -11,23 +12,6 @@ export type BreadcrumbProps = {
 	/** Accessible name for the nav landmark (default "Breadcrumb") */
 	label?: string;
 } & JSX.HTMLAttributes<HTMLElement>;
-
-const ChevronRight = () => (
-	<svg
-		class="breadcrumb-separator"
-		width="12"
-		height="12"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="2"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		aria-hidden="true"
-	>
-		<path d="m9 18 6-6-6-6" />
-	</svg>
-);
 
 export function Breadcrumb(props: BreadcrumbProps) {
 	const rest = omit(props, "items", "label", "class");
@@ -44,7 +28,7 @@ export function Breadcrumb(props: BreadcrumbProps) {
 						return (
 							<li class="breadcrumb-item">
 								<Show when={index() > 0}>
-									<ChevronRight />
+									<IconChevronRight class="breadcrumb-separator" size={12} />
 								</Show>
 								<Show
 									when={item.href !== undefined}

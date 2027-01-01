@@ -49,7 +49,7 @@ const links = async (open: OpenPage, base_url: string) => {
 	const home = await page.getAttribute(title, "href");
 	const found = await page.$$eval(footer, (anchors) =>
 		anchors.map((anchor) => ({
-			label: anchor.textContent.replace("↗", "").trim(),
+			label: anchor.textContent.replace(/\u2060/g, "").trim(),
 			href: anchor.getAttribute("href") ?? "",
 		})),
 	);

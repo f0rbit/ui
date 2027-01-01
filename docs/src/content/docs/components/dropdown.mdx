@@ -94,13 +94,13 @@ Add icons to menu items for better visual recognition:
 ```tsx
 <DropdownMenu>
   <DropdownItem>
-    <span>📝</span> Edit
+    <IconPencil size="1em" /> Edit
   </DropdownItem>
   <DropdownItem>
-    <span>📋</span> Copy
+    <IconCopy size="1em" /> Copy
   </DropdownItem>
   <DropdownItem>
-    <span>🗑️</span> Delete
+    <IconTrash size="1em" /> Delete
   </DropdownItem>
 </DropdownMenu>
 ```
@@ -112,8 +112,8 @@ Items take an optional `shortcut` slot (right-aligned, does not shrink), and the
 ```tsx
 <Dropdown trigger={(p) => <Button variant="secondary" {...p}>Commands</Button>}>
   <DropdownMenu align="start">
-    <DropdownItem shortcut={<Kbd>⌘N</Kbd>}>New file</DropdownItem>
-    <DropdownItem shortcut={<Kbd>⌘S</Kbd>}>Save</DropdownItem>
+    <DropdownItem shortcut={<Kbd><IconCommand size="1em" label="Command" />N</Kbd>}>New file</DropdownItem>
+    <DropdownItem shortcut={<Kbd><IconCommand size="1em" label="Command" />S</Kbd>}>Save</DropdownItem>
     <DropdownDivider />
     <DropdownItem disabled>Delete workspace</DropdownItem>
   </DropdownMenu>
