@@ -3752,7 +3752,7 @@ const CHECKS: Check[] = [
 		},
 		failures: (seen) => [
 			...expectEqual("ArrowDown focuses a menu item", seen.activeRole, "menuitem"),
-			...expectEqual("the focused item is the first enabled one", seen.activeText, "new file⌘N"),
+			...expectEqual("the focused item is the first enabled one", seen.activeText, "new fileN"),
 		],
 	},
 	{
@@ -3872,7 +3872,7 @@ const CHECKS: Check[] = [
 			...expectEqual("hovered item has no left accent bar", seen["hover.borderLeft"], "0px"),
 			...expectEqual("hovered item has no outline", seen["hover.outline"], "none"),
 			...expectEqual("ArrowDown focuses a menu item", seen["keyboard.role"], "menuitem"),
-			...expectEqual("the focused item is the first enabled one", seen["keyboard.text"], "new file⌘N"),
+			...expectEqual("the focused item is the first enabled one", seen["keyboard.text"], "new fileN"),
 			...expectEqual("keyboard highlight outline is solid", seen["keyboard.outline"], "solid"),
 			...expectEqual("keyboard highlight outline offset is -2px", seen["keyboard.offset"], "-2px"),
 			...expectEqual("keyboard highlight outline colour is --focus", seen["keyboard.colour"], seen.focus),

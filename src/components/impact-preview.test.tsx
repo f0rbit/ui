@@ -53,7 +53,7 @@ describe("ImpactPreview", () => {
 		]);
 		expect(rows.at(0)?.querySelector(".impact-preview-gutter")?.textContent).toBe("−");
 		expect(rows.at(1)?.querySelector(".impact-preview-gutter")?.textContent).toBe("+");
-		expect(rows.at(5)?.querySelector(".impact-preview-gutter")?.textContent).toBe("⋯");
+		expect(rows.at(5)?.querySelector(".impact-preview-gutter svg.icon")).not.toBeNull();
 	});
 
 	test("every person's line starts with an sr-only prefix and the gutter is aria-hidden", () => {
@@ -99,7 +99,7 @@ describe("ImpactPreview", () => {
 		expect(header.querySelector(".impact-preview-stat-removed")).toBeNull();
 		expect(header.querySelector(".impact-preview-stats")?.textContent).toBe("+7");
 		expect(folds(container).map((button) => button.textContent)).toEqual([
-			"⋯3 more gaining access · Elif Yılmaz, Felix Braun, Grace Liuexpand",
+			"3 more gaining access · Elif Yılmaz, Felix Braun, Grace Liuexpand",
 		]);
 	});
 
@@ -141,7 +141,7 @@ describe("ImpactPreview", () => {
 	test("the fold's accessible text is the row text plus expand", () => {
 		const container = renderPreview();
 		expect(folds(container).map((button) => button.textContent)).toEqual([
-			"⋯3 more gaining access · Elif Yılmaz, Felix Braun, Grace Liuexpand",
+			"3 more gaining access · Elif Yılmaz, Felix Braun, Grace Liuexpand",
 			"2 unchanged · Platform teamexpand",
 		]);
 	});

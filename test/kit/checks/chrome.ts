@@ -49,7 +49,7 @@ const links = async (open: OpenPage, base_url: string) => {
 	const home = await page.getAttribute(title, "href");
 	const found = await page.$$eval(footer, (anchors) =>
 		anchors.map((anchor) => ({
-			label: anchor.textContent.replace("↗", "").trim(),
+			label: anchor.textContent.replace(/\u2060/g, "").trim(),
 			href: anchor.getAttribute("href") ?? "",
 		})),
 	);
@@ -295,6 +295,48 @@ const attempt = (name: string, run: Promise<readonly string[]>) =>
 		(error: unknown) => [`${name}: ${String(error)}`],
 	);
 
+/** A Markdown table's row line: the --border colour, and far enough from the page to be seen. */
+const tableLines = async (open: OpenPage, base_url: string, scheme: "light" | "dark") => {
+	const page = await visit(open, address(base_url, "reference/tokens/"), { viewport: DESKTOP, colorScheme: scheme });
+	const seen = await page.evaluate(() => {
+		const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+		// Relative luminance of `colour` painted over the page, whatever notation the style uses.
+		const luminance = (colour: string) => {
+			if (!canvas) return 0;
+			canvas.fillStyle = getComputedStyle(document.body).backgroundColor;
+			canvas.fillRect(0, 0, 1, 1);
+			canvas.fillStyle = colour;
+			canvas.fillRect(0, 0, 1, 1);
+			const [r = 0, g = 0, b = 0] = [...canvas.getImageData(0, 0, 1, 1).data]
+				.map((value) => value / 255)
+				.map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+		};
+		const probe = document.body.appendChild(document.createElement("div"));
+		probe.style.color = "var(--border)";
+		const border = getComputedStyle(probe).color;
+		probe.remove();
+		const ground = luminance("transparent");
+		return [...document.querySelectorAll(".sl-markdown-content table :is(th, td)")].map((cell) => {
+			const line = getComputedStyle(cell).borderBottomColor;
+			const [low = 0, high = 0] = [ground, luminance(line)].toSorted((a, b) => a - b);
+			return { token: line === border, ratio: (high + 0.05) / (low + 0.05) };
+		});
+	});
+	return [
+		...expect(seen.length > 0, "the page has no Markdown table"),
+		...expect(
+			seen.every((cell) => cell.token),
+			"a table row line is not --border",
+		),
+		// --border is 1.19:1 in light; --bg-alt, which Starlight's own rule resolves to, is 1.02:1.
+		...expect(
+			seen.every((cell) => cell.ratio >= 1.15),
+			`a table row line is ${Math.min(...seen.map((cell) => cell.ratio)).toFixed(2)}:1 against the page`,
+		),
+	];
+};
+
 const check: Check = async (open, base_url, browser) => {
 	const results = await Promise.all([
 		attempt("links", links(open, base_url)),
@@ -304,6 +346,8 @@ const check: Check = async (open, base_url, browser) => {
 		attempt("narrow", narrow(open, base_url)),
 		attempt("measure", measure(open, base_url)),
 		attempt("drawer", drawer(open, base_url, browser)),
+		attempt("light table lines", tableLines(open, base_url, "light")),
+		attempt("dark table lines", tableLines(open, base_url, "dark")),
 	]);
 	// Alone: focus belongs to one page at a time.
 	const desktop = await attempt("desktop focus", focus(open, base_url, DESKTOP, browser));

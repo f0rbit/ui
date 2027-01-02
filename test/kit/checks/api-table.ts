@@ -280,6 +280,23 @@ const directLink = async (open: OpenPage, base_url: string) => {
 	return same("a link loaded with a hash", await arrival(page, "Tiles"), revealed());
 };
 
+// An anchor kept from before a heading was renamed, sitting above it.
+const oldAnchor = async (open: OpenPage, base_url: string) => {
+	const page = await narrowed(open, base_url, "light");
+	await page.evaluate(() => {
+		window.location.hash = "no-such-anchor";
+	});
+	await settle(page);
+	const ignored = await bar(page).getByRole("searchbox").inputValue();
+	await page.evaluate(() => {
+		window.location.hash = "old-tiles";
+	});
+	return [
+		...same("a hash that matches nothing", ignored, "light"),
+		...same("an anchor above a heading", await arrival(page, "Tiles"), revealed()),
+	];
+};
+
 const filtering = async (open: OpenPage, base_url: string) => {
 	const page = await visit(open, address(base_url, OWN));
 	await hydrated(page);
@@ -398,6 +415,7 @@ const check: Check = async (open, base_url, browser) => {
 		attempt("kept filter", keptFilter(open, base_url)),
 		attempt("back and forward", traversed(open, base_url)),
 		attempt("direct link", directLink(open, base_url)),
+		attempt("old anchor", oldAnchor(open, base_url)),
 		attempt("filtering", filtering(open, base_url)),
 		attempt("sorting at 1280px", sorting(open, base_url, 1280, browser)),
 		attempt("sorting at 390px", sorting(open, base_url, 390, browser)),

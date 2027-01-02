@@ -5,7 +5,7 @@
    after the bar, and Tree guides in the rowheader column. */
 
 .waterfall {
-	container-type: inline-size;
+	container: waterfall / inline-size;
 	max-width: 100%;
 	/* A narrow page scrolls the table inside the component, never the page. */
 	overflow-x: auto;
@@ -251,6 +251,23 @@
 	vertical-align: bottom;
 }
 
+/* Forced colours paint a transparent border, which would block out the durations under it. */
+@media (forced-colors: active) {
+	.waterfall-lane,
+	.waterfall-table .waterfall-axis-cell {
+		border-right-color: Canvas;
+	}
+}
+
+/* The strip is its own container so that labels answer to the lane, which extra columns can
+   narrow however wide the component is. The minimum keeps the start and end labels apart;
+   the font size makes `ch` the label's character. */
+.waterfall .time-axis {
+	container: waterfall-lane / inline-size;
+	font-size: var(--text-2xs);
+	min-width: calc(var(--waterfall-axis-chars, 0) * 1ch);
+}
+
 .waterfall-marks + .time-axis {
 	margin-top: var(--text-2xs-lh);
 }
@@ -334,11 +351,16 @@
 }
 
 /* Narrow lanes: middle axis labels hide (marks stay, labels turn transparent — the
-   TimeAxis hidden-label contract). 0.9–1.2s-scale labels need ~50px per tick gap, which a
-   lane narrower than ~230px (a container under 400px) cannot offer. */
-@container (max-width: 499px) {
+   TimeAxis hidden-label contract), in a narrow component and in any lane under 260px. */
+@container waterfall (max-width: 499px) {
 	.waterfall .time-axis-tick:not([data-edge]) .time-axis-label {
-		color: transparent;
+		visibility: hidden;
+	}
+}
+
+@container waterfall-lane (max-width: 259px) {
+	.waterfall .time-axis-tick:not([data-edge]) .time-axis-label {
+		visibility: hidden;
 	}
 }
 

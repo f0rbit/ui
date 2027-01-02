@@ -1,5 +1,6 @@
 import { createContext, omit, Show, useContext } from "solid-js";
 import { type JSX } from "@solidjs/web";
+import { IconCheck } from "./icon";
 import { slot } from "./slot";
 
 export type StepStatus = "completed" | "current" | "upcoming";
@@ -37,23 +38,6 @@ const statusClasses: Record<StepStatus, string> = {
 	upcoming: "step-upcoming",
 };
 
-function CheckIcon() {
-	return (
-		<svg
-			width="16"
-			height="16"
-			viewBox="0 0 16 16"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-		>
-			<polyline points="13 4 6 12 3 9" />
-		</svg>
-	);
-}
-
 type StepContextValue = {
 	orientation: () => "horizontal" | "vertical";
 };
@@ -88,7 +72,7 @@ export function Step(props: StepProps) {
 	const indicator = () => {
 		const n = stepNumber();
 		if (status() === "completed") {
-			return <CheckIcon />;
+			return <IconCheck stroke-width="3" />;
 		}
 		if (icon.filled()) {
 			return icon();

@@ -187,7 +187,7 @@ describe("JsonTree copy actions", () => {
 		const copyPath = row(screen, "/id")?.querySelector('button[aria-label="Copy path"] svg');
 		expect(copyValue?.innerHTML).toContain("<rect");
 		// The link glyph's two chain halves; IconCopy's rect must not be reused.
-		expect(copyPath?.innerHTML).toContain("M10 13a5 5 0 0 0 7.54.54");
+		expect(copyPath?.innerHTML).toContain("m9 15 6-6");
 		expect(copyPath?.innerHTML).not.toContain("<rect");
 	});
 

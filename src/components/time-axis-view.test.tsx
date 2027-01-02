@@ -27,10 +27,10 @@ describe("TimeAxis", () => {
 		expect(styles.at(-1)).toContain("--time-axis-at:100%");
 	});
 
-	test("duration ticks clamp outside the range and format through the label", () => {
+	test("duration ticks end on the range and format through the label", () => {
 		const screen = render(() => <TimeAxis ticks={durationTicks([0, 1450], 3)} />);
 		const tickElements = [...screen.container.querySelectorAll(".time-axis-tick")];
-		expect(tickElements.map((element) => element.textContent)).toEqual(["0 ms", "750 ms", "1.5 s"]);
+		expect(tickElements.map((element) => element.textContent)).toEqual(["0 ms", "750 ms", "1.45 s"]);
 		expect(styleOf(tickElements.at(-2) ?? null)).toContain("--time-axis-at:51.724%");
 	});
 

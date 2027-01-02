@@ -77,7 +77,7 @@ The header axis and the bar geometry are built on shared pure helpers, exported 
 | --- | --- |
 | `axisPercent(t, range)` | Position of `t` in `range` as a clamped 0–100 percent |
 | `spanPercent(span, range)` | A span's `{ start, size }` percents clipped to `range`, or `null` when it is fully outside |
-| `durationTicks(range, count?)` | Nice ticks over a duration range, labelled with `formatDuration`; the first and last sit on the axis edges |
+| `durationTicks(range, count?)` | The range's start and end on the axis edges with nice ticks strictly between them, labelled with `formatDuration`. An inner tick too close to an edge is left out |
 | `formatDuration(ms)` | Locale-free `0 ms`, `182 ms`, `1.24 s`, `2 m 5 s` |
 | `clockTicks(range, step, offset?)` | Wall-clock ticks aligned to local hours for a UTC offset in minutes; `24` instead of `00` at the range end |
 | `formatClock(t, offset?)` | `14:30` for an instant shifted by an offset |

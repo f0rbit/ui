@@ -128,7 +128,7 @@ export const components: ComponentMeta[] = [
 			{ name: "onClose", type: "() => void", description: "Callback when modal is closed" },
 			{ name: "placement", type: '"center" | "sheet" | "full" | "start" | "end"', default: '"center"', description: "sheet anchors the dialog to the bottom edge of the viewport (the mobile pattern); start/end are full-height side sheets on the logical inline edges (there is no separate Drawer component); full covers the viewport edge to edge, square-cornered" },
 			{ name: "dismissOnScrim", type: "boolean", default: "true", description: "Whether a click on the scrim closes the modal; set false for must-answer dialogs (AlertDialog does this automatically)" },
-			{ name: "initialFocus", type: 'ModalInitialFocus — "dialog" | (() => HTMLElement | null | undefined)', description: "Where focus lands on open, instead of the default order: an element with autofocus, then the first focusable that isn't the header ×, then the dialog" },
+			{ name: "initialFocus", type: 'ModalInitialFocus — "dialog" | (() => HTMLElement | null | undefined)', description: "Where focus lands on open, instead of the default order: an element with autofocus, then the first focusable that isn't the header close button, then the dialog" },
 		],
 		examples: [
 			{
@@ -138,7 +138,7 @@ export const components: ComponentMeta[] = [
 		],
 		accessibilityNotes: [
 			"Focus is trapped inside modal when open",
-			"On open, focus lands on an element with autofocus, then the first focusable that isn't the header ×, then the dialog — the × is never the default target",
+			"On open, focus lands on an element with autofocus, then the first focusable that isn't the header close button, then the dialog — the close button is never the default target",
 			"ESC key closes the modal",
 			"Clicking the scrim closes the modal (dismissOnScrim={false} opts out)",
 			"Uses aria-modal and role='dialog'",
@@ -199,7 +199,7 @@ export const components: ComponentMeta[] = [
 			"Actions menu: <DropdownItem><EditIcon /> Edit</DropdownItem>",
 			"Danger item: Use text-danger class for destructive actions",
 			'With Button: trigger={(p) => <Button variant="primary" icon label="More" {...p}><MoreIcon /></Button>}',
-			"Keyboard shortcuts: <DropdownItem shortcut={<Kbd>⌘K</Kbd>}>Command palette</DropdownItem>",
+			"Keyboard shortcuts: <DropdownItem shortcut={<Kbd><IconCommand size=\"1em\" label=\"Command\" />K</Kbd>}>Command palette</DropdownItem>",
 			"ContextMenu uses the same DropdownMenu/DropdownItem/DropdownDivider as its menu content",
 		],
 		commonMistakes: [
@@ -597,10 +597,11 @@ export const components: ComponentMeta[] = [
 	},
 	{
 		name: "IconClose",
-		description: "A small stroke glyph rendered through one shared <svg>: close, search, more, external, bookmark, minus, plus, chevron-left, chevron-right, calendar and link.",
-		importStatement: 'import { IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar, IconLink } from "@f0rbit/ui";',
+		description: "Lucide glyphs rendered through one shared <svg>: arrows, chevrons, keys, status and action icons. The Icon page lists every one.",
+		importStatement: 'import { IconClose, IconSearch, IconArrowRight, IconArrowUpRight, IconCheck, IconCommand } from "@f0rbit/ui";',
 		props: [
 			{ name: "size", type: "number | string", default: "16", description: "Edge length in px (or any CSS length)" },
+			{ name: "label", type: "string", description: "Names the glyph for assistive technology (role=img); without it the glyph is aria-hidden" },
 			{ name: "IconBookmark filled", type: "boolean", default: "false", description: "Fill the bookmark glyph with the current colour" },
 			{ name: "…svg attrs", type: "JSX.SvgSVGAttributes", description: "class and other svg attributes pass through; class merges onto the base .icon class" },
 		],
@@ -1068,7 +1069,7 @@ export const components: ComponentMeta[] = [
 		],
 		accessibilityNotes: [
 			"role='alertdialog', aria-labelledby the title, aria-describedby the description",
-			"The scrim never closes it and there is no × — the ways out are the buttons and Escape",
+			"The scrim never closes it and there is no close button — the ways out are the buttons and Escape",
 			"Escape cancels; focus returns to the opener",
 			"Focus lands on the Cancel button on open, so Enter takes the safe path",
 			"A rejected onConfirm renders a role=alert error in the body and re-enables Confirm as the retry",
@@ -1390,7 +1391,7 @@ export const components: ComponentMeta[] = [
 			{ name: "label", type: "string", description: "Accessible name of the table" },
 			{ name: "sort", type: "DataTableSort | null", description: "Controlled sort state; passing it (even null) makes header clicks report-only" },
 			{ name: "defaultSort", type: "DataTableSort | null", description: "Uncontrolled initial sort, e.g. { key: \"duration\", direction: \"descending\" }" },
-			{ name: "onSortChange", type: "(sort: DataTableSort) => void", description: "Fires after every header activation with the next state (unsorted → ascending → descending)" },
+			{ name: "onSortChange", type: "(sort: DataTableSort) => void", description: "Fires after every header activation with the next state (unsorted, then ascending, then descending)" },
 			{ name: "manualSort", type: "boolean", default: "false", description: "Rows are already sorted (server-side); headers still show the state and fire onSortChange, but rows are never reordered" },
 			{ name: "selectable", type: "boolean", default: "false", description: "Leading checkbox column with hover/focus reveal and a role=status count line" },
 			{ name: "selected", type: "string[]", description: "Controlled selection (rowKey values); passing it makes checkbox clicks report-only" },
@@ -1408,7 +1409,7 @@ export const components: ComponentMeta[] = [
 			{ title: "Virtual", code: "<DataTable\n  label=\"Runs\"\n  rows={tenThousandRuns()}\n  rowKey={(run) => run.id}\n  columns={columns}\n  virtual={{ height: 320, rowHeight: 36 }}\n/>" },
 		],
 		accessibilityNotes: [
-			"Sortable headers are full-cell buttons carrying aria-sort (ascending/descending on the sorted th only); the inactive ↑↓ pair is decorative (owner decision, 2026-12-18) and the icons are aria-hidden",
+			"Sortable headers are full-cell buttons carrying aria-sort (ascending/descending on the sorted th only); the inactive up and down arrow pair is decorative (owner decision, 2026-12-18) and the icons are aria-hidden",
 			"Row checkboxes are native inputs labelled \"Select {rowLabel}\"; the header select-all is tri-state through the native indeterminate property",
 			"The count line is a role=status live region: each change announces \"3 selected\" once, so shift-range and select-all are a single summary",
 			"Selection boxes fade with opacity only (never visibility/display/inert), so keyboard users reach every checkbox in row order; under (hover: none) the header select-all box stays visible as the touch entry point",
@@ -1471,7 +1472,7 @@ export const components: ComponentMeta[] = [
 			{ name: "children", type: "JSX.Element", description: "The key label" },
 		],
 		examples: [
-			{ title: "Basic", code: "import { Kbd } from \"@f0rbit/ui\";\n\nPress <Kbd>⌘</Kbd> <Kbd>K</Kbd> to search" },
+			{ title: "Basic", code: "import { IconCommand, Kbd } from \"@f0rbit/ui\";\n\nPress <Kbd><IconCommand size=\"1em\" label=\"Command\" /></Kbd> <Kbd>K</Kbd> to search" },
 		],
 	},
 	{
@@ -1626,7 +1627,7 @@ export const components: ComponentMeta[] = [
 	},
 	{
 		name: "CommandPalette",
-		description: "A ⌘K-style command palette over a Modal: a combobox ranks a list of commands.",
+		description: "A Cmd+K-style command palette over a Modal: a combobox ranks a list of commands.",
 		importStatement: 'import { CommandPalette } from "@f0rbit/ui";',
 		props: [
 			{ name: "open", type: "boolean", description: "Controls visibility; the query resets every time it opens" },
@@ -1646,17 +1647,17 @@ export const components: ComponentMeta[] = [
 		accessibilityNotes: [
 			"The input is role=\"combobox\" with aria-activedescendant pointing at the highlighted option in the listbox",
 			"ArrowUp/ArrowDown move the highlight, wrapping and skipping disabled commands; Enter runs it",
-			"The ⌘K/Ctrl+K wiring belongs to the app, not the component",
+			"The Cmd+K/Ctrl+K wiring belongs to the app, not the component",
 			"Escape, the focus trap and focus restore belong to the underlying Modal",
 		],
 		compositionPatterns: [
 			"Grouped commands: set group; ungrouped commands list first, then groups in first-appearance order",
-			"Shortcut hints: shortcut={<Kbd>⌘K</Kbd>} renders right-aligned in .command-palette-hint",
+			"Shortcut hints: shortcut={<Kbd><IconCommand size=\"1em\" label=\"Command\" />K</Kbd>} renders right-aligned in .command-palette-hint",
 		],
 		commonMistakes: [
 			"Forgetting onClose — Escape and backdrop click can't close the palette",
 			"Changing commands without stable ids — the highlight points at ids",
-			"Relying on the palette to wire ⌘K itself — listen for the key in your app",
+			"Relying on the palette to wire Cmd+K itself — listen for the key in your app",
 		],
 	},
 	{
@@ -1817,7 +1818,7 @@ export const components: ComponentMeta[] = [
 		props: [
 			{ name: "spans", type: "readonly WaterfallSpan[]", description: "{ id, label, start, duration, tone?, children?, data? } — start and duration share one unit (ms), absolute or trace-relative" },
 			{ name: "label", type: "string", description: "Accessible name of the treegrid" },
-			{ name: "range", type: "[number, number]", description: "Zoom/pan window in the spans' unit. Default: min start → max end over every span. Spans outside it draw no bar" },
+			{ name: "range", type: "[number, number]", description: "Zoom/pan window in the spans' unit. Default: min start to max end over every span. Spans outside it draw no bar" },
 			{ name: "marks", type: "{ time: number; label: string }[]", description: "Vertical reference lines through every lane, labelled in the header only" },
 			{ name: "columns", type: "{ key: string; header: string; render: (span) => JSX.Element }[]", description: "Extra gridcells between the span name and the bar lane" },
 			{ name: "defaultExpanded", type: "boolean | string[]", default: "true", description: "Initial expansion (read once): true = every parent open, false = none, or the ids to open" },
@@ -2015,12 +2016,12 @@ export const components: ComponentMeta[] = [
 			"Each fold is a full-row button with aria-expanded and aria-controls; the button stays mounted when it opens, so focus is kept",
 		],
 		compositionPatterns: [
-			"Wrap it with your own from → to Badges and Cancel / Apply Buttons — those are the page's composition, not the component's",
+			"Wrap it with your own from and to Badges and Cancel / Apply Buttons — those are the page's composition, not the component's",
 			"Confirm a sensitive change: render it inside an AlertDialog so the person sees who gains and loses access before confirming",
 			"The .diff-surface / .diff-line-* classes it uses are DiffView's — never re-declare the tones",
 		],
 		commonMistakes: [
-			"Expecting the from → to pills and the Apply button to come with it — they are not part of the component",
+			"Expecting the from and to pills and the Apply button to come with it — they are not part of the component",
 			"Re-declaring the tone colours in your own CSS — they live in diff-view.css and carry over",
 			"Reusing an id within a group — the member id is the row's identity",
 		],

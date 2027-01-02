@@ -1,4 +1,4 @@
-import { ListRow, ListRowGroup, Avatar, Badge, Button, Status } from "@f0rbit/ui";
+import { ListRow, ListRowGroup, Avatar, Badge, Button, IconArrowBigUp, Status } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 export function ListRowDemo() {
@@ -36,7 +36,7 @@ export function ListRowDemo() {
 						href="#"
 						trailing={
 							<>
-								<Badge size="sm" shape="plain">▲ 251</Badge>
+								<Badge size="sm" shape="plain"><IconArrowBigUp size="1em" label="Points" /> 251</Badge>
 								<Badge size="sm" shape="plain">86 comments</Badge>
 							</>
 						}
@@ -51,7 +51,7 @@ export function ListRowDemo() {
 						href="#"
 						trailing={
 							<>
-								<Badge size="sm" shape="plain">▲ 34</Badge>
+								<Badge size="sm" shape="plain"><IconArrowBigUp size="1em" label="Points" /> 34</Badge>
 								<Badge size="sm" shape="plain">12 comments</Badge>
 							</>
 						}

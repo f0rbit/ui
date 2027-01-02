@@ -1,5 +1,5 @@
 import { For, createSignal } from "solid-js";
-import { Badge } from "@f0rbit/ui";
+import { Badge, IconCheck, IconClose, IconInfo, IconTriangleAlert } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 export function BadgeDemo() {
@@ -22,16 +22,16 @@ export function BadgeDemo() {
 				<h4>with icons</h4>
 				<div class="cluster">
 					<Badge variant="success">
-						<span>✓</span> completed
+						<IconCheck size="1em" /> completed
 					</Badge>
 					<Badge variant="error">
-						<span>✕</span> failed
+						<IconClose size="1em" /> failed
 					</Badge>
 					<Badge variant="warning">
-						<span>⚠</span> warning
+						<IconTriangleAlert size="1em" /> warning
 					</Badge>
 					<Badge variant="info">
-						<span>ℹ</span> info
+						<IconInfo size="1em" /> info
 					</Badge>
 				</div>
 			</div>

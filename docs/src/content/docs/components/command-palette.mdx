@@ -3,6 +3,7 @@ title: CommandPalette
 description: A searchable command menu in a modal — combobox ranking, grouped or flat results, keyboard-first running
 ---
 
+import Icon from "@f0rbit/ui/landing/Icon.astro";
 import { CommandPaletteDemo, CommandPaletteQueryDemo, CommandPaletteRankedDemo, CommandPaletteSourcesDemo } from '../../../components/demos/CommandPaletteDemo';
 
 <CommandPaletteDemo client:load />
@@ -12,7 +13,7 @@ import { CommandPaletteDemo, CommandPaletteQueryDemo, CommandPaletteRankedDemo, 
 The palette composes Modal, so it takes `open`/`onClose` like a Modal. `onRun` is required: a palette that runs nothing is a bug.
 
 ```tsx
-import { CommandPalette, Kbd, type CommandPaletteCommand } from "@f0rbit/ui";
+import { CommandPalette, IconArrowBigUp, Kbd, type CommandPaletteCommand } from "@f0rbit/ui";
 
 const [open, setOpen] = createSignal(false);
 
@@ -29,7 +30,7 @@ Each command is `{ id, label, group?, description?, shortcut?, keywords?, disabl
 ```tsx
 const commands: CommandPaletteCommand[] = [
   { id: "search", label: "Search items…", shortcut: <Kbd>/</Kbd> },
-  { id: "mark-read", label: "Mark all read", group: "Feed", shortcut: <Kbd>⇧A</Kbd>, keywords: "read feed" },
+  { id: "mark-read", label: "Mark all read", group: "Feed", shortcut: <Kbd><IconArrowBigUp size="1em" label="Shift" />A</Kbd>, keywords: "read feed" },
   { id: "refresh", label: "Refresh all sources", group: "Feed", shortcut: <Kbd>R</Kbd> },
   { id: "unsubscribe", label: "Unsubscribe current source", group: "Source", disabled: true },
 ];
@@ -70,7 +71,9 @@ Choosing it calls `onClose`, then `queryAction.onRun` with the text as typed, sp
 
 <CommandPaletteQueryDemo client:load />
 
-## ⌘K wiring
+<a id="k-wiring"></a>
+
+## Cmd+K wiring
 
 The global shortcut belongs to the app — the palette only renders when `open`:
 
@@ -89,7 +92,7 @@ onSettled(() => {
 
 ## Ranking
 
-0.3.x's `filter` is replaced by `rank`: the callback scores each command for the current query — **lower is better**, and `null` hides the command. A non-finite score (`NaN`, `±Infinity`) also hides. The default rank is a case-insensitive substring match over `label` and `keywords` together, or over `description` on its own (→ `0` or `null`), so a query never matches across into the description. An empty query scores every command `0`. A custom `rank` decides for itself whether to read `description`.
+0.3.x's `filter` is replaced by `rank`: the callback scores each command for the current query — **lower is better**, and `null` hides the command. A non-finite score (`NaN`, `±Infinity`) also hides. The default rank is a case-insensitive substring match over `label` and `keywords` together, or over `description` on its own (giving `0` or `null`), so a query never matches across into the description. An empty query scores every command `0`. A custom `rank` decides for itself whether to read `description`.
 
 ```tsx
 <CommandPalette
@@ -132,8 +135,8 @@ Commands with no matches for the current query drop their group entirely, in bot
 
 | Key | Behaviour |
 | --- | --- |
-| ↑ / ↓ | Move the highlight in rendered order; wraps at the ends and skips disabled rows |
-| ↵ | Run the highlighted command, then close |
+| <kbd><Icon name="arrow-up" label="Up arrow" /></kbd> / <kbd><Icon name="arrow-down" label="Down arrow" /></kbd> | Move the highlight in rendered order; wraps at the ends and skips disabled rows |
+| <kbd><Icon name="corner-down-left" label="Enter" /></kbd> | Run the highlighted command, then close |
 | Escape | Close (owned by the Modal, exactly once) |
 | Pointer | Moving over a row highlights it, without scrolling; clicking runs it |
 

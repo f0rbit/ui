@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { JsonTree } from "@f0rbit/ui";
+import { IconArrowLeft, IconArrowRight, JsonTree } from "@f0rbit/ui";
 import type { JsonValue } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
@@ -53,7 +53,7 @@ export function JsonTreeDemo() {
         <h4>pipeline run payload</h4>
         <p class="demo-hint">
           The root starts expanded and its children collapsed. Containers show a faint devtools-style preview; arrow
-          keys expand (<kbd>→</kbd>) and collapse (<kbd>←</kbd>). On a focused row, <kbd>c</kbd> copies the value and{" "}
+          keys expand (<kbd><IconArrowRight size="1em" label="Right arrow" /></kbd>) and collapse (<kbd><IconArrowLeft size="1em" label="Left arrow" /></kbd>). On a focused row, <kbd>c</kbd> copies the value and{" "}
           <kbd>Shift</kbd>+<kbd>C</kbd> copies the path.
         </p>
         <JsonTree value={run} label="run" clipboard={clipboard} />

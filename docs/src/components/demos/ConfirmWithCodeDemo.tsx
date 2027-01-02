@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { AlertDialog, Badge, Button, ImpactPreview, Kbd, OtpInput, Toaster, toast, type ImpactMember } from "@f0rbit/ui";
+import { AlertDialog, Badge, Button, IconArrowRight, IconCommand, ImpactPreview, Kbd, OtpInput, Toaster, toast, type ImpactMember } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 /** Production swaps this for a call to the real verification service. */
@@ -91,7 +91,7 @@ export function ConfirmWithCodeDemo() {
 				<div class="stack">
 					<div class="row">
 						<Badge>{applied() ? "Engineering" : "Platform team + 1 guest"}</Badge>
-						<span aria-hidden="true">→</span>
+						<IconArrowRight size="1em" />
 						<Badge variant="accent">Engineering</Badge>
 					</div>
 					<ImpactPreview
@@ -142,7 +142,10 @@ export function ConfirmWithCodeDemo() {
 						/>
 						<div class="row">
 							<span class="demo-hint">
-								Paste works · <Kbd>⌘V</Kbd>
+								Paste works ·{" "}
+								<Kbd>
+									<IconCommand size="1em" label="Command" />V
+								</Kbd>
 							</span>
 							<Button variant="ghost" size="sm">
 								Resend code

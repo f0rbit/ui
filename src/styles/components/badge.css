@@ -38,6 +38,13 @@
 	border-color: transparent;
 }
 
+/* That baseline comes from the first item, and an icon has none: a zero-width space gives it the
+   text's, and the margin takes back the gap it would add. */
+.badge.badge-plain:has(> .icon:first-child)::before {
+	content: "\200b";
+	margin-inline-end: calc(-1 * var(--space-xs));
+}
+
 .badge-success {
 	--badge-bg: var(--success-bg);
 	--badge-fg: var(--success-fg);

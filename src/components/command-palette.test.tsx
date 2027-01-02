@@ -652,14 +652,20 @@ describe("CommandPalette ranking (mockup #34, query 'bo')", () => {
 	});
 });
 
-// The 1.4.2 markup of an open palette, with the generated id base written as "ID".
+// The 1.4.2 markup of an open palette, with today's Lucide icons, with the generated id base written as "ID".
+const footerKey = (label: string, paths: string) =>
+	[
+		'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" ',
+		`stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${label}" class="icon">${paths}</svg>`,
+	].join("");
+
 const MARKUP_1_4_2 = [
 	'<div class="overlay" role="presentation" data-placement="center">',
 	'<dialog class="modal command-palette" open="" aria-modal="true" aria-label="Command palette" tabindex="-1">',
 	'<div class="command-palette-search">',
 	'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" ',
 	'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon">',
-	'<circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>',
+	'<path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg>',
 	'<input type="text" class="command-palette-input" role="combobox" aria-expanded="true" aria-autocomplete="list" ',
 	'aria-controls="ID-list" aria-activedescendant="ID-a" placeholder="Type a command…"></div>',
 	'<div class="command-palette-list" role="listbox" id="ID-list" aria-label="Command palette">',
@@ -668,8 +674,10 @@ const MARKUP_1_4_2 = [
 	'<div class="group-label command-palette-group-label" role="presentation" id="ID-group-0">G</div>',
 	'<div role="option" class="command-palette-option" id="ID-b" aria-selected="false">Beta<!----><!----></div>',
 	"</div></div>",
-	'<div class="command-palette-footer"><span><kbd class="kbd">↑</kbd><!----><kbd class="kbd">↓</kbd> navigate</span>',
-	'<span><kbd class="kbd">↵</kbd> run</span><span><kbd class="kbd">esc</kbd> close</span></div>',
+	`<div class="command-palette-footer"><span><kbd class="kbd">${footerKey("Up", '<path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path>')}</kbd><!---->`,
+	`<kbd class="kbd">${footerKey("Down", '<path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path>')}</kbd> navigate</span>`,
+	`<span><kbd class="kbd">${footerKey("Enter", '<path d="M20 4v7a4 4 0 0 1-4 4H4"></path><path d="m9 10-5 5 5 5"></path>')}</kbd> run</span>`,
+	'<span><kbd class="kbd">esc</kbd> close</span></div>',
 	"</dialog></div>",
 ].join("");
 

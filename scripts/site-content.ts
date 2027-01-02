@@ -69,10 +69,15 @@ const decode = (text: string): string =>
 		return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
 	});
 
+/** Arrows, keys, triangles, ticks and crosses, which a new page draws as icons, and the word joiners
+ * around an icon. Neither side of a comparison keeps them. */
+const drawn = /[\u2060\u2190-\u21ff\u2300-\u23ff\u25b2-\u25c5\u2713-\u2718]/g;
+
 const normalise = (text: string): string =>
 	text
 		.normalize("NFC")
 		.replace(/[\u200b\u00ad\ufeff]/g, "")
+		.replace(drawn, "")
 		.replace(/[\u2018\u2019]/g, "'")
 		.replace(/[\u201c\u201d]/g, '"')
 		.replace(/\u2026/g, "...")
@@ -141,8 +146,12 @@ const readPage = (html: string, site: string): Page => {
 	const open = (element: HTMLRewriterTypes.Element): void => {
 		const tag = element.tagName;
 		const frame = frameOf(element, top());
-		boundary(tag);
-		if (tag === "br") buffer.push(" ");
+		// What is hidden does not split the text around it either: an icon's shapes are not blocks.
+		const split = (): void => {
+			if (!frame.hidden) boundary(tag);
+		};
+		split();
+		if (tag === "br" && !frame.hidden) buffer.push(" ");
 		const href = tag === "a" || tag === "area" ? element.getAttribute("href") : null;
 		if (href !== null && !frame.hidden && frame.region !== undefined)
 			links.push({ region: frame.region, url: resolveLink(decode(href), site) });
@@ -156,7 +165,7 @@ const readPage = (html: string, site: string): Page => {
 		const depth = stack.length;
 		stack.push(frame);
 		element.onEndTag(() => {
-			boundary(tag);
+			split();
 			// Truncating also closes any child that never had an end tag of its own.
 			stack.splice(depth);
 		});

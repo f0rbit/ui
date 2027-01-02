@@ -130,7 +130,7 @@ Three APIs use Solid 2's async-in-graph to do things 0.5.x couldn't:
 - **[AlertDialog retry](/ui/components/alert-dialog/#when-confirm-fails)** — a rejecting
   `onConfirm` shows an inline error (`errorMessage`) and Confirm becomes a retry;
   `confirmDialog()` always settles instead of hanging.
-- **[`toastPromise()`](/ui/components/toast/#toastpromise)** — "Saving… → Saved / Couldn't
+- **[`toastPromise()`](/ui/components/toast/#toastpromise)** — "Saving…, then Saved / Couldn't
   save" for background mutations with zero bookkeeping: one toast that swaps tone on settle.
 
 ## The `v0` maintenance line

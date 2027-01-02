@@ -101,7 +101,7 @@ let code: HTMLInputElement | undefined;
 ## Behaviour
 
 - It is a Modal with `role="alertdialog"`, labelled by `title` and, when given, described by `description` (`aria-describedby`).
-- The scrim never closes it and there is no × in the header — the only ways out are the two buttons and Escape, which cancels. This is `dismissOnScrim={false}` on the underlying Modal.
+- The scrim never closes it and there is no close button in the header — the only ways out are the two buttons and Escape, which cancels. This is `dismissOnScrim={false}` on the underlying Modal.
 - Focus lands on the Cancel button when it opens, so an accidental Enter takes the safe path.
 - A destructive confirm (`tone="destructive"`) renders as `variant="secondary" tone="error"` on the Button; the default tone is a primary button.
 

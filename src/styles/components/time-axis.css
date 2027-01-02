@@ -46,6 +46,7 @@
 	white-space: nowrap;
 }
 
+/* Hidden rather than transparent: forced colours repaint a transparent colour. */
 .time-axis-tick[data-hidden] .time-axis-label {
-	color: transparent;
+	visibility: hidden;
 }

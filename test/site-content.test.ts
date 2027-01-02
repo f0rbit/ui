@@ -71,8 +71,20 @@ describe("readPage", () => {
 		expect(texts("<details open><summary>More</summary><p>inside</p></details>")).toEqual(["More", "inside"]);
 	});
 
+	test("a hidden icon's shapes do not split the text around it", () => {
+		const svg = `<svg aria-hidden="true"><path d="M5 12h14"></path><circle r="1"></circle></svg>`;
+		expect(texts(`<p><a href="/x">@f0rbit/forge ${svg}GitHub</a></p>`)).toEqual(["@f0rbit/forge GitHub"]);
+		expect(texts(`<a href="/x"><span>Play <span aria-hidden="true">${svg}</span></span></a>`)).toEqual(["Play"]);
+	});
+
 	test("reads placeholders, and skips text with no letters or digits", () => {
 		expect(texts(`<p>·</p><input placeholder="Search users"><p>→</p>`)).toEqual(["Search users"]);
+	});
+
+	test("reads a glyph and the icon that replaced it the same", () => {
+		const icon = `<span aria-hidden="true">&nbsp;&#x2060;<svg></svg>&#x2060;</span>`;
+		expect(texts("<p>devpad.tools →</p><p>&rarr; Next ▶ ⌘K ✓</p>")).toEqual(["devpad.tools", "Next K"]);
+		expect(texts(`<p>devpad.tools${icon}</p>`)).toEqual(["devpad.tools"]);
 	});
 
 	test("separates header, main and footer, wherever the footer sits", () => {

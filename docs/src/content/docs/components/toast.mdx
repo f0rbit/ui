@@ -27,7 +27,7 @@ toast({ tone: "success", title: "Saved", body: "Settings updated." });
 
 ## toastPromise
 
-For background mutations — "Saving… → Saved / Couldn't save" — pass the promise to
+For background mutations — "Saving…, then Saved / Couldn't save" — pass the promise to
 `toastPromise(promise, options)` and the toast tracks it with no bookkeeping: one toast id for the
 whole life, a neutral loading state with a spinner that never auto-dismisses, then the same toast
 swaps to the success or error tone on settle and starts its `duration` timer.

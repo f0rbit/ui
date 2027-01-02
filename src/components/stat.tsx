@@ -1,5 +1,6 @@
 import { omit, Show, createMemo } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { Svg } from "./icon";
 
 export type StatDeltaTone = "success" | "error" | "warning" | "info" | "neutral";
 export type StatDeltaDirection = "up" | "down" | "flat";
@@ -9,7 +10,7 @@ export type StatDelta = {
 	value: JSX.Element;
 	/** Colour of the delta (`--{tone}-fg`). Unset = faint text. Direction never implies a tone: up isn't always good. */
 	tone?: StatDeltaTone;
-	/** Prefixes a ↑ / ↓ / → glyph (hidden from screen readers — say the direction in `value` if it matters). */
+	/** Prefixes an up, down or right arrow (hidden from screen readers — say the direction in `value` if it matters). */
 	direction?: StatDeltaDirection;
 };
 
@@ -19,7 +20,7 @@ type StatProps = {
 	delta?: StatDelta;
 } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">;
 
-const arrows: Record<StatDeltaDirection, string> = { up: "↑", down: "↓", flat: "→" };
+const arrows = { up: "arrow-up", down: "arrow-down", flat: "arrow-right" } as const;
 
 export function Stat(props: StatProps): JSX.Element {
 	const rest = omit(props, "value", "label", "delta", "class");
@@ -36,7 +37,7 @@ export function Stat(props: StatProps): JSX.Element {
 						<Show when={d().direction}>
 							{(direction) => (
 								<span class="stat-delta-arrow" aria-hidden="true">
-									{arrows[direction()]}
+									<Svg name={arrows[direction()]} size="1em" />
 								</span>
 							)}
 						</Show>

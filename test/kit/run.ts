@@ -94,6 +94,12 @@ const emits = async (file: string, text: string): Promise<Failures> => {
 	return found ? [] : [`${file} does not contain ${text}`];
 };
 
+/** `arrow()` returns an icon's name, so a block that prints it instead of drawing it shows the word. */
+const noIconNames = async (file: string): Promise<Failures> => {
+	const text = (await Bun.file(file).text()).replace(/<[^>]*>/g, " ");
+	return /\barrow-(?:down|right|up-right)\b/.test(text) ? [`${file} shows an icon's name as text`] : [];
+};
+
 const install = (dir: string) => () => run(dir, "bun", "install");
 const build = (dir: string) => () => run(dir, "bun", "run", "build");
 /** `astro check` in the sites, `tsc` in the app. */
@@ -108,7 +114,7 @@ const verify: Record<Fixture, (dir: string, types: boolean) => Promise<Failures>
 			build(dir),
 			...(types
 				? [
-						() => copyKit(dir, ["starlight", "landing"]),
+						() => copyKit(dir, ["starlight", "landing", "components/icon-paths.ts"]),
 						// The copied analytics source needs the optional peer's types.
 						() => run(dir, "bun", "add", "@f0rbit/pulse-client@^0.0.1"),
 						typeCheck(dir),
@@ -124,7 +130,9 @@ const verify: Record<Fixture, (dir: string, types: boolean) => Promise<Failures>
 			build(dir),
 			() => emits(join(dir, "dist/index.html"), `href="${BASE}about/"`),
 			() => emits(join(dir, "dist/index.html"), "· full game</small>"),
-			() => copyKit(dir, ["landing"]),
+			() => emits(join(dir, "dist/index.html"), 'data-icon="arrow-right"'),
+			() => noIconNames(join(dir, "dist/index.html")),
+			() => copyKit(dir, ["landing", "components/icon-paths.ts"]),
 			typeCheck(dir),
 		),
 	app: (dir) =>
@@ -170,23 +178,6 @@ const runCheck = async ({ name: engine, browser }: Launched, url: string, name: 
 	return { failures: [label(`${gone} returned 404; stopped`)], missing: gone };
 };
 
-const runChecks = async (dist: string, browsers: readonly Launched[], names: readonly string[]): Promise<Failures> => {
-	const server = serveDist(dist, BASE, { strict: true });
-	const runs = browsers.flatMap((launched) => names.map((name) => ({ launched, name })));
-	// One at a time: the checks measure focus and timing, which parallel pages disturb.
-	const result = await runs.reduce<Promise<Result>>(
-		async (done, { launched, name }) => {
-			const before = await done;
-			if (before.missing !== undefined) return before;
-			const next = await runCheck(launched, server.url, name);
-			return { failures: [...before.failures, ...next.failures], missing: next.missing };
-		},
-		Promise.resolve({ failures: [] }),
-	);
-	await server.stop();
-	return result.failures;
-};
-
 const launch = (name: BrowserName): Promise<Launched | string> =>
 	ENGINES[name].launch({ timeout: LAUNCH_TIMEOUT }).then(
 		(browser) => ({ name, browser }),
@@ -194,6 +185,36 @@ const launch = (name: BrowserName): Promise<Launched | string> =>
 			`${name} did not launch within ${String(LAUNCH_TIMEOUT / 1000)}s. If it isn't installed, run ` +
 			`\`bunx playwright install ${name}\`.\n${String(error)}`,
 	);
+
+/** A browser per check: WebKit stalls navigations once one instance has opened many pages. */
+const freshly = async (engine: BrowserName, url: string, name: string): Promise<Result> => {
+	const launched = await launch(engine);
+	if (typeof launched === "string") return { failures: [launched] };
+	const result = await runCheck(launched, url, name);
+	await launched.browser.close();
+	return result;
+};
+
+const runChecks = async (
+	dist: string,
+	engines: readonly BrowserName[],
+	names: readonly string[],
+): Promise<Failures> => {
+	const server = serveDist(dist, BASE, { strict: true });
+	const runs = engines.flatMap((engine) => names.map((name) => ({ engine, name })));
+	// One at a time: the checks measure focus and timing, which parallel pages disturb.
+	const result = await runs.reduce<Promise<Result>>(
+		async (done, { engine, name }) => {
+			const before = await done;
+			if (before.missing !== undefined) return before;
+			const next = await freshly(engine, server.url, name);
+			return { failures: [...before.failures, ...next.failures], missing: next.missing };
+		},
+		Promise.resolve({ failures: [] }),
+	);
+	await server.stop();
+	return result.failures;
+};
 
 const closeAll = (browsers: readonly Launched[]) => Promise.all(browsers.map(({ browser }) => browser.close()));
 
@@ -236,9 +257,9 @@ const main = async (args: readonly string[]): Promise<number> => {
 	const launched = await Promise.all(names.map(launch));
 	const browsers = launched.filter((result) => typeof result !== "string");
 	const unlaunched = launched.filter((result) => typeof result === "string");
+	await closeAll(browsers);
 	if (unlaunched.length > 0) {
 		unlaunched.forEach(log);
-		await closeAll(browsers);
 		return 1;
 	}
 	// Resolved because macOS's temp directory is a symlink, which Vite would see as two paths.
@@ -269,8 +290,7 @@ const main = async (args: readonly string[]): Promise<number> => {
 	const failures =
 		built.length > 0 || !wanted.includes("starlight")
 			? built
-			: await runChecks(join(dirOf("starlight"), "dist"), browsers, selected);
-	await closeAll(browsers);
+			: await runChecks(join(dirOf("starlight"), "dist"), names, selected);
 
 	failures.forEach(log);
 	if (args.includes("--keep")) log(`kept ${temp}`);

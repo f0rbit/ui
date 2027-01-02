@@ -1,5 +1,6 @@
 import { For, Show, createMemo, createSignal, createUniqueId, omit } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { IconMore } from "./icon";
 import {
 	impactRows,
 	impactSummary,
@@ -117,7 +118,7 @@ const FoldLine = (props: {
 			}}
 		>
 			<span class="impact-preview-gutter" aria-hidden="true">
-				{props.row.group === "added" ? "⋯" : ""}
+				{props.row.group === "added" ? <IconMore size="1em" /> : ""}
 			</span>
 			<span class="impact-preview-text">
 				{props.row.group === "added"

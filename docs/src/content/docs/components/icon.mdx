@@ -1,8 +1,9 @@
 ---
 title: Icon
-description: Stroke glyphs on a shared 24px grid — IconClose, IconSearch, IconMore, IconExternal, IconBookmark, IconMinus, IconPlus, IconChevronLeft, IconChevronRight, IconCalendar and IconLink
+description: Lucide glyphs on a 24px grid, as Solid components and as Icon.astro for Astro and MDX
 ---
 
+import Icon from "@f0rbit/ui/landing/Icon.astro";
 import { IconDemo } from '../../../components/demos/IconDemo';
 
 <IconDemo client:load />
@@ -10,39 +11,63 @@ import { IconDemo } from '../../../components/demos/IconDemo';
 ## Usage
 
 ```tsx
-import {
-  IconClose,
-  IconSearch,
-  IconMore,
-  IconExternal,
-  IconBookmark,
-  IconMinus,
-  IconPlus,
-  IconChevronLeft,
-  IconChevronRight,
-  IconCalendar,
-  IconLink,
-} from "@f0rbit/ui";
+import { IconArrowRight, IconSearch } from "@f0rbit/ui";
 
-<IconClose />
+<IconArrowRight />
 <IconSearch size={20} />
 ```
 
+In Astro and MDX, `Icon.astro` draws the same paths without Solid:
+
+```mdx
+import Icon from "@f0rbit/ui/landing/Icon.astro";
+
+Save, then <Icon name="arrow-right" label="then" /> publish.
+
+## Read the guide<Icon name="arrow-right" attach />
+
+| Key | Action |
+| --- | --- |
+| <kbd><Icon name="corner-down-left" label="Enter" /></kbd> | run |
+| [Forms<Icon name="arrow-right" attach />](/forms/) | read more |
+```
+
+It is 1em square, takes the text colour and sits on the capitals. After a word, write it hard against the word and add `attach`: that keeps a fixed space between them and the icon never wraps to a line of its own. An ordinary space or a `&nbsp;` before it can still break. An attached icon in a heading leaves the heading's id alone (a space before one adds a trailing hyphen), but the outline shows only the words, so the heading has to read without it.
+
 ## The glyphs
 
-| Component | Glyph | Typical use |
-|---|---|---|
-| `IconClose` | × | dismiss and remove buttons |
-| `IconSearch` | magnifier | search inputs (the CommandPalette uses it) |
-| `IconMore` | ⋯ | overflow menus |
-| `IconExternal` | arrow out of a box | external links |
-| `IconBookmark` | bookmark | saved state; `filled` renders `fill="currentColor"` |
-| `IconMinus` | − | collapse and subtract actions |
-| `IconPlus` | + | expand and add actions |
-| `IconChevronLeft` | ‹ | back / previous page |
-| `IconChevronRight` | › | forward / next page (pagination uses it) |
-| `IconCalendar` | calendar | date fields |
-| `IconLink` | chain link | copy-path and permalink actions (JsonTree's "Copy path" uses it) |
+| Component | `name` | Glyph | Typical use |
+|---|---|---|---|
+| `IconClose` | `x` | <Icon name="x" /> | dismiss and remove buttons |
+| `IconSearch` | `search` | <Icon name="search" /> | search inputs (the CommandPalette uses it) |
+| `IconMore` | `ellipsis` | <Icon name="ellipsis" /> | overflow menus |
+| `IconExternal` | `external-link` | <Icon name="external-link" /> | external links |
+| `IconBookmark` | `bookmark` | <Icon name="bookmark" /> | saved state; `filled` renders `fill="currentColor"` |
+| `IconMinus` | `minus` | <Icon name="minus" /> | collapse and subtract actions |
+| `IconPlus` | `plus` | <Icon name="plus" /> | expand and add actions |
+| `IconChevronLeft` | `chevron-left` | <Icon name="chevron-left" /> | back / previous page |
+| `IconChevronRight` | `chevron-right` | <Icon name="chevron-right" /> | forward / next page (pagination uses it) |
+| `IconArrowUp` | `arrow-up` | <Icon name="arrow-up" /> | keys, sort order, a rising value |
+| `IconArrowDown` | `arrow-down` | <Icon name="arrow-down" /> | keys, sort order, further down the page |
+| `IconArrowLeft` | `arrow-left` | <Icon name="arrow-left" /> | keys, previous |
+| `IconArrowRight` | `arrow-right` | <Icon name="arrow-right" /> | keys, next, a link within the site |
+| `IconArrowUpRight` | `arrow-up-right` | <Icon name="arrow-up-right" /> | a link out of the site |
+| `IconArrowLeftRight` | `arrow-left-right` | <Icon name="arrow-left-right" /> | swap and compare |
+| `IconArrowBigUp` | `arrow-big-up` | <Icon name="arrow-big-up" /> | the Shift key, upvotes |
+| `IconCornerDownLeft` | `corner-down-left` | <Icon name="corner-down-left" /> | the Enter key |
+| `IconCommand` | `command` | <Icon name="command" /> | the Command key |
+| `IconCheck` | `check` | <Icon name="check" /> | done and selected |
+| `IconInfo` | `info` | <Icon name="info" /> | information |
+| `IconTriangleAlert` | `triangle-alert` | <Icon name="triangle-alert" /> | warnings |
+| `IconPencil` | `pencil` | <Icon name="pencil" /> | edit |
+| `IconCopy` | `copy` | <Icon name="copy" /> | copy |
+| `IconFolder` | `folder` | <Icon name="folder" /> | move and folders |
+| `IconTrash` | `trash-2` | <Icon name="trash-2" /> | delete |
+| `IconCalendar` | `calendar` | <Icon name="calendar" /> | date fields |
+| `IconLink` | `link` | <Icon name="link" /> | copy-path and permalink actions (JsonTree's "Copy path" uses it) |
+| `IconMoon` | `moon` | <Icon name="moon" /> | night hours |
+| (none) | `circle-check` | <Icon name="circle-check" /> | success, in Banner |
+| (none) | `circle-x` | <Icon name="circle-x" /> | errors, in Banner and Toast |
 
 ## Icon buttons
 
@@ -72,5 +97,8 @@ const [saved, setSaved] = createSignal(false);
 ## Props
 
 - `size?: number | string` — sets `width`/`height`. Default `16` (Chevron keeps its `1em` default).
+- `label?: string` — names the glyph (`role="img"`). Without it the icon is `aria-hidden`.
 - `IconBookmark` adds `filled?: boolean` — switches `fill` from `none` to `currentColor`.
-- Everything else forwards to the `<svg>`. The shared defaults are `viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`, `stroke-width="2"`, round caps and joins, and `aria-hidden="true"`. A `class` merges after `icon`, and later props win over the defaults, so you can override `aria-hidden`.
+- Everything else forwards to the `<svg>`. The shared defaults are `viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`, `stroke-width="2"`, round caps and joins. A `class` merges after `icon`, and later props win over the defaults.
+
+The paths come from [Lucide](https://lucide.dev) (ISC); the package's `NOTICE` carries the licence.

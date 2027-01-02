@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { FormField, Kbd, OtpInput } from "@f0rbit/ui";
+import { FormField, IconCommand, Kbd, OtpInput } from "@f0rbit/ui";
 import { DemoContainer } from "../shared/DemoContainer";
 
 const wrongCode = "482916";
@@ -20,7 +20,11 @@ export function OtpInputDemo() {
 				</p>
 				<OtpInput id="otp-type" label="Verification code" value={code()} onValueChange={setCode} />
 				<p class="demo-hint">
-					Paste works · <Kbd>⌘V</Kbd> · value <code id="otp-type-value">{code() === "" ? "(empty)" : code()}</code>
+					Paste works ·{" "}
+					<Kbd>
+						<IconCommand size="1em" label="Command" />V
+					</Kbd>{" "}
+					· value <code id="otp-type-value">{code() === "" ? "(empty)" : code()}</code>
 				</p>
 			</div>
 

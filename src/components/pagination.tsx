@@ -1,6 +1,7 @@
 import { For, Match, Show, Switch, omit } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
+import { IconChevronLeft, IconChevronRight, IconMore } from "./icon";
 
 export type PaginationItem = number | "ellipsis";
 
@@ -37,38 +38,6 @@ export function paginationItems(page: number, page_count: number, siblings = 1):
 	}
 	return items;
 }
-
-const ChevronLeft = () => (
-	<svg
-		width="14"
-		height="14"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="2"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		aria-hidden="true"
-	>
-		<path d="m15 18-6-6 6-6" />
-	</svg>
-);
-
-const ChevronRight = () => (
-	<svg
-		width="14"
-		height="14"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="2"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		aria-hidden="true"
-	>
-		<path d="m9 18 6-6-6-6" />
-	</svg>
-);
 
 type PageControlProps = {
 	target: number;
@@ -147,7 +116,7 @@ export function Pagination(props: PaginationProps) {
 						hrefFor={props.hrefFor}
 						onPageChange={props.onPageChange}
 					>
-						<ChevronLeft />
+						<IconChevronLeft size={14} />
 					</PageControl>
 				</li>
 				<For each={items()}>
@@ -157,7 +126,7 @@ export function Pagination(props: PaginationProps) {
 								when={typeof item === "number" ? item : undefined}
 								fallback={
 									<span class="pagination-ellipsis" aria-hidden="true">
-										…
+										<IconMore size="1em" />
 									</span>
 								}
 							>
@@ -187,7 +156,7 @@ export function Pagination(props: PaginationProps) {
 						hrefFor={props.hrefFor}
 						onPageChange={props.onPageChange}
 					>
-						<ChevronRight />
+						<IconChevronRight size={14} />
 					</PageControl>
 				</li>
 			</ul>

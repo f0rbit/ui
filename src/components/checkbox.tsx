@@ -1,5 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { omit } from "solid-js";
+import { IconCheck } from "./icon";
 
 export type CheckboxProps = {
 	label?: string;
@@ -26,15 +27,7 @@ export function Checkbox(props: CheckboxProps) {
 				{...rest}
 			/>
 			<span class="checkbox-box" aria-hidden="true">
-				<svg class="checkbox-check" viewBox="0 0 12 12" fill="none">
-					<path
-						d="M2 6L5 9L10 3"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
-				</svg>
+				<IconCheck class="checkbox-check" stroke-width="4" />
 				<span class="checkbox-indeterminate" />
 			</span>
 			{(props.label || props.description) && (

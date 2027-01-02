@@ -12,7 +12,7 @@ description: Common issues and solutions when using @f0rbit/ui
 **Solution**: Ensure the styles are imported in your app's entry point, not in individual components:
 
 ```tsx
-// ✅ In your main entry file (index.tsx, main.tsx, or layout)
+// In your main entry file (index.tsx, main.tsx, or layout)
 import "@f0rbit/ui/styles";
 ```
 
@@ -116,10 +116,10 @@ import { Button } from "@f0rbit/ui";
 import InteractiveButton from "../components/InteractiveButton";
 ---
 
-<!-- ✅ Island hydrates; the handler lives inside it -->
+<!-- Island hydrates; the handler lives inside it -->
 <InteractiveButton client:load />
 
-<!-- ❌ No client directive — server-rendered once, static, never hydrates -->
+<!-- No client directive — server-rendered once, static, never hydrates -->
 <Button variant="primary">Static only</Button>
 ```
 
@@ -138,7 +138,7 @@ export default function InteractiveButton() {
 
 Passing `onClick` directly on a `client:load` `<Button>` in the `.astro` file does not work
 either — the directive hydrates the component, but the function prop cannot cross the
-Astro→island boundary. Put the handler in the `.tsx` wrapper.
+Astro-to-island boundary. Put the handler in the `.tsx` wrapper.
 
 ### Choosing the right directive
 

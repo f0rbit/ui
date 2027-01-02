@@ -1,6 +1,6 @@
 {
 	"name": "@f0rbit/ui",
-	"version": "1.5.0",
+	"version": "1.5.1",
 	"description": "A packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps",
 	"keywords": [
 		"components",
@@ -18,6 +18,7 @@
 	"files": [
 		"dist",
 		"src",
+		"NOTICE",
 		"!src/**/*.test.ts",
 		"!src/**/*.test.tsx"
 	],
@@ -84,6 +85,10 @@
 		"./starlight/check-samples": {
 			"types": "./dist/starlight/check-samples.d.ts",
 			"import": "./dist/starlight/check-samples.js"
+		},
+		"./starlight/check-glyphs": {
+			"types": "./dist/starlight/check-glyphs.d.ts",
+			"import": "./dist/starlight/check-glyphs.js"
 		},
 		"./landing/*.astro": "./src/landing/*.astro",
 		"./landing/href": "./src/landing/href.ts"

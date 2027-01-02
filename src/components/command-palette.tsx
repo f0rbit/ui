@@ -2,7 +2,7 @@ import { createEffect, flush, For, Show, createMemo, createSignal, createUniqueI
 import type { JSX } from "@solidjs/web";
 import { Modal } from "./modal";
 import { Kbd } from "./kbd";
-import { IconSearch } from "./icon";
+import { IconArrowDown, IconArrowUp, IconCornerDownLeft, IconSearch } from "./icon";
 import { rankItems, substringRank, type Ranked } from "./rank";
 import { ariaBool } from "./aria";
 import { nearestScrollLeft } from "./tab-list-scroll";
@@ -455,11 +455,19 @@ export function CommandPalette(props: CommandPaletteProps) {
 			</div>
 			<div class="command-palette-footer">
 				<span>
-					<Kbd>↑</Kbd>
-					<Kbd>↓</Kbd> navigate
+					<Kbd>
+						<IconArrowUp size="1em" label="Up" />
+					</Kbd>
+					<Kbd>
+						<IconArrowDown size="1em" label="Down" />
+					</Kbd>{" "}
+					navigate
 				</span>
 				<span>
-					<Kbd>↵</Kbd> run
+					<Kbd>
+						<IconCornerDownLeft size="1em" label="Enter" />
+					</Kbd>{" "}
+					run
 				</span>
 				<span>
 					<Kbd>esc</Kbd> close

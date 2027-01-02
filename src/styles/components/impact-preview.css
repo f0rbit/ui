@@ -61,6 +61,11 @@
 	user-select: none;
 }
 
+.impact-preview-gutter .icon {
+	display: inline-block;
+	vertical-align: middle;
+}
+
 .impact-preview-text {
 	overflow: hidden;
 	text-overflow: ellipsis;

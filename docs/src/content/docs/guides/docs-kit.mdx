@@ -74,6 +74,19 @@ if (report.findings.length > 0) process.exit(1);
 
 A block that doesn't parse on its own is counted in `unparsed` and does not fail the check.
 
+Arrows, ticks, emoji and other characters drawn as icons should be real icons: `Icon.astro` in pages, `Icon*` in Solid. Run `check_glyphs` over the built site, after the build:
+
+```ts
+import { check_glyphs } from "@f0rbit/ui/starlight/check-glyphs";
+
+const report = await check_glyphs({ dir: "docs/dist" });
+
+report.findings.forEach(({ file, line, glyph }) => console.error(`${file}:${line} ${glyph}`));
+if (report.findings.length > 0) process.exit(1);
+```
+
+In a built folder it reads the pages' text and spoken attributes outside `<pre>`, `<code>`, scripts and styles. Pointed at a folder of sources instead, it skips comments and code fences. Punctuation and multiplication signs pass.
+
 ## Exports
 
 `ApiTable` renders a list of exports. Give each table a `group` and put one `ApiFilter` above them to filter them all. Use `client:load` on each.
@@ -158,6 +171,19 @@ The plugin sets these up. Import one only to wrap it in your own override.
 	]}
 />
 
+### starlight/check-glyphs
+
+<ApiTable
+	client:load
+	group="starlight/check-glyphs"
+	entries={[
+		{ name: "check_glyphs", kind: "function", signature: "check_glyphs(options: GlyphOptions): Promise<GlyphReport>", description: "Finds characters that should be icons." },
+		{ name: "GlyphOptions", kind: "type", signature: "{ dir: string; allow?: { glyph: string; file?: string }[] }", description: "The folder to read, and what to accept." },
+		{ name: "GlyphReport", kind: "type", signature: "{ files: number; findings: GlyphFinding[] }", description: "Any finding should fail the gate." },
+		{ name: "GlyphFinding", kind: "type", signature: "{ file: string; line: number; glyph: string; text: string }", description: "One glyph on one line." },
+	]}
+/>
+
 ### landing/*.astro
 
 <ApiTable
@@ -165,6 +191,7 @@ The plugin sets these up. Import one only to wrap it in your own override.
 	group="landing/*.astro"
 	entries={[
 		{ name: "Section", kind: "component", description: "A landing page section." },
+		{ name: "Icon", kind: "component", signature: "Icon({ name, label?, attach? })", description: "A Lucide glyph for Astro and MDX. attach holds it to the word before. The Icon page lists the names." },
 	]}
 />
 
@@ -176,5 +203,6 @@ The plugin sets these up. Import one only to wrap it in your own override.
 	entries={[
 		{ name: "href", kind: "function", signature: "href(path: string): string", description: "An internal link with the site's base." },
 		{ name: "join_base", kind: "function", signature: "join_base(base: string, path: string): string", description: "The same, with the base passed in. Leaves external and hash links alone." },
+		{ name: "arrow", kind: "function", signature: 'arrow(link: string): "arrow-down" | "arrow-up-right" | "arrow-right"', description: "The Icon name for a link: within the page, out of the site, or within it." },
 	]}
 />

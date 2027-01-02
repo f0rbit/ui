@@ -19,8 +19,9 @@ export type DocsLink = { readonly label: string; readonly href: string };
 /** True for a link that leaves the site: one with a scheme, or protocol-relative. */
 export const external = (link: string): boolean => /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(link);
 
-/** ↓ within the page, ↗ out of the site, → anywhere else in it. */
-export const arrow = (link: string): "↓" | "↗" | "→" => {
-	if (link.startsWith("#")) return "↓";
-	return external(link) ? "↗" : "→";
+/** The `Icon.astro` name for a link: down within the page, up-right out of the site, right
+ * anywhere else in it. */
+export const arrow = (link: string): "arrow-down" | "arrow-up-right" | "arrow-right" => {
+	if (link.startsWith("#")) return "arrow-down";
+	return external(link) ? "arrow-up-right" : "arrow-right";
 };

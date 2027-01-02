@@ -1,4 +1,4 @@
-# @f0rbit/ui v1.5.0 - Full Documentation
+# @f0rbit/ui v1.5.1 - Full Documentation
 
 > A packaged, Tailwind-free, plain-CSS design system for dense, data-heavy Solid apps
 
@@ -704,6 +704,7 @@ export function Status(props: StatusProps) {
 ```tsx
 import { omit, Show, createMemo } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { Svg } from "./icon";
 
 export type StatDeltaTone = "success" | "error" | "warning" | "info" | "neutral";
 export type StatDeltaDirection = "up" | "down" | "flat";
@@ -713,7 +714,7 @@ export type StatDelta = {
 	value: JSX.Element;
 	/** Colour of the delta (`--{tone}-fg`). Unset = faint text. Direction never implies a tone: up isn't always good. */
 	tone?: StatDeltaTone;
-	/** Prefixes a ↑ / ↓ / → glyph (hidden from screen readers — say the direction in `value` if it matters). */
+	/** Prefixes an up, down or right arrow (hidden from screen readers — say the direction in `value` if it matters). */
 	direction?: StatDeltaDirection;
 };
 
@@ -723,7 +724,7 @@ type StatProps = {
 	delta?: StatDelta;
 } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">;
 
-const arrows: Record<StatDeltaDirection, string> = { up: "↑", down: "↓", flat: "→" };
+const arrows = { up: "arrow-up", down: "arrow-down", flat: "arrow-right" } as const;
 
 export function Stat(props: StatProps): JSX.Element {
 	const rest = omit(props, "value", "label", "delta", "class");
@@ -740,7 +741,7 @@ export function Stat(props: StatProps): JSX.Element {
 						<Show when={d().direction}>
 							{(direction) => (
 								<span class="stat-delta-arrow" aria-hidden="true">
-									{arrows[direction()]}
+									<Svg name={arrows[direction()]} size="1em" />
 								</span>
 							)}
 						</Show>
@@ -860,9 +861,8 @@ export function Chevron(props: ChevronProps) {
 			class={["chevron", props.facing === "down" && "chevron-down", props.expanded && "active", props.class]}
 			size={props.size ?? "1em"}
 			{...rest}
-		>
-			<path d="m9 18 6-6-6-6" />
-		</Svg>
+			name="chevron-right"
+		/>
 	);
 }
 
@@ -875,11 +875,16 @@ export function Chevron(props: ChevronProps) {
 ```tsx
 import { omit } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { type IconName, iconPaths } from "./icon-paths";
 
-export type IconProps = { size?: number | string } & JSX.SvgSVGAttributes<SVGSVGElement>;
+export type IconProps = {
+	size?: number | string;
+	/** Names the glyph for assistive technology. Without it the icon is hidden from it. */
+	label?: string;
+} & JSX.SvgSVGAttributes<SVGSVGElement>;
 
-export function Svg(props: IconProps) {
-	const rest = omit(props, "size", "class", "children");
+export function Svg(props: IconProps & { name: IconName }) {
+	const rest = omit(props, "size", "label", "name", "class", "children");
 
 	const size = () => props.size ?? 16;
 
@@ -894,144 +899,122 @@ export function Svg(props: IconProps) {
 			stroke-width="2"
 			stroke-linecap="round"
 			stroke-linejoin="round"
-			aria-hidden="true"
+			aria-hidden={props.label ? undefined : "true"}
+			role={props.label ? "img" : undefined}
+			aria-label={props.label}
 			class={["icon", props.class]}
 			{...rest}
-		>
-			{props.children}
-		</svg>
+			innerHTML={iconPaths[props.name]}
+		/>
 	);
 }
 
 export function IconClose(props: IconProps) {
-	return (
-		<Svg {...props}>
-			<path d="M18 6 6 18M6 6l12 12" />
-		</Svg>
-	);
+	return <Svg {...props} name="x" />;
 }
 
 export function IconMinus(props: IconProps) {
-	return (
-		<Svg {...props}>
-			<path d="M5 12h14" />
-		</Svg>
-	);
+	return <Svg {...props} name="minus" />;
 }
 
 export function IconPlus(props: IconProps) {
-	return (
-		<Svg {...props}>
-			<path d="M5 12h14" />
-			<path d="M12 5v14" />
-		</Svg>
-	);
+	return <Svg {...props} name="plus" />;
 }
 
 export function IconChevronLeft(props: IconProps) {
-	return (
-		<Svg {...props}>
-			<path d="m15 18-6-6 6-6" />
-		</Svg>
-	);
+	return <Svg {...props} name="chevron-left" />;
 }
 
 export function IconChevronRight(props: IconProps) {
-	return (
-		<Svg {...props}>
-			<path d="m9 18 6-6-6-6" />
-		</Svg>
-	);
+	return <Svg {...props} name="chevron-right" />;
 }
 
 export function IconCalendar(props: IconProps) {
-	return (
-		<Svg {...props}>
-			<path d="M8 2v4" />
-			<path d="M16 2v4" />
-			<rect width="18" height="18" x="3" y="4" rx="2" />
-			<path d="M3 10h18" />
-		</Svg>
-	);
+	return <Svg {...props} name="calendar" />;
 }
 
 export function IconArrowUp(props: IconProps) {
-	return (
-		<Svg {...props}>
-			<path d="M12 19V5" />
-			<path d="m5 12 7-7 7 7" />
-		</Svg>
-	);
+	return <Svg {...props} name="arrow-up" />;
 }
 
 export function IconArrowDown(props: IconProps) {
-	return (
-		<Svg {...props}>
-			<path d="M12 5v14" />
-			<path d="m19 12-7 7-7-7" />
-		</Svg>
-	);
+	return <Svg {...props} name="arrow-down" />;
+}
+
+export function IconArrowLeft(props: IconProps) {
+	return <Svg {...props} name="arrow-left" />;
+}
+
+export function IconArrowRight(props: IconProps) {
+	return <Svg {...props} name="arrow-right" />;
+}
+
+export function IconArrowUpRight(props: IconProps) {
+	return <Svg {...props} name="arrow-up-right" />;
+}
+
+export function IconArrowLeftRight(props: IconProps) {
+	return <Svg {...props} name="arrow-left-right" />;
+}
+
+export function IconArrowBigUp(props: IconProps) {
+	return <Svg {...props} name="arrow-big-up" />;
+}
+
+export function IconCornerDownLeft(props: IconProps) {
+	return <Svg {...props} name="corner-down-left" />;
+}
+
+export function IconCommand(props: IconProps) {
+	return <Svg {...props} name="command" />;
+}
+
+export function IconTriangleAlert(props: IconProps) {
+	return <Svg {...props} name="triangle-alert" />;
+}
+
+export function IconInfo(props: IconProps) {
+	return <Svg {...props} name="info" />;
+}
+
+export function IconPencil(props: IconProps) {
+	return <Svg {...props} name="pencil" />;
+}
+
+export function IconFolder(props: IconProps) {
+	return <Svg {...props} name="folder" />;
+}
+
+export function IconTrash(props: IconProps) {
+	return <Svg {...props} name="trash-2" />;
 }
 
 export function IconCopy(props: IconProps) {
-	return (
-		<Svg {...props}>
-			<rect width="13" height="13" x="9" y="9" rx="2" />
-			<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-		</Svg>
-	);
+	return <Svg {...props} name="copy" />;
 }
 
 export function IconLink(props: IconProps) {
-	return (
-		<Svg {...props}>
-			<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-			<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-		</Svg>
-	);
+	return <Svg {...props} name="link" />;
 }
 
 export function IconCheck(props: IconProps) {
-	return (
-		<Svg {...props}>
-			<path d="M20 6 9 17l-5-5" />
-		</Svg>
-	);
+	return <Svg {...props} name="check" />;
 }
 
 export function IconMoon(props: IconProps) {
-	return (
-		<Svg {...props}>
-			<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
-		</Svg>
-	);
+	return <Svg {...props} name="moon" />;
 }
 
 export function IconSearch(props: IconProps) {
-	return (
-		<Svg {...props}>
-			<circle cx="11" cy="11" r="8" />
-			<path d="m21 21-4.3-4.3" />
-		</Svg>
-	);
+	return <Svg {...props} name="search" />;
 }
 
 export function IconMore(props: IconProps) {
-	return (
-		<Svg {...props}>
-			<circle cx="5" cy="12" r="1" />
-			<circle cx="12" cy="12" r="1" />
-			<circle cx="19" cy="12" r="1" />
-		</Svg>
-	);
+	return <Svg {...props} name="ellipsis" />;
 }
 
 export function IconExternal(props: IconProps) {
-	return (
-		<Svg {...props}>
-			<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-		</Svg>
-	);
+	return <Svg {...props} name="external-link" />;
 }
 
 export type IconBookmarkProps = IconProps & { filled?: boolean };
@@ -1039,11 +1022,7 @@ export type IconBookmarkProps = IconProps & { filled?: boolean };
 export function IconBookmark(props: IconBookmarkProps) {
 	const rest = omit(props, "filled");
 
-	return (
-		<Svg {...rest} fill={props.filled ? "currentColor" : "none"}>
-			<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-		</Svg>
-	);
+	return <Svg {...rest} name="bookmark" fill={props.filled ? "currentColor" : "none"} />;
 }
 
 ```
@@ -2090,6 +2069,7 @@ export function AccordionItem(props: AccordionItemProps) {
 ```tsx
 import { createContext, omit, Show, useContext } from "solid-js";
 import { type JSX } from "@solidjs/web";
+import { IconCheck } from "./icon";
 import { slot } from "./slot";
 
 export type StepStatus = "completed" | "current" | "upcoming";
@@ -2127,23 +2107,6 @@ const statusClasses: Record<StepStatus, string> = {
 	upcoming: "step-upcoming",
 };
 
-function CheckIcon() {
-	return (
-		<svg
-			width="16"
-			height="16"
-			viewBox="0 0 16 16"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-		>
-			<polyline points="13 4 6 12 3 9" />
-		</svg>
-	);
-}
-
 type StepContextValue = {
 	orientation: () => "horizontal" | "vertical";
 };
@@ -2178,7 +2141,7 @@ export function Step(props: StepProps) {
 	const indicator = () => {
 		const n = stepNumber();
 		if (status() === "completed") {
-			return <CheckIcon />;
+			return <IconCheck stroke-width="3" />;
 		}
 		if (icon.filled()) {
 			return icon();
@@ -2590,6 +2553,7 @@ export function TabPanel(props: TabPanelProps) {
 ```tsx
 import type { JSX } from "@solidjs/web";
 import { omit } from "solid-js";
+import { IconCheck } from "./icon";
 
 export type CheckboxProps = {
 	label?: string;
@@ -2616,15 +2580,7 @@ export function Checkbox(props: CheckboxProps) {
 				{...rest}
 			/>
 			<span class="checkbox-box" aria-hidden="true">
-				<svg class="checkbox-check" viewBox="0 0 12 12" fill="none">
-					<path
-						d="M2 6L5 9L10 3"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					/>
-				</svg>
+				<IconCheck class="checkbox-check" stroke-width="4" />
 				<span class="checkbox-indeterminate" />
 			</span>
 			{(props.label || props.description) && (
@@ -4229,7 +4185,7 @@ import { createEffect, flush, For, Show, createMemo, createSignal, createUniqueI
 import type { JSX } from "@solidjs/web";
 import { Modal } from "./modal";
 import { Kbd } from "./kbd";
-import { IconSearch } from "./icon";
+import { IconArrowDown, IconArrowUp, IconCornerDownLeft, IconSearch } from "./icon";
 import { rankItems, substringRank, type Ranked } from "./rank";
 import { ariaBool } from "./aria";
 import { nearestScrollLeft } from "./tab-list-scroll";
@@ -4682,11 +4638,19 @@ export function CommandPalette(props: CommandPaletteProps) {
 			</div>
 			<div class="command-palette-footer">
 				<span>
-					<Kbd>↑</Kbd>
-					<Kbd>↓</Kbd> navigate
+					<Kbd>
+						<IconArrowUp size="1em" label="Up" />
+					</Kbd>
+					<Kbd>
+						<IconArrowDown size="1em" label="Down" />
+					</Kbd>{" "}
+					navigate
 				</span>
 				<span>
-					<Kbd>↵</Kbd> run
+					<Kbd>
+						<IconCornerDownLeft size="1em" label="Enter" />
+					</Kbd>{" "}
+					run
 				</span>
 				<span>
 					<Kbd>esc</Kbd> close
@@ -5492,7 +5456,8 @@ function MenuSlot(slot_props: MenuSlotProps) {
 import { Show, omit } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
-import { IconClose } from "./icon";
+import { IconClose, Svg } from "./icon";
+import type { IconName } from "./icon-paths";
 import { isPresent, slot } from "./slot";
 
 export type BannerTone = "info" | "success" | "warning" | "error" | "neutral";
@@ -5517,54 +5482,13 @@ export const bannerToneVars = (tone: BannerTone): Record<string, string> => ({
 	"--btn-tone": `var(--${tone}-fg)`,
 });
 
-// Factories, not nodes: a module-level JSX element is one DOM node that each new mount steals from the last.
-const iconPaths: Record<BannerTone, () => JSX.Element> = {
-	info: () => (
-		<>
-			<circle cx="12" cy="12" r="10" />
-			<path d="M12 16v-4M12 8h.01" />
-		</>
-	),
-	neutral: () => (
-		<>
-			<circle cx="12" cy="12" r="10" />
-			<path d="M12 16v-4M12 8h.01" />
-		</>
-	),
-	success: () => (
-		<>
-			<circle cx="12" cy="12" r="10" />
-			<path d="m9 12 2 2 4-4" />
-		</>
-	),
-	warning: () => <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" />,
-	error: () => (
-		<>
-			<circle cx="12" cy="12" r="10" />
-			<path d="m15 9-6 6M9 9l6 6" />
-		</>
-	),
-};
-
-function BannerIcon(props: { tone: BannerTone }) {
-	return (
-		<svg
-			class="banner-icon"
-			xmlns="http://www.w3.org/2000/svg"
-			width="16"
-			height="16"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"
-		>
-			{iconPaths[props.tone]()}
-		</svg>
-	);
-}
+const bannerIcons = {
+	info: "info",
+	neutral: "info",
+	success: "circle-check",
+	warning: "triangle-alert",
+	error: "circle-x",
+} as const satisfies Record<BannerTone, IconName>;
 
 const countActions = (nodes: unknown[]) => nodes.filter(isPresent).length;
 
@@ -5610,7 +5534,7 @@ export function Banner(props: BannerProps) {
 	return (
 		<div class={classes()} style={style()} role={role()} {...rest}>
 			<div class="banner-inner">
-				<BannerIcon tone={tone()} />
+				<Svg class="banner-icon" name={bannerIcons[tone()]} />
 				<Show when={title.filled()}>
 					<div class="banner-title">{title()}</div>
 				</Show>
@@ -5652,7 +5576,8 @@ export function Banner(props: BannerProps) {
 import { Errored, For, Loading, Show, createMemo, createSignal, omit } from "solid-js";
 import { isServer, type JSX } from "@solidjs/web";
 import { Button } from "./button";
-import { IconClose } from "./icon";
+import { IconClose, Svg } from "./icon";
+import type { IconName } from "./icon-paths";
 import { Spinner } from "./spinner";
 
 export type ToastTone = "info" | "success" | "warning" | "error" | "neutral";
@@ -5814,47 +5739,16 @@ export function toastPromise<T>(promise: Promise<T>, options: ToastPromiseOption
 	return id;
 }
 
-const iconPaths: Record<ToastTone, () => JSX.Element> = {
-	success: () => <path d="M20 6 9 17l-5-5" />,
-	info: () => (
-		<>
-			<circle cx="12" cy="12" r="10" />
-			<path d="M12 16v-4M12 8h.01" />
-		</>
-	),
-	neutral: () => (
-		<>
-			<circle cx="12" cy="12" r="10" />
-			<path d="M12 16v-4M12 8h.01" />
-		</>
-	),
-	warning: () => <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" />,
-	error: () => (
-		<>
-			<circle cx="12" cy="12" r="10" />
-			<path d="m15 9-6 6M9 9l6 6" />
-		</>
-	),
-};
+const toastIcons = {
+	success: "check",
+	info: "info",
+	neutral: "info",
+	warning: "triangle-alert",
+	error: "circle-x",
+} as const satisfies Record<ToastTone, IconName>;
 
 function ToastIcon(props: { tone: ToastTone }) {
-	return (
-		<svg
-			class="toast-icon"
-			xmlns="http://www.w3.org/2000/svg"
-			width="16"
-			height="16"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"
-		>
-			{iconPaths[props.tone]()}
-		</svg>
-	);
+	return <Svg class="toast-icon" name={toastIcons[props.tone]} />;
 }
 
 function ToastView(props: { item: ToastItem }) {
@@ -8665,6 +8559,7 @@ export function Skeleton(props: SkeletonProps) {
 ```tsx
 import { createMemo, For, omit, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { IconChevronRight } from "./icon";
 
 export type BreadcrumbItem = {
 	label: JSX.Element;
@@ -8676,23 +8571,6 @@ export type BreadcrumbProps = {
 	/** Accessible name for the nav landmark (default "Breadcrumb") */
 	label?: string;
 } & JSX.HTMLAttributes<HTMLElement>;
-
-const ChevronRight = () => (
-	<svg
-		class="breadcrumb-separator"
-		width="12"
-		height="12"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="2"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		aria-hidden="true"
-	>
-		<path d="m9 18 6-6-6-6" />
-	</svg>
-);
 
 export function Breadcrumb(props: BreadcrumbProps) {
 	const rest = omit(props, "items", "label", "class");
@@ -8709,7 +8587,7 @@ export function Breadcrumb(props: BreadcrumbProps) {
 						return (
 							<li class="breadcrumb-item">
 								<Show when={index() > 0}>
-									<ChevronRight />
+									<IconChevronRight class="breadcrumb-separator" size={12} />
 								</Show>
 								<Show
 									when={item.href !== undefined}
@@ -8872,6 +8750,7 @@ export function AvatarGroup(props: AvatarGroupProps) {
 import { For, Match, Show, Switch, omit } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
+import { IconChevronLeft, IconChevronRight, IconMore } from "./icon";
 
 export type PaginationItem = number | "ellipsis";
 
@@ -8908,38 +8787,6 @@ export function paginationItems(page: number, page_count: number, siblings = 1):
 	}
 	return items;
 }
-
-const ChevronLeft = () => (
-	<svg
-		width="14"
-		height="14"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="2"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		aria-hidden="true"
-	>
-		<path d="m15 18-6-6 6-6" />
-	</svg>
-);
-
-const ChevronRight = () => (
-	<svg
-		width="14"
-		height="14"
-		viewBox="0 0 24 24"
-		fill="none"
-		stroke="currentColor"
-		stroke-width="2"
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		aria-hidden="true"
-	>
-		<path d="m9 18 6-6-6-6" />
-	</svg>
-);
 
 type PageControlProps = {
 	target: number;
@@ -9018,7 +8865,7 @@ export function Pagination(props: PaginationProps) {
 						hrefFor={props.hrefFor}
 						onPageChange={props.onPageChange}
 					>
-						<ChevronLeft />
+						<IconChevronLeft size={14} />
 					</PageControl>
 				</li>
 				<For each={items()}>
@@ -9028,7 +8875,7 @@ export function Pagination(props: PaginationProps) {
 								when={typeof item === "number" ? item : undefined}
 								fallback={
 									<span class="pagination-ellipsis" aria-hidden="true">
-										…
+										<IconMore size="1em" />
 									</span>
 								}
 							>
@@ -9058,7 +8905,7 @@ export function Pagination(props: PaginationProps) {
 						hrefFor={props.hrefFor}
 						onPageChange={props.onPageChange}
 					>
-						<ChevronRight />
+						<IconChevronRight size={14} />
 					</PageControl>
 				</li>
 			</ul>
@@ -10089,21 +9936,46 @@ export function formatDuration(ms: number): string {
 	return minutes === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(minutes)} m`;
 }
 
+/** The finest step `formatDuration` can state for a duration of this size. */
+const resolutionOf = (ms: number): number => {
+	if (ms < 1000) return 1;
+	if (ms < 60_000) return 10;
+	if (ms < 3_600_000) return 1000;
+	return MS_PER_MINUTE;
+};
+
+/** An inner tick closer to an edge than this (percent, or half a step) crowds it. */
+const EDGE_GAP = 8;
+
+const tickAt = (at: number, range: TimeRange, edge: AxisTick["edge"]): AxisTick => ({
+	at,
+	percent: axisPercent(at, range),
+	label: formatDuration(at),
+	edge,
+});
+
 /**
- * Duration ticks on `niceTicks`, labelled with `formatDuration`. Ticks may sit
- * outside the range (niceTicks overshoots both ends); their percents clamp to
- * 0/100, so the first and last label sit on the axis edges.
+ * Duration ticks labelled with `formatDuration`: the range's own start and end on the edges,
+ * and `niceTicks` values strictly between them. No tick is moved to fit, so an inner value
+ * is dropped when its label cannot state it exactly, repeats an edge label or crowds an
+ * edge. A flat or reversed range has its start tick alone.
  */
 export function durationTicks(range: TimeRange, count = 5): AxisTick[] {
-	const values = niceTicks(range[0], range[1], count);
-	return values.map(
-		(at, i): AxisTick => ({
-			at,
-			percent: axisPercent(at, range),
-			label: formatDuration(at),
-			edge: i === 0 ? "start" : i === values.length - 1 ? "end" : null,
-		}),
-	);
+	const [start, end] = range;
+	const first = tickAt(start, range, "start");
+	if (!(end > start)) return [first];
+	const last = tickAt(end, range, "end");
+	// Step in the end label's own unit, so hour-long ranges land on whole minutes.
+	const unit = resolutionOf(end);
+	const values = niceTicks(start / unit, end / unit, count).map((value) => Number((value * unit).toPrecision(12)));
+	const step = (((values.at(1) ?? end) - (values.at(0) ?? start)) / (end - start)) * 100;
+	const gap = Math.min(EDGE_GAP, step / 2);
+	const inner = values
+		.filter((at) => at > start && at < end && at >= 0 && at % resolutionOf(at) === 0)
+		.map((at) => tickAt(at, range, null))
+		.filter((tick) => tick.percent >= gap && tick.percent <= 100 - gap)
+		.filter((tick) => tick.label !== first.label && tick.label !== last.label);
+	return [first, ...inner, last];
 }
 
 /**
@@ -10775,7 +10647,7 @@ import { Button } from "./button";
 import { Chevron } from "./chevron";
 import { focusByKey } from "./focus";
 import { TimeAxis } from "./time-axis-view";
-import { axisPercent, durationTicks, formatDuration, type TimeRange } from "./time-axis";
+import { axisPercent, durationTicks, formatDuration, type AxisTick, type TimeRange } from "./time-axis";
 import {
 	defaultRange,
 	spanGeometry,
@@ -10838,6 +10710,27 @@ const attrSelector = (value: string): string =>
 
 /** Structural view of a row for the row renderers: the row plus its global index (virtual). */
 type RowEntry<T> = { row: WaterfallRow<T>; index: number };
+
+/** Lane percent one mono axis character takes in a 260px lane; waterfall.css hides inner labels below that. */
+const CHAR_PERCENT = 2.5;
+
+/** Would this inner label touch the start or end label? Its gridline stays, only the text hides. */
+const crowdsEdge = (tick: AxisTick, ticks: readonly AxisTick[]): boolean =>
+	!tick.edge &&
+	ticks.some(
+		(edge) =>
+			edge.edge !== null &&
+			Math.abs(edge.percent - tick.percent) < (edge.label.length + tick.label.length / 2 + 1) * CHAR_PERCENT,
+	);
+
+/** What the narrowest lane (5.25rem in waterfall.css) holds, in axis characters. */
+const NARROWEST_LANE_CHARS = 12;
+
+/** A wider lane minimum, only when the start and end labels would not fit the narrowest one. */
+const axisStyle = (ticks: readonly AxisTick[]): JSX.CSSProperties | undefined => {
+	const chars = ticks.reduce((sum, tick) => (tick.edge ? sum + tick.label.length : sum), 1);
+	return chars > NARROWEST_LANE_CHARS ? { "--waterfall-axis-chars": String(chars) } : undefined;
+};
 
 /** Is an interactive control inside the event's path — its keys and clicks are its own. */
 const fromInteractive = (target: Element | null): boolean => target?.closest(INTERACTIVE) !== null;
@@ -11304,7 +11197,7 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 							</th>
 						)}
 					</For>
-					<th scope="col" role="columnheader" class="waterfall-axis-cell" aria-label="time">
+					<th scope="col" role="columnheader" class="waterfall-axis-cell" style={axisStyle(ticks())} aria-label="time">
 						<Show when={marks().length > 0}>
 							<div class="waterfall-marks" aria-hidden="true">
 								<For each={marks()}>
@@ -11319,7 +11212,7 @@ export function Waterfall<T = unknown>(props: WaterfallProps<T>) {
 								</For>
 							</div>
 						</Show>
-						<TimeAxis ticks={ticks()} hide={(tick) => !tick.edge && (tick.percent < 18 || tick.percent > 82)} />
+						<TimeAxis ticks={ticks()} hide={(tick) => crowdsEdge(tick, ticks())} />
 					</th>
 				</tr>
 			</thead>
@@ -12540,6 +12433,7 @@ export function OverlapFinder(props: OverlapFinderProps) {
 ```tsx
 import { For, Show, createMemo, createSignal, createUniqueId, omit } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { IconMore } from "./icon";
 import {
 	impactRows,
 	impactSummary,
@@ -12657,7 +12551,7 @@ const FoldLine = (props: {
 			}}
 		>
 			<span class="impact-preview-gutter" aria-hidden="true">
-				{props.row.group === "added" ? "⋯" : ""}
+				{props.row.group === "added" ? <IconMore size="1em" /> : ""}
 			</span>
 			<span class="impact-preview-text">
 				{props.row.group === "added"
@@ -15265,6 +15159,13 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		align-self: baseline;
 		background: transparent;
 		border-color: transparent;
+	}
+
+	/* That baseline comes from the first item, and an icon has none: a zero-width space gives it the
+	   text's, and the margin takes back the gap it would add. */
+	.badge.badge-plain:has(> .icon:first-child)::before {
+		content: "\200b";
+		margin-inline-end: calc(-1 * var(--space-xs));
 	}
 
 	.badge-success {
@@ -18187,6 +18088,11 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		user-select: none;
 	}
 
+	.impact-preview-gutter .icon {
+		display: inline-block;
+		vertical-align: middle;
+	}
+
 	.impact-preview-text {
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -18297,8 +18203,41 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 			center / contain no-repeat;
 	}
 
+	/* Forced colours repaint a background with the page's, which would leave no chevron. */
+	@media (forced-colors: active) {
+		.select-wrap::after {
+			forced-color-adjust: none;
+			background: CanvasText;
+		}
+
+		.select-wrap:has(select:disabled)::after {
+			background: GrayText;
+		}
+	}
+
 	.select-wrap:has(.select:disabled)::after {
 		opacity: var(--opacity-disabled);
+	}
+
+	.input[type="search"]::-webkit-search-cancel-button {
+		-webkit-appearance: none;
+		appearance: none;
+		width: 1rem;
+		height: 1rem;
+		margin-inline-start: var(--space-2xs);
+		cursor: pointer;
+		background: var(--fg-faint);
+		-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E")
+			center / contain no-repeat;
+		mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E")
+			center / contain no-repeat;
+	}
+
+	@media (forced-colors: active) {
+		.input[type="search"]::-webkit-search-cancel-button {
+			forced-color-adjust: none;
+			background: CanvasText;
+		}
 	}
 
 	.label {
@@ -18491,6 +18430,12 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		border-bottom-width: 2px;
 		border-radius: var(--radius);
 		white-space: nowrap;
+	}
+
+	/* The reset makes an svg a block, which would break the line around a bare <kbd>. */
+	kbd > .icon {
+		display: inline-block;
+		vertical-align: -0.125em;
 	}
 
 	/* key-value */
@@ -21230,6 +21175,12 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		font-variant-numeric: tabular-nums;
 	}
 
+	/* Centred in the line rather than sat on the baseline like text; 1em keeps the line's height. */
+	.stat-delta-arrow {
+		display: inline-flex;
+		align-self: center;
+	}
+
 	.stat-delta[data-tone="success"] {
 		color: var(--success-fg);
 	}
@@ -21563,8 +21514,9 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		white-space: nowrap;
 	}
 
+	/* Hidden rather than transparent: forced colours repaint a transparent colour. */
 	.time-axis-tick[data-hidden] .time-axis-label {
-		color: transparent;
+		visibility: hidden;
 	}
 
 	/* timeline */
@@ -22156,7 +22108,7 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 	   after the bar, and Tree guides in the rowheader column. */
 
 	.waterfall {
-		container-type: inline-size;
+		container: waterfall / inline-size;
 		max-width: 100%;
 		/* A narrow page scrolls the table inside the component, never the page. */
 		overflow-x: auto;
@@ -22402,6 +22354,23 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 		vertical-align: bottom;
 	}
 
+	/* Forced colours paint a transparent border, which would block out the durations under it. */
+	@media (forced-colors: active) {
+		.waterfall-lane,
+		.waterfall-table .waterfall-axis-cell {
+			border-right-color: Canvas;
+		}
+	}
+
+	/* The strip is its own container so that labels answer to the lane, which extra columns can
+	   narrow however wide the component is. The minimum keeps the start and end labels apart;
+	   the font size makes `ch` the label's character. */
+	.waterfall .time-axis {
+		container: waterfall-lane / inline-size;
+		font-size: var(--text-2xs);
+		min-width: calc(var(--waterfall-axis-chars, 0) * 1ch);
+	}
+
 	.waterfall-marks + .time-axis {
 		margin-top: var(--text-2xs-lh);
 	}
@@ -22485,11 +22454,16 @@ export function CommentThread<T>(props: CommentThreadProps<T>) {
 	}
 
 	/* Narrow lanes: middle axis labels hide (marks stay, labels turn transparent — the
-	   TimeAxis hidden-label contract). 0.9–1.2s-scale labels need ~50px per tick gap, which a
-	   lane narrower than ~230px (a container under 400px) cannot offer. */
-	@container (max-width: 499px) {
+	   TimeAxis hidden-label contract), in a narrow component and in any lane under 260px. */
+	@container waterfall (max-width: 499px) {
 		.waterfall .time-axis-tick:not([data-edge]) .time-axis-label {
-			color: transparent;
+			visibility: hidden;
+		}
+	}
+
+	@container waterfall-lane (max-width: 259px) {
+		.waterfall .time-axis-tick:not([data-edge]) .time-axis-label {
+			visibility: hidden;
 		}
 	}
 

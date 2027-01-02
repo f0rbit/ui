@@ -76,7 +76,7 @@
 		content: none;
 	}
 
-	/* A GitHub link reads "GitHub ↗"; its label, hidden by Starlight, becomes the text */
+	/* A GitHub link shows "GitHub" and an up-right arrow: its label, hidden by Starlight, becomes the text */
 	header.header .social-icons a[href^="https://github.com/"] {
 		display: flex;
 		align-items: center;
@@ -97,7 +97,92 @@
 	}
 
 	header.header .social-icons a[href^="https://github.com/"]::after {
-		content: "↗" / "";
+		--docs-icon: var(--docs-icon-arrow-up-right);
+	}
+
+	/* The arrows Starlight gives no markup for: the icon masks the text colour. The build adds the
+	   --docs-icon-* images. */
+	header.header .social-icons a[href^="https://github.com/"]::after,
+	.pagination-links a[rel="prev"] > span::before,
+	.pagination-links a[rel="next"] > span::after {
+		content: "";
+		width: 1em;
+		height: 1em;
+		align-self: center;
+		background-color: currentColor;
+		mask: var(--docs-icon) center / contain no-repeat;
+	}
+
+	/* Forced colours would repaint the background with the page's, hiding the arrow. */
+	@media (forced-colors: active) {
+		header.header .social-icons a[href^="https://github.com/"]::after,
+		.pagination-links a[rel="prev"] > span::before,
+		.pagination-links a[rel="next"] > span::after {
+			forced-color-adjust: none;
+			background-color: LinkText;
+		}
+	}
+
+	/* Disclosures: the Lucide chevron in place of the browser's triangle and Starlight's carets. It
+	   covers the outline and every <summary> in article content, demos included. */
+	summary:where(:is([data-docs-outline], .sl-markdown-content) summary:not(starlight-file-tree summary)) {
+		list-style: none;
+	}
+
+	summary:where(
+		:is([data-docs-outline], .sl-markdown-content) summary:not(starlight-file-tree summary)
+	)::-webkit-details-marker {
+		display: none;
+	}
+
+	summary:where(:is([data-docs-outline], .sl-markdown-content) summary:not(starlight-file-tree summary))::before {
+		content: "";
+		display: inline-block;
+		background-color: currentColor;
+		mask: var(--docs-icon-chevron-right) center / contain no-repeat;
+	}
+
+	/* Markdown's own summaries keep Starlight's marker box; the rest had the browser's. */
+	summary:where([data-docs-outline] summary, .sl-markdown-content .not-content summary)::before {
+		width: 1em;
+		height: 1em;
+		margin-inline-end: 0.25em;
+		vertical-align: -0.125em;
+	}
+
+	[dir="rtl"]
+		summary:where(:is([data-docs-outline], .sl-markdown-content) summary:not(starlight-file-tree summary))::before {
+		transform: rotate(180deg);
+	}
+
+	details[open]
+		> summary:where(:is([data-docs-outline], .sl-markdown-content) summary:not(starlight-file-tree summary))::before {
+		transform: rotate(90deg);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		summary:where(:is([data-docs-outline], .sl-markdown-content) summary:not(starlight-file-tree summary))::before {
+			transition: transform var(--transition);
+		}
+	}
+
+	/* Sidebar groups: Starlight's caret box and rotation, with the same chevron */
+	.sidebar-content summary .caret {
+		background-color: currentColor;
+		mask: var(--docs-icon-chevron-right) center / contain no-repeat;
+	}
+
+	.sidebar-content summary .caret > * {
+		display: none;
+	}
+
+	@media (forced-colors: active) {
+		summary:where(:is([data-docs-outline], .sl-markdown-content) summary:not(starlight-file-tree summary))::before,
+		.sidebar-content summary .caret {
+			forced-color-adjust: none;
+			/* The colour a summary's words get. */
+			background-color: LinkText;
+		}
 	}
 
 	[data-docs-jump] {
@@ -196,6 +281,12 @@
 		line-height: var(--text-base-lh);
 	}
 
+	/* Starlight rules article tables with --sl-color-gray-5, a surface here and all but invisible as a
+	   line. Asides keep their own toned rule. */
+	.sl-markdown-content :is(th, td):not(:where(.not-content *, .starlight-aside *)) {
+		border-bottom-color: var(--border);
+	}
+
 	/* The library reset takes list markers and link underlines away */
 	.sl-markdown-content ul:not([class], [role], :where(.not-content *)) {
 		list-style-type: disc;
@@ -288,7 +379,7 @@
 		display: none;
 	}
 
-	/* "← Previous" or "Next →" above the page title */
+	/* An arrow before "Previous" or after "Next", above the page title */
 	.pagination-links a > span {
 		display: grid;
 		grid-template-columns: auto auto;
@@ -304,12 +395,13 @@
 	}
 
 	.pagination-links a[rel="prev"] > span::before {
-		content: "←" / "";
+		--docs-icon: var(--docs-icon-arrow-left);
 	}
 
 	.pagination-links a[rel="next"] > span::after {
-		content: "→" / "";
+		--docs-icon: var(--docs-icon-arrow-right);
 		grid-area: 1 / 2;
+		justify-self: end;
 	}
 
 	.pagination-links .link-title {

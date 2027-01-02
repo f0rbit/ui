@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stylesDir, allCssSources, buildTokensJson } from "./css-sources.js";
+import { iconMasks } from "./icon-masks.ts";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const distDir = join(scriptDir, "../dist");
@@ -28,7 +29,8 @@ writeFileSync(join(distDir, "styles.css"), layerOrder + combined);
 console.log("✓ styles.css (combined)");
 
 for (const file of standaloneCssFiles) {
-	const content = readFileSync(join(stylesDir, file), "utf-8");
+	const source = readFileSync(join(stylesDir, file), "utf-8");
+	const content = file === "docs-kit.css" ? `${source}\n${iconMasks(source)}` : source;
 	writeFileSync(join(distDir, file), content);
 	console.log(`✓ ${file} (standalone)`);
 }

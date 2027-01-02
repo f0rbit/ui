@@ -3,6 +3,7 @@ title: Combobox
 description: An input with a filtered list of options — pick a value (select mode) or type free text with suggestions (free mode), synchronous or loaded from a server (loadOptions)
 ---
 
+import Icon from "@f0rbit/ui/landing/Icon.astro";
 import { ComboboxDemo } from '../../../components/demos/ComboboxDemo';
 import { PropsTable } from '../../../components/shared/PropsTable';
 import { getComponent } from '../../../data/components';
@@ -144,6 +145,6 @@ Select mode shows `emptyState` when nothing matches; free mode closes the panel 
 
 ## Keyboard
 
-- <kbd>↓</kbd> / <kbd>Alt</kbd>+<kbd>↓</kbd> open the list; <kbd>↑</kbd>/<kbd>↓</kbd> move the highlight, wrapping and skipping disabled options.
+- <kbd><Icon name="arrow-down" label="Down arrow" /></kbd> / <kbd>Alt</kbd>+<kbd><Icon name="arrow-down" label="Down arrow" /></kbd> open the list; <kbd><Icon name="arrow-up" label="Up arrow" /></kbd>/<kbd><Icon name="arrow-down" label="Down arrow" /></kbd> move the highlight, wrapping and skipping disabled options.
 - <kbd>Enter</kbd> selects the highlighted option (select) or the highlighted suggestion (free); with nothing highlighted it commits the typed text in free mode.
 - <kbd>Escape</kbd> closes the open list — and stops there, so a Modal containing the combobox stays open. While closed it reverts the text (select mode) or bubbles (free mode).

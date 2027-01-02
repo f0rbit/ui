@@ -15,10 +15,10 @@ describe("external", () => {
 
 describe("arrow", () => {
 	test("points down within the page, out of the site, or onward inside it", () => {
-		expect(arrow("#first-run")).toBe("↓");
-		expect(arrow("https://github.com/f0rbit/ui")).toBe("↗");
-		expect(arrow("guides/forms#top")).toBe("→");
-		expect(arrow("")).toBe("→");
+		expect(arrow("#first-run")).toBe("arrow-down");
+		expect(arrow("https://github.com/f0rbit/ui")).toBe("arrow-up-right");
+		expect(arrow("guides/forms#top")).toBe("arrow-right");
+		expect(arrow("")).toBe("arrow-right");
 	});
 });
 

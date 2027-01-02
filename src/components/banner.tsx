@@ -1,7 +1,8 @@
 import { Show, omit } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Button } from "./button";
-import { IconClose } from "./icon";
+import { IconClose, Svg } from "./icon";
+import type { IconName } from "./icon-paths";
 import { isPresent, slot } from "./slot";
 
 export type BannerTone = "info" | "success" | "warning" | "error" | "neutral";
@@ -26,54 +27,13 @@ export const bannerToneVars = (tone: BannerTone): Record<string, string> => ({
 	"--btn-tone": `var(--${tone}-fg)`,
 });
 
-// Factories, not nodes: a module-level JSX element is one DOM node that each new mount steals from the last.
-const iconPaths: Record<BannerTone, () => JSX.Element> = {
-	info: () => (
-		<>
-			<circle cx="12" cy="12" r="10" />
-			<path d="M12 16v-4M12 8h.01" />
-		</>
-	),
-	neutral: () => (
-		<>
-			<circle cx="12" cy="12" r="10" />
-			<path d="M12 16v-4M12 8h.01" />
-		</>
-	),
-	success: () => (
-		<>
-			<circle cx="12" cy="12" r="10" />
-			<path d="m9 12 2 2 4-4" />
-		</>
-	),
-	warning: () => <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01" />,
-	error: () => (
-		<>
-			<circle cx="12" cy="12" r="10" />
-			<path d="m15 9-6 6M9 9l6 6" />
-		</>
-	),
-};
-
-function BannerIcon(props: { tone: BannerTone }) {
-	return (
-		<svg
-			class="banner-icon"
-			xmlns="http://www.w3.org/2000/svg"
-			width="16"
-			height="16"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"
-		>
-			{iconPaths[props.tone]()}
-		</svg>
-	);
-}
+const bannerIcons = {
+	info: "info",
+	neutral: "info",
+	success: "circle-check",
+	warning: "triangle-alert",
+	error: "circle-x",
+} as const satisfies Record<BannerTone, IconName>;
 
 const countActions = (nodes: unknown[]) => nodes.filter(isPresent).length;
 
@@ -119,7 +79,7 @@ export function Banner(props: BannerProps) {
 	return (
 		<div class={classes()} style={style()} role={role()} {...rest}>
 			<div class="banner-inner">
-				<BannerIcon tone={tone()} />
+				<Svg class="banner-icon" name={bannerIcons[tone()]} />
 				<Show when={title.filled()}>
 					<div class="banner-title">{title()}</div>
 				</Show>
